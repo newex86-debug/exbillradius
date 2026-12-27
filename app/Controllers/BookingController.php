@@ -143,7 +143,9 @@ class BookingController
     public function create(array $actor, ?int $popScope = null): never
     {
         $in = Response::input();
-        if ($popScope) {
+        if (!empty($actor['pop_id'])) {
+            $in['pop_id'] = (int) $actor['pop_id'];
+        } elseif ($popScope && empty($in['pop_id'])) {
             $in['pop_id'] = $popScope;
         }
         try {

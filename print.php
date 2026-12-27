@@ -1024,7 +1024,7 @@ if ($type === 'spk' || $type === 'bast') {
               <span>Nama / Tipe ONT</span><span>:</span><span><?= $h($bk['ont_name'] ?: '_______________________') ?></span>
               <span>Serial Number ONT</span><span>:</span><span class="mono"><?= $h($bk['ont_serial'] ?: '_______________________') ?></span>
               <span>MAC Address</span><span>:</span><span class="mono"><?= $h($bk['mac_address'] ?: '_______________________') ?></span>
-              <span>Redaman Optik (RX)</span><span>:</span><b class="mono"><?= $bk['service_type'] === 'hotspot' ? 'N/A (Hotspot)' : (!empty($bk['installed_at']) ? number_format((float) $bk['rx_power_dbm'], 1) . ' dBm' : '________ dBm') ?></b>
+              <span>Redaman Optik (RX)</span><span>:</span><b class="mono"><?= (!empty($bk['installed_at']) && ((float) ($bk['rx_power_dbm'] ?? 0) < 0 || !empty($bk['odp_code']))) ? number_format((float) $bk['rx_power_dbm'], 1) . ' dBm' : ($bk['service_type'] === 'hotspot' ? 'N/A (Hotspot LAN)' : '________ dBm') ?></b>
               <span>Panjang Dropcore</span><span>:</span><span class="mono"><?= !empty($bk['cable_used_meter']) ? (int) $bk['cable_used_meter'] . ' Meter' : (!empty($bk['distance_meter']) ? 'Est. ' . (int) $bk['distance_meter'] . ' Meter' : '______ Meter') ?></span>
             </div>
             <div class="kv">
@@ -1052,7 +1052,7 @@ if ($type === 'spk' || $type === 'bast') {
                 ['Terminasi Patchcord / Pigtail Port ODP Rapi', !empty($chk['odp_port_ok']), $bk['odp_code'] ? "ODP {$bk['odp_code']} Port #{$bk['odp_port']}" : 'Sesuai alokasi ODP'],
                 ['Penarikan Dropcore, Splicing & Roset Terpasang', !empty($chk['dropcore_ok']), !empty($bk['cable_used_meter']) ? "Kabel terpakai {$bk['cable_used_meter']} meter" : 'Dilengkapi clamp & label ID'],
                 ['Registrasi ONT / Router & Konfigurasi WiFi', !empty($chk['ont_registered']), ($bk['ont_name'] || $bk['ont_serial']) ? trim(($bk['ont_name'] ? $bk['ont_name'] . ' • ' : '') . ($bk['ont_serial'] ? "SN: {$bk['ont_serial']}" : '')) : 'SSID & Password diuji bersama pelanggan'],
-                ['Pengukuran Redaman Optik <= -24.0 dBm', !empty($chk['optical_power_ok']), !empty($bk['installed_at']) ? number_format((float) $bk['rx_power_dbm'], 1) . ' dBm' : 'Standar OPM -15 s/d -24 dBm'],
+                ['Pengukuran Redaman Optik <= -24.0 dBm', !empty($chk['optical_power_ok']), (!empty($bk['installed_at']) && ((float) ($bk['rx_power_dbm'] ?? 0) < 0 || !empty($bk['odp_code']))) ? number_format((float) $bk['rx_power_dbm'], 1) . ' dBm' : ($bk['service_type'] === 'hotspot' ? 'N/A (Hotspot LAN)' : 'Standar OPM -15 s/d -24 dBm')],
                 ['Speedtest & Koneksi Browsing Berjalan Normal', !empty($chk['speedtest_ok']), (!empty($chk['speedtest_down_mbps']) || !empty($chk['speedtest_up_mbps'])) ? "DL {$chk['speedtest_down_mbps']} Mbps / UL {$chk['speedtest_up_mbps']} Mbps" : "Target paket {$bk['speed_down_mbps']}/{$bk['speed_up_mbps']} Mbps"],
             ];
             foreach ($qaRows as $idx => [$label, $ok, $note]): ?>

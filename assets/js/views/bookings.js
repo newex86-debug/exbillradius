@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.73';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.74';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
@@ -980,7 +980,8 @@ async function openBookingScheduleModal(id) {
     const wrap = document.getElementById('schedPortMatrixWrap');
     const sel = document.getElementById('schedOdpSel');
     if (!wrap || !sel) return;
-    wrap.innerHTML = await renderOdpPortPickerHtml(sel.value, b.id, Number(b.odp_port || 0), sel);
+    const prePort = Number(sel.value) === Number(b.odp_id || 0) ? Number(b.odp_port || 0) : 0;
+    wrap.innerHTML = await renderOdpPortPickerHtml(sel.value, b.id, prePort, sel);
   };
   const odpSel = document.getElementById('schedOdpSel');
   if (odpSel) {
@@ -1382,7 +1383,8 @@ async function openBookingCompleteModal(id) {
     const wrap = document.getElementById('cmpPortMatrixWrap');
     const sel = document.getElementById('cmpOdpSel');
     if (!wrap || !sel) return;
-    wrap.innerHTML = await renderOdpPortPickerHtml(sel.value, b.id, Number(b.odp_port || 0), sel);
+    const prePort = Number(sel.value) === Number(b.odp_id || 0) ? Number(b.odp_port || 0) : 0;
+    wrap.innerHTML = await renderOdpPortPickerHtml(sel.value, b.id, prePort, sel);
   };
   const cmpOdpSel = document.getElementById('cmpOdpSel');
   if (cmpOdpSel) {

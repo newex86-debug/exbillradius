@@ -742,10 +742,12 @@ class BookingService
 
             $portAlloc = $this->reserveOdpPort($b, $reqOdpId, $reqPort, (string) $b['service_type']);
 
-            $surveyRes = in_array((string) ($in['survey_result'] ?? ($b['survey_result'] ?? 'feasible')), ['pending', 'feasible', 'need_expansion', 'rejected'], true)
-                ? (string) ($in['survey_result'] ?? ($b['survey_result'] ?? 'feasible'))
+            $hasSurveyInput = array_key_exists('survey_result', $in) && trim((string) $in['survey_result']) !== '';
+            $rawSurvey = $hasSurveyInput ? trim((string) $in['survey_result']) : (string) ($b['survey_result'] ?? 'feasible');
+            $surveyRes = in_array($rawSurvey, ['pending', 'feasible', 'need_expansion', 'rejected'], true)
+                ? $rawSurvey
                 : 'feasible';
-            if ($surveyRes === 'pending') {
+            if (!$hasSurveyInput && $surveyRes === 'pending') {
                 $surveyRes = 'feasible';
             }
 
