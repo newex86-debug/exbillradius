@@ -366,6 +366,32 @@ window.App = (() => {
 
   function updateThemeButtonLabel() {}
 
+  function applySidebarTheme(mode = null) {
+    let target = mode;
+    if (!target) {
+      try { target = localStorage.getItem('vizbill_sidebar_mode'); } catch (_) {}
+    }
+    const isDark = target !== 'light';
+    const sb = document.getElementById('sidebar');
+    if (sb) {
+      sb.classList.toggle('sidebar-dark', isDark);
+    }
+    const btn = document.getElementById('sidebarThemeBtn');
+    if (btn) {
+      btn.textContent = isDark ? '☀️ Terang' : '🌙 Gelap';
+      btn.title = isDark ? 'Ubah sidebar ke Mode Terang' : 'Ubah sidebar ke Mode Gelap';
+    }
+    return isDark ? 'dark' : 'light';
+  }
+
+  function toggleSidebarTheme() {
+    const sb = document.getElementById('sidebar');
+    const next = (sb && sb.classList.contains('sidebar-dark')) ? 'light' : 'dark';
+    try { localStorage.setItem('vizbill_sidebar_mode', next); } catch (_) {}
+    applySidebarTheme(next);
+    return next;
+  }
+
   function setTheme(_themeId = 'light', { persist = true } = {}) {
     const meta = THEMES[0];
     document.documentElement.setAttribute('data-theme', 'light');
@@ -377,14 +403,17 @@ window.App = (() => {
 
   function toggleTheme() {
     setTheme('light', { persist: true });
+    applySidebarTheme();
   }
 
   async function saveThemeAsCompanyDefault() {
     setTheme('light', { persist: true });
+    applySidebarTheme();
   }
 
   function openThemePicker() {
     setTheme('light', { persist: true });
+    applySidebarTheme();
   }
 
   function showAuthOverlay() {
@@ -778,6 +807,7 @@ window.App = (() => {
 
   async function boot() {
     setTheme('light', { persist: true });
+    applySidebarTheme();
 
     document.querySelectorAll('.nav-item[data-route]').forEach(btn => {
       btn.addEventListener('click', () => navigate(btn.getAttribute('data-route')));
@@ -874,6 +904,8 @@ window.App = (() => {
     openDrawer,
     closeDrawer,
     toggleSidebar,
+    applySidebarTheme,
+    toggleSidebarTheme,
     toggleNavGroup,
     toggleAllNavGroups,
     toggleBookingSubmenu,

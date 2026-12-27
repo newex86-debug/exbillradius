@@ -24,7 +24,7 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
-  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.76">
+  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.77">
 </head>
 <body>
 
@@ -66,7 +66,7 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
 
   <!-- MAIN APP SHELL -->
   <div id="appShell" class="app-shell" style="display:none;">
-    <aside id="sidebar" class="sidebar">
+    <aside id="sidebar" class="sidebar sidebar-dark">
       <div class="sidebar-header">
         <div id="sidebarBrandMark" class="brand-mark" style="min-width:0;overflow:hidden;">
           <?= \App\Services\BrandingService::renderAppBrandHtml($brand, 'sidebar') ?>
@@ -294,6 +294,7 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
           </div>
         </div>
         <div style="display:flex;gap:6px;">
+          <button id="sidebarThemeBtn" type="button" class="btn btn-ghost btn-sm" onclick="App.toggleSidebarTheme()" title="Ganti mode Gelap / Terang sidebar" style="padding:5px 10px;">☀️ Terang</button>
           <button class="btn btn-danger btn-sm" style="flex:1;" onclick="App.logout()">Keluar</button>
         </div>
       </div>
@@ -333,8 +334,8 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
   <div id="drawerRoot"></div>
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="assets/js/charts.js?v=10.76"></script>
-  <script src="assets/js/app.js?v=10.76"></script>
-  <script type="module" src="assets/js/views.js?v=10.76"></script>
+  <script src="assets/js/charts.js?v=10.77"></script>
+  <script src="assets/js/app.js?v=10.77"></script>
+  <script type="module" src="assets/js/views.js?v=10.77"></script>
 </body>
 </html>
