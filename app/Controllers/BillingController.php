@@ -99,6 +99,8 @@ class BillingController
             $where[] = "i.status = 'partial'";
         } elseif ($tab === 'promise') {
             $where[] = "EXISTS (SELECT 1 FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached'))";
+        } elseif ($tab === 'terminated') {
+            $where[] = "(c.status = 'terminated' OR i.status IN ('written_off', 'cancelled', 'void'))";
         } elseif ($status !== '' && $status !== 'all') {
             $where[] = 'i.status = :st';
             $params[':st'] = $status;
@@ -123,6 +125,7 @@ class BillingController
 
         $rows = $this->db->query(
             "SELECT i.*, c.full_name, c.customer_code, c.phone, c.area, c.status AS customer_status,
+                    c.terminated_at, c.suspend_reason AS customer_stop_reason, c.device_return_status, c.credit_balance,
                     p.name AS package_name,
                     (SELECT COUNT(*) FROM invoices i2 WHERE i2.customer_id = i.customer_id AND i2.status = 'overdue') AS customer_overdue_months,
                     (SELECT pp.id FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_id,
@@ -245,12 +248,14 @@ class BillingController
                 COALESCE(SUM(CASE WHEN i.status = 'unpaid' THEN (i.total_amount - i.paid_amount) ELSE 0 END), 0) AS total_unpaid,
                 COALESCE(SUM(CASE WHEN i.status = 'overdue' THEN (i.total_amount - i.paid_amount) ELSE 0 END), 0) AS total_overdue,
                 COALESCE(SUM(CASE WHEN i.status = 'partial' THEN (i.total_amount - i.paid_amount) ELSE 0 END), 0) AS total_partial_remaining,
+                COALESCE(SUM(CASE WHEN i.status = 'written_off' THEN (i.total_amount - i.paid_amount) ELSE 0 END), 0) AS total_written_off,
                 COUNT(*) AS cnt_all,
                 SUM(CASE WHEN i.status = 'paid' THEN 1 ELSE 0 END) AS cnt_paid,
                 SUM(CASE WHEN i.status = 'unpaid' THEN 1 ELSE 0 END) AS cnt_unpaid,
                 SUM(CASE WHEN i.status = 'overdue' THEN 1 ELSE 0 END) AS cnt_overdue,
                 SUM(CASE WHEN i.status IN ('unpaid','overdue') THEN 1 ELSE 0 END) AS cnt_unpaid_all,
-                SUM(CASE WHEN i.status = 'partial' THEN 1 ELSE 0 END) AS cnt_partial
+                SUM(CASE WHEN i.status = 'partial' THEN 1 ELSE 0 END) AS cnt_partial,
+                SUM(CASE WHEN c.status = 'terminated' OR i.status IN ('written_off','cancelled','void') THEN 1 ELSE 0 END) AS cnt_terminated
              FROM invoices i JOIN customers c ON c.id = i.customer_id
              WHERE " . implode(' AND ', $sumWhere),
             $sumParams
@@ -427,6 +432,47 @@ class BillingController
         Response::ok($res, "Auto-Isolir selesai: {$res['isolated_count']} pelanggan diisolir.");
     }
 
+    public function stopPreview(?int $popScope = null): never
+    {
+        $customerId = (int) ($_GET['customer_id'] ?? $_GET['id'] ?? 0);
+        if ($customerId <= 0) {
+            Response::error('ID Pelanggan tidak valid.', 400);
+        }
+        try {
+            $data = $this->billing->getCustomerTerminationPreview($customerId, $popScope);
+            Response::ok($data);
+        } catch (\Throwable $e) {
+            $code = str_contains(strtolower($e->getMessage()), 'tidak ditemukan') ? 404 : 400;
+            Response::error($e->getMessage(), $code);
+        }
+    }
+
+    public function executeStopPermanen(array $actor, ?int $popScope = null): never
+    {
+        $this->auth->requireRole($actor, ['superadmin', 'admin', 'finance', 'noc', 'cs']);
+        $in = Response::input();
+        $customerId = (int) ($in['customer_id'] ?? $in['id'] ?? 0);
+        if ($customerId <= 0) {
+            Response::error('ID Pelanggan tidak valid.', 400);
+        }
+        $sourceCtx = trim((string) ($in['source_context'] ?? 'Billing & Auto-Isolir')) ?: 'Billing & Auto-Isolir';
+        try {
+            $res = $this->billing->terminateCustomer($customerId, $in, $actor, $popScope, $sourceCtx);
+            $extras = [];
+            if (!empty($res['deposit_offset_total'])) $extras[] = 'Kompensasi deposit Rp ' . number_format((float) $res['deposit_offset_total'], 0, ',', '.');
+            if (!empty($res['deposit_refunded_total'])) $extras[] = 'Refund ke kas Rp ' . number_format((float) $res['deposit_refunded_total'], 0, ',', '.');
+            if (!empty($res['written_off_count'])) $extras[] = "{$res['written_off_count']} inv dihapus buku";
+            if (!empty($res['kept_arrears_count'])) $extras[] = "{$res['kept_arrears_count']} inv tetap ditagih";
+            if (!empty($res['odp_released'])) $extras[] = 'Port ODP dilepas';
+            if (!empty($res['ticket_no'])) $extras[] = "Tiket {$res['ticket_no']}";
+            $extraStr = $extras ? ' (' . implode(', ', $extras) . ')' : '';
+            Response::ok($res, "Stop Permanen {$res['customer_name']} berhasil & tersinkron menyeluruh{$extraStr}.");
+        } catch (\Throwable $e) {
+            $code = str_contains(strtolower($e->getMessage()), 'tidak ditemukan') ? 404 : 400;
+            Response::error($e->getMessage(), $code);
+        }
+    }
+
     public function financeOverview(?int $popId = null): never
     {
         $period = trim((string) ($_GET['period'] ?? date('Y-m')));
@@ -600,6 +646,8 @@ class BillingController
                 $where[] = "i.status = 'partial'";
             } elseif ($tab === 'promise') {
                 $where[] = "EXISTS (SELECT 1 FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached'))";
+            } elseif ($tab === 'terminated') {
+                $where[] = "(c.status = 'terminated' OR i.status IN ('written_off', 'cancelled', 'void'))";
             }
             if ($period !== '' && $period !== 'all') {
                 $where[] = 'i.billing_period = :per';
@@ -747,6 +795,9 @@ class BillingController
 
         foreach ($allRows as $r) {
             $st = (string) ($r['status'] ?? 'unpaid');
+            if (in_array($st, ['written_off', 'cancelled', 'void'], true)) {
+                continue;
+            }
             $tot = round((float) ($r['total_amount'] ?? 0), 2);
             $paid = round((float) ($r['paid_amount'] ?? 0), 2);
             $rem = max(0.0, round($tot - $paid, 2));

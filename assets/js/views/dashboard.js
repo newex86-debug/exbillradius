@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.67';
+﻿import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.69';
 
 let _dashTxTab = 'all';
 
@@ -23,7 +23,7 @@ async function dashboard(el) {
 
   const liveTxt = document.getElementById('liveThroughputText');
   if (liveTxt && d.telemetry) {
-    liveTxt.textContent = `NOC Live • ${(d.telemetry.total_rx_mbps / 1000).toFixed(2)} Gbps DL`;
+    liveTxt.textContent = `NOC Live â€¢ ${(d.telemetry.total_rx_mbps / 1000).toFixed(2)} Gbps DL`;
   }
 
   const allPayments = d.recent_payments || [];
@@ -53,7 +53,7 @@ async function dashboard(el) {
           </div>
           <div class="kpi-meta">
             <span>MRR <b class="mono" style="color:var(--text-primary);">${fmtRp(k.mrr)}</b></span>
-            <span>•</span>
+            <span>â€¢</span>
             <span style="color:var(--emerald);font-weight:700;">${collectPct}% tertagih</span>
           </div>
         </div>
@@ -65,8 +65,8 @@ async function dashboard(el) {
           </div>
           <div class="kpi-value">${k.customers_active} <span class="text-muted" style="font-size:14px;font-weight:600;">/ ${k.customers_total}</span></div>
           <div class="kpi-meta" style="margin-top:12px;">
-            <span style="color:var(--emerald);font-weight:600;">● ${k.sessions_online} Sesi RADIUS</span>
-            <span>•</span>
+            <span style="color:var(--emerald);font-weight:600;">â— ${k.sessions_online} Sesi RADIUS</span>
+            <span>â€¢</span>
             <span style="color:${Number(k.customers_isolated) > 0 ? 'var(--rose)' : 'var(--text-muted)'};font-weight:600;">${k.customers_isolated} Isolir</span>
           </div>
         </div>
@@ -90,7 +90,7 @@ async function dashboard(el) {
           <div class="kpi-value" style="color:var(--emerald);">${fmtRp(k.net_profit_month)}</div>
           <div class="kpi-meta" style="margin-top:12px;">
             <span>Laba bersih bulan ini</span>
-            <span>•</span>
+            <span>â€¢</span>
             <span>${k.open_tickets} tiket SLA</span>
           </div>
         </div>
@@ -126,7 +126,7 @@ async function dashboard(el) {
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border);font-size:12px;">
             <span class="text-muted">Total ${k.customers_total} pelanggan terdaftar</span>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('packages')">Kelola Paket →</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('packages')">Kelola Paket â†’</button>
           </div>
         </div>
       </div>
@@ -164,7 +164,7 @@ async function dashboard(el) {
                     </td>
                     <td><span class="badge badge-muted">${esc(p.method)}</span></td>
                     <td class="text-right mono" style="font-weight:700;color:var(--emerald);">${fmtRp(p.amount)}</td>
-                    <td class="text-right"><a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${p.invoice_id}" target="_blank" title="Cetak Struk">🖨</a></td>
+                    <td class="text-right"><a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${p.invoice_id}" target="_blank" title="Cetak Struk">ðŸ–¨</a></td>
                   </tr>
                 `).join('') : `<tr><td colspan="4" class="text-center text-muted" style="padding:28px;">Belum ada transaksi pada filter ini.</td></tr>`}
               </tbody>
@@ -210,7 +210,7 @@ async function dashboard(el) {
                 <h3 class="card-title">Traffic Core Jaringan</h3>
                 <div class="card-subtitle">Throughput agregat router real-time</div>
               </div>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('noc')">NOC →</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('noc')">NOC â†’</button>
             </div>
             <canvas id="liveTrafficCanvas"></canvas>
           </div>
@@ -253,12 +253,12 @@ async function intelligence(el) {
         <div class="kpi-meta">${s.high_risk_customers} pelanggan butuh tindakan proaktif</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-top"><span class="kpi-label">Proyeksi Bulan Depan</span><div class="kpi-icon" style="background:var(--gold-soft);color:var(--gold);">↗</div></div>
+        <div class="kpi-top"><span class="kpi-label">Proyeksi Bulan Depan</span><div class="kpi-icon" style="background:var(--gold-soft);color:var(--gold);">â†—</div></div>
         <div class="kpi-value" style="color:var(--gold);">${fmtRp(s.projected_next_month_revenue)}</div>
         <div class="kpi-meta">Pertumbuhan organik +${d.forecast.monthly_growth_pct}% / bulan</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-top"><span class="kpi-label">Anomali Jaringan</span><div class="kpi-icon" style="background:var(--amber-soft);color:var(--amber);">⚡</div></div>
+        <div class="kpi-top"><span class="kpi-label">Anomali Jaringan</span><div class="kpi-icon" style="background:var(--amber-soft);color:var(--amber);">âš¡</div></div>
         <div class="kpi-value">${s.network_anomalies}</div>
         <div class="kpi-meta">Deteksi redaman &lt;-25 dBm &amp; ODP penuh</div>
       </div>
@@ -297,7 +297,7 @@ async function intelligence(el) {
                 <tr>
                   <td>
                     <div style="font-weight:700;cursor:pointer;color:var(--accent);" onclick="Views.openCustomerDrawer(${c.customer_id})">${esc(c.full_name)}</div>
-                    <div class="text-muted mono" style="font-size:11px;">${esc(c.customer_code)} • ${esc(c.area)} • ${opticalBadge(c.rx_power_dbm)}</div>
+                    <div class="text-muted mono" style="font-size:11px;">${esc(c.customer_code)} â€¢ ${esc(c.area)} â€¢ ${opticalBadge(c.rx_power_dbm)}</div>
                   </td>
                   <td>
                     <div>${esc(c.package_name)}</div>
@@ -310,10 +310,10 @@ async function intelligence(el) {
                     </div>
                     <div class="progress-track"><div class="progress-fill" style="width:${c.risk_score}%;background:${barColor};"></div></div>
                   </td>
-                  <td style="max-width:210px;font-size:12px;">${c.factors.map(f => `<div>• ${esc(f)}</div>`).join('')}</td>
+                  <td style="max-width:210px;font-size:12px;">${c.factors.map(f => `<div>â€¢ ${esc(f)}</div>`).join('')}</td>
                   <td style="max-width:230px;font-size:12px;color:var(--text-secondary);">${esc(c.recommendation)}</td>
                   <td>
-                    <button class="btn btn-primary btn-sm" onclick="Views.quickSendWa(${c.customer_id}, '${escJs(c.full_name)}', '${escJs(c.phone)}', 'Halo ${escJs(c.full_name)}, tim VIP VizBill memantau layanan Anda dan siap membantu memastikan koneksi selalu optimal.')">💬 WA Follow-up</button>
+                    <button class="btn btn-primary btn-sm" onclick="Views.quickSendWa(${c.customer_id}, '${escJs(c.full_name)}', '${escJs(c.phone)}', 'Halo ${escJs(c.full_name)}, tim VIP VizBill memantau layanan Anda dan siap membantu memastikan koneksi selalu optimal.')">ðŸ’¬ WA Follow-up</button>
                   </td>
                 </tr>`;
             }).join('')}
@@ -356,7 +356,7 @@ async function intelligence(el) {
                 <tr>
                   <td>
                     <div style="font-weight:600;">${esc(sc.full_name)}</div>
-                    <div class="text-muted mono" style="font-size:11px;">${esc(sc.invoice_no)} ${sc.days_overdue > 0 ? `• Telat ${sc.days_overdue}h` : ''}</div>
+                    <div class="text-muted mono" style="font-size:11px;">${esc(sc.invoice_no)} ${sc.days_overdue > 0 ? `â€¢ Telat ${sc.days_overdue}h` : ''}</div>
                   </td>
                   <td class="mono" style="font-weight:700;">${fmtRp(sc.total_amount)}</td>
                   <td style="font-size:12px;">${esc(sc.suggested_action)}</td>

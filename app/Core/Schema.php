@@ -3,7 +3,7 @@ namespace App\Core;
 
 class Schema
 {
-    public const SCHEMA_VERSION = '2026_12_27_009_settlement_cashbook_sync';
+    public const SCHEMA_VERSION = '2026_12_27_010_customer_radar_tikor';
     /** @var array<string, bool> */
     private static array $initializedDbs = [];
 
@@ -123,6 +123,8 @@ class Schema
                 identity_no {$str(40)},
                 address {$txt},
                 area {$str(100)},
+                latitude {$dec},
+                longitude {$dec},
                 service_type {$str(30)} DEFAULT 'pppoe',
                 package_id {$int},
                 router_id {$int},
@@ -1023,6 +1025,8 @@ class Schema
         self::ensureColumnExists($db, 'customers', 'resume_date', $isMysql ? 'VARCHAR(20) NULL' : 'TEXT NULL');
         self::ensureColumnExists($db, 'customers', 'terminated_at', $isMysql ? 'DATETIME NULL' : 'TEXT NULL');
         self::ensureColumnExists($db, 'customers', 'device_return_status', $isMysql ? "VARCHAR(30) DEFAULT ''" : "TEXT DEFAULT ''");
+        self::ensureColumnExists($db, 'customers', 'latitude', $isMysql ? 'DECIMAL(10,7) NULL' : 'REAL NULL');
+        self::ensureColumnExists($db, 'customers', 'longitude', $isMysql ? 'DECIMAL(10,7) NULL' : 'REAL NULL');
         self::ensureColumnExists($db, 'customers', 'is_free', $isMysql ? 'TINYINT(1) DEFAULT 0' : 'INTEGER DEFAULT 0');
         self::ensureColumnExists($db, 'customers', 'free_category', $isMysql ? "VARCHAR(60) DEFAULT ''" : "TEXT DEFAULT ''");
         self::ensureColumnExists($db, 'customers', 'free_reason', $isMysql ? "VARCHAR(255) DEFAULT ''" : "TEXT DEFAULT ''");

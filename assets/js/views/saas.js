@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.67';
+﻿import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.69';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE
@@ -46,7 +46,7 @@ function renderSaasFinSvg(series) {
     const outH = Math.round((Number(m.out || 0) / maxVal) * ch);
     return `
       <g>
-        <title>${esc(m.ym)} • Masuk: ${fmtRp(m.in)} | Keluar: ${fmtRp(m.out)} | Laba: ${fmtRp(m.profit)}</title>
+        <title>${esc(m.ym)} â€¢ Masuk: ${fmtRp(m.in)} | Keluar: ${fmtRp(m.out)} | Laba: ${fmtRp(m.profit)}</title>
         <rect x="${x}" y="${14 + ch - inH}" width="${half}" height="${Math.max(2, inH)}" rx="3" fill="#059669"></rect>
         <rect x="${x + half + 3}" y="${14 + ch - outH}" width="${half}" height="${Math.max(2, outH)}" rx="3" fill="#e11d48" opacity="0.82"></rect>
         <text x="${x + bw / 2}" y="${h - 8}" text-anchor="middle" font-size="10" fill="#64748b" font-family="JetBrains Mono, monospace">${esc(m.label)}</text>
@@ -128,9 +128,9 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
     const isYr = _tenantCycle === 'yearly';
 
     const invStatusPill = (i) => {
-      if (i.status === 'paid') return '<span class="badge badge-success">✓ Lunas</span>';
-      if (i.status === 'pending_verification') return '<span class="badge badge-gold">⏳ Menunggu Validasi Admin</span>';
-      return '<span class="badge badge-danger">● Belum Dibayar</span>';
+      if (i.status === 'paid') return '<span class="badge badge-success">âœ“ Lunas</span>';
+      if (i.status === 'pending_verification') return '<span class="badge badge-gold">â³ Menunggu Validasi Admin</span>';
+      return '<span class="badge badge-danger">â— Belum Dibayar</span>';
     };
 
     el.innerHTML = `
@@ -139,10 +139,10 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
           <div class="card" style="border-color:var(--rose);background:rgba(244,63,94,0.06);">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
               <div>
-                <div style="font-weight:800;font-size:15px;color:var(--rose);">⛔ Workspace Ditangguhkan / Masa Aktif Berakhir</div>
+                <div style="font-weight:800;font-size:15px;color:var(--rose);">â›” Workspace Ditangguhkan / Masa Aktif Berakhir</div>
                 <div class="text-secondary" style="font-size:12.5px;margin-top:3px;">${esc(sub.suspend_reason || 'Segera selesaikan pembayaran paket di bawah via Payment Gateway (otomatis aktif) atau Transfer Manual untuk membuka akses kembali.')}</div>
               </div>
-              ${unpaid[0] ? `<button type="button" class="btn btn-primary btn-sm" onclick="Views.openTenantPayModal(${unpaid[0].id}, '${defPayTab}')">💳 Bayar &amp; Aktifkan Sekarang</button>` : ''}
+              ${unpaid[0] ? `<button type="button" class="btn btn-primary btn-sm" onclick="Views.openTenantPayModal(${unpaid[0].id}, '${defPayTab}')">ðŸ’³ Bayar &amp; Aktifkan Sekarang</button>` : ''}
             </div>
           </div>
         ` : ''}
@@ -151,14 +151,14 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
             <div>
-              <span class="badge ${sub.status === 'active' ? 'badge-success' : 'badge-info'}">💼 LANGGANAN SAAS (${esc((sub.status || 'trial').toUpperCase())})</span>
+              <span class="badge ${sub.status === 'active' ? 'badge-success' : 'badge-info'}">ðŸ’¼ LANGGANAN SAAS (${esc((sub.status || 'trial').toUpperCase())})</span>
               <h2 style="margin:6px 0 4px;">${esc(sub.company_name || ctxSlug)} <span class="mono" style="font-size:14px;color:var(--accent);">(${esc(sub.slug)})</span></h2>
               <div class="text-secondary" style="font-size:13px;">
-                Paket Aktif: <b>${esc(sub.plan_name || '-')}</b> • Masa Aktif s/d <b class="mono">${esc(sub.expires_at || '-')}</b> (${sub.days_left ?? 0} hari)
+                Paket Aktif: <b>${esc(sub.plan_name || '-')}</b> â€¢ Masa Aktif s/d <b class="mono">${esc(sub.expires_at || '-')}</b> (${sub.days_left ?? 0} hari)
                 ${Number(billingRules.grace_period_days || 0) > 0 ? `<span class="badge badge-muted" style="font-size:10px;margin-left:4px;">Toleransi ${billingRules.grace_period_days} Hari</span>` : ''}
               </div>
             </div>
-            <a class="btn btn-ghost btn-sm" href="./?tenant=default">↩ Panel Owner SaaS</a>
+            <a class="btn btn-ghost btn-sm" href="./?tenant=default">â†© Panel Owner SaaS</a>
           </div>
           <div class="grid-3" style="gap:10px;">
             <div style="padding:12px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);">
@@ -191,7 +191,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
         <!-- TAGIHAN AKTIF / MENUNGGU PEMBAYARAN -->
         ${unpaid.length ? `
           <div class="card" style="border-color:rgba(79,70,229,0.4);background:rgba(79,70,229,0.03);">
-            <div style="font-weight:800;font-size:14px;margin-bottom:10px;">🧾 Tagihan Pembayaran Paket Aktif</div>
+            <div style="font-weight:800;font-size:14px;margin-bottom:10px;">ðŸ§¾ Tagihan Pembayaran Paket Aktif</div>
             ${unpaid.map(i => `
               <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;border-radius:12px;background:var(--bg-card);border:1px solid var(--border);margin-bottom:8px;">
                 <div>
@@ -200,16 +200,16 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                     ${invStatusPill(i)}
                     <span class="badge badge-muted">${esc((i.change_type || 'renew').toUpperCase())}</span>
                   </div>
-                  <div style="font-size:13px;font-weight:700;margin-top:4px;">${esc(i.plan_name || '-')} — <span class="mono" style="color:var(--emerald);">${fmtRp(i.amount)}</span></div>
+                  <div style="font-size:13px;font-weight:700;margin-top:4px;">${esc(i.plan_name || '-')} â€” <span class="mono" style="color:var(--emerald);">${fmtRp(i.amount)}</span></div>
                   <div class="text-muted" style="font-size:11.5px;">${esc(i.notes || '')}</div>
-                  ${i.reject_reason ? `<div style="font-size:11.5px;color:var(--rose);margin-top:4px;">⚠ Bukti ditolak: <b>${esc(i.reject_reason)}</b> — silakan unggah ulang atau bayar via Payment Gateway.</div>` : ''}
+                  ${i.reject_reason ? `<div style="font-size:11.5px;color:var(--rose);margin-top:4px;">âš  Bukti ditolak: <b>${esc(i.reject_reason)}</b> â€” silakan unggah ulang atau bayar via Payment Gateway.</div>` : ''}
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
                   ${i.status === 'unpaid' ? `
-                    ${canPg ? `<button type="button" class="btn btn-primary btn-sm" onclick="Views.openTenantPayModal(${i.id}, 'pg')">💳 Bayar via Payment Gateway</button>` : ''}
-                    ${canManual ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.openTenantPayModal(${i.id}, 'manual')">🏦 Transfer Manual &amp; Upload Bukti</button>` : ''}
+                    ${canPg ? `<button type="button" class="btn btn-primary btn-sm" onclick="Views.openTenantPayModal(${i.id}, 'pg')">ðŸ’³ Bayar via Payment Gateway</button>` : ''}
+                    ${canManual ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.openTenantPayModal(${i.id}, 'manual')">ðŸ¦ Transfer Manual &amp; Upload Bukti</button>` : ''}
                   ` : `
-                    ${canManual ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.openTenantPayModal(${i.id}, 'manual')">↻ Update Bukti Transfer</button>` : '<span class="text-muted" style="font-size:11.5px;">Menunggu Verifikasi</span>'}
+                    ${canManual ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.openTenantPayModal(${i.id}, 'manual')">â†» Update Bukti Transfer</button>` : '<span class="text-muted" style="font-size:11.5px;">Menunggu Verifikasi</span>'}
                   `}
                 </div>
               </div>
@@ -221,12 +221,12 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
             <div>
-              <h3 style="margin:0 0 2px;font-size:15px;">🚀 Upgrade / Downgrade Paket Sewa</h3>
-              <div class="text-muted" style="font-size:12px;">Semua paket mendapat <b>100% fitur lengkap yang sama</b> — pembeda hanya kuota <b>PPPoE</b>, <b>Hotspot/Member</b>, <b>Voucher Hotspot</b> &amp; <b>Router</b>.</div>
+              <h3 style="margin:0 0 2px;font-size:15px;">ðŸš€ Upgrade / Downgrade Paket Sewa</h3>
+              <div class="text-muted" style="font-size:12px;">Semua paket mendapat <b>100% fitur lengkap yang sama</b> â€” pembeda hanya kuota <b>PPPoE</b>, <b>Hotspot/Member</b>, <b>Voucher Hotspot</b> &amp; <b>Router</b>.</div>
             </div>
             <div class="segmented-tabs">
               <button type="button" class="segmented-tab ${!isYr ? 'active' : ''}" onclick="Views.setTenantCycle('monthly')">Bulanan (30 Hr)</button>
-              <button type="button" class="segmented-tab ${isYr ? 'active' : ''}" onclick="Views.setTenantCycle('yearly')">Tahunan (365 Hr • Hemat)</button>
+              <button type="button" class="segmented-tab ${isYr ? 'active' : ''}" onclick="Views.setTenantCycle('yearly')">Tahunan (365 Hr â€¢ Hemat)</button>
             </div>
           </div>
 
@@ -241,7 +241,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                 <div>
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
                     <span class="mono" style="font-weight:800;color:var(--accent);">${esc(p.code)}</span>
-                    ${isCur ? '<span class="badge badge-success">✓ PAKET AKTIF</span>' : (rel === 'upgrade' ? '<span class="badge badge-info">⬆ UPGRADE</span>' : '<span class="badge badge-gold">⬇ DOWNGRADE</span>')}
+                    ${isCur ? '<span class="badge badge-success">âœ“ PAKET AKTIF</span>' : (rel === 'upgrade' ? '<span class="badge badge-info">â¬† UPGRADE</span>' : '<span class="badge badge-gold">â¬‡ DOWNGRADE</span>')}
                   </div>
                   <div style="font-weight:800;font-size:16px;">${esc(p.name)}</div>
                   <div class="text-muted" style="font-size:11.5px;margin-bottom:10px;">${esc(p.tagline || '')}</div>
@@ -254,10 +254,10 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                     <span class="badge badge-gold mono">Voucher: ${fmtLim(p.max_vouchers)}</span>
                     <span class="badge badge-muted mono">Router: ${fmtLim(p.max_routers)}</span>
                   </div>
-                  <div class="text-muted" style="font-size:11px;margin-bottom:6px;">✓ Full Fitur Lengkap Sama + Unlimited Staff</div>
+                  <div class="text-muted" style="font-size:11px;margin-bottom:6px;">âœ“ Full Fitur Lengkap Sama + Unlimited Staff</div>
                   ${!p.can_fit ? `
                     <div style="padding:8px 10px;border-radius:8px;background:rgba(244,63,94,0.1);border:1px solid rgba(244,63,94,0.3);color:var(--rose);font-size:11px;">
-                      ⚠ Pemakaian melebihi kuota: <b>${esc((p.blockers || []).join(', '))}</b>
+                      âš  Pemakaian melebihi kuota: <b>${esc((p.blockers || []).join(', '))}</b>
                     </div>
                   ` : ''}
                 </div>
@@ -265,13 +265,13 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                   ${!p.can_fit ? `
                     <button type="button" class="btn btn-ghost btn-sm" disabled>Tidak Memenuhi Kuota</button>
                   ` : (isCur ? `
-                    <button type="button" class="btn btn-primary btn-sm" onclick="Views.requestTenantPlanSwitch(${p.id}, '${_tenantCycle}', 'full', false)">↻ Perpanjang Paket (+${isYr ? '365' : '30'} Hr)</button>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="Views.requestTenantPlanSwitch(${p.id}, '${_tenantCycle}', 'full', false)">â†» Perpanjang Paket (+${isYr ? '365' : '30'} Hr)</button>
                   ` : (rel === 'upgrade' ? `
-                    <button type="button" class="btn btn-primary btn-sm" onclick="Views.requestTenantPlanSwitch(${p.id}, '${_tenantCycle}', 'full', false)">⬆ Upgrade &amp; Tambah ${isYr ? '365' : '30'} Hr</button>
-                    ${(isActivePaid && !isYr && allowProrata) ? `<button type="button" class="btn btn-emerald btn-sm" onclick="Views.requestTenantPlanSwitch(${p.id}, 'monthly', 'prorata', false)">⚡ Upgrade Sisa Hari (Pro-Rata ~${fmtRp(p.prorata_estimate)})</button>` : ''}
+                    <button type="button" class="btn btn-primary btn-sm" onclick="Views.requestTenantPlanSwitch(${p.id}, '${_tenantCycle}', 'full', false)">â¬† Upgrade &amp; Tambah ${isYr ? '365' : '30'} Hr</button>
+                    ${(isActivePaid && !isYr && allowProrata) ? `<button type="button" class="btn btn-emerald btn-sm" onclick="Views.requestTenantPlanSwitch(${p.id}, 'monthly', 'prorata', false)">âš¡ Upgrade Sisa Hari (Pro-Rata ~${fmtRp(p.prorata_estimate)})</button>` : ''}
                   ` : `
-                    ${(isActivePaid && allowDirectDown) ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.requestTenantPlanSwitch(${p.id}, '${_tenantCycle}', 'full', true)">⬇ Terapkan Downgrade Langsung</button>` : ''}
-                    <button type="button" class="btn btn-ghost btn-sm" onclick="Views.requestTenantPlanSwitch(${p.id}, '${_tenantCycle}', 'full', false)">⬇ Downgrade &amp; Bayar ${isYr ? '365' : '30'} Hr</button>
+                    ${(isActivePaid && allowDirectDown) ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.requestTenantPlanSwitch(${p.id}, '${_tenantCycle}', 'full', true)">â¬‡ Terapkan Downgrade Langsung</button>` : ''}
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="Views.requestTenantPlanSwitch(${p.id}, '${_tenantCycle}', 'full', false)">â¬‡ Downgrade &amp; Bayar ${isYr ? '365' : '30'} Hr</button>
                   `))}
                 </div>
               </div>
@@ -282,7 +282,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
 
         <!-- RIWAYAT TAGIHAN TENANT -->
         <div class="card">
-          <div style="font-weight:800;font-size:14px;margin-bottom:10px;">📜 Riwayat Tagihan &amp; Aktivasi Sewa</div>
+          <div style="font-weight:800;font-size:14px;margin-bottom:10px;">ðŸ“œ Riwayat Tagihan &amp; Aktivasi Sewa</div>
           <div class="table-wrap">
             <table class="data-table">
               <thead><tr><th>NO. INVOICE</th><th>PAKET &amp; AKSI</th><th>NOMINAL</th><th>METODE</th><th>STATUS</th><th class="text-right">AKSI</th></tr></thead>
@@ -337,14 +337,14 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
   const tabBtn = (id, label) =>
     `<button type="button" class="btn ${_saasTab === id ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchSaasTab('${id}')">${label}</button>`;
 
-  const fmtLim = (v) => Number(v || 0) === 0 ? '∞' : v;
+  const fmtLim = (v) => Number(v || 0) === 0 ? 'âˆž' : v;
   let tabBody = '';
 
   if (_saasTab === 'tenants') {
     tabBody = `
       <div class="toolbar" style="margin-bottom:12px;gap:10px;flex-wrap:wrap;">
         <div style="display:flex;gap:8px;flex:1;min-width:250px;flex-wrap:wrap;">
-          <input id="saasSearchInp" class="input" style="max-width:260px;" value="${esc(_saasSearch)}" placeholder="🔍 Cari ISP, subdomain, owner...">
+          <input id="saasSearchInp" class="input" style="max-width:260px;" value="${esc(_saasSearch)}" placeholder="ðŸ” Cari ISP, subdomain, owner...">
           <select id="saasStatusSel" class="input" style="max-width:190px;">
             <option value="all" ${_saasStatusFilter === 'all' ? 'selected' : ''}>Semua Status</option>
             <option value="active" ${_saasStatusFilter === 'active' ? 'selected' : ''}>Aktif Berbayar</option>
@@ -371,12 +371,12 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
               const u = t.usage || {};
               const es = t.effective_status || t.status;
               const badgeHtml = es === 'active'
-                ? '<span class="badge badge-success">● Aktif</span>'
+                ? '<span class="badge badge-success">â— Aktif</span>'
                 : (es === 'trial'
-                  ? '<span class="badge badge-info">✦ Trial</span>'
+                  ? '<span class="badge badge-info">âœ¦ Trial</span>'
                   : (es === 'suspended'
-                    ? '<span class="badge badge-danger">⏸ Suspended</span>'
-                    : '<span class="badge badge-warning">⌛ Expired</span>'));
+                    ? '<span class="badge badge-danger">â¸ Suspended</span>'
+                    : '<span class="badge badge-warning">âŒ› Expired</span>'));
               const daysTxt = t.days_left >= 0 ? `${t.days_left} hari lagi` : `Lewat ${Math.abs(t.days_left)} hari`;
               const subDisp = rootDom ? `${t.slug}.${rootDom}` : `${t.slug}.domainanda.com`;
               const dnsStat = t.dns_status || 'local_preview';
@@ -392,42 +392,42 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                 <td>
                   <div style="font-weight:800;font-size:13px;">${esc(t.company_name)}</div>
                   <div class="mono" style="font-size:11.5px;color:var(--accent);">${esc(subDisp)} ${dnsBadge}</div>
-                  <div class="text-muted" style="font-size:11px;">👤 ${esc(t.owner_name)} ${t.phone ? '• ' + esc(t.phone) : ''}</div>
+                  <div class="text-muted" style="font-size:11px;">ðŸ‘¤ ${esc(t.owner_name)} ${t.phone ? 'â€¢ ' + esc(t.phone) : ''}</div>
                 </td>
                 <td>
                   <div style="font-weight:700;font-size:12.5px;">${esc(t.plan_name || '-')} <span class="text-muted" style="font-weight:500;">(${t.billing_cycle === 'yearly' ? 'Tahunan' : 'Bulanan'})</span></div>
                   <div class="mono text-muted" style="font-size:11px;margin-top:3px;">
-                    PPPoE: <b>${u.pppoe || 0}/${fmtLim(t.max_pppoe)}</b> •
-                    Hotspot: <b>${u.hotspot || 0}/${fmtLim(t.max_hotspot)}</b> •
+                    PPPoE: <b>${u.pppoe || 0}/${fmtLim(t.max_pppoe)}</b> â€¢
+                    Hotspot: <b>${u.hotspot || 0}/${fmtLim(t.max_hotspot)}</b> â€¢
                     Voucher: <b>${u.vouchers || 0}/${fmtLim(t.max_vouchers)}</b>
                   </div>
                   <div class="mono text-muted" style="font-size:10.5px;margin-top:2px;">
-                    Total Plg: <b>${u.customers || 0}/${fmtLim(t.max_customers)}</b> •
-                    Rtr: <b>${u.routers || 0}/${fmtLim(t.max_routers)}</b> •
+                    Total Plg: <b>${u.customers || 0}/${fmtLim(t.max_customers)}</b> â€¢
+                    Rtr: <b>${u.routers || 0}/${fmtLim(t.max_routers)}</b> â€¢
                     Staff: <b>${u.users || 0}/${fmtLim(t.max_users)}</b>
                   </div>
                 </td>
                 <td>
                   <div class="mono" style="font-weight:700;font-size:12px;">s/d ${esc(t.expires_at || '-')}</div>
-                  <div class="text-muted" style="font-size:11px;">${daysTxt}${t.unpaid_invoices > 0 ? ` • <span style="color:var(--rose);font-weight:700;">${t.unpaid_invoices} Unpaid</span>` : ''}</div>
+                  <div class="text-muted" style="font-size:11px;">${daysTxt}${t.unpaid_invoices > 0 ? ` â€¢ <span style="color:var(--rose);font-weight:700;">${t.unpaid_invoices} Unpaid</span>` : ''}</div>
                 </td>
                 <td class="mono" style="font-size:11px;">
                   <div>DB: <b>${esc(t.db_name || '-')}</b></div>
-                  <div class="text-muted">Auth :${t.radius_auth_port || 1812} • VPN ${esc(t.vpn_subnet || '-')}</div>
+                  <div class="text-muted">Auth :${t.radius_auth_port || 1812} â€¢ VPN ${esc(t.vpn_subnet || '-')}</div>
                 </td>
                 <td>${badgeHtml}</td>
                 <td class="text-right" style="white-space:nowrap;">
                   <div style="display:inline-flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
-                    <a class="btn btn-primary btn-sm" href="./?tenant=${encodeURIComponent(t.slug)}" title="Masuk ke workspace penyewa ini">👁 Buka</a>
+                    <a class="btn btn-primary btn-sm" href="./?tenant=${encodeURIComponent(t.slug)}" title="Masuk ke workspace penyewa ini">ðŸ‘ Buka</a>
                     <button type="button" class="btn btn-emerald btn-sm" onclick="Views.setSaasTenantStatus(${t.id}, 'extend', 30)" title="Perpanjang 30 Hari">+30 Hr</button>
-                    <button type="button" class="btn btn-gold btn-sm" onclick="Views.openSaasInvoiceModal(${t.id})" title="Buat Tagihan Sewa">🧾 Tagih</button>
+                    <button type="button" class="btn btn-gold btn-sm" onclick="Views.openSaasInvoiceModal(${t.id})" title="Buat Tagihan Sewa">ðŸ§¾ Tagih</button>
                     ${es === 'suspended' || es === 'expired'
-                      ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.setSaasTenantStatus(${t.id}, 'activate')">▶ Aktifkan</button>`
-                      : `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);" onclick="Views.setSaasTenantStatus(${t.id}, 'suspend')">⏸ Suspend</button>`}
-                    <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openSaasInfraModal(${t.id})" title="Panduan Nginx & FreeRADIUS Tenant">⚙ VPS</button>
-                    ${rootDom ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.syncSaasTenantDns(${t.id})" title="Buat / Sinkronkan Record DNS Subdomain">🌐 DNS</button>` : ''}
+                      ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.setSaasTenantStatus(${t.id}, 'activate')">â–¶ Aktifkan</button>`
+                      : `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);" onclick="Views.setSaasTenantStatus(${t.id}, 'suspend')">â¸ Suspend</button>`}
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openSaasInfraModal(${t.id})" title="Panduan Nginx & FreeRADIUS Tenant">âš™ VPS</button>
+                    ${rootDom ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.syncSaasTenantDns(${t.id})" title="Buat / Sinkronkan Record DNS Subdomain">ðŸŒ DNS</button>` : ''}
                     <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openSaasTenantModalById(${t.id})">Edit</button>
-                    <button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteSaasTenant(${t.id}, '${escJs(t.company_name)}')">✕</button>
+                    <button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteSaasTenant(${t.id}, '${escJs(t.company_name)}')">âœ•</button>
                   </div>
                 </td>
               </tr>
@@ -440,7 +440,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
   } else if (_saasTab === 'plans') {
     tabBody = `
       <div class="toolbar" style="margin-bottom:12px;">
-        <div class="text-secondary">Semua paket memiliki <b>fitur lengkap yang sama</b> — pembeda tiap paket hanya kapasitas <b>PPPoE</b>, <b>Hotspot/Member</b>, <b>Voucher Hotspot</b> &amp; <b>Router</b>.</div>
+        <div class="text-secondary">Semua paket memiliki <b>fitur lengkap yang sama</b> â€” pembeda tiap paket hanya kapasitas <b>PPPoE</b>, <b>Hotspot/Member</b>, <b>Voucher Hotspot</b> &amp; <b>Router</b>.</div>
         <button type="button" class="btn btn-primary btn-sm" onclick="Views.openSaasPlanModal()">+ Tambah Paket Sewa</button>
       </div>
       <div class="grid-3">
@@ -455,7 +455,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
               <div class="text-muted" style="font-size:12px;margin-bottom:10px;">${esc(p.tagline || '')}</div>
               <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);margin-bottom:10px;">
                 <div class="mono" style="font-size:18px;font-weight:800;color:var(--accent);">${fmtRp(p.price_monthly)} <span class="text-muted" style="font-size:11px;font-weight:500;">/ bulan</span></div>
-                <div class="mono text-muted" style="font-size:11px;margin-top:2px;">Tahunan: ${fmtRp(p.price_yearly)} • Trial ${p.trial_days} hari</div>
+                <div class="mono text-muted" style="font-size:11px;margin-top:2px;">Tahunan: ${fmtRp(p.price_yearly)} â€¢ Trial ${p.trial_days} hari</div>
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
                 <span class="badge badge-info mono">PPPoE: ${fmtLim(p.max_pppoe)}</span>
@@ -467,7 +467,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                 ${(p.features || []).map(f => `<li>${esc(f)}</li>`).join('')}
               </ul>
             </div>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openSaasPlanModalById(${p.id})">✎ Edit Paket &amp; Kuota</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openSaasPlanModalById(${p.id})">âœŽ Edit Paket &amp; Kuota</button>
           </div>
         `).join('')}
       </div>
@@ -477,15 +477,15 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
     tabBody = `
       <div class="toolbar" style="margin-bottom:14px;gap:10px;flex-wrap:wrap;">
         <div>
-          <div style="font-weight:800;font-size:15.5px;">🧮 Hitung Modal &amp; Untung Menyewakan Aplikasi</div>
-          <div class="text-muted" style="font-size:12px;">Cukup isi perkiraan biaya server di kiri &amp; jumlah penyewa di kanan — untung bersih dan titik impas langsung terhitung otomatis.</div>
+          <div style="font-weight:800;font-size:15.5px;">ðŸ§® Hitung Modal &amp; Untung Menyewakan Aplikasi</div>
+          <div class="text-muted" style="font-size:12px;">Cukup isi perkiraan biaya server di kiri &amp; jumlah penyewa di kanan â€” untung bersih dan titik impas langsung terhitung otomatis.</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-ghost btn-sm" id="btnCalcPresetHemat">💡 Paket Hemat (1 VPS)</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnCalcPresetStd">🛡 Paket Standar (2 VPS)</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnCalcPresetScale">🚀 Skala Besar</button>
-          <button type="button" class="btn btn-emerald btn-sm" id="btnCalcLoadActual">⟳ Pakai Jumlah Penyewa Asli</button>
-          <button type="button" class="btn btn-primary btn-sm" id="btnCalcSave">💾 Simpan</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnCalcPresetHemat">ðŸ’¡ Paket Hemat (1 VPS)</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnCalcPresetStd">ðŸ›¡ Paket Standar (2 VPS)</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnCalcPresetScale">ðŸš€ Skala Besar</button>
+          <button type="button" class="btn btn-emerald btn-sm" id="btnCalcLoadActual">âŸ³ Pakai Jumlah Penyewa Asli</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnCalcSave">ðŸ’¾ Simpan</button>
         </div>
       </div>
 
@@ -494,7 +494,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
         <div class="kpi-card" style="border-color:rgba(79,70,229,0.28);">
           <div class="kpi-label">1. Uang Masuk Kotor / Bln</div>
           <div class="kpi-value mono" id="calcOutMrr" style="margin-top:6px;color:var(--accent);">Rp 0</div>
-          <div class="kpi-meta" id="calcOutArrMeta">Total dari 0 penyewa • Setahun: Rp 0</div>
+          <div class="kpi-meta" id="calcOutArrMeta">Total dari 0 penyewa â€¢ Setahun: Rp 0</div>
         </div>
         <div class="kpi-card" style="border-color:rgba(245,158,11,0.3);">
           <div class="kpi-label">2. Total Pengeluaran Modal / Bln</div>
@@ -517,7 +517,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
       <div class="card" style="padding:12px 15px;margin-bottom:14px;background:var(--bg-elevated);">
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
           <span><b>Perbandingan Uang Masuk vs Modal:</b></span>
-          <span class="mono" id="calcSplitLabel" style="font-size:11.5px;">Modal 0% • Untung Bersih 0%</span>
+          <span class="mono" id="calcSplitLabel" style="font-size:11.5px;">Modal 0% â€¢ Untung Bersih 0%</span>
         </div>
         <div style="height:12px;border-radius:99px;background:var(--border);overflow:hidden;display:flex;margin-bottom:10px;">
           <div id="calcBarCost" style="width:0%;background:#f59e0b;transition:width .25s;"></div>
@@ -527,10 +527,10 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
       </div>
 
       <div class="grid-2" style="margin-bottom:14px;">
-        <!-- KIRI: LANGKAH 1 — MODAL / PENGELUARAN -->
+        <!-- KIRI: LANGKAH 1 â€” MODAL / PENGELUARAN -->
         <div class="card" style="background:var(--bg-elevated);padding:16px;">
           <div style="font-weight:800;font-size:14px;margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <span>🖥 Langkah 1: Hitung Pengeluaran (Modal)</span>
+            <span>ðŸ–¥ Langkah 1: Hitung Pengeluaran (Modal)</span>
             <span class="badge badge-warning mono" id="calcSubInfraBadge">Server: Rp 0/bln</span>
           </div>
           <div class="text-muted" style="font-size:11.5px;margin-bottom:12px;">Isi perkiraan biaya sewa server &amp; operasional Anda per bulan.</div>
@@ -606,7 +606,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
           </div>
 
           <details style="border:1px dashed var(--border-strong);border-radius:10px;padding:8px 12px;background:var(--bg-card);">
-            <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--text-secondary);">⚙ Pengaturan Tambahan (Modal Awal, Upgrade Server &amp; Target)</summary>
+            <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--text-secondary);">âš™ Pengaturan Tambahan (Modal Awal, Upgrade Server &amp; Target)</summary>
             <div class="form-grid" style="gap:10px;margin-top:10px;">
               <div class="form-group">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -645,11 +645,11 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
           </details>
         </div>
 
-        <!-- KANAN: LANGKAH 2 — HARGA JUAL & TARGET PENYEWA -->
+        <!-- KANAN: LANGKAH 2 â€” HARGA JUAL & TARGET PENYEWA -->
         <div class="card" style="background:var(--bg-elevated);padding:16px;">
           <div style="font-weight:800;font-size:14px;margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-            <span>📦 Langkah 2: Harga Jual &amp; Perkiraan Penyewa</span>
-            <button type="button" class="btn btn-ghost btn-sm" id="btnCalcApplyPrices" title="Simpan harga sewa simulasi ini ke daftar paket resmi">💾 Terapkan Harga ke Paket</button>
+            <span>ðŸ“¦ Langkah 2: Harga Jual &amp; Perkiraan Penyewa</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnCalcApplyPrices" title="Simpan harga sewa simulasi ini ke daftar paket resmi">ðŸ’¾ Terapkan Harga ke Paket</button>
           </div>
           <div class="text-muted" style="font-size:11.5px;margin-bottom:12px;">Atur harga sewa per bulan dan kira-kira berapa ISP yang menyewa tiap paketnya.</div>
 
@@ -670,7 +670,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                   <tr data-calc-plan-row="${p.id}" data-plan-code="${esc(p.code)}" data-plan-name="${esc(p.name)}">
                     <td>
                       <b>${esc(p.name)}</b>
-                      <div class="mono text-muted" style="font-size:10.5px;">PPPoE ${fmtLim(p.max_pppoe)} • HS ${fmtLim(p.max_hotspot)} • Vcr ${fmtLim(p.max_vouchers)}</div>
+                      <div class="mono text-muted" style="font-size:10.5px;">PPPoE ${fmtLim(p.max_pppoe)} â€¢ HS ${fmtLim(p.max_hotspot)} â€¢ Vcr ${fmtLim(p.max_vouchers)}</div>
                     </td>
                     <td>
                       <input type="number" min="0" step="10000" class="input mono calc-plan-price calc-inp" data-plan-id="${p.id}" data-plan-code="${esc(p.code)}" value="${Math.round(Number(p.price_monthly || 0))}" style="max-width:125px;padding:6px 8px;">
@@ -702,7 +702,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
           </div>
 
           <div style="padding:12px 14px;border-radius:12px;background:var(--bg-card);border:1px solid var(--border);font-size:12.5px;">
-            <div style="font-weight:800;margin-bottom:8px;">🧾 Hitungan Singkat Per Bulan</div>
+            <div style="font-weight:800;margin-bottom:8px;">ðŸ§¾ Hitungan Singkat Per Bulan</div>
             <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>(+) Total Uang Masuk dari Penyewa</span><b class="mono" style="color:var(--accent);" id="bdGrossIn">Rp 0</b></div>
             <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>(-) Biaya Server Tetap (VPS + RADIUS + Domain)</span><b class="mono" id="bdFixed">Rp 0</b></div>
             <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>(-) Tambahan Upgrade Server (Auto-Scale)</span><b class="mono" id="bdScale">Rp 0</b></div>
@@ -719,7 +719,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
       <!-- PROYEKSI SKALA -->
       <div class="card" style="padding:14px 16px;margin-bottom:14px;">
         <div style="margin-bottom:10px;">
-          <b style="font-size:14px;">📈 Simulasi Jika Penyewa Anda Terus Bertambah (5 → 200 ISP)</b>
+          <b style="font-size:14px;">ðŸ“ˆ Simulasi Jika Penyewa Anda Terus Bertambah (5 â†’ 200 ISP)</b>
           <div class="text-muted" style="font-size:11.5px;">Gambaran omzet, modal server, dan keuntungan bersih per bulan seiring bertambahnya penyewa.</div>
         </div>
         <div class="table-wrap">
@@ -743,14 +743,14 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
       <div class="card" style="padding:16px 18px;border:1.5px solid var(--accent-soft, rgba(99,102,241,0.28));background:var(--bg-elevated);">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
           <div>
-            <b style="font-size:15px;">⚖️ Penentu Harga Paket dari Kuota (PPPoE, Member/Hotspot, Voucher)</b>
+            <b style="font-size:15px;">âš–ï¸ Penentu Harga Paket dari Kuota (PPPoE, Member/Hotspot, Voucher)</b>
             <div class="text-muted" style="font-size:12px;">Hitung patokan harga jual sewa per paket berdasarkan batas kuota user yang diberikan ke penyewa, lalu simpan langsung ke database paket.</div>
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <select id="qEstTargetPlan" class="input" style="max-width:220px;">
               ${plans.map(p => `<option value="${p.id}">Target: ${esc(p.name)} (${esc(p.code)})</option>`).join('')}
             </select>
-            <button type="button" class="btn btn-primary btn-sm" id="btnQuotaApplyPlan">💾 Simpan Kuota &amp; Harga ke Paket</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnQuotaApplyPlan">ðŸ’¾ Simpan Kuota &amp; Harga ke Paket</button>
           </div>
         </div>
 
@@ -801,7 +801,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                 <input type="number" min="0" step="5000" id="qeRateRouter" class="input mono qe-inp" value="25000">
               </div>
               <div class="form-group">
-                <label class="form-label">💡 Rekomendasi Harga Paket</label>
+                <label class="form-label">ðŸ’¡ Rekomendasi Harga Paket</label>
                 <div id="qeResultBox" class="input mono" style="background:var(--bg-card);font-weight:800;color:var(--emerald);display:flex;align-items:center;">Rp 0 / bulan</div>
               </div>
             </div>
@@ -815,11 +815,11 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
     tabBody = `
       <div class="ai-banner" style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
         <div>
-          <div style="font-weight:800;font-size:14px;margin-bottom:2px;">⏳ Pengaturan Siklus Penagihan &amp; Otomasi Tagihan Penyewa (SaaS)</div>
+          <div style="font-weight:800;font-size:14px;margin-bottom:2px;">â³ Pengaturan Siklus Penagihan &amp; Otomasi Tagihan Penyewa (SaaS)</div>
           <div class="text-secondary" style="font-size:12.5px;">Atur siklus terbit tagihan sewa, tanggal jatuh tempo, masa toleransi (grace period), denda keterlambatan, pro-rata upgrade &amp; auto-suspend otomatis.</div>
-          ${bcCfg.last_automation_run_at ? `<div class="mono text-muted" style="font-size:11px;margin-top:4px;">Eksekusi terakhir: <b>${esc(bcCfg.last_automation_run_at)}</b> — ${esc(bcCfg.last_automation_summary || '')}</div>` : ''}
+          ${bcCfg.last_automation_run_at ? `<div class="mono text-muted" style="font-size:11px;margin-top:4px;">Eksekusi terakhir: <b>${esc(bcCfg.last_automation_run_at)}</b> â€” ${esc(bcCfg.last_automation_summary || '')}</div>` : ''}
         </div>
-        <button type="button" class="btn btn-gold btn-sm" id="btnRunSaasCycleNow">⚡ Jalankan Siklus Tagih Sekarang</button>
+        <button type="button" class="btn btn-gold btn-sm" id="btnRunSaasCycleNow">âš¡ Jalankan Siklus Tagih Sekarang</button>
       </div>
 
       <div id="saasCycleRunBox" style="display:none;margin-bottom:14px;padding:12px 14px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12px;"></div>
@@ -827,14 +827,14 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
       <form id="saasBillingCycleForm">
         <div class="grid-2" style="gap:16px;align-items:start;">
           <div class="card" style="padding:16px;background:var(--bg-elevated);margin:0;">
-            <div style="font-weight:800;font-size:14px;margin-bottom:12px;">📅 1. Jadwal &amp; Aturan Terbit Tagihan</div>
+            <div style="font-weight:800;font-size:14px;margin-bottom:12px;">ðŸ“… 1. Jadwal &amp; Aturan Terbit Tagihan</div>
             <div class="form-grid" style="gap:10px;">
               <div class="form-group full">
                 <label class="form-label">Mode Siklus Penagihan Penyewa</label>
                 <select class="input" name="billing_mode" id="bcModeSel">
-                  <option value="anniversary" ${bMode === 'anniversary' ? 'selected' : ''}>⭐ Anniversary (Mengikuti Tanggal Aktivasi / Masa Aktif Masing-Masing Penyewa)</option>
-                  <option value="fixed_date" ${bMode === 'fixed_date' ? 'selected' : ''}>📆 Fixed Date Bulanan (Semua Penyewa Ditagih pada Tanggal Tetap)</option>
-                  <option value="rolling_30" ${bMode === 'rolling_30' ? 'selected' : ''}>🔄 Rolling Prabayar 30 Hari dari Tanggal Lunas Terakhir</option>
+                  <option value="anniversary" ${bMode === 'anniversary' ? 'selected' : ''}>â­ Anniversary (Mengikuti Tanggal Aktivasi / Masa Aktif Masing-Masing Penyewa)</option>
+                  <option value="fixed_date" ${bMode === 'fixed_date' ? 'selected' : ''}>ðŸ“† Fixed Date Bulanan (Semua Penyewa Ditagih pada Tanggal Tetap)</option>
+                  <option value="rolling_30" ${bMode === 'rolling_30' ? 'selected' : ''}>ðŸ”„ Rolling Prabayar 30 Hari dari Tanggal Lunas Terakhir</option>
                 </select>
               </div>
               <div class="form-group">
@@ -850,11 +850,11 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
               </div>
 
               <div class="form-group" id="bcFixedIssueWrap" style="${bMode === 'fixed_date' ? '' : 'display:none;'}">
-                <label class="form-label">Tgl Terbit Invoice Bulanan (1–28)</label>
+                <label class="form-label">Tgl Terbit Invoice Bulanan (1â€“28)</label>
                 <input class="input mono" type="number" min="1" max="28" name="fixed_issue_day" value="${Number(bcCfg.fixed_issue_day ?? 1)}">
               </div>
               <div class="form-group" id="bcFixedDueWrap" style="${bMode === 'fixed_date' ? '' : 'display:none;'}">
-                <label class="form-label">Tgl Jatuh Tempo Bulanan (1–28)</label>
+                <label class="form-label">Tgl Jatuh Tempo Bulanan (1â€“28)</label>
                 <input class="input mono" type="number" min="1" max="28" name="fixed_due_day" value="${Number(bcCfg.fixed_due_day ?? 10)}">
               </div>
 
@@ -882,7 +882,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
           </div>
 
           <div class="card" style="padding:16px;background:var(--bg-elevated);margin:0;">
-            <div style="font-weight:800;font-size:14px;margin-bottom:12px;">🛡 2. Grace Period, Auto-Suspend &amp; Aturan Upgrade</div>
+            <div style="font-weight:800;font-size:14px;margin-bottom:12px;">ðŸ›¡ 2. Grace Period, Auto-Suspend &amp; Aturan Upgrade</div>
             <div class="form-grid" style="gap:10px;">
               <div class="form-group">
                 <label class="form-label">Masa Toleransi / Grace Period (Hari)</label>
@@ -926,11 +926,11 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
 
         <div style="margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
           <div style="font-size:12px;" class="text-secondary">
-            📌 Timeline Otomasi: <b>H-<span id="bcPrevIssue">${Number(bcCfg.issue_days_before_expiry ?? 7)}</span></b> Invoice Terbit &amp; Link PG Dikirim →
-            <b>H-0</b> Expired / Jatuh Tempo →
+            ðŸ“Œ Timeline Otomasi: <b>H-<span id="bcPrevIssue">${Number(bcCfg.issue_days_before_expiry ?? 7)}</span></b> Invoice Terbit &amp; Link PG Dikirim â†’
+            <b>H-0</b> Expired / Jatuh Tempo â†’
             <b>H+<span id="bcPrevGrace">${Number(bcCfg.grace_period_days ?? 3)}</span></b> Toleransi &amp; Auto-Suspend.
           </div>
-          <button type="submit" class="btn btn-primary btn-sm">💾 Simpan Siklus Penagihan Penyewa</button>
+          <button type="submit" class="btn btn-primary btn-sm">ðŸ’¾ Simpan Siklus Penagihan Penyewa</button>
         </div>
       </form>
     `;
@@ -944,7 +944,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
     tabBody = `
       <div class="ai-banner" style="margin-bottom:14px;">
         <div>
-          <div style="font-weight:800;font-size:14px;margin-bottom:2px;">💳 Pengaturan Payment Gateway &amp; Pilihan Metode Bayar Penyewa</div>
+          <div style="font-weight:800;font-size:14px;margin-bottom:2px;">ðŸ’³ Pengaturan Payment Gateway &amp; Pilihan Metode Bayar Penyewa</div>
           <div class="text-secondary" style="font-size:12.5px;">Tentukan provider gateway pembayaran instan (Tripay, Midtrans, Xendit, Duitku), channel QRIS/VA/E-Wallet yang tersedia untuk penyewa ISP, penanggung biaya admin, serta rekening Transfer Bank Manual.</div>
         </div>
       </div>
@@ -954,7 +954,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
           <!-- KIRI: KONEKSI PAYMENT GATEWAY & WEBHOOK -->
           <div class="card" style="padding:16px;background:var(--bg-elevated);margin:0;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
-              <div style="font-weight:800;font-size:14px;">⚡ 1. Payment Gateway Otomatis</div>
+              <div style="font-weight:800;font-size:14px;">âš¡ 1. Payment Gateway Otomatis</div>
               <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;cursor:pointer;">
                 <input type="checkbox" id="pgEnabledChk" ${pgCfg.pg_enabled !== false ? 'checked' : ''} style="width:auto;">
                 <span>Aktifkan PG</span>
@@ -974,8 +974,8 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
               <div class="form-group">
                 <label class="form-label">Mode Operasi</label>
                 <select class="input" name="pg_mode" id="pgModeSel">
-                  <option value="sandbox" ${pgMode === 'sandbox' ? 'selected' : ''}>🧪 Sandbox (Uji Coba &amp; Simulasi Lunas Instan)</option>
-                  <option value="production" ${pgMode === 'production' ? 'selected' : ''}>🚀 Production (Live Gateway + Verifikasi Webhook)</option>
+                  <option value="sandbox" ${pgMode === 'sandbox' ? 'selected' : ''}>ðŸ§ª Sandbox (Uji Coba &amp; Simulasi Lunas Instan)</option>
+                  <option value="production" ${pgMode === 'production' ? 'selected' : ''}>ðŸš€ Production (Live Gateway + Verifikasi Webhook)</option>
                 </select>
               </div>
               <div class="form-group">
@@ -1009,7 +1009,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                 <label class="form-label">URL Webhook Callback (Tempel di Dashboard Provider)</label>
                 <div style="display:flex;gap:6px;">
                   <input class="input mono" id="pgWebhookUrlInp" readonly value="${esc(webhookPreview)}">
-                  <button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyCode('pgWebhookUrlInp')">📋 Salin</button>
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyCode('pgWebhookUrlInp')">ðŸ“‹ Salin</button>
                 </div>
               </div>
             </div>
@@ -1017,14 +1017,14 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
             <div id="pgTestResultBox" style="display:none;margin-top:10px;padding:10px 12px;border-radius:10px;font-size:12px;"></div>
 
             <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
-              <button type="button" class="btn btn-gold btn-sm" id="btnTestSaasPg">🔍 Uji Konfigurasi &amp; Webhook</button>
+              <button type="button" class="btn btn-gold btn-sm" id="btnTestSaasPg">ðŸ” Uji Konfigurasi &amp; Webhook</button>
             </div>
           </div>
 
           <!-- KANAN: REKENING TRANSFER MANUAL -->
           <div class="card" style="padding:16px;background:var(--bg-elevated);margin:0;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
-              <div style="font-weight:800;font-size:14px;">🏦 2. Transfer Bank Manual &amp; Upload Bukti</div>
+              <div style="font-weight:800;font-size:14px;">ðŸ¦ 2. Transfer Bank Manual &amp; Upload Bukti</div>
               <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;cursor:pointer;">
                 <input type="checkbox" id="pgManualEnabledChk" ${pgCfg.manual_transfer_enabled !== false ? 'checked' : ''} style="width:auto;">
                 <span>Aktifkan Manual</span>
@@ -1039,7 +1039,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                   <input class="input mono pg-b-accno" value="${esc(b.account_no || '')}" placeholder="No. Rekening">
                   <input class="input pg-b-accname" value="${esc(b.account_name || '')}" placeholder="Atas Nama">
                   <label style="display:flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;" title="Aktifkan rekening"><input type="checkbox" class="pg-b-active" ${b.is_active !== false ? 'checked' : ''} style="width:auto;">Aktif</label>
-                  <button type="button" class="btn btn-danger btn-sm pg-b-del" style="padding:4px 8px;">✕</button>
+                  <button type="button" class="btn btn-danger btn-sm pg-b-del" style="padding:4px 8px;">âœ•</button>
                 </div>
               `).join('')}
             </div>
@@ -1054,10 +1054,10 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
         <div class="card" style="padding:16px;background:var(--bg-elevated);margin-top:16px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
             <div>
-              <div style="font-weight:800;font-size:14px;">✅ 3. Pilihan Channel Payment Gateway untuk Penyewa</div>
+              <div style="font-weight:800;font-size:14px;">âœ… 3. Pilihan Channel Payment Gateway untuk Penyewa</div>
               <div class="text-muted" style="font-size:11.5px;">Centang metode bayar yang ingin disediakan pada modal checkout penyewa dan sesuaikan tarif biaya admin per channel.</div>
             </div>
-            <button type="submit" class="btn btn-primary btn-sm">💾 Simpan Pengaturan Pembayaran Penyewa</button>
+            <button type="submit" class="btn btn-primary btn-sm">ðŸ’¾ Simpan Pengaturan Pembayaran Penyewa</button>
           </div>
           <div class="table-wrap">
             <table class="data-table">
@@ -1093,21 +1093,21 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
     tabBody = `
       <div class="ai-banner" style="margin-bottom:14px;">
         <div>
-          <div style="font-weight:800;font-size:14px;margin-bottom:2px;">🌐 Otomatisasi Subdomain SaaS Saat Pendaftar Klik "Buat Database &amp; Mulai Trial Gratis"</div>
+          <div style="font-weight:800;font-size:14px;margin-bottom:2px;">ðŸŒ Otomatisasi Subdomain SaaS Saat Pendaftar Klik "Buat Database &amp; Mulai Trial Gratis"</div>
           <div class="text-secondary" style="font-size:12.5px;">Agar <b>namaisp.domainanda.com</b> langsung hidup saat pelanggan mendaftar di <b>saas.php</b>, pilih <b>Wildcard DNS (*.)</b> (paling mudah, 1x setting saja) atau <b>Cloudflare API / Webhook</b> untuk membuat record DNS otomatis per tenant.</div>
         </div>
       </div>
 
       <div class="grid-2" style="gap:16px;align-items:start;">
         <form id="saasDomainForm" class="card" style="padding:16px;background:var(--bg-elevated);margin:0;">
-          <div style="font-weight:800;font-size:14px;margin-bottom:12px;">⚙ Konfigurasi Domain &amp; Penyedia DNS</div>
+          <div style="font-weight:800;font-size:14px;margin-bottom:12px;">âš™ Konfigurasi Domain &amp; Penyedia DNS</div>
           <div class="form-grid" style="gap:12px;">
             <div class="form-group full">
               <label class="form-label">Metode Pembuatan Subdomain Otomatis</label>
               <select class="input" id="domModeSel" name="mode">
-                <option value="wildcard" ${mode === 'wildcard' ? 'selected' : ''}>⭐ Mode 1: Wildcard DNS (*.domain) — 1x Setting, Langsung Aktif Tanpa Delay (Recommended)</option>
-                <option value="cloudflare" ${mode === 'cloudflare' ? 'selected' : ''}>☁ Mode 2: Cloudflare DNS API v4 — Buat &amp; Hapus Subdomain Otomatis via API</option>
-                <option value="webhook" ${mode === 'webhook' ? 'selected' : ''}>🔗 Mode 3: Custom Webhook — cPanel / CyberPanel / Script Registrar Lokal</option>
+                <option value="wildcard" ${mode === 'wildcard' ? 'selected' : ''}>â­ Mode 1: Wildcard DNS (*.domain) â€” 1x Setting, Langsung Aktif Tanpa Delay (Recommended)</option>
+                <option value="cloudflare" ${mode === 'cloudflare' ? 'selected' : ''}>â˜ Mode 2: Cloudflare DNS API v4 â€” Buat &amp; Hapus Subdomain Otomatis via API</option>
+                <option value="webhook" ${mode === 'webhook' ? 'selected' : ''}>ðŸ”— Mode 3: Custom Webhook â€” cPanel / CyberPanel / Script Registrar Lokal</option>
               </select>
             </div>
             <div class="form-group">
@@ -1141,14 +1141,14 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
             <!-- CLOUDFLARE BLOCK -->
             <div class="form-group full" id="domCfBlock" style="${mode === 'cloudflare' ? '' : 'display:none;'}">
               <div style="padding:12px;border-radius:10px;background:var(--bg-card);border:1px solid var(--border);">
-                <div style="font-weight:800;font-size:12.5px;margin-bottom:8px;">☁ Kredensial Cloudflare DNS API v4</div>
+                <div style="font-weight:800;font-size:12.5px;margin-bottom:8px;">â˜ Kredensial Cloudflare DNS API v4</div>
                 <div class="form-grid" style="gap:10px;">
                   <div class="form-group">
                     <label class="form-label">Cloudflare Zone ID</label>
                     <input class="input mono" name="cf_zone_id" value="${esc(domCfg.cf_zone_id || '')}" placeholder="32 digit Zone ID dari Overview Cloudflare">
                   </div>
                   <div class="form-group">
-                    <label class="form-label">API Token (Permission: Zone → DNS → Edit)</label>
+                    <label class="form-label">API Token (Permission: Zone â†’ DNS â†’ Edit)</label>
                     <input class="input mono" type="password" name="cf_api_token" placeholder="${domCfg.has_cf_token ? ('Tersimpan: ' + esc(domCfg.cf_api_token_masked) + ' (kosongkan jika tetap)') : 'Paste Cloudflare API Token'}">
                   </div>
                   <div class="form-group full" style="display:flex;align-items:center;gap:8px;margin:0;">
@@ -1162,7 +1162,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
             <!-- WEBHOOK BLOCK -->
             <div class="form-group full" id="domWhBlock" style="${mode === 'webhook' ? '' : 'display:none;'}">
               <div style="padding:12px;border-radius:10px;background:var(--bg-card);border:1px solid var(--border);">
-                <div style="font-weight:800;font-size:12.5px;margin-bottom:8px;">🔗 Webhook / API Bridge (cPanel, CyberPanel, Registrar Lokal)</div>
+                <div style="font-weight:800;font-size:12.5px;margin-bottom:8px;">ðŸ”— Webhook / API Bridge (cPanel, CyberPanel, Registrar Lokal)</div>
                 <div class="form-grid" style="gap:10px;">
                   <div class="form-group full">
                     <label class="form-label">Endpoint Webhook URL (POST JSON)</label>
@@ -1185,32 +1185,32 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
           <div id="domTestResult" style="display:none;margin-top:10px;padding:10px 12px;border-radius:10px;font-size:12px;"></div>
 
           <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px;">
-            <button type="button" class="btn btn-gold btn-sm" id="btnDomTest">🔍 Tes Domain / Koneksi API</button>
-            <button type="submit" class="btn btn-primary btn-sm">💾 Simpan Pengaturan Domain</button>
+            <button type="button" class="btn btn-gold btn-sm" id="btnDomTest">ðŸ” Tes Domain / Koneksi API</button>
+            <button type="submit" class="btn btn-primary btn-sm">ðŸ’¾ Simpan Pengaturan Domain</button>
           </div>
         </form>
 
         <div class="card" style="padding:16px;margin:0;">
-          <div style="font-weight:800;font-size:14px;margin-bottom:10px;">📖 Cara Menghubungkan ke Penyedia Domain (Sekali Setting)</div>
+          <div style="font-weight:800;font-size:14px;margin-bottom:10px;">ðŸ“– Cara Menghubungkan ke Penyedia Domain (Sekali Setting)</div>
           <div style="font-size:12.5px;line-height:1.65;color:var(--text-secondary);">
             <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);margin-bottom:10px;border-left:3px solid var(--emerald);">
-              <b>Cara 1 — Wildcard DNS (Paling Disarankan, Cocok Semua Penyedia Domain):</b>
+              <b>Cara 1 â€” Wildcard DNS (Paling Disarankan, Cocok Semua Penyedia Domain):</b>
               <ol style="margin:6px 0 0;padding-left:18px;">
                 <li>Login ke panel DNS domain Anda (Cloudflare / Niagahoster / DomaiNesia / Rumahweb / Namecheap).</li>
                 <li>Buat 2 DNS Record ini di menu <b>DNS Management</b>:<br>
-                  • Type <code class="mono">A</code> | Name <code class="mono">@</code> | Value <code class="mono" id="guideIp1">${esc(domCfg.vps_ip || 'IP_VPS_ANDA')}</code><br>
-                  • Type <code class="mono">A</code> | Name <code class="mono">*</code> | Value <code class="mono" id="guideIp2">${esc(domCfg.vps_ip || 'IP_VPS_ANDA')}</code>
+                  â€¢ Type <code class="mono">A</code> | Name <code class="mono">@</code> | Value <code class="mono" id="guideIp1">${esc(domCfg.vps_ip || 'IP_VPS_ANDA')}</code><br>
+                  â€¢ Type <code class="mono">A</code> | Name <code class="mono">*</code> | Value <code class="mono" id="guideIp2">${esc(domCfg.vps_ip || 'IP_VPS_ANDA')}</code>
                 </li>
                 <li>Di VPS Nginx, pasang <code class="mono">server_name *.<span id="guideDom1">${esc(domCfg.root_domain || 'domainanda.com')}</span>;</code> + Wildcard SSL (Cloudflare Proxy / Certbot).</li>
                 <li>Hasilnya: siapa pun yang daftar &amp; klik <b>Buat Database &amp; Mulai Trial Gratis</b> langsung bisa login di <b>namaisp.<span id="guideDom2">${esc(domCfg.root_domain || 'domainanda.com')}</span></b> dalam <b>0 detik</b> tanpa tunggu propagasi!</li>
               </ol>
             </div>
             <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border-left:3px solid var(--accent);">
-              <b>Cara 2 — Cloudflare API (Auto-Create Subdomain Satu-Per-Satu):</b>
+              <b>Cara 2 â€” Cloudflare API (Auto-Create Subdomain Satu-Per-Satu):</b>
               <ol style="margin:6px 0 0;padding-left:18px;">
                 <li>Pindahkan Nameserver domain ke <b>Cloudflare</b> (gratis).</li>
-                <li>Buka Cloudflare → pilih domain → salin <b>Zone ID</b> (kanan bawah menu Overview).</li>
-                <li>Buat API Token di <i>My Profile → API Tokens → Create Token → Edit zone DNS</i>.</li>
+                <li>Buka Cloudflare â†’ pilih domain â†’ salin <b>Zone ID</b> (kanan bawah menu Overview).</li>
+                <li>Buat API Token di <i>My Profile â†’ API Tokens â†’ Create Token â†’ Edit zone DNS</i>.</li>
                 <li>Masukkan di form sebelah kiri lalu pilih <b>Mode 2 (Cloudflare DNS API)</b>.</li>
                 <li>Setiap pendaftar klik <b>Buat Database &amp; Mulai Trial Gratis</b>, PHP backend langsung menembak API Cloudflare membuat record <code class="mono">A/CNAME</code> untuk subdomain baru tersebut!</li>
               </ol>
@@ -1237,14 +1237,14 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
       <div style="display:flex;flex-direction:column;gap:14px;">
         <div class="toolbar" style="gap:8px;flex-wrap:wrap;">
           <div>
-            <b style="font-size:14.5px;">💰 Pembukuan Nyata &amp; Laba Rugi Bisnis Penyewaan SaaS</b>
-            <div class="text-muted" style="font-size:11.5px;">Setiap tagihan sewa tenant yang lunas otomatis tercatat di sini — terpisah dari pembukuan pelanggan ISP.</div>
+            <b style="font-size:14.5px;">ðŸ’° Pembukuan Nyata &amp; Laba Rugi Bisnis Penyewaan SaaS</b>
+            <div class="text-muted" style="font-size:11.5px;">Setiap tagihan sewa tenant yang lunas otomatis tercatat di sini â€” terpisah dari pembukuan pelanggan ISP.</div>
           </div>
           <div style="display:flex;gap:7px;flex-wrap:wrap;">
             <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openSaasFinanceModal('in')">+ Pemasukan Lain</button>
             <button type="button" class="btn btn-gold btn-sm" onclick="Views.openSaasFinanceModal('out')">- Catat Biaya VPS / Ops</button>
-            <a class="btn btn-ghost btn-sm" href="${escJs(buildSaasFinUrl('api.php?action=saas_finance_csv&'))}">⬇ Ekspor CSV</a>
-            <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="window.open('${escJs(buildSaasFinUrl('print.php?type=saas_finance&'))}','_blank','noopener')">🖨 Print / PDF</button>
+            <a class="btn btn-ghost btn-sm" href="${escJs(buildSaasFinUrl('api.php?action=saas_finance_csv&'))}">â¬‡ Ekspor CSV</a>
+            <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="window.open('${escJs(buildSaasFinUrl('print.php?type=saas_finance&'))}','_blank','noopener')">ðŸ–¨ Print / PDF</button>
           </div>
         </div>
 
@@ -1294,18 +1294,18 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
             <option value="all" ${_saasFinFilters.category === 'all' ? 'selected' : ''}>Semua Kategori</option>
             ${allCats.map(c => `<option value="${esc(c)}" ${_saasFinFilters.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
           </select>
-          <input id="sfSearchInp" class="input" style="max-width:210px;" value="${esc(_saasFinFilters.q)}" placeholder="🔍 Cari tenant / invoice / VPS..." onkeydown="if(event.key==='Enter')Views.applySaasFinanceFilters()">
+          <input id="sfSearchInp" class="input" style="max-width:210px;" value="${esc(_saasFinFilters.q)}" placeholder="ðŸ” Cari tenant / invoice / VPS..." onkeydown="if(event.key==='Enter')Views.applySaasFinanceFilters()">
           <button type="button" class="btn btn-primary btn-sm" onclick="Views.applySaasFinanceFilters()">Filter</button>
           <button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetSaasFinanceFilters()">Reset</button>
         </div>
 
         <div class="grid-2" style="gap:14px;align-items:start;">
           <div class="card" style="padding:14px 16px;background:var(--bg-elevated);margin:0;">
-            <b style="font-size:13.5px;">📈 Arus Kas Bisnis Sewa SaaS Tahun ${esc(fd.filters?.year || curYr)}</b>
+            <b style="font-size:13.5px;">ðŸ“ˆ Arus Kas Bisnis Sewa SaaS Tahun ${esc(fd.filters?.year || curYr)}</b>
             ${renderSaasFinSvg(fSeries)}
           </div>
           <div class="card" style="padding:14px 16px;background:var(--bg-elevated);margin:0;">
-            <b style="font-size:13.5px;">📊 Sumber Pendapatan per Paket &amp; Biaya Operasional</b>
+            <b style="font-size:13.5px;">ðŸ“Š Sumber Pendapatan per Paket &amp; Biaya Operasional</b>
             <div style="font-size:12px;margin-top:8px;">
               <div style="font-weight:700;color:var(--emerald);margin-bottom:4px;">Pendapatan Lunas per Paket:</div>
               ${planBr.length ? planBr.map(pr => `
@@ -1361,7 +1361,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
     tabBody = `
       ${Number(st.pending_verify_count || 0) > 0 ? `
         <div style="padding:10px 14px;border-radius:12px;border:1px solid rgba(245,158,11,0.45);background:rgba(245,158,11,0.08);margin-bottom:12px;font-size:12.5px;">
-          ⏳ Terdapat <b>${st.pending_verify_count} bukti transfer manual</b> dari penyewa menunggu validasi Anda untuk mengaktifkan / meng-upgrade paketnya.
+          â³ Terdapat <b>${st.pending_verify_count} bukti transfer manual</b> dari penyewa menunggu validasi Anda untuk mengaktifkan / meng-upgrade paketnya.
         </div>
       ` : ''}
       <div class="toolbar" style="margin-bottom:12px;">
@@ -1385,15 +1385,15 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                 <td class="mono" style="font-size:11.5px;">${esc(i.due_date || '-')}</td>
                 <td>
                   ${i.status === 'pending_verification'
-                    ? `<span class="badge badge-gold">⏳ Verifikasi Bukti</span><div class="text-muted" style="font-size:10.5px;">${esc(i.sender_name || '')}</div>`
+                    ? `<span class="badge badge-gold">â³ Verifikasi Bukti</span><div class="text-muted" style="font-size:10.5px;">${esc(i.sender_name || '')}</div>`
                     : statusBadge(i.status)}
                 </td>
                 <td class="text-right" style="white-space:nowrap;">
                   ${i.status === 'pending_verification' ? `
-                    <button type="button" class="btn btn-gold btn-sm" onclick="Views.openSaasProofReviewModal(${i.id})">🔍 Review Bukti</button>
-                    <button type="button" class="btn btn-emerald btn-sm" onclick="Views.paySaasInvoice(${i.id})">✓ Setujui</button>
+                    <button type="button" class="btn btn-gold btn-sm" onclick="Views.openSaasProofReviewModal(${i.id})">ðŸ” Review Bukti</button>
+                    <button type="button" class="btn btn-emerald btn-sm" onclick="Views.paySaasInvoice(${i.id})">âœ“ Setujui</button>
                   ` : (i.status === 'unpaid' ? `
-                    <button type="button" class="btn btn-emerald btn-sm" onclick="Views.paySaasInvoice(${i.id})">✓ Lunas &amp; Aktifkan</button>
+                    <button type="button" class="btn btn-emerald btn-sm" onclick="Views.paySaasInvoice(${i.id})">âœ“ Lunas &amp; Aktifkan</button>
                     <button type="button" class="btn btn-danger btn-sm" onclick="Views.cancelSaasInvoice(${i.id})">Batal</button>
                   ` : `<span class="text-muted" style="font-size:11.5px;">${i.paid_at ? 'Lunas ' + esc(i.paid_at.slice(0, 10)) : esc(i.status)}</span>`)}
                 </td>
@@ -1409,13 +1409,13 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
     <div class="ai-banner">
       <div>
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
-          <span class="badge badge-success">💼 PLATFORM PENYEWAAN BILLING ISP (SAAS)</span>
-          <span class="badge badge-info mono">Isolasi DB-per-Tenant • FreeRADIUS Terpisah</span>
+          <span class="badge badge-success">ðŸ’¼ PLATFORM PENYEWAAN BILLING ISP (SAAS)</span>
+          <span class="badge badge-info mono">Isolasi DB-per-Tenant â€¢ FreeRADIUS Terpisah</span>
         </div>
         <div style="font-size:13px;font-weight:700;">Kelola ISP penyewa, batas kuota paket, auto-suspend masa aktif, &amp; portal pendaftaran mandiri.</div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <a class="btn btn-gold btn-sm" href="saas.php" target="_blank">🌐 Portal Daftar Sewa (saas.php) ↗</a>
+        <a class="btn btn-gold btn-sm" href="saas.php" target="_blank">ðŸŒ Portal Daftar Sewa (saas.php) â†—</a>
         <button type="button" class="btn btn-primary btn-sm" onclick="Views.openSaasTenantModal()">+ Provision Penyewa Baru</button>
       </div>
     </div>
@@ -1429,7 +1429,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
       <div class="kpi-card">
         <div class="kpi-label">Aktif &amp; Masa Trial</div>
         <div class="kpi-value" style="color:var(--emerald);margin-top:6px;">${(st.active_tenants || 0) + (st.trial_tenants || 0)}</div>
-        <div class="kpi-meta">${st.active_tenants || 0} Berbayar • ${st.trial_tenants || 0} Trial</div>
+        <div class="kpi-meta">${st.active_tenants || 0} Berbayar â€¢ ${st.trial_tenants || 0} Trial</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Suspended / Expired</div>
@@ -1446,14 +1446,14 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
     <div class="card">
       <div class="toolbar" style="border-bottom:1px solid var(--border);padding-bottom:12px;">
         <div class="toolbar-group">
-          ${tabBtn('tenants', `🏢 Daftar Penyewa (${tenants.length})`)}
-          ${tabBtn('plans', `📦 Paket Sewa (${plans.length})`)}
-          ${tabBtn('invoices', `🧾 Tagihan Sewa (${invoices.length})`)}
-          ${tabBtn('billing_cycle', `⏳ Siklus Tagih`)}
-          ${tabBtn('payment_gateway', `💳 Payment Gateway`)}
-          ${tabBtn('finance', `💰 Keuangan Sewa`)}
-          ${tabBtn('domain', `🌐 Domain &amp; Auto-Subdomain`)}
-          ${tabBtn('calculator', `🧮 Kalkulator Modal &amp; Margin`)}
+          ${tabBtn('tenants', `ðŸ¢ Daftar Penyewa (${tenants.length})`)}
+          ${tabBtn('plans', `ðŸ“¦ Paket Sewa (${plans.length})`)}
+          ${tabBtn('invoices', `ðŸ§¾ Tagihan Sewa (${invoices.length})`)}
+          ${tabBtn('billing_cycle', `â³ Siklus Tagih`)}
+          ${tabBtn('payment_gateway', `ðŸ’³ Payment Gateway`)}
+          ${tabBtn('finance', `ðŸ’° Keuangan Sewa`)}
+          ${tabBtn('domain', `ðŸŒ Domain &amp; Auto-Subdomain`)}
+          ${tabBtn('calculator', `ðŸ§® Kalkulator Modal &amp; Margin`)}
         </div>
       </div>
       ${tabBody}
@@ -1541,7 +1541,7 @@ function wireSaasBillingCycleForm(hostEl) {
           ? `<ul style="margin:6px 0 0;padding-left:18px;">${d.details.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`
           : '<div class="text-muted" style="margin-top:4px;">Semua penyewa aktif sudah memiliki tagihan atau belum memasuki ambang terbit / auto-suspend.</div>';
         outBox.style.display = 'block';
-        outBox.innerHTML = `<div style="font-weight:800;color:var(--emerald);">✅ Hasil Eksekusi (${esc(d.run_at || '')}): <b>${d.invoices_generated || 0} Invoice Terbit</b> • <b>${d.late_fees_applied || 0} Denda</b> • <b>${d.tenants_suspended || 0} Auto-Suspend</b></div>${listHtml}`;
+        outBox.innerHTML = `<div style="font-weight:800;color:var(--emerald);">âœ… Hasil Eksekusi (${esc(d.run_at || '')}): <b>${d.invoices_generated || 0} Invoice Terbit</b> â€¢ <b>${d.late_fees_applied || 0} Denda</b> â€¢ <b>${d.tenants_suspended || 0} Auto-Suspend</b></div>${listHtml}`;
       }
       const ovRes = await api('saas_overview');
       if (ovRes?.data) _saasCache = ovRes.data;
@@ -1581,7 +1581,7 @@ function wireSaasPaymentGatewayForm(hostEl) {
       <input class="input mono pg-b-accno" placeholder="No. Rekening">
       <input class="input pg-b-accname" placeholder="Atas Nama">
       <label style="display:flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;" title="Aktifkan rekening"><input type="checkbox" class="pg-b-active" checked style="width:auto;">Aktif</label>
-      <button type="button" class="btn btn-danger btn-sm pg-b-del" style="padding:4px 8px;">✕</button>`;
+      <button type="button" class="btn btn-danger btn-sm pg-b-del" style="padding:4px 8px;">âœ•</button>`;
     banksWrap.appendChild(row);
     wireBankDeletes();
   });
@@ -1617,7 +1617,7 @@ function wireSaasPaymentGatewayForm(hostEl) {
       box.style.display = 'block';
       box.style.background = 'var(--bg-card)';
       box.style.border = '1px solid var(--border)';
-      box.textContent = '⏳ Memeriksa konfigurasi Payment Gateway & metode pembayaran...';
+      box.textContent = 'â³ Memeriksa konfigurasi Payment Gateway & metode pembayaran...';
     }
     try {
       const res = await api('saas_pg_test', { method: 'POST', body: gatherPgForm() });
@@ -1626,14 +1626,14 @@ function wireSaasPaymentGatewayForm(hostEl) {
         box.style.background = d.ok ? 'rgba(16,185,129,0.1)' : 'rgba(245,158,11,0.12)';
         box.style.border = d.ok ? '1px solid rgba(16,185,129,0.4)' : '1px solid rgba(245,158,11,0.4)';
         box.style.color = d.ok ? 'var(--emerald)' : 'var(--gold)';
-        box.textContent = (d.ok ? '✅ ' : '⚠ ') + (d.message || res.message);
+        box.textContent = (d.ok ? 'âœ… ' : 'âš  ') + (d.message || res.message);
       }
     } catch (err) {
       if (box) {
         box.style.background = 'rgba(239,68,68,0.1)';
         box.style.border = '1px solid rgba(239,68,68,0.4)';
         box.style.color = 'var(--rose)';
-        box.textContent = '✕ ' + err.message;
+        box.textContent = 'âœ• ' + err.message;
       }
     }
   });
@@ -1699,7 +1699,7 @@ function wireSaasDomainForm() {
       resBox.style.display = 'block';
       resBox.style.background = 'var(--bg-card)';
       resBox.style.border = '1px solid var(--border)';
-      resBox.textContent = '⏳ Memeriksa konfigurasi domain / API...';
+      resBox.textContent = 'â³ Memeriksa konfigurasi domain / API...';
     }
     try {
       const res = await api('saas_domain_test', { method: 'POST', body: gatherDomForm() });
@@ -1708,14 +1708,14 @@ function wireSaasDomainForm() {
         resBox.style.background = d.ok ? 'rgba(16,185,129,0.1)' : 'rgba(245,158,11,0.12)';
         resBox.style.border = d.ok ? '1px solid rgba(16,185,129,0.4)' : '1px solid rgba(245,158,11,0.4)';
         resBox.style.color = d.ok ? 'var(--emerald)' : 'var(--gold)';
-        resBox.textContent = (d.ok ? '✅ ' : '⚠ ') + (d.message || res.message);
+        resBox.textContent = (d.ok ? 'âœ… ' : 'âš  ') + (d.message || res.message);
       }
     } catch (err) {
       if (resBox) {
         resBox.style.background = 'rgba(239,68,68,0.1)';
         resBox.style.border = '1px solid rgba(239,68,68,0.4)';
         resBox.style.color = 'var(--rose)';
-        resBox.textContent = '✕ ' + err.message;
+        resBox.textContent = 'âœ• ' + err.message;
       }
     }
   });
@@ -1790,7 +1790,7 @@ function openTenantPayModal(invId, initTab = 'pg') {
   const feeOwner = opts.pg_fee_bearer === 'owner';
   let proofDataUrl = '';
 
-  openModal(`Pembayaran Tagihan SaaS — ${esc(inv.invoice_no)}`, `
+  openModal(`Pembayaran Tagihan SaaS â€” ${esc(inv.invoice_no)}`, `
     <div style="margin-bottom:12px;padding:12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
       <div>
         <div style="font-weight:800;font-size:13.5px;">${esc(inv.plan_name || '-')} (${esc((inv.change_type || 'renew').toUpperCase())})</div>
@@ -1800,14 +1800,14 @@ function openTenantPayModal(invId, initTab = 'pg') {
     </div>
 
     <div class="segmented-tabs" style="margin-bottom:14px;">
-      ${pgEnabled ? `<button type="button" class="segmented-tab ${activePayTab === 'pg' ? 'active' : ''}" id="tpTabPg">💳 Payment Gateway (Auto-Aktif)</button>` : ''}
-      ${manualEnabled ? `<button type="button" class="segmented-tab ${activePayTab === 'manual' ? 'active' : ''}" id="tpTabMan">🏦 Transfer Manual &amp; Upload Bukti</button>` : ''}
+      ${pgEnabled ? `<button type="button" class="segmented-tab ${activePayTab === 'pg' ? 'active' : ''}" id="tpTabPg">ðŸ’³ Payment Gateway (Auto-Aktif)</button>` : ''}
+      ${manualEnabled ? `<button type="button" class="segmented-tab ${activePayTab === 'manual' ? 'active' : ''}" id="tpTabMan">ðŸ¦ Transfer Manual &amp; Upload Bukti</button>` : ''}
     </div>
 
     <!-- PANEL PAYMENT GATEWAY -->
     <div id="tpPanelPg" style="${(pgEnabled && activePayTab === 'pg') ? '' : 'display:none;'}">
       <div class="form-group" style="margin-bottom:10px;">
-        <label class="form-label">Pilih Metode Payment Gateway (${esc((opts.pg_provider || 'tripay').toUpperCase())} • ${esc((opts.pg_mode || 'sandbox').toUpperCase())})</label>
+        <label class="form-label">Pilih Metode Payment Gateway (${esc((opts.pg_provider || 'tripay').toUpperCase())} â€¢ ${esc((opts.pg_mode || 'sandbox').toUpperCase())})</label>
         <select id="tpPgChannel" class="input">
           ${channels.map(ch => {
             const feeAmt = Math.round(Number(ch.fee_flat || 0) + (Number(inv.amount || 0) * Number(ch.fee_percent || 0) / 100));
@@ -1816,17 +1816,17 @@ function openTenantPayModal(invId, initTab = 'pg') {
           }).join('')}
         </select>
       </div>
-      <button type="button" class="btn btn-primary" id="btnTpCreatePg" style="width:100%;">⚡ Buat Kode Bayar / QRIS / Virtual Account</button>
+      <button type="button" class="btn btn-primary" id="btnTpCreatePg" style="width:100%;">âš¡ Buat Kode Bayar / QRIS / Virtual Account</button>
 
       <div id="tpPgBox" style="margin-top:12px;${inv.pg_reference ? '' : 'display:none;'}padding:12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);">
         <div style="font-size:11.5px;color:var(--text-muted);">Referensi Transaksi: <b class="mono" id="tpPgRef">${esc(inv.pg_reference || '')}</b></div>
         <div style="margin:8px 0;font-size:12px;">Kode Bayar / Nomor VA / String QRIS:</div>
         <div style="display:flex;gap:8px;align-items:center;">
           <input id="tpPgCode" class="input mono" readonly value="${esc(inv.pg_pay_code || '')}">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyCode('tpPgCode')">📋 Salin</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyCode('tpPgCode')">ðŸ“‹ Salin</button>
         </div>
         ${(opts.pg_mode || 'sandbox') === 'sandbox' ? `
-          <button type="button" class="btn btn-emerald" id="btnTpSimPaid" style="width:100%;margin-top:10px;">⚡ Simulasi Bayar Lunas (Sandbox → Langsung Aktif)</button>
+          <button type="button" class="btn btn-emerald" id="btnTpSimPaid" style="width:100%;margin-top:10px;">âš¡ Simulasi Bayar Lunas (Sandbox â†’ Langsung Aktif)</button>
         ` : `
           <div class="text-muted" style="font-size:11.5px;margin-top:8px;">Setelah Anda membayar melalui QRIS/VA di atas, paket &amp; masa aktif akan terverifikasi otomatis oleh sistem Payment Gateway.</div>
         `}
@@ -1836,10 +1836,10 @@ function openTenantPayModal(invId, initTab = 'pg') {
     <!-- PANEL TRANSFER MANUAL -->
     <form id="tpFormManual" style="${(manualEnabled && activePayTab === 'manual') ? '' : 'display:none;'}">
       <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:12.5px;">
-        <div style="font-weight:800;margin-bottom:6px;">🏦 Rekening Tujuan Transfer Resmi Owner SaaS:</div>
+        <div style="font-weight:800;margin-bottom:6px;">ðŸ¦ Rekening Tujuan Transfer Resmi Owner SaaS:</div>
         ${bankAccounts.length
-          ? bankAccounts.map(b => `<div class="mono" style="font-weight:700;color:var(--accent);margin-bottom:2px;">• ${esc(b.bank_name)}: <b>${esc(b.account_no)}</b> ${b.account_name ? `a.n ${esc(b.account_name)}` : ''}</div>`).join('')
-          : banks.map(b => `<div class="mono" style="font-weight:700;color:var(--accent);">• ${esc(b)}</div>`).join('')
+          ? bankAccounts.map(b => `<div class="mono" style="font-weight:700;color:var(--accent);margin-bottom:2px;">â€¢ ${esc(b.bank_name)}: <b>${esc(b.account_no)}</b> ${b.account_name ? `a.n ${esc(b.account_name)}` : ''}</div>`).join('')
+          : banks.map(b => `<div class="mono" style="font-weight:700;color:var(--accent);">â€¢ ${esc(b)}</div>`).join('')
         }
       </div>
       <div class="form-grid" style="gap:10px;">
@@ -1871,7 +1871,7 @@ function openTenantPayModal(invId, initTab = 'pg') {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Tutup</button>
-        <button type="submit" class="btn btn-gold">📤 Kirim Bukti Transfer untuk Verifikasi</button>
+        <button type="submit" class="btn btn-gold">ðŸ“¤ Kirim Bukti Transfer untuk Verifikasi</button>
       </div>
     </form>
   `, 650);
@@ -1956,13 +1956,13 @@ function openSaasProofReviewModal(invId) {
     toast('Tagihan tidak ditemukan.', 'error');
     return;
   }
-  openModal(`Validasi Bukti Transfer — ${esc(i.invoice_no)}`, `
+  openModal(`Validasi Bukti Transfer â€” ${esc(i.invoice_no)}`, `
     <div style="display:flex;flex-direction:column;gap:12px;">
       <div style="padding:12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12.5px;">
         <div><b>ISP Penyewa:</b> ${esc(i.company_name || '-')} (<span class="mono">${esc(i.tenant_slug || '')}</span>)</div>
-        <div><b>Target Paket:</b> ${esc(i.plan_name || '-')} • <span class="badge badge-muted">${esc((i.change_type || 'renew').toUpperCase())}</span></div>
+        <div><b>Target Paket:</b> ${esc(i.plan_name || '-')} â€¢ <span class="badge badge-muted">${esc((i.change_type || 'renew').toUpperCase())}</span></div>
         <div><b>Nominal Tagihan:</b> <b class="mono" style="color:var(--accent);">${fmtRp(i.amount)}</b></div>
-        <div><b>Pengirim:</b> ${esc(i.sender_name || '-')} → <b>${esc(i.transfer_bank || '-')}</b></div>
+        <div><b>Pengirim:</b> ${esc(i.sender_name || '-')} â†’ <b>${esc(i.transfer_bank || '-')}</b></div>
         ${i.payment_ref ? `<div><b>No. Ref:</b> <span class="mono">${esc(i.payment_ref)}</span></div>` : ''}
       </div>
       ${i.proof_url ? `
@@ -1974,8 +1974,8 @@ function openSaasProofReviewModal(invId) {
         </div>
       ` : '<div class="text-muted text-center">Tidak ada lampiran gambar.</div>'}
       <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn btn-danger btn-sm" onclick="Views.rejectSaasInvoicePrompt(${i.id})">✕ Tolak Bukti</button>
-        <button type="button" class="btn btn-emerald" onclick="App.closeModal(); Views.paySaasInvoice(${i.id})">✓ Setujui &amp; Aktifkan Paket Penyewa</button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="Views.rejectSaasInvoicePrompt(${i.id})">âœ• Tolak Bukti</button>
+        <button type="button" class="btn btn-emerald" onclick="App.closeModal(); Views.paySaasInvoice(${i.id})">âœ“ Setujui &amp; Aktifkan Paket Penyewa</button>
       </div>
     </div>
   `, 620);
@@ -2015,7 +2015,7 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
           <option value="one_time" ${ex.type === 'one_time' ? 'selected' : ''}>Sekali Bayar (Awal)</option>
         </select>
         <input class="input mono calc-ex-amt" data-idx="${idx}" type="number" min="0" step="10000" value="${Math.round(Number(ex.amount || 0))}" placeholder="Rp" style="font-size:11.5px;padding:5px 7px;">
-        <button type="button" class="btn btn-danger btn-sm calc-ex-del" data-idx="${idx}" style="padding:4px 8px;" title="Hapus baris">✕</button>
+        <button type="button" class="btn btn-danger btn-sm calc-ex-del" data-idx="${idx}" style="padding:4px 8px;" title="Hapus baris">âœ•</button>
       </div>
     `).join('');
 
@@ -2131,7 +2131,7 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     const recArpu = effKeep > 0.04 ? (fixedPerTenant + directPerTenant) / effKeep : 0;
 
     document.getElementById('calcOutMrr').textContent = fmtRp(rawRevenue);
-    document.getElementById('calcOutArrMeta').textContent = `Total dari ${totalTenants} penyewa • Setahun: ${fmtRp(rawRevenue * 12)}`;
+    document.getElementById('calcOutArrMeta').textContent = `Total dari ${totalTenants} penyewa â€¢ Setahun: ${fmtRp(rawRevenue * 12)}`;
     document.getElementById('calcOutOpex').textContent = fmtRp(totalOpex);
     document.getElementById('calcOutCostMeta').textContent = `Modal rata-rata ${fmtRp(unitCost)} / penyewa`;
 
@@ -2143,7 +2143,7 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     document.getElementById('calcOutBep').textContent = contribPerTenant > 0 ? `${bepTenants} Penyewa` : 'Rugi / Unit';
     document.getElementById('calcOutRoiMeta').textContent = totalCapex <= 0
       ? 'Tanpa modal awal (langsung untung)'
-      : (paybackMonths > 0 ? `Modal awal (${fmtRp(totalCapex)}) kembali ±${paybackMonths.toFixed(1)} bln` : 'Belum menutup modal awal');
+      : (paybackMonths > 0 ? `Modal awal (${fmtRp(totalCapex)}) kembali Â±${paybackMonths.toFixed(1)} bln` : 'Belum menutup modal awal');
 
     // Update Rp hint badges next to each input
     document.querySelectorAll('[data-rp-for]').forEach(el => {
@@ -2159,7 +2159,7 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     const splitLbl = document.getElementById('calcSplitLabel');
     if (barCost) barCost.style.width = `${costShare.toFixed(1)}%`;
     if (barProfit) barProfit.style.width = `${profitShare.toFixed(1)}%`;
-    if (splitLbl) splitLbl.textContent = `Terpakai Modal ${costShare.toFixed(1)}% (${fmtRp(totalOpex)}) • Untung Bersih ${profitShare.toFixed(1)}% (${fmtRp(Math.max(0, netProfit))})`;
+    if (splitLbl) splitLbl.textContent = `Terpakai Modal ${costShare.toFixed(1)}% (${fmtRp(totalOpex)}) â€¢ Untung Bersih ${profitShare.toFixed(1)}% (${fmtRp(Math.max(0, netProfit))})`;
 
     document.getElementById('calcSubInfraBadge').textContent = `Server: ${fmtRp(fixedServerOnly)}/bln`;
     const bdGross = document.getElementById('bdGrossIn');
@@ -2185,19 +2185,19 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     // Kesimpulan Bahasa Sehari-Hari
     const advEl = document.getElementById('calcAdvisorBox');
     if (advEl) {
-      let badge = '<span class="badge badge-success">✓ BISNIS MENGUNTUNGKAN</span>';
+      let badge = '<span class="badge badge-success">âœ“ BISNIS MENGUNTUNGKAN</span>';
       let advice = '';
       if (totalTenants === 0) {
-        badge = '<span class="badge badge-warning">⚠ BELUM ADA PENYEWA</span>';
+        badge = '<span class="badge badge-warning">âš  BELUM ADA PENYEWA</span>';
         advice = 'Tambahkan minimal 1 penyewa di panel kanan untuk melihat perkiraan untung bersih Anda.';
       } else if (netProfit < 0) {
-        badge = '<span class="badge badge-danger">✕ MASIH RUGI</span>';
+        badge = '<span class="badge badge-danger">âœ• MASIH RUGI</span>';
         advice = `Dengan <b>${totalTenants} penyewa</b>, uang masuk (${fmtRp(rawRevenue)}) belum cukup menutup modal (${fmtRp(totalOpex)}). Minimal perlu <b>${bepTenants > 0 ? bepTenants : 'lebih banyak'} penyewa</b> agar tidak rugi.`;
       } else if (marginPct < 50) {
-        badge = '<span class="badge badge-warning">▲ UNTUNG TIPIS</span>';
+        badge = '<span class="badge badge-warning">â–² UNTUNG TIPIS</span>';
         advice = `Dari <b>${totalTenants} penyewa</b>, sisa untung Anda <b>${fmtRp(netProfit)}/bln</b> (${marginPct.toFixed(1)}%). Agar untung di atas <b>${c.target_margin_pct}%</b>, usahakan rata-rata sewa minimal <b>${fmtRp(recArpu)}/bln</b>.`;
       } else {
-        advice = `Dengan <b>${totalTenants} penyewa</b>, uang masuk <b>${fmtRp(rawRevenue)}/bln</b> dikurangi modal <b>${fmtRp(totalOpex)}/bln</b> → sisa untung bersih di kantong Anda <b>${fmtRp(netProfit)}/bln</b> (${fmtRp(netProfit * 12)}/tahun). Cukup dapat <b>${bepTenants} penyewa</b> saja, biaya bulanan sudah aman tertutup!`;
+        advice = `Dengan <b>${totalTenants} penyewa</b>, uang masuk <b>${fmtRp(rawRevenue)}/bln</b> dikurangi modal <b>${fmtRp(totalOpex)}/bln</b> â†’ sisa untung bersih di kantong Anda <b>${fmtRp(netProfit)}/bln</b> (${fmtRp(netProfit * 12)}/tahun). Cukup dapat <b>${bepTenants} penyewa</b> saja, biaya bulanan sudah aman tertutup!`;
       }
       advEl.innerHTML = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">${badge}<span>${advice}</span></div>`;
     }
@@ -2370,7 +2370,7 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     if (resBox) resBox.textContent = `${fmtRp(est.suggested)} / bln (${fmtRp(est.yearly)} / thn)`;
     if (bdBox) {
       bdBox.textContent = est.isUnlimited
-        ? 'Mode Unlimited (semua kuota 0) → Disarankan harga tier Enterprise.'
+        ? 'Mode Unlimited (semua kuota 0) â†’ Disarankan harga tier Enterprise.'
         : `Rincian: Dasar ${fmtRp(est.breakdown.baseFee)} + PPPoE ${fmtRp(est.breakdown.pppoeCost)} + Hotspot ${fmtRp(est.breakdown.hotspotCost)} + Voucher ${fmtRp(est.breakdown.voucherCost)} + Router ${fmtRp(est.breakdown.routerCost)}`;
     }
     return est;
@@ -2426,7 +2426,7 @@ function openSaasTenantModal(existing = null) {
   const t = existing || {};
   const isEdit = Boolean(t.id);
   const plans = _saasCache.plans || [];
-  openModal(isEdit ? `Edit Penyewa — ${esc(t.company_name)}` : 'Provisioning Penyewa ISP Baru (SaaS)', `
+  openModal(isEdit ? `Edit Penyewa â€” ${esc(t.company_name)}` : 'Provisioning Penyewa ISP Baru (SaaS)', `
     <form id="saasTenantForm">
       <input type="hidden" name="id" value="${t.id || ''}">
       <div class="form-grid">
@@ -2437,7 +2437,7 @@ function openSaasTenantModal(existing = null) {
         <div class="form-group"><label class="form-label">Email Owner</label><input class="input" type="email" name="email" value="${esc(t.email || '')}" placeholder="owner@isp.co.id"></div>
         <div class="form-group"><label class="form-label">Paket Sewa *</label>
           <select class="input" name="plan_id">
-            ${plans.map(p => `<option value="${p.id}" ${Number(t.plan_id) === Number(p.id) ? 'selected' : ''}>${esc(p.name)} — ${fmtRp(p.price_monthly)}/bln</option>`).join('')}
+            ${plans.map(p => `<option value="${p.id}" ${Number(t.plan_id) === Number(p.id) ? 'selected' : ''}>${esc(p.name)} â€” ${fmtRp(p.price_monthly)}/bln</option>`).join('')}
           </select>
         </div>
         <div class="form-group"><label class="form-label">Siklus Tagihan</label>
@@ -2463,7 +2463,7 @@ function openSaasTenantModal(existing = null) {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">${isEdit ? 'Simpan Perubahan' : '⚡ Provision Database & Buat Tenant'}</button>
+        <button type="submit" class="btn btn-primary">${isEdit ? 'Simpan Perubahan' : 'âš¡ Provision Database & Buat Tenant'}</button>
       </div>
     </form>
   `, 680);
@@ -2514,7 +2514,7 @@ async function deleteSaasTenant(id, name) {
 
 function openSaasPlanModal(existing = null) {
   const p = existing || {};
-  openModal(p.id ? `Edit Paket Sewa — ${esc(p.name)}` : 'Tambah Paket Sewa SaaS Baru', `
+  openModal(p.id ? `Edit Paket Sewa â€” ${esc(p.name)}` : 'Tambah Paket Sewa SaaS Baru', `
     <form id="saasPlanForm">
       <input type="hidden" name="id" value="${p.id || ''}">
       <div class="form-grid">
@@ -2522,10 +2522,10 @@ function openSaasPlanModal(existing = null) {
         <div class="form-group"><label class="form-label">Nama Paket *</label><input class="input" name="name" required value="${esc(p.name || '')}" placeholder="Business Pro"></div>
         <div class="form-group"><label class="form-label">Harga Bulanan (Rp)</label><input class="input mono" type="number" id="spPriceMo" name="price_monthly" value="${Math.round(Number(p.price_monthly || 350000))}"></div>
         <div class="form-group"><label class="form-label">Harga Tahunan (Rp)</label><input class="input mono" type="number" id="spPriceYr" name="price_yearly" value="${Math.round(Number(p.price_yearly || 3500000))}"></div>
-        <div class="form-group"><label class="form-label">Max PPPoE / Dedicated (0=∞)</label><input class="input mono sp-q-inp" type="number" min="0" id="spMaxPppoe" name="max_pppoe" value="${p.max_pppoe ?? 200}"></div>
-        <div class="form-group"><label class="form-label">Max Hotspot / Member (0=∞)</label><input class="input mono sp-q-inp" type="number" min="0" id="spMaxHotspot" name="max_hotspot" value="${p.max_hotspot ?? 50}"></div>
-        <div class="form-group"><label class="form-label">Max Voucher Hotspot (0=∞)</label><input class="input mono sp-q-inp" type="number" min="0" id="spMaxVouchers" name="max_vouchers" value="${p.max_vouchers ?? 1000}"></div>
-        <div class="form-group"><label class="form-label">Max Router MikroTik (0=∞)</label><input class="input mono sp-q-inp" type="number" min="0" id="spMaxRouters" name="max_routers" value="${p.max_routers ?? 2}"></div>
+        <div class="form-group"><label class="form-label">Max PPPoE / Dedicated (0=âˆž)</label><input class="input mono sp-q-inp" type="number" min="0" id="spMaxPppoe" name="max_pppoe" value="${p.max_pppoe ?? 200}"></div>
+        <div class="form-group"><label class="form-label">Max Hotspot / Member (0=âˆž)</label><input class="input mono sp-q-inp" type="number" min="0" id="spMaxHotspot" name="max_hotspot" value="${p.max_hotspot ?? 50}"></div>
+        <div class="form-group"><label class="form-label">Max Voucher Hotspot (0=âˆž)</label><input class="input mono sp-q-inp" type="number" min="0" id="spMaxVouchers" name="max_vouchers" value="${p.max_vouchers ?? 1000}"></div>
+        <div class="form-group"><label class="form-label">Max Router MikroTik (0=âˆž)</label><input class="input mono sp-q-inp" type="number" min="0" id="spMaxRouters" name="max_routers" value="${p.max_routers ?? 2}"></div>
         <input type="hidden" id="spMaxCust" name="max_customers" value="${p.max_customers ?? 250}">
         <input type="hidden" name="max_users" value="${p.max_users ?? 0}">
         <div class="form-group"><label class="form-label">Durasi Trial (Hari)</label><input class="input mono" type="number" min="0" name="trial_days" value="${p.trial_days ?? 7}"></div>
@@ -2533,14 +2533,14 @@ function openSaasPlanModal(existing = null) {
         <div class="form-group full">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);">
             <div>
-              <div style="font-size:11px;font-weight:700;color:var(--text-muted);">PATOKAN HARGA DARI KUOTA (PPPoE × 750 + Hotspot × 400 + Voucher × 25 + Router × 25rb + 75rb)</div>
+              <div style="font-size:11px;font-weight:700;color:var(--text-muted);">PATOKAN HARGA DARI KUOTA (PPPoE Ã— 750 + Hotspot Ã— 400 + Voucher Ã— 25 + Router Ã— 25rb + 75rb)</div>
               <div class="mono" id="spSuggestPrice" style="font-size:14px;font-weight:800;color:var(--emerald);margin-top:2px;">Rp 0 / bulan</div>
             </div>
-            <button type="button" class="btn btn-ghost btn-sm" id="btnUseSuggestPrice">✨ Pakai Harga Patokan</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnUseSuggestPrice">âœ¨ Pakai Harga Patokan</button>
           </div>
         </div>
         <div class="form-group full"><label class="form-label">Tagline</label><input class="input" name="tagline" value="${esc(p.tagline || '')}"></div>
-        <div class="form-group full"><label class="form-label">Daftar Fitur (Sama di Semua Paket • 1 baris per poin)</label><textarea class="input" name="features_text" rows="4">${esc(((p.features && p.features.length) ? p.features : (_saasCache.plans?.[0]?.features || [])).join('\n'))}</textarea></div>
+        <div class="form-group full"><label class="form-label">Daftar Fitur (Sama di Semua Paket â€¢ 1 baris per poin)</label><textarea class="input" name="features_text" rows="4">${esc(((p.features && p.features.length) ? p.features : (_saasCache.plans?.[0]?.features || [])).join('\n'))}</textarea></div>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
@@ -2595,7 +2595,7 @@ function openSaasInvoiceModal(preselectTenantId = null) {
       <div class="form-grid">
         <div class="form-group full"><label class="form-label">ISP Penyewa *</label>
           <select class="input" name="tenant_id" required>
-            ${tenants.map(t => `<option value="${t.id}" ${Number(preselectTenantId) === Number(t.id) ? 'selected' : ''}>${esc(t.company_name)} (${esc(t.slug)} • ${esc(t.plan_name)})</option>`).join('')}
+            ${tenants.map(t => `<option value="${t.id}" ${Number(preselectTenantId) === Number(t.id) ? 'selected' : ''}>${esc(t.company_name)} (${esc(t.slug)} â€¢ ${esc(t.plan_name)})</option>`).join('')}
           </select>
         </div>
         <div class="form-group"><label class="form-label">Periode (YYYY-MM)</label><input class="input mono" name="period" value="${new Date().toISOString().slice(0, 7)}"></div>
@@ -2646,14 +2646,14 @@ async function openSaasInfraModal(tenantId) {
   try {
     const res = await api('saas_infra_guide', { params: { id: tenantId } });
     const d = res.data || {};
-    openModal(`⚙ Panduan Deploy VPS & FreeRADIUS — ${esc(d.tenant?.slug || '')}`, `
+    openModal(`âš™ Panduan Deploy VPS & FreeRADIUS â€” ${esc(d.tenant?.slug || '')}`, `
       <div class="text-muted" style="font-size:12px;margin-bottom:10px;">Gunakan konfigurasi di bawah ini jika ingin menjalankan wildcard subdomain otomatis di VPS Linux (Nginx + FreeRADIUS).</div>
       <div style="margin-bottom:12px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><b>1. Nginx Wildcard Subdomain</b><button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyCode('saasNginxBox')">📋 Salin</button></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><b>1. Nginx Wildcard Subdomain</b><button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyCode('saasNginxBox')">ðŸ“‹ Salin</button></div>
         <textarea id="saasNginxBox" class="input mono" style="min-height:160px;font-size:11px;" readonly>${esc(d.nginx_conf || '')}</textarea>
       </div>
       <div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><b>2. Isolasi FreeRADIUS SQL per Tenant</b><button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyCode('saasFrBox')">📋 Salin</button></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><b>2. Isolasi FreeRADIUS SQL per Tenant</b><button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyCode('saasFrBox')">ðŸ“‹ Salin</button></div>
         <textarea id="saasFrBox" class="input mono" style="min-height:145px;font-size:11px;" readonly>${esc(d.freeradius_conf || '')}</textarea>
       </div>
     `, 720);
@@ -2709,7 +2709,7 @@ function openSaasFinanceModal(dir = 'out') {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn ${isOut ? 'btn-gold' : 'btn-emerald'}">💾 Simpan Catatan Keuangan</button>
+        <button type="submit" class="btn ${isOut ? 'btn-gold' : 'btn-emerald'}">ðŸ’¾ Simpan Catatan Keuangan</button>
       </div>
     </form>
   `, 600);

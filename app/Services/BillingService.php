@@ -403,6 +403,9 @@ class BillingService
         if ($inv['status'] === 'paid') {
             throw new \RuntimeException('Invoice ini sudah berstatus LUNAS.');
         }
+        if (in_array((string) ($inv['status'] ?? ''), ['written_off', 'cancelled', 'void'], true)) {
+            throw new \RuntimeException('Invoice ini sudah dihapus buku / dibatalkan karena pelanggan Stop Permanen.');
+        }
 
         $validationMode = ($validationMode === 'pending') ? 'pending' : 'validated';
         $sourceType = trim((string) ($meta['source_type'] ?? 'collector'));
@@ -561,6 +564,9 @@ class BillingService
             }
             if ($inv['status'] === 'paid') {
                 throw new \RuntimeException("Invoice {$inv['invoice_no']} sudah berstatus LUNAS. Batalkan setoran duplikat ini.");
+            }
+            if (in_array((string) ($inv['status'] ?? ''), ['written_off', 'cancelled', 'void'], true)) {
+                throw new \RuntimeException("Invoice {$inv['invoice_no']} sudah berstatus Hapus Buku / Stop Permanen. Batalkan setoran ini.");
             }
 
             $remaining = max(0.0, round((float) $inv['total_amount'] - (float) ($inv['paid_amount'] ?? 0), 2));
@@ -962,6 +968,525 @@ class BillingService
             'cutoff_date' => $cutoffDate,
             'isolated_count' => count($isolatedList),
             'isolated_customers' => $isolatedList,
+        ];
+    }
+
+    public function getCustomerTerminationPreview(int $customerId, ?int $popScope = null): array
+    {
+        $c = $this->db->queryOne(
+            "SELECT c.*, p.name AS package_name, p.price AS package_price,
+                    o.code AS odp_code, o.name AS odp_name, o.total_ports, o.used_ports,
+                    r.name AS router_name, pop.code AS pop_code, pop.name AS pop_name
+             FROM customers c
+             LEFT JOIN packages p ON p.id = c.package_id
+             LEFT JOIN odp_nodes o ON o.id = c.odp_id
+             LEFT JOIN routers r ON r.id = c.router_id
+             LEFT JOIN pops pop ON pop.id = c.pop_id
+             WHERE c.id = :id",
+            [':id' => $customerId]
+        );
+        if (!$c) {
+            throw new \RuntimeException('Pelanggan tidak ditemukan.');
+        }
+        if ($popScope && !empty($c['pop_id']) && (int) $c['pop_id'] !== $popScope) {
+            throw new \RuntimeException('Akses ditolak: pelanggan berada di POP cabang lain.');
+        }
+
+        $today = date('Y-m-d');
+        $todayTs = strtotime($today);
+        $openInvoices = $this->db->query(
+            "SELECT id, invoice_no, billing_period, issue_date, due_date, total_amount, COALESCE(paid_amount, 0) AS paid_amount, status
+             FROM invoices
+             WHERE customer_id = :cid AND status IN ('unpaid', 'overdue', 'partial')
+             ORDER BY due_date ASC, id ASC",
+            [':cid' => $customerId]
+        );
+        $totalUnpaid = 0.0;
+        $maxOverdueDays = 0;
+        foreach ($openInvoices as &$inv) {
+            $rem = max(0.0, round((float) $inv['total_amount'] - (float) $inv['paid_amount'], 2));
+            $inv['remaining_amount'] = $rem;
+            $dueTs = !empty($inv['due_date']) ? strtotime((string) $inv['due_date']) : $todayTs;
+            $odDays = $dueTs < $todayTs ? (int) floor(($todayTs - $dueTs) / 86400) : 0;
+            $inv['overdue_days'] = $odDays;
+            if ($odDays > $maxOverdueDays) {
+                $maxOverdueDays = $odDays;
+            }
+            $totalUnpaid += $rem;
+        }
+        unset($inv);
+
+        $pendingPays = $this->db->query(
+            "SELECT id, receipt_no, invoice_id, amount, method, paid_at
+             FROM payments
+             WHERE customer_id = :cid AND COALESCE(validation_status, 'validated') = 'pending'",
+            [':cid' => $customerId]
+        );
+        $pendingAmount = array_sum(array_map(static fn ($x) => (float) ($x['amount'] ?? 0), $pendingPays));
+
+        $activePromises = $this->db->query(
+            "SELECT id, letter_no, promised_date, promised_amount, status
+             FROM payment_promises
+             WHERE customer_id = :cid AND status IN ('active', 'breached')",
+            [':cid' => $customerId]
+        );
+
+        $openTicketsCnt = (int) ($this->db->queryOne(
+            "SELECT COUNT(*) AS c FROM tickets WHERE customer_id = :cid AND status IN ('open', 'in_progress')",
+            [':cid' => $customerId]
+        )['c'] ?? 0);
+
+        $activeTunnelsCnt = 0;
+        try {
+            $activeTunnelsCnt = (int) ($this->db->queryOne(
+                "SELECT COUNT(*) AS c FROM ont_remote_sessions WHERE customer_id = :cid AND tunnel_status = 'active'",
+                [':cid' => $customerId]
+            )['c'] ?? 0);
+        } catch (\Throwable $e) {
+            $activeTunnelsCnt = 0;
+        }
+
+        $cashAccounts = $this->db->query(
+            'SELECT id, code, name, account_type, is_default, pop_id FROM cash_accounts ORDER BY is_default DESC, id ASC'
+        );
+
+        $c['credit_balance'] = round((float) ($c['credit_balance'] ?? 0), 2);
+
+        return [
+            'customer'               => $c,
+            'open_invoices'          => $openInvoices,
+            'open_invoices_count'    => count($openInvoices),
+            'total_unpaid'           => round($totalUnpaid, 2),
+            'max_overdue_days'       => $maxOverdueDays,
+            'pending_payments'       => $pendingPays,
+            'pending_payments_count' => count($pendingPays),
+            'pending_amount'         => round($pendingAmount, 2),
+            'active_promises'        => $activePromises,
+            'active_promises_count'  => count($activePromises),
+            'open_tickets_count'     => $openTicketsCnt,
+            'active_tunnels_count'   => $activeTunnelsCnt,
+            'credit_balance'         => $c['credit_balance'],
+            'cash_accounts'          => $cashAccounts,
+        ];
+    }
+
+    public function terminateCustomer(int $customerId, array $in, array $actor, ?int $popScope = null, string $sourceContext = 'CRM'): array
+    {
+        $c = $this->db->queryOne('SELECT * FROM customers WHERE id = :id', [':id' => $customerId]);
+        if (!$c) {
+            throw new \RuntimeException('Pelanggan tidak ditemukan.');
+        }
+        if ($popScope && !empty($c['pop_id']) && (int) $c['pop_id'] !== $popScope) {
+            throw new \RuntimeException('Akses ditolak: pelanggan berada di POP cabang lain.');
+        }
+        if (($c['status'] ?? '') === 'terminated') {
+            throw new \RuntimeException('Pelanggan ini sudah berstatus Stop Permanen (Berhenti).');
+        }
+
+        $reason = mb_substr(trim((string) ($in['reason'] ?? 'Berhenti berlangganan permanen')), 0, 250);
+        if ($reason === '') {
+            $reason = 'Berhenti berlangganan permanen';
+        }
+        $rawDev = (string) ($in['device_return_status'] ?? 'customer_owned');
+        $devStatus = in_array($rawDev, ['customer_owned', 'returned', 'pending_pickup'], true) ? $rawDev : 'customer_owned';
+        $unpaidAction = strtolower(trim((string) ($in['unpaid_action'] ?? 'keep_collectible')));
+        if (!in_array($unpaidAction, ['keep_collectible', 'write_off'], true)) {
+            $unpaidAction = 'keep_collectible';
+        }
+        $depositAction = strtolower(trim((string) ($in['deposit_action'] ?? 'offset_unpaid')));
+        if (!in_array($depositAction, ['offset_unpaid', 'refund_to_cashbook', 'forfeit'], true)) {
+            $depositAction = 'offset_unpaid';
+        }
+        $refundExcess = !isset($in['refund_excess_deposit']) || !empty($in['refund_excess_deposit']);
+        $reqCashAccId = !empty($in['cash_account_id']) ? (int) $in['cash_account_id'] : null;
+
+        $releaseOdp = !isset($in['release_odp']) || !empty($in['release_odp']);
+        $releaseIp = !isset($in['release_static_ip']) || !empty($in['release_static_ip']);
+        $createTicket = !empty($in['create_pickup_ticket']) && $devStatus === 'pending_pickup';
+        $closeOpenTickets = !isset($in['close_open_tickets']) || !empty($in['close_open_tickets']);
+        $notifyWa = !empty($in['notify_wa']);
+
+        $now = date('Y-m-d H:i:s');
+        $today = substr($now, 0, 10);
+        $actorName = trim((string) ($actor['full_name'] ?? 'Admin')) ?: 'Admin';
+        $actorId = (int) ($actor['id'] ?? 1);
+        $oldOdpId = !empty($c['odp_id']) ? (int) $c['odp_id'] : null;
+        $oldIp = (string) ($c['static_ip'] ?? '');
+
+        $creditBal = max(0.0, round((float) ($c['credit_balance'] ?? 0), 2));
+        $depositOffsetTotal = 0.0;
+        $depositRefundTotal = 0.0;
+        $depositForfeitTotal = 0.0;
+        $writtenOffCount = 0;
+        $writtenOffAmount = 0.0;
+        $keptArrearsCount = 0;
+        $keptArrearsAmount = 0.0;
+        $cancelledPendingCount = 0;
+        $cancelledPromisesCount = 0;
+        $closedTicketsCount = 0;
+        $closedTunnelsCount = 0;
+        $refundEntryNo = null;
+        $ticketNo = null;
+
+        $this->db->beginTransaction();
+        try {
+            // 1. Handle Customer Deposit Wallet (credit_balance) before finalizing open invoices
+            if ($creditBal > 0.0) {
+                $balLeft = $creditBal;
+                if ($depositAction === 'offset_unpaid') {
+                    $openForOffset = $this->db->query(
+                        "SELECT * FROM invoices WHERE customer_id = :cid AND status IN ('unpaid', 'overdue', 'partial') ORDER BY due_date ASC, id ASC",
+                        [':cid' => $customerId]
+                    );
+                    $paySeq = ((int) ($this->db->queryOne('SELECT COALESCE(MAX(id), 0) AS m FROM payments')['m'] ?? 0)) + 5001;
+                    $ym = date('Ym');
+                    foreach ($openForOffset as $inv) {
+                        if ($balLeft <= 0.01) {
+                            break;
+                        }
+                        $invTot = (float) $inv['total_amount'];
+                        $invPaid = (float) ($inv['paid_amount'] ?? 0);
+                        $invRem = max(0.0, round($invTot - $invPaid, 2));
+                        if ($invRem <= 0.01) {
+                            continue;
+                        }
+                        $useAmt = min($balLeft, $invRem);
+                        $newPaid = round($invPaid + $useAmt, 2);
+                        $isFull = ($newPaid >= ($invTot - 1.0));
+                        $receiptNo = "RCP/{$ym}/" . str_pad((string) $paySeq, 4, '0', STR_PAD_LEFT);
+                        while ($this->db->queryOne('SELECT id FROM payments WHERE receipt_no = :r', [':r' => $receiptNo])) {
+                            $paySeq++;
+                            $receiptNo = "RCP/{$ym}/" . str_pad((string) $paySeq, 4, '0', STR_PAD_LEFT);
+                        }
+                        $paySeq++;
+
+                        $this->db->insert('payments', [
+                            'receipt_no'        => $receiptNo,
+                            'invoice_id'        => (int) $inv['id'],
+                            'customer_id'       => $customerId,
+                            'amount'            => round($useAmt, 2),
+                            'method'            => 'Auto-Deduct Saldo Deposit',
+                            'channel'           => 'Terminasi (' . $sourceContext . ')',
+                            'reference_no'      => 'STOP-DEP-' . $customerId,
+                            'received_by'       => $actorName,
+                            'source_type'       => 'auto_deposit',
+                            'validation_status' => 'validated',
+                            'validated_by'      => $actorName,
+                            'validated_at'      => $now,
+                            'notes'             => "Kompensasi saldo deposit saat Stop Permanen ({$reason})",
+                            'paid_at'           => $now,
+                            'created_at'        => $now,
+                        ]);
+
+                        $invUpd = [
+                            'paid_amount'    => $isFull ? $invTot : $newPaid,
+                            'status'         => $isFull ? 'paid' : 'partial',
+                            'payment_method' => 'Auto-Deduct Saldo Deposit',
+                            'payment_ref'    => $receiptNo,
+                        ];
+                        if ($isFull) {
+                            $invUpd['paid_at'] = $now;
+                        }
+                        $this->db->update('invoices', $invUpd, 'id = :id', [':id' => (int) $inv['id']]);
+                        $balLeft = max(0.0, round($balLeft - $useAmt, 2));
+                        $depositOffsetTotal = round($depositOffsetTotal + $useAmt, 2);
+
+                        $this->db->insert('customer_deposit_logs', [
+                            'customer_id'    => $customerId,
+                            'tx_type'        => 'auto_deduct',
+                            'amount'         => -round($useAmt, 2),
+                            'balance_after'  => $balLeft,
+                            'payment_method' => 'Saldo Deposit',
+                            'reference'      => $receiptNo,
+                            'notes'          => "Potong tunggakan {$inv['invoice_no']} saat Stop Permanen",
+                            'actor_name'     => $actorName,
+                            'created_at'     => $now,
+                        ]);
+                    }
+                }
+
+                if ($balLeft > 0.01 && ($depositAction === 'refund_to_cashbook' || ($depositAction === 'offset_unpaid' && $refundExcess))) {
+                    $cashAcc = $this->resolveDefaultCashAccount('Kas Tunai', $reqCashAccId);
+                    if ($cashAcc) {
+                        $cbSeq = ((int) ($this->db->queryOne('SELECT COALESCE(MAX(id), 0) AS m FROM cashbook_entries')['m'] ?? 0)) + 101;
+                        $refundEntryNo = 'CB-REF-' . date('Ym') . '-' . str_pad((string) $cbSeq, 4, '0', STR_PAD_LEFT);
+                        while ($this->db->queryOne('SELECT id FROM cashbook_entries WHERE entry_no = :n', [':n' => $refundEntryNo])) {
+                            $cbSeq++;
+                            $refundEntryNo = 'CB-REF-' . date('Ym') . '-' . str_pad((string) $cbSeq, 4, '0', STR_PAD_LEFT);
+                        }
+                        $this->db->insert('cashbook_entries', [
+                            'entry_no'       => $refundEntryNo,
+                            'entry_type'     => 'out',
+                            'account_id'     => (int) $cashAcc['id'],
+                            'to_account_id'  => null,
+                            'category'       => 'Pengembalian Dana / Refund Vendor',
+                            'title'          => "Refund Deposit Stop Permanen — {$c['full_name']} ({$c['customer_code']})",
+                            'amount'         => round($balLeft, 2),
+                            'entry_date'     => $today,
+                            'payment_method' => $cashAcc['name'] ?? 'Kas Tunai',
+                            'reference_no'   => 'STOP-CUST-' . $customerId,
+                            'pop_id'         => (int) ($c['pop_id'] ?: 1),
+                            'notes'          => "Pengembalian sisa saldo deposit pelanggan berhenti permanen ({$reason})",
+                            'status'         => 'posted',
+                            'created_by'     => $actorName,
+                            'created_at'     => $now,
+                        ]);
+                    }
+                    $this->db->insert('customer_deposit_logs', [
+                        'customer_id'    => $customerId,
+                        'tx_type'        => 'refund',
+                        'amount'         => -round($balLeft, 2),
+                        'balance_after'  => 0.0,
+                        'payment_method' => $cashAcc['name'] ?? 'Kas Tunai',
+                        'reference'      => $refundEntryNo ?: ('REF-' . $customerId),
+                        'notes'          => 'Refund sisa deposit via Buku Kas Global saat Stop Permanen',
+                        'actor_name'     => $actorName,
+                        'created_at'     => $now,
+                    ]);
+                    $depositRefundTotal = round($balLeft, 2);
+                    $balLeft = 0.0;
+                } elseif ($balLeft > 0.01) {
+                    $this->db->insert('customer_deposit_logs', [
+                        'customer_id'    => $customerId,
+                        'tx_type'        => 'adjustment',
+                        'amount'         => -round($balLeft, 2),
+                        'balance_after'  => 0.0,
+                        'payment_method' => 'Arsip',
+                        'reference'      => 'FORFEIT-' . $customerId,
+                        'notes'          => "Saldo deposit dihanguskan/diarsipkan saat Stop Permanen ({$reason})",
+                        'actor_name'     => $actorName,
+                        'created_at'     => $now,
+                    ]);
+                    $depositForfeitTotal = round($balLeft, 2);
+                    $balLeft = 0.0;
+                }
+                $creditBal = $balLeft;
+            }
+
+            // 2. Sync Remaining Open Invoices (Keep Collectible vs Write-Off / Bad Debt)
+            $remainingOpen = $this->db->query(
+                "SELECT * FROM invoices WHERE customer_id = :cid AND status IN ('unpaid', 'overdue', 'partial')",
+                [':cid' => $customerId]
+            );
+            foreach ($remainingOpen as $inv) {
+                $remAmt = max(0.0, round((float) $inv['total_amount'] - (float) ($inv['paid_amount'] ?? 0), 2));
+                if ($unpaidAction === 'write_off') {
+                    $noteAppend = trim((string) ($inv['notes'] ?? ''));
+                    $woTag = "[Hapus Buku Stop Permanen " . date('d/m/Y') . ": {$reason}]";
+                    $newNote = $noteAppend !== '' ? ($noteAppend . ' | ' . $woTag) : $woTag;
+                    $this->db->update('invoices', [
+                        'status' => 'written_off',
+                        'notes'  => mb_substr($newNote, 0, 500),
+                    ], 'id = :id', [':id' => (int) $inv['id']]);
+                    $writtenOffCount++;
+                    $writtenOffAmount = round($writtenOffAmount + $remAmt, 2);
+
+                    // Auto-cancel pending unvalidated payment claims tied to written-off invoices
+                    $pendRows = $this->db->query(
+                        "SELECT id FROM payments WHERE invoice_id = :iid AND COALESCE(validation_status, 'validated') = 'pending'",
+                        [':iid' => (int) $inv['id']]
+                    );
+                    foreach ($pendRows as $pr) {
+                        $this->db->update('payments', [
+                            'validation_status' => 'cancelled',
+                            'cancelled_by'      => $actorName,
+                            'cancelled_at'      => $now,
+                            'cancel_reason'     => "Dibatalkan otomatis: Pelanggan Stop Permanen & Piutang Dihapus Buku ({$reason})",
+                        ], 'id = :id', [':id' => (int) $pr['id']]);
+                        $cancelledPendingCount++;
+                    }
+                } else {
+                    $keptArrearsCount++;
+                    $keptArrearsAmount = round($keptArrearsAmount + $remAmt, 2);
+                }
+            }
+
+            // 3. Cancel active/breached Surat Janji Bayar & Auto-Isolir shield
+            $activePromises = $this->db->query(
+                "SELECT id FROM payment_promises WHERE customer_id = :cid AND status = 'active'",
+                [':cid' => $customerId]
+            );
+            $cancelledPromisesCount = count($activePromises);
+            if ($cancelledPromisesCount > 0) {
+                $this->db->execute(
+                    "UPDATE payment_promises SET status = 'cancelled' WHERE customer_id = :cid AND status = 'active'",
+                    [':cid' => $customerId]
+                );
+            }
+
+            // 4. Update customer record to terminated archive
+            $update = [
+                'status'               => 'terminated',
+                'is_online'            => 0,
+                'current_rx_mbps'      => 0,
+                'current_tx_mbps'      => 0,
+                'isolated_at'          => null,
+                'suspended_at'         => null,
+                'resume_date'          => null,
+                'terminated_at'        => $now,
+                'suspend_reason'       => $reason,
+                'device_return_status' => $devStatus,
+                'promise_to_pay_until' => null,
+                'auto_isolir_exempt'   => 0,
+                'credit_balance'       => $creditBal,
+            ];
+            if ($releaseOdp && $oldOdpId) {
+                $update['odp_id'] = null;
+                $update['odp_port'] = 0;
+            }
+            if ($releaseIp && $oldIp !== '') {
+                $update['static_ip'] = '';
+            }
+            $this->db->update('customers', $update, 'id = :id', [':id' => $customerId]);
+
+            // 5. Recalculate true ODP occupancy
+            if ($releaseOdp && $oldOdpId) {
+                $cntRow = $this->db->queryOne(
+                    "SELECT COUNT(*) AS cnt FROM (
+                        SELECT odp_port AS p FROM customers WHERE odp_id = :oid1 AND status != 'terminated' AND odp_port > 0
+                        UNION
+                        SELECT odp_port AS p FROM installation_bookings WHERE odp_id = :oid2 AND odp_port_reserved = 1 AND status NOT IN ('activated','cancelled') AND odp_port > 0
+                    ) t",
+                    [':oid1' => $oldOdpId, ':oid2' => $oldOdpId]
+                );
+                $this->db->update('odp_nodes', ['used_ports' => (int) ($cntRow['cnt'] ?? 0)], 'id = :id', [':id' => $oldOdpId]);
+            }
+
+            // 6. Close unrelated open service tickets & optionally create Device Pickup ticket
+            if ($closeOpenTickets) {
+                $openTickets = $this->db->query(
+                    "SELECT id FROM tickets WHERE customer_id = :cid AND status IN ('open', 'in_progress') AND category != 'Penarikan Perangkat'",
+                    [':cid' => $customerId]
+                );
+                $closedTicketsCount = count($openTickets);
+                if ($closedTicketsCount > 0) {
+                    $this->db->execute(
+                        "UPDATE tickets SET status = 'resolved', resolved_at = :now, resolution_notes = :note
+                         WHERE customer_id = :cid AND status IN ('open', 'in_progress') AND category != 'Penarikan Perangkat'",
+                        [':now' => $now, ':note' => "Ditutup otomatis saat Stop Permanen ({$reason})", ':cid' => $customerId]
+                    );
+                }
+            }
+
+            if ($createTicket) {
+                $tSeq = ((int) ($this->db->queryOne('SELECT COALESCE(MAX(id), 0) AS m FROM tickets')['m'] ?? 0)) + 1;
+                $ticketNo = 'TKT-' . date('Ym') . '-' . str_pad((string) $tSeq, 4, '0', STR_PAD_LEFT);
+                while ($this->db->queryOne('SELECT id FROM tickets WHERE ticket_no = :t', [':t' => $ticketNo])) {
+                    $tSeq++;
+                    $ticketNo = 'TKT-' . date('Ym') . '-' . str_pad((string) $tSeq, 4, '0', STR_PAD_LEFT);
+                }
+                $snTxt = !empty($c['ont_serial']) ? " (SN: {$c['ont_serial']})" : '';
+                $this->db->insert('tickets', [
+                    'ticket_no'    => $ticketNo,
+                    'customer_id'  => $customerId,
+                    'category'     => 'Penarikan Perangkat',
+                    'priority'     => 'medium',
+                    'subject'      => "Penarikan Perangkat/Modem — {$c['full_name']}{$snTxt}",
+                    'description'  => "Pelanggan stop permanen dari {$sourceContext}. Alasan: {$reason}. Lokasi: " . ($c['address'] ?: $c['area']) . '. Mohon teknisi menarik perangkat modem/ONT.',
+                    'assigned_to'  => 'Tim Teknisi Lapangan',
+                    'status'       => 'open',
+                    'sla_deadline' => date('Y-m-d H:i:s', strtotime('+48 hours')),
+                    'created_at'   => $now,
+                ]);
+            }
+
+            // 7. Close any active Remote ONT DST-NAT tunnels
+            try {
+                $tunnels = $this->db->query(
+                    "SELECT id FROM ont_remote_sessions WHERE customer_id = :cid AND tunnel_status = 'active'",
+                    [':cid' => $customerId]
+                );
+                $closedTunnelsCount = count($tunnels);
+                if ($closedTunnelsCount > 0) {
+                    $this->db->execute(
+                        "UPDATE ont_remote_sessions SET tunnel_status = 'closed', closed_at = :now WHERE customer_id = :cid AND tunnel_status = 'active'",
+                        [':now' => $now, ':cid' => $customerId]
+                    );
+                }
+            } catch (\Throwable $e) {
+                $closedTunnelsCount = 0;
+            }
+
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            if ($this->db->pdo()->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+
+        // 8. External Network Cut-Off: FreeRADIUS CoA/PoD + delete radcheck/radreply/radusergroup + RouterOS sync
+        $podRes = null;
+        if ($this->radius && !empty($c['pppoe_username'])) {
+            $podRes = $this->radius->sendCoaDisconnect((string) $c['pppoe_username'], 'Stop Permanen / Terminasi');
+            $this->radius->deleteCustomerRadius((string) $c['pppoe_username'], 'Stop Permanen');
+        }
+        if ($this->radius && !empty($c['bonus_hotspot_username'])) {
+            $this->radius->sendCoaDisconnect((string) $c['bonus_hotspot_username'], 'Stop Permanen / Terminasi (Mengikuti Paket Utama)');
+            $this->radius->deleteCustomerRadius((string) $c['bonus_hotspot_username'], 'Stop Permanen');
+        }
+        $mtRes = $this->mikrotik->terminateCustomerOnRouter($customerId, $reason);
+
+        // 9. WhatsApp Notification
+        if ($notifyWa && !empty($c['phone'])) {
+            $extraWa = '';
+            if ($depositRefundTotal > 0) {
+                $extraWa .= ' Sisa deposit Rp ' . number_format($depositRefundTotal, 0, ',', '.') . ' diproses pengembaliannya.';
+            }
+            if ($writtenOffAmount > 0) {
+                $extraWa .= ' Sisa tagihan terbuka Rp ' . number_format($writtenOffAmount, 0, ',', '.') . ' telah ditutup/dihapus buku.';
+            }
+            $msg = "Halo {$c['full_name']}, layanan internet Anda ({$c['customer_code']}) telah resmi dihentikan secara permanen pada " . date('d/m/Y') . ". Tagihan bulanan berikutnya dihentikan otomatis.{$extraWa} Terima kasih telah menggunakan layanan kami.";
+            $this->notifier->sendWhatsApp($customerId, $c['full_name'], $c['phone'], $msg, 'CUSTOMER_TERMINATE');
+        }
+
+        // 10. Unified Audit Log
+        $extras = [];
+        if ($depositOffsetTotal > 0) $extras[] = 'Kompensasi deposit Rp ' . number_format($depositOffsetTotal, 0, ',', '.');
+        if ($depositRefundTotal > 0) $extras[] = 'Refund deposit Rp ' . number_format($depositRefundTotal, 0, ',', '.') . ($refundEntryNo ? " ({$refundEntryNo})" : '');
+        if ($writtenOffCount > 0) $extras[] = "Hapus buku {$writtenOffCount} inv (Rp " . number_format($writtenOffAmount, 0, ',', '.') . ')';
+        if ($keptArrearsCount > 0) $extras[] = "Piutang tetap ditagih {$keptArrearsCount} inv";
+        if ($cancelledPromisesCount > 0) $extras[] = "{$cancelledPromisesCount} Janji Bayar dibatalkan";
+        if ($releaseOdp && $oldOdpId) $extras[] = 'Port ODP dilepas';
+        if ($releaseIp && $oldIp !== '') $extras[] = "IP {$oldIp} dilepas";
+        if ($ticketNo) $extras[] = "Tiket Penarikan {$ticketNo}";
+        if ($closedTicketsCount > 0) $extras[] = "{$closedTicketsCount} tiket gangguan ditutup";
+        $extraStr = $extras ? ' (' . implode(', ', $extras) . ')' : '';
+
+        $this->auth->audit(
+            $actorId,
+            $actorName,
+            'CUSTOMER_TERMINATE',
+            "Stop Permanen [{$sourceContext}] {$c['full_name']} ({$c['customer_code']}) — Alasan: {$reason}{$extraStr}",
+            'customer',
+            $customerId
+        );
+
+        return [
+            'id'                        => $customerId,
+            'customer_name'             => $c['full_name'],
+            'customer_code'             => $c['customer_code'],
+            'status'                    => 'terminated',
+            'terminated_at'             => $now,
+            'source'                    => $sourceContext,
+            'unpaid_action'             => $unpaidAction,
+            'deposit_offset_total'      => $depositOffsetTotal,
+            'deposit_refunded_total'    => $depositRefundTotal,
+            'deposit_forfeited_total'   => $depositForfeitTotal,
+            'refund_cashbook_entry_no'  => $refundEntryNo,
+            'written_off_count'         => $writtenOffCount,
+            'written_off_amount'        => $writtenOffAmount,
+            'kept_arrears_count'        => $keptArrearsCount,
+            'kept_arrears_amount'       => $keptArrearsAmount,
+            'cancelled_pending_count'   => $cancelledPendingCount,
+            'cancelled_promises_count'  => $cancelledPromisesCount,
+            'odp_released'              => $releaseOdp && (bool) $oldOdpId,
+            'ip_released'               => $releaseIp && $oldIp !== '',
+            'ticket_no'                 => $ticketNo,
+            'closed_tickets_count'      => $closedTicketsCount,
+            'closed_tunnels_count'      => $closedTunnelsCount,
+            'pod'                       => $podRes,
+            'mikrotik_sync'             => $mtRes['message'] ?? '',
         ];
     }
 }

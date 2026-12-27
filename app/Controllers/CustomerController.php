@@ -515,6 +515,20 @@ class CustomerController
             }
         }
 
+        $latVal = array_key_exists('latitude', $in)
+            ? (($in['latitude'] === '' || $in['latitude'] === null) ? null : (float) $in['latitude'])
+            : (isset($existing['latitude']) && $existing['latitude'] !== '' ? (float) $existing['latitude'] : null);
+        $lngVal = array_key_exists('longitude', $in)
+            ? (($in['longitude'] === '' || $in['longitude'] === null) ? null : (float) $in['longitude'])
+            : (isset($existing['longitude']) && $existing['longitude'] !== '' ? (float) $existing['longitude'] : null);
+        if (($latVal !== null && ($latVal < -90.0 || $latVal > 90.0)) || ($lngVal !== null && ($lngVal < -180.0 || $lngVal > 180.0))) {
+            Response::error('Koordinat GPS tidak valid. Latitude harus -90..90 dan Longitude -180..180.', 400);
+        }
+        if ($latVal !== null && $lngVal !== null && abs($latVal) < 0.00001 && abs($lngVal) < 0.00001) {
+            $latVal = null;
+            $lngVal = null;
+        }
+
         $data = [
             'full_name' => $fullName,
             'email' => trim((string) ($in['email'] ?? '')),
@@ -522,6 +536,8 @@ class CustomerController
             'identity_no' => trim((string) ($in['identity_no'] ?? '')),
             'address' => trim((string) ($in['address'] ?? '')),
             'area' => $areaInput,
+            'latitude' => $latVal,
+            'longitude' => $lngVal,
             'service_type' => $serviceType,
             'package_id' => $packageId,
             'pop_id' => $popId ?: 1,
@@ -831,111 +847,22 @@ class CustomerController
 
     public function terminateCustomer(int $id, array $actor): never
     {
-        $c = $this->db->queryOne('SELECT * FROM customers WHERE id = :id', [':id' => $id]);
-        if (!$c) {
-            Response::error('Pelanggan tidak ditemukan.', 404);
-        }
-        if ($c['status'] === 'terminated') {
-            Response::error('Pelanggan ini sudah berstatus Stop Permanen (Berhenti).', 400);
-        }
         $in = Response::input();
-        $reason = mb_substr(trim((string) ($in['reason'] ?? 'Berhenti berlangganan permanen')), 0, 250);
-        $rawDev = (string) ($in['device_return_status'] ?? 'customer_owned');
-        $devStatus = in_array($rawDev, ['customer_owned', 'returned', 'pending_pickup'], true) ? $rawDev : 'customer_owned';
-        $releaseOdp = !isset($in['release_odp']) || !empty($in['release_odp']);
-        $releaseIp = !isset($in['release_static_ip']) || !empty($in['release_static_ip']);
-        $createTicket = !empty($in['create_pickup_ticket']) && $devStatus === 'pending_pickup';
-        $notifyWa = !empty($in['notify_wa']);
-        $now = date('Y-m-d H:i:s');
-
-        $oldOdpId = !empty($c['odp_id']) ? (int) $c['odp_id'] : null;
-        $oldIp = (string) ($c['static_ip'] ?? '');
-
-        $update = [
-            'status' => 'terminated',
-            'is_online' => 0,
-            'current_rx_mbps' => 0,
-            'current_tx_mbps' => 0,
-            'suspend_reason' => $reason,
-            'terminated_at' => $now,
-            'resume_date' => null,
-            'device_return_status' => $devStatus,
-        ];
-        if ($releaseOdp && $oldOdpId) {
-            $update['odp_id'] = null;
-            $update['odp_port'] = 0;
+        try {
+            $res = $this->billing->terminateCustomer($id, $in, $actor, null, 'CRM');
+            $extras = [];
+            if (!empty($res['odp_released'])) $extras[] = 'Port ODP dilepas';
+            if (!empty($res['ip_released'])) $extras[] = 'IP Static dilepas';
+            if (!empty($res['written_off_count'])) $extras[] = "{$res['written_off_count']} inv dihapus buku";
+            if (!empty($res['deposit_offset_total'])) $extras[] = 'Kompensasi deposit Rp ' . number_format((float) $res['deposit_offset_total'], 0, ',', '.');
+            if (!empty($res['deposit_refunded_total'])) $extras[] = 'Refund deposit Rp ' . number_format((float) $res['deposit_refunded_total'], 0, ',', '.');
+            if (!empty($res['ticket_no'])) $extras[] = "Tiket Penarikan {$res['ticket_no']} dibuat";
+            $extraStr = $extras ? ' (' . implode(', ', $extras) . ')' : '';
+            Response::ok($res, "Pelanggan {$res['customer_name']} resmi di-Stop Permanen & tersinkron ke seluruh modul{$extraStr}.");
+        } catch (\Throwable $e) {
+            $code = str_contains(strtolower($e->getMessage()), 'tidak ditemukan') ? 404 : 400;
+            Response::error($e->getMessage(), $code);
         }
-        if ($releaseIp && $oldIp !== '') {
-            $update['static_ip'] = '';
-        }
-
-        $this->db->update('customers', $update, 'id = :id', [':id' => $id]);
-
-        if ($releaseOdp && $oldOdpId) {
-            $this->db->execute('UPDATE odp_nodes SET used_ports = CASE WHEN used_ports > 0 THEN used_ports - 1 ELSE 0 END WHERE id = :oid', [':oid' => $oldOdpId]);
-        }
-
-        $podRes = null;
-        if ($this->radius && !empty($c['pppoe_username'])) {
-            $podRes = $this->radius->sendCoaDisconnect((string) $c['pppoe_username'], 'Stop Permanen / Terminasi');
-            $this->radius->deleteCustomerRadius((string) $c['pppoe_username']);
-        }
-        if ($this->radius && !empty($c['bonus_hotspot_username'])) {
-            $this->radius->sendCoaDisconnect((string) $c['bonus_hotspot_username'], 'Stop Permanen / Terminasi (Mengikuti Paket Utama)');
-            $this->radius->deleteCustomerRadius((string) $c['bonus_hotspot_username']);
-        }
-
-        $ticketNo = null;
-        if ($createTicket) {
-            $tSeq = ((int) ($this->db->queryOne('SELECT COALESCE(MAX(id), 0) AS m FROM tickets')['m'] ?? 0)) + 1;
-            $ticketNo = 'TKT-' . date('Ym') . '-' . str_pad((string) $tSeq, 4, '0', STR_PAD_LEFT);
-            while ($this->db->queryOne('SELECT id FROM tickets WHERE ticket_no = :t', [':t' => $ticketNo])) {
-                $tSeq++;
-                $ticketNo = 'TKT-' . date('Ym') . '-' . str_pad((string) $tSeq, 4, '0', STR_PAD_LEFT);
-            }
-            $snTxt = !empty($c['ont_serial']) ? " (SN: {$c['ont_serial']})" : '';
-            $this->db->insert('tickets', [
-                'ticket_no' => $ticketNo,
-                'customer_id' => $id,
-                'category' => 'Penarikan Perangkat',
-                'priority' => 'medium',
-                'subject' => "Penarikan Perangkat/Modem — {$c['full_name']}{$snTxt}",
-                'description' => "Pelanggan stop permanen. Alasan: {$reason}. Lokasi: " . ($c['address'] ?: $c['area']) . ". Mohon teknisi menarik perangkat modem/ONT.",
-                'assigned_to' => 'Tim Teknisi Lapangan',
-                'status' => 'open',
-                'sla_deadline' => date('Y-m-d H:i:s', strtotime('+48 hours')),
-                'created_at' => $now,
-            ]);
-        }
-
-        if ($notifyWa && !empty($c['phone'])) {
-            $notifier = new \App\Services\NotificationService($this->db);
-            $msg = "Halo {$c['full_name']}, layanan internet Anda ({$c['customer_code']}) telah resmi dihentikan secara permanen pada " . date('d/m/Y') . ". Tagihan bulanan dihentikan otomatis. Terima kasih telah menggunakan layanan kami.";
-            $notifier->sendWhatsApp($id, $c['full_name'], $c['phone'], $msg, 'CUSTOMER_TERMINATE');
-        }
-
-        $extras = [];
-        if ($releaseOdp && $oldOdpId) $extras[] = 'Port ODP dilepas';
-        if ($releaseIp && $oldIp !== '') $extras[] = "IP {$oldIp} dilepas";
-        if ($ticketNo) $extras[] = "Tiket Penarikan {$ticketNo} dibuat";
-        $extraStr = $extras ? ' (' . implode(', ', $extras) . ')' : '';
-
-        $this->auth->audit(
-            (int) $actor['id'],
-            $actor['full_name'],
-            'CUSTOMER_TERMINATE',
-            "Stop Permanen {$c['full_name']} ({$c['customer_code']}) — Alasan: {$reason}{$extraStr}",
-            'customer',
-            $id
-        );
-        Response::ok([
-            'id' => $id,
-            'status' => 'terminated',
-            'odp_released' => $releaseOdp && (bool) $oldOdpId,
-            'ip_released' => $releaseIp && $oldIp !== '',
-            'ticket_no' => $ticketNo,
-            'pod' => $podRes,
-        ], "Pelanggan {$c['full_name']} resmi di-Stop Permanen & diarsipkan. Kredensial FreeRADIUS dihapus{$extraStr}.");
     }
 
     public function setFreeStatus(int $id, array $actor): never

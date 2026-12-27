@@ -1,7 +1,7 @@
-/**
- * VizBill — Penagihan Pelanggan (Menu Penagih / Kolektor Tagihan Internet)
+﻿/**
+ * VizBill â€” Penagihan Pelanggan (Menu Penagih / Kolektor Tagihan Internet)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.67';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.69';
 
 let _cbScope = 'global';
 let _cbTab = 'unpaid';
@@ -162,8 +162,8 @@ async function customer_billing(el, forcedTab = null) {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
         <div style="font-size:11.5px;font-weight:800;color:var(--text-secondary);letter-spacing:0.05em;">
           ${_cbScope === 'mine'
-            ? `👤 RINGKASAN SETORAN SAYA (${esc(d.actor_name || 'Penagih')})`
-            : '🏢 RINGKASAN TAGIHAN GLOBAL PERUSAHAAN'}
+            ? `ðŸ‘¤ RINGKASAN SETORAN SAYA (${esc(d.actor_name || 'Penagih')})`
+            : 'ðŸ¢ RINGKASAN TAGIHAN GLOBAL PERUSAHAAN'}
         </div>
         <div class="segmented-tabs">
           <button type="button" class="segmented-tab ${_cbScope === 'global' ? 'active' : ''}" onclick="Views.switchCustomerBillingScope('global')">Global Perusahaan</button>
@@ -215,7 +215,7 @@ async function customer_billing(el, forcedTab = null) {
           key: 'today', cls: 'crm-tile-indigo', icon: EXEC_ICONS.trendUp,
           title: `Hari Ini (${_cbScope === 'mine' ? 'Saya' : 'Global'})`, count: fmtRp(s.today_collected_amount || 0), unit: '',
           pct: 100, pill: fmtIdDate(todayIso, true),
-          meta: `${Number(s.today_collected_count || 0)} Lunas • Antrean Validasi: ${Number(s.pending_settlement_count || 0)}`,
+          meta: `${Number(s.today_collected_count || 0)} Lunas â€¢ Antrean Validasi: ${Number(s.pending_settlement_count || 0)}`,
         },
       ], _cbTab, 3, 'margin-bottom:0;')}
 
@@ -241,7 +241,7 @@ async function customer_billing(el, forcedTab = null) {
             <label class="form-label" style="font-size:10.5px;">CABANG / POP</label>
             <select id="cbPopSel" class="input" onchange="Views.applyCustomerBillingFilters()">
               <option value="all" ${_cbFilters.pop_filter === 'all' ? 'selected' : ''}>Semua Cabang / POP</option>
-              ${pops.map(p => `<option value="${p.id}" ${String(_cbFilters.pop_filter) === String(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.city || p.name)}</option>`).join('')}
+              ${pops.map(p => `<option value="${p.id}" ${String(_cbFilters.pop_filter) === String(p.id) ? 'selected' : ''}>${esc(p.code)} â€” ${esc(p.city || p.name)}</option>`).join('')}
             </select>
           </div>
           <div class="form-group" style="margin:0;">
@@ -254,22 +254,22 @@ async function customer_billing(el, forcedTab = null) {
           </div>
           <div class="form-group" style="margin:0;">
             <label class="form-label" style="font-size:10.5px;">PENCARIAN CEPAT</label>
-            <input id="cbQueryInp" type="text" class="input" value="${esc(_cbFilters.q)}" placeholder="🔍 Cari nama, telp, alamat, invoice..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyCustomerBillingFilters();}">
+            <input id="cbQueryInp" type="text" class="input" value="${esc(_cbFilters.q)}" placeholder="ðŸ” Cari nama, telp, alamat, invoice..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyCustomerBillingFilters();}">
           </div>
         </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:11px;border-top:1px dashed var(--border);">
           <div style="font-size:12px;color:var(--text-secondary);">
-            🖨 <b>Cetak &amp; Export PDF Penagihan:</b> Otomatis mengikuti bulan, wilayah, tanggal &amp; tab aktif
-            ${hasFilter ? `<button type="button" class="btn btn-ghost btn-sm" style="margin-left:8px;padding:2px 8px;font-size:11px;" onclick="Views.resetCustomerBillingFilters()">↺ Reset Filter</button>` : ''}
+            ðŸ–¨ <b>Cetak &amp; Export PDF Penagihan:</b> Otomatis mengikuti bulan, wilayah, tanggal &amp; tab aktif
+            ${hasFilter ? `<button type="button" class="btn btn-ghost btn-sm" style="margin-left:8px;padding:2px 8px;font-size:11px;" onclick="Views.resetCustomerBillingFilters()">â†º Reset Filter</button>` : ''}
           </div>
           <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
             <select id="cbPrintScopeSel" class="input" style="width:240px;font-size:12px;padding:6px 10px;" onchange="Views.applyCustomerBillingFilters()">
-              <option value="tab" ${_cbPrintScope === 'tab' ? 'selected' : ''}>📄 Daftar Tagihan (Tab Aktif Saat Ini)</option>
-              <option value="all_open" ${_cbPrintScope === 'all_open' ? 'selected' : ''}>⚠ Semua Belum Lunas &amp; Menunggak</option>
+              <option value="tab" ${_cbPrintScope === 'tab' ? 'selected' : ''}>ðŸ“„ Daftar Tagihan (Tab Aktif Saat Ini)</option>
+              <option value="all_open" ${_cbPrintScope === 'all_open' ? 'selected' : ''}>âš  Semua Belum Lunas &amp; Menunggak</option>
             </select>
-            <a class="btn btn-primary btn-sm" href="${esc(buildPrintUrl(false))}" target="_blank">🖨 Print</a>
-            <a class="btn btn-danger btn-sm" href="${esc(buildPrintUrl(true))}" target="_blank">📄 Download PDF</a>
+            <a class="btn btn-primary btn-sm" href="${esc(buildPrintUrl(false))}" target="_blank">ðŸ–¨ Print</a>
+            <a class="btn btn-danger btn-sm" href="${esc(buildPrintUrl(true))}" target="_blank">ðŸ“„ Download PDF</a>
           </div>
         </div>
       </div>
@@ -319,14 +319,14 @@ async function customer_billing(el, forcedTab = null) {
                 const days = Number(r.days_diff || 0);
 
                 let stBadge = '<span class="badge badge-danger">Belum Lunas</span>';
-                if (isPaid) stBadge = '<span class="badge badge-success">✓ Lunas</span>';
+                if (isPaid) stBadge = '<span class="badge badge-success">âœ“ Lunas</span>';
                 else if (isPartial) stBadge = '<span class="badge badge-info">Bayar Sebagian</span>';
                 else if (isOverdue) stBadge = '<span class="badge badge-danger">Menunggak</span>';
 
                 let dueChip = '';
                 if (!isPaid) {
                   if (days < 0) dueChip = `<span class="badge badge-danger" style="font-size:10px;">Lewat ${Math.abs(days)} hari</span>`;
-                  else if (days === 0) dueChip = '<span class="badge badge-warning" style="font-size:10px;">⏰ Jatuh Tempo Hari Ini</span>';
+                  else if (days === 0) dueChip = '<span class="badge badge-warning" style="font-size:10px;">â° Jatuh Tempo Hari Ini</span>';
                   else dueChip = `<span class="badge badge-success" style="font-size:10px;">Sisa ${days} hari</span>`;
                 }
 
@@ -347,12 +347,13 @@ async function customer_billing(el, forcedTab = null) {
                     <td>
                       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                         <b style="font-size:13.5px;color:var(--primary,#4f46e5);">${esc(r.full_name)}</b>
-                        ${r.area ? `<span class="badge badge-purple" style="font-size:9.5px;padding:1px 6px;">📍 ${esc(r.area)}</span>` : ''}
+                        ${r.customer_status === 'terminated' ? '<span class="badge badge-danger" style="font-size:9.5px;padding:1px 5px;">⛔ Arsip Stop Permanen</span>' : ''}
+                        ${r.area ? `<span class="badge badge-purple" style="font-size:9.5px;padding:1px 6px;">ðŸ“ ${esc(r.area)}</span>` : ''}
                       </div>
                       <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:3px;font-size:11.5px;color:var(--text-muted);">
                         <span class="mono">${esc(r.phone || '-')}</span>
-                        ${waPhone ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10px;color:var(--emerald);" onclick="Views.quickSendWa(${r.customer_id}, '${escJs(r.full_name)}', '${escJs(r.phone)}', '${escJs(waMsg)}')">🟢 WA</button>` : ''}
-                        ${r.package_name ? `<span>• ${esc(r.package_name)}</span>` : ''}
+                        ${waPhone ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10px;color:var(--emerald);" onclick="Views.quickSendWa(${r.customer_id}, '${escJs(r.full_name)}', '${escJs(r.phone)}', '${escJs(waMsg)}')">ðŸŸ¢ WA</button>` : ''}
+                        ${r.package_name ? `<span>â€¢ ${esc(r.package_name)}</span>` : ''}
                       </div>
                       ${r.address ? `<div class="text-muted" style="font-size:11px;margin-top:2px;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(r.address)}">${esc(r.address)}</div>` : ''}
                     </td>
@@ -362,22 +363,22 @@ async function customer_billing(el, forcedTab = null) {
                         ? `<div class="mono" style="font-weight:800;color:var(--emerald);margin-top:2px;">Lunas: ${fmtRp(r.total_amount)}</div>${r.last_received_by ? `<div class="text-muted" style="font-size:10.5px;">Oleh ${esc(r.last_received_by)}</div>` : ''}`
                         : `<div class="mono" style="font-weight:800;font-size:13.5px;color:var(--primary,#4f46e5);margin-top:2px;">Sisa: ${fmtRp(r.remaining_amount)}</div>`}
                       ${isPartial ? `<div class="text-muted mono" style="font-size:10.5px;">Terbayar: ${fmtRp(r.paid_amount)} (${r.paid_pct}%)</div>` : ''}
-                      ${!isPaid && pendAmt > 0 ? `<div style="margin-top:3px;"><span class="badge badge-warning" style="font-size:10px;">⏳ Menunggu Validasi: ${fmtRp(pendAmt)}</span></div>` : ''}
+                      ${!isPaid && pendAmt > 0 ? `<div style="margin-top:3px;"><span class="badge badge-warning" style="font-size:10px;">â³ Menunggu Validasi: ${fmtRp(pendAmt)}</span></div>` : ''}
                     </td>
                     <td>
                       <div style="font-weight:700;font-size:13px;">${esc(fmtIdDate(r.due_date))}</div>
                       <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">
                         ${dueChip}
-                        ${!isPaid && r.active_promise_date ? `<span class="badge badge-purple" style="font-size:10px;">📅 Janji: ${esc(fmtIdDate(r.active_promise_date, true))}</span>` : ''}
+                        ${!isPaid && r.active_promise_date ? `<span class="badge badge-purple" style="font-size:10px;">ðŸ“… Janji: ${esc(fmtIdDate(r.active_promise_date, true))}</span>` : ''}
                       </div>
                     </td>
                     <td class="text-right" style="white-space:nowrap;">
                       <div style="display:inline-flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
-                        ${!isPaid && claimAmt > 0.01 ? `<button type="button" class="btn btn-primary btn-sm" onclick="Views.openCustCollectPayModal(${r.id})">💰 Terima Uang</button>` : ''}
-                        ${!isPaid && claimAmt <= 0.01 && pendAmt > 0 ? `<button type="button" class="btn btn-ghost btn-sm" style="color:#b45309;border-color:rgba(245,158,11,0.45);" onclick="App.navigate('customer_settlements')">⏳ Antrean Pelunasan</button>` : ''}
-                        ${!isPaid ? `<button type="button" class="btn btn-ghost btn-sm" style="color:#b45309;border-color:rgba(245,158,11,0.4);" onclick="Views.openCustPromiseModal(${r.id})">📅 Janji Bayar</button>` : ''}
-                        <a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${r.id}" target="_blank">🧾 Nota</a>
-                        <a class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(244,63,94,0.32);" href="print.php?type=invoice&invoice_id=${r.id}&autoprint=1" target="_blank">📄 PDF</a>
+                        ${!isPaid && claimAmt > 0.01 ? `<button type="button" class="btn btn-primary btn-sm" onclick="Views.openCustCollectPayModal(${r.id})">ðŸ’° Terima Uang</button>` : ''}
+                        ${!isPaid && claimAmt <= 0.01 && pendAmt > 0 ? `<button type="button" class="btn btn-ghost btn-sm" style="color:#b45309;border-color:rgba(245,158,11,0.45);" onclick="App.navigate('customer_settlements')">â³ Antrean Pelunasan</button>` : ''}
+                        ${!isPaid ? `<button type="button" class="btn btn-ghost btn-sm" style="color:#b45309;border-color:rgba(245,158,11,0.4);" onclick="Views.openCustPromiseModal(${r.id})">ðŸ“… Janji Bayar</button>` : ''}
+                        <a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${r.id}" target="_blank">ðŸ§¾ Nota</a>
+                        <a class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(244,63,94,0.32);" href="print.php?type=invoice&invoice_id=${r.id}&autoprint=1" target="_blank">ðŸ“„ PDF</a>
                       </div>
                     </td>
                   </tr>`;
@@ -434,10 +435,10 @@ function openCustCollectPayModal(invoiceId) {
     return;
   }
   const actorName = window.App?.state?.user?.full_name || 'Penagih';
-  openModal(`💰 Terima Pembayaran — ${esc(r.invoice_no)}`, `
+  openModal(`ðŸ’° Terima Pembayaran â€” ${esc(r.invoice_no)}`, `
     <div style="padding:11px 13px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:14px;">
       <div style="font-weight:800;font-size:14px;">${esc(r.full_name)}</div>
-      <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Total: ${fmtRp(r.total_amount)} • Terbayar: ${fmtRp(r.paid_amount || 0)}${pend > 0 ? ` • Menunggu Validasi: <b style="color:#b45309;">${fmtRp(pend)}</b>` : ''} • <b style="color:var(--primary,#4f46e5);">Dapat Disetor: ${fmtRp(claimable)}</b></div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Total: ${fmtRp(r.total_amount)} â€¢ Terbayar: ${fmtRp(r.paid_amount || 0)}${pend > 0 ? ` â€¢ Menunggu Validasi: <b style="color:#b45309;">${fmtRp(pend)}</b>` : ''} â€¢ <b style="color:var(--primary,#4f46e5);">Dapat Disetor: ${fmtRp(claimable)}</b></div>
     </div>
     <form id="cbPayForm">
       <input type="hidden" name="invoice_id" value="${r.id}">
@@ -454,11 +455,11 @@ function openCustCollectPayModal(invoiceId) {
         <div class="form-group">
           <label class="form-label">Metode Pembayaran *</label>
           <select name="method" class="input">
-            <option value="Tunai Kolektor">💵 Cash / Tunai Kolektor</option>
-            <option value="Transfer Bank">🏦 Transfer Bank</option>
-            <option value="QRIS">📱 QRIS</option>
-            <option value="Virtual Account">💳 Virtual Account</option>
-            <option value="Saldo Deposit">🪙 Potong Saldo Deposit</option>
+            <option value="Tunai Kolektor">ðŸ’µ Cash / Tunai Kolektor</option>
+            <option value="Transfer Bank">ðŸ¦ Transfer Bank</option>
+            <option value="QRIS">ðŸ“± QRIS</option>
+            <option value="Virtual Account">ðŸ’³ Virtual Account</option>
+            <option value="Saldo Deposit">ðŸª™ Potong Saldo Deposit</option>
           </select>
         </div>
         <div class="form-group">
@@ -469,7 +470,7 @@ function openCustCollectPayModal(invoiceId) {
           <label class="form-label">Alur Validasi Kas (Wajib)</label>
           <input type="hidden" name="validation_mode" value="pending">
           <div class="input" style="background:rgba(245,158,11,0.08);border-color:rgba(245,158,11,0.4);color:#b45309;font-size:12px;font-weight:700;display:flex;align-items:center;">
-            ⏳ Masuk Antrean Pelunasan Pelanggan
+            â³ Masuk Antrean Pelunasan Pelanggan
           </div>
           <div class="text-muted" style="font-size:10.5px;margin-top:4px;">Status invoice otomatis update menjadi Lunas setelah divalidasi di menu Pelunasan Pelanggan.</div>
         </div>
@@ -484,7 +485,7 @@ function openCustCollectPayModal(invoiceId) {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">⏳ Terima Uang &amp; Kirim ke Pelunasan</button>
+        <button type="submit" class="btn btn-primary">â³ Terima Uang &amp; Kirim ke Pelunasan</button>
       </div>
     </form>
   `, 560);
@@ -510,9 +511,9 @@ function openCustPromiseModal(invoiceId) {
   const r = _cbRowsCache.find(x => Number(x.id) === Number(invoiceId));
   if (!r) return;
   const defDate = r.active_promise_date || new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
-  openModal(`📅 Surat Janji Bayar — ${esc(r.invoice_no)}`, `
+  openModal(`ðŸ“… Surat Janji Bayar â€” ${esc(r.invoice_no)}`, `
     <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:12.5px;">
-      <b>${esc(r.full_name)}</b> • Sisa Tagihan: <b class="mono" style="color:var(--primary,#4f46e5);">${fmtRp(r.remaining_amount)}</b>
+      <b>${esc(r.full_name)}</b> â€¢ Sisa Tagihan: <b class="mono" style="color:var(--primary,#4f46e5);">${fmtRp(r.remaining_amount)}</b>
     </div>
     <form id="cbPromForm">
       <input type="hidden" name="invoice_id" value="${r.id}">
@@ -526,14 +527,14 @@ function openCustPromiseModal(invoiceId) {
       </div>
       <label class="form-switch-card" style="margin-bottom:12px;">
         <span>
-          <strong style="display:block;font-size:12px;">🔓 Buka Isolir Sementara (Jika Terisolir)</strong>
+          <strong style="display:block;font-size:12px;">ðŸ”“ Buka Isolir Sementara (Jika Terisolir)</strong>
           <span class="text-muted" style="font-size:11px;">Aktifkan layanan pelanggan hingga tanggal janji bayar</span>
         </span>
         <input type="checkbox" name="auto_unisolir" value="1" checked style="width:16px;height:16px;accent-color:var(--accent);">
       </label>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">✓ Simpan Janji Bayar</button>
+        <button type="submit" class="btn btn-primary">âœ“ Simpan Janji Bayar</button>
       </div>
     </form>
   `, 480);
@@ -601,13 +602,13 @@ export async function customer_settlements(el, forcedTab = null) {
       ${_csLastSyncBanner ? `
         <div style="padding:12px 16px;border-radius:14px;background:rgba(16,185,129,0.09);border:1px solid rgba(16,185,129,0.38);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
           <div>
-            <div style="font-weight:800;font-size:13px;color:#059669;">✅ Sinkronisasi Berhasil: ${esc(_csLastSyncBanner.title)}</div>
+            <div style="font-weight:800;font-size:13px;color:#059669;">âœ… Sinkronisasi Berhasil: ${esc(_csLastSyncBanner.title)}</div>
             <div class="text-secondary" style="font-size:12px;margin-top:2px;">${esc(_csLastSyncBanner.detail)}</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="Views.openInvoicesFiltered({ tab: '${_csLastSyncBanner.invoiceTab || 'paid'}', q: '${escJs(_csLastSyncBanner.invoiceNo || '')}' })">🧾 Cek di Billing &amp; Tagihan ↗</button>
-            <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openCashbookFiltered({ period: 'all', source: 'customer_invoice', q: '${escJs(_csLastSyncBanner.receiptNo || '')}' })">🏦 Cek di Buku Kas Global ↗</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.dismissCsSyncBanner()" title="Tutup">✕</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="Views.openInvoicesFiltered({ tab: '${_csLastSyncBanner.invoiceTab || 'paid'}', q: '${escJs(_csLastSyncBanner.invoiceNo || '')}' })">ðŸ§¾ Cek di Billing &amp; Tagihan â†—</button>
+            <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openCashbookFiltered({ period: 'all', source: 'customer_invoice', q: '${escJs(_csLastSyncBanner.receiptNo || '')}' })">ðŸ¦ Cek di Buku Kas Global â†—</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.dismissCsSyncBanner()" title="Tutup">âœ•</button>
           </div>
         </div>
       ` : ''}
@@ -617,7 +618,7 @@ export async function customer_settlements(el, forcedTab = null) {
           key: 'pending', cls: 'crm-tile-amber', icon: EXEC_ICONS.clock,
           title: 'Menunggu Validasi', count: fmtRp(s.pending_amount || 0), unit: '',
           pct: 100, pill: `${Number(s.pending_count || 0)} antrean`,
-          meta: `Kolektor: ${Number(s.pending_collector_count || 0)} • Client Area: ${Number(s.pending_client_count || 0)}`,
+          meta: `Kolektor: ${Number(s.pending_collector_count || 0)} â€¢ Client Area: ${Number(s.pending_client_count || 0)}`,
           onclick: "Views.switchCustomerSettlementTab('pending')",
         },
         {
@@ -646,14 +647,14 @@ export async function customer_settlements(el, forcedTab = null) {
         <div style="display:grid;grid-template-columns:1.5fr 1fr 0.9fr 0.95fr auto;gap:10px;align-items:end;margin-bottom:10px;">
           <div class="form-group" style="margin:0;">
             <label class="form-label" style="font-size:10.5px;">PENCARIAN DATA</label>
-            <input id="csQueryInp" type="text" class="input" value="${esc(_csFilters.q)}" placeholder="🔍 Cari nama, ID, HP, invoice, rekening, catatan..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyCustomerSettlementFilters();}">
+            <input id="csQueryInp" type="text" class="input" value="${esc(_csFilters.q)}" placeholder="ðŸ” Cari nama, ID, HP, invoice, rekening, catatan..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyCustomerSettlementFilters();}">
           </div>
           <div class="form-group" style="margin:0;">
             <label class="form-label" style="font-size:10.5px;">PETUGAS / SUMBER SETORAN</label>
             <select id="csCollectorSel" class="input" onchange="Views.applyCustomerSettlementFilters()">
               <option value="all" ${_csFilters.collector === 'all' ? 'selected' : ''}>Semua Petugas &amp; Sumber</option>
-              <option value="__client_area__" ${_csFilters.collector === '__client_area__' ? 'selected' : ''}>📤 Client Area (Upload Bukti)</option>
-              <option value="__gateway__" ${_csFilters.collector === '__gateway__' ? 'selected' : ''}>⚡ Payment Gateway</option>
+              <option value="__client_area__" ${_csFilters.collector === '__client_area__' ? 'selected' : ''}>ðŸ“¤ Client Area (Upload Bukti)</option>
+              <option value="__gateway__" ${_csFilters.collector === '__gateway__' ? 'selected' : ''}>âš¡ Payment Gateway</option>
               ${collectors.filter(c => c !== 'Client Area').map(c => `<option value="${esc(c)}" ${_csFilters.collector === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
             </select>
           </div>
@@ -668,13 +669,13 @@ export async function customer_settlements(el, forcedTab = null) {
             <label class="form-label" style="font-size:10.5px;">LAMPIRAN BUKTI</label>
             <select id="csProofSel" class="input" onchange="Views.applyCustomerSettlementFilters()">
               <option value="all" ${_csFilters.has_proof === 'all' ? 'selected' : ''}>Semua Setoran</option>
-              <option value="with_proof" ${_csFilters.has_proof === 'with_proof' ? 'selected' : ''}>📷 Ada Bukti Transfer</option>
+              <option value="with_proof" ${_csFilters.has_proof === 'with_proof' ? 'selected' : ''}>ðŸ“· Ada Bukti Transfer</option>
               <option value="without_proof" ${_csFilters.has_proof === 'without_proof' ? 'selected' : ''}>Tanpa Bukti</option>
             </select>
           </div>
           <div style="display:flex;gap:6px;">
-            <button type="button" class="btn btn-primary" onclick="Views.applyCustomerSettlementFilters()" title="Terapkan Filter">⏳</button>
-            ${hasFilter ? '<button type="button" class="btn btn-ghost" onclick="Views.resetCustomerSettlementFilters()" title="Reset Filter">↺</button>' : ''}
+            <button type="button" class="btn btn-primary" onclick="Views.applyCustomerSettlementFilters()" title="Terapkan Filter">â³</button>
+            ${hasFilter ? '<button type="button" class="btn btn-ghost" onclick="Views.resetCustomerSettlementFilters()" title="Reset Filter">â†º</button>' : ''}
           </div>
         </div>
 
@@ -700,8 +701,8 @@ export async function customer_settlements(el, forcedTab = null) {
               <option value="tab" ${_csPrintScope === 'tab' ? 'selected' : ''}>Tab Aktif Saat Ini</option>
               <option value="all_pending" ${_csPrintScope === 'all_pending' ? 'selected' : ''}>Semua Menunggu Validasi</option>
             </select>
-            <button type="button" class="btn" style="background:#0f172a;color:#fff;" onclick="Views.openCustomerSettlementPrint(false)">🖨 Print</button>
-            <button type="button" class="btn btn-danger" onclick="Views.openCustomerSettlementPrint(true)">📄 PDF</button>
+            <button type="button" class="btn" style="background:#0f172a;color:#fff;" onclick="Views.openCustomerSettlementPrint(false)">ðŸ–¨ Print</button>
+            <button type="button" class="btn btn-danger" onclick="Views.openCustomerSettlementPrint(true)">ðŸ“„ PDF</button>
             <button type="button" class="btn btn-emerald" onclick="Views.openSubmitCustSettlementModal()">+ Input Setoran</button>
           </div>
         </div>
@@ -715,7 +716,7 @@ export async function customer_settlements(el, forcedTab = null) {
             <div class="card-subtitle">Setoran penagih lapangan &amp; unggahan bukti transfer mandiri pelanggan (Client Area) diverifikasi di sini.</div>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <button id="csBatchValidateBtn" type="button" class="btn btn-emerald btn-sm" style="display:none;" onclick="Views.validateBatchCustSettlements()">✓ Validasi Terpilih (<span id="csBatchCnt">0</span>)</button>
+            <button id="csBatchValidateBtn" type="button" class="btn btn-emerald btn-sm" style="display:none;" onclick="Views.validateBatchCustSettlements()">âœ“ Validasi Terpilih (<span id="csBatchCnt">0</span>)</button>
             <div style="display:inline-flex;gap:4px;padding:4px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);">
               <button type="button" class="btn ${_csTab === 'pending' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchCustomerSettlementTab('pending')">
                 Menunggu Validasi <span class="badge ${_csTab === 'pending' ? 'badge-warning' : 'badge-muted'}" style="margin-left:4px;font-size:10px;padding:1px 6px;">${tc.pending ?? 0}</span>
@@ -766,15 +767,15 @@ export async function customer_settlements(el, forcedTab = null) {
                     <td>
                       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                         <b style="font-size:13.5px;">${esc(r.full_name)}</b>
-                        ${isClient ? '<span class="badge badge-purple" style="font-size:9.5px;padding:1px 6px;">📤 Client Area</span>' : (isGateway ? '<span class="badge badge-info" style="font-size:9.5px;padding:1px 6px;">⚡ Gateway</span>' : '')}
+                        ${isClient ? '<span class="badge badge-purple" style="font-size:9.5px;padding:1px 6px;">ðŸ“¤ Client Area</span>' : (isGateway ? '<span class="badge badge-info" style="font-size:9.5px;padding:1px 6px;">âš¡ Gateway</span>' : '')}
                       </div>
                       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;font-size:11.5px;">
                         <span class="mono" style="color:var(--primary,#4f46e5);font-weight:700;">${esc(r.customer_code)}</span>
                         <span class="text-muted">(${esc(r.phone || '-')})</span>
-                        ${waPhone ? `<a href="https://wa.me/${waPhone}?text=${encodeURIComponent(waMsg)}" target="_blank" style="color:var(--emerald);font-weight:700;text-decoration:none;">💬 WA</a>` : ''}
+                        ${waPhone ? `<a href="https://wa.me/${waPhone}?text=${encodeURIComponent(waMsg)}" target="_blank" style="color:var(--emerald);font-weight:700;text-decoration:none;">ðŸ’¬ WA</a>` : ''}
                       </div>
                       <div class="text-muted" style="font-size:11px;margin-top:2px;">
-                        REF: <span class="mono">${esc(r.invoice_no)}</span> (${esc(r.receipt_no)}) • ${esc(r.billing_period)}${r.area ? ` • 📍 ${esc(r.area)}` : ''}
+                        REF: <span class="mono">${esc(r.invoice_no)}</span> (${esc(r.receipt_no)}) â€¢ ${esc(r.billing_period)}${r.area ? ` â€¢ ðŸ“ ${esc(r.area)}` : ''}
                       </div>
                     </td>
                     <td>
@@ -784,8 +785,8 @@ export async function customer_settlements(el, forcedTab = null) {
                       </div>
                       <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;">
                         <span class="badge badge-muted" style="font-size:10px;">${esc(r.method)}</span>
-                        ${r.transfer_bank ? `<span class="badge badge-info" style="font-size:10px;">🏦 ${esc(r.transfer_bank)}</span>` : ''}
-                        ${safeProof ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 8px;font-size:10px;color:var(--primary,#4f46e5);border-color:rgba(79,70,229,0.35);" onclick="Views.openCustomerProofModal(${r.id})">📷 Lihat Bukti</button>` : ''}
+                        ${r.transfer_bank ? `<span class="badge badge-info" style="font-size:10px;">ðŸ¦ ${esc(r.transfer_bank)}</span>` : ''}
+                        ${safeProof ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 8px;font-size:10px;color:var(--primary,#4f46e5);border-color:rgba(79,70,229,0.35);" onclick="Views.openCustomerProofModal(${r.id})">ðŸ“· Lihat Bukti</button>` : ''}
                       </div>
                       ${r.sender_name ? `<div class="text-muted" style="font-size:10.5px;margin-top:2px;">Pengirim: ${esc(r.sender_name)}</div>` : ''}
                     </td>
@@ -797,16 +798,16 @@ export async function customer_settlements(el, forcedTab = null) {
                       <div style="margin-top:4px;font-size:11.5px;">
                         ${isPend
                           ? (isPartialSetor
-                              ? `<span style="color:#b45309;font-weight:700;">⏳ Sisa Tagihan: ${fmtRp(r.invoice_remaining)}</span>`
-                              : '<span style="color:#059669;font-weight:700;">✓ Setoran Pelunasan</span>')
+                              ? `<span style="color:#b45309;font-weight:700;">â³ Sisa Tagihan: ${fmtRp(r.invoice_remaining)}</span>`
+                              : '<span style="color:#059669;font-weight:700;">âœ“ Setoran Pelunasan</span>')
                           : (isCanc
                               ? `<span style="color:var(--rose);">Dibatalkan ${esc(r.cancelled_by || '')}: ${esc(r.cancel_reason || '-')}</span>`
-                              : `<span style="color:var(--emerald);font-weight:700;">✓ Validasi: ${esc(r.validated_by || 'Admin')}</span>`)
+                              : `<span style="color:var(--emerald);font-weight:700;">âœ“ Validasi: ${esc(r.validated_by || 'Admin')}</span>`)
                         }
                       </div>
                       ${!isPend && !isCanc && r.cash_account_name ? `
                         <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
-                          <span class="badge badge-info" style="font-size:9.5px;padding:1px 6px;">🏦 ${esc(r.cash_account_name)}</span>
+                          <span class="badge badge-info" style="font-size:9.5px;padding:1px 6px;">ðŸ¦ ${esc(r.cash_account_name)}</span>
                           <span class="badge badge-muted" style="font-size:9.5px;padding:1px 6px;">Invoice: ${esc((r.invoice_status || 'paid').toUpperCase())}</span>
                         </div>
                       ` : ''}
@@ -815,13 +816,13 @@ export async function customer_settlements(el, forcedTab = null) {
                     <td class="text-right" style="white-space:nowrap;">
                       <div style="display:inline-flex;gap:6px;justify-content:flex-end;">
                         ${isPend ? `
-                          <button type="button" class="btn btn-emerald btn-sm" onclick="Views.validateCustomerSettlement(${r.id}, '${escJs(r.receipt_no)}', '${escJs(r.full_name)}', ${r.amount})">✓ Validasi</button>
-                          <button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(244,63,94,0.35);" onclick="Views.openCancelCustSettlementModal(${r.id}, '${escJs(r.receipt_no)}', '${escJs(r.full_name)}', ${r.amount})">✕ Cancel</button>
+                          <button type="button" class="btn btn-emerald btn-sm" onclick="Views.validateCustomerSettlement(${r.id}, '${escJs(r.receipt_no)}', '${escJs(r.full_name)}', ${r.amount})">âœ“ Validasi</button>
+                          <button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(244,63,94,0.35);" onclick="Views.openCancelCustSettlementModal(${r.id}, '${escJs(r.receipt_no)}', '${escJs(r.full_name)}', ${r.amount})">âœ• Cancel</button>
                         ` : (isCanc
                           ? '<span class="badge badge-danger">Dibatalkan</span>'
-                          : `<button type="button" class="btn btn-ghost btn-sm" title="Lihat Invoice di Billing, Tagihan & Auto-Isolir" onclick="Views.openInvoicesFiltered({ tab: '${r.invoice_status === 'partial' ? 'partial' : 'paid'}', q: '${escJs(r.invoice_no)}' })">🧾 Billing</button>
-                             <button type="button" class="btn btn-ghost btn-sm" title="Lihat Mutasi di Keuangan & Buku Kas Global" onclick="Views.openCashbookFiltered({ period: 'all', source: 'customer_invoice', q: '${escJs(r.receipt_no)}' })">🏦 Kas</button>
-                             <a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${r.invoice_id}" target="_blank">🖨 Nota</a>`
+                          : `<button type="button" class="btn btn-ghost btn-sm" title="Lihat Invoice di Billing, Tagihan & Auto-Isolir" onclick="Views.openInvoicesFiltered({ tab: '${r.invoice_status === 'partial' ? 'partial' : 'paid'}', q: '${escJs(r.invoice_no)}' })">ðŸ§¾ Billing</button>
+                             <button type="button" class="btn btn-ghost btn-sm" title="Lihat Mutasi di Keuangan & Buku Kas Global" onclick="Views.openCashbookFiltered({ period: 'all', source: 'customer_invoice', q: '${escJs(r.receipt_no)}' })">ðŸ¦ Kas</button>
+                             <a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${r.invoice_id}" target="_blank">ðŸ–¨ Nota</a>`
                         )}
                       </div>
                     </td>
@@ -829,7 +830,7 @@ export async function customer_settlements(el, forcedTab = null) {
               }).join('') : `
                 <tr>
                   <td colspan="${_csTab === 'pending' ? 6 : 5}" class="text-center" style="padding:44px 16px;">
-                    <div style="font-size:28px;margin-bottom:6px;">${_csTab === 'pending' ? '✅' : '📋'}</div>
+                    <div style="font-size:28px;margin-bottom:6px;">${_csTab === 'pending' ? 'âœ…' : 'ðŸ“‹'}</div>
                     <div style="font-weight:700;font-size:14px;">${_csTab === 'pending' ? 'Semua setoran pelanggan & bukti transfer sudah tervalidasi' : 'Belum ada data setoran pada filter ini'}</div>
                     <div class="text-muted" style="font-size:12px;margin-top:4px;">Setoran kolektor dari Penagihan Pelanggan atau upload bukti transfer Client Area akan muncul otomatis di sini.</div>
                   </td>
@@ -840,11 +841,11 @@ export async function customer_settlements(el, forcedTab = null) {
 
         ${totalRows > 0 ? `
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-top:12px;border-top:1px solid var(--border);margin-top:8px;font-size:12px;">
-          <div class="text-muted">Menampilkan <b>${startIdx + 1}–${Math.min(startIdx + _csPageSize, totalRows)}</b> dari <b>${totalRows}</b> setoran</div>
+          <div class="text-muted">Menampilkan <b>${startIdx + 1}â€“${Math.min(startIdx + _csPageSize, totalRows)}</b> dari <b>${totalRows}</b> setoran</div>
           <div style="display:flex;gap:5px;align-items:center;">
-            <button type="button" class="btn btn-ghost btn-sm" ${_csPage <= 1 ? 'disabled' : ''} onclick="Views.goCustomerSettlementPage(${_csPage - 1})">← Sebelumnya</button>
+            <button type="button" class="btn btn-ghost btn-sm" ${_csPage <= 1 ? 'disabled' : ''} onclick="Views.goCustomerSettlementPage(${_csPage - 1})">â† Sebelumnya</button>
             <span class="mono" style="padding:0 8px;">Hal ${_csPage} / ${totalPages}</span>
-            <button type="button" class="btn btn-ghost btn-sm" ${_csPage >= totalPages ? 'disabled' : ''} onclick="Views.goCustomerSettlementPage(${_csPage + 1})">Berikutnya →</button>
+            <button type="button" class="btn btn-ghost btn-sm" ${_csPage >= totalPages ? 'disabled' : ''} onclick="Views.goCustomerSettlementPage(${_csPage + 1})">Berikutnya â†’</button>
           </div>
         </div>` : ''}
       </div>
@@ -913,7 +914,7 @@ function openCustomerProofModal(paymentId) {
     return;
   }
   const isPend = r.validation_status === 'pending';
-  openModal(`📷 Bukti Transfer — ${esc(r.receipt_no)}`, `
+  openModal(`ðŸ“· Bukti Transfer â€” ${esc(r.receipt_no)}`, `
     <div style="display:flex;flex-direction:column;gap:12px;">
       <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12.5px;">
         <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
@@ -921,18 +922,18 @@ function openCustomerProofModal(paymentId) {
           <div class="mono" style="font-weight:800;color:#059669;">${fmtRp(r.amount)}</div>
         </div>
         <div class="text-muted" style="font-size:11.5px;margin-top:4px;">
-          Metode: <b>${esc(r.method)}</b>${r.transfer_bank ? ` • Bank: <b>${esc(r.transfer_bank)}</b>` : ''}${r.sender_name ? ` • Pengirim: <b>${esc(r.sender_name)}</b>` : ''}
+          Metode: <b>${esc(r.method)}</b>${r.transfer_bank ? ` â€¢ Bank: <b>${esc(r.transfer_bank)}</b>` : ''}${r.sender_name ? ` â€¢ Pengirim: <b>${esc(r.sender_name)}</b>` : ''}
         </div>
       </div>
       <div style="text-align:center;background:#0f172a;border-radius:12px;padding:10px;max-height:60vh;overflow:auto;">
         <img src="${esc(safeProof)}" alt="Bukti Transfer ${esc(r.receipt_no)}" style="max-width:100%;max-height:54vh;border-radius:8px;object-fit:contain;">
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <a class="btn btn-ghost btn-sm" href="${esc(safeProof)}" target="_blank" rel="noopener">↗ Buka Ukuran Penuh</a>
+        <a class="btn btn-ghost btn-sm" href="${esc(safeProof)}" target="_blank" rel="noopener">â†— Buka Ukuran Penuh</a>
         <div style="display:flex;gap:8px;">
           ${isPend ? `
-            <button type="button" class="btn btn-ghost" style="color:var(--rose);" onclick="App.closeModal();Views.openCancelCustSettlementModal(${r.id}, '${escJs(r.receipt_no)}', '${escJs(r.full_name)}', ${r.amount})">✕ Tolak</button>
-            <button type="button" class="btn btn-emerald" onclick="App.closeModal();Views.validateCustomerSettlement(${r.id}, '${escJs(r.receipt_no)}', '${escJs(r.full_name)}', ${r.amount})">✓ Validasi Masuk Kas</button>
+            <button type="button" class="btn btn-ghost" style="color:var(--rose);" onclick="App.closeModal();Views.openCancelCustSettlementModal(${r.id}, '${escJs(r.receipt_no)}', '${escJs(r.full_name)}', ${r.amount})">âœ• Tolak</button>
+            <button type="button" class="btn btn-emerald" onclick="App.closeModal();Views.validateCustomerSettlement(${r.id}, '${escJs(r.receipt_no)}', '${escJs(r.full_name)}', ${r.amount})">âœ“ Validasi Masuk Kas</button>
           ` : '<button type="button" class="btn btn-ghost" onclick="App.closeModal()">Tutup</button>'}
         </div>
       </div>
@@ -954,20 +955,20 @@ async function validateCustomerSettlement(paymentId, receiptNo, customerName, am
   const willFull = remAfter <= 1;
   const isIso = row.customer_status === 'isolated';
 
-  openModal(`✓ Validasi Pelunasan & Sinkronisasi — ${esc(receiptNo || '')}`, `
+  openModal(`âœ“ Validasi Pelunasan & Sinkronisasi â€” ${esc(receiptNo || '')}`, `
     <form id="csValidateForm">
       <input type="hidden" name="payment_id" value="${paymentId}">
       <div style="padding:12px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:12.5px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <div>
             <div style="font-weight:800;font-size:14px;">${esc(customerName || row.full_name || '-')}</div>
-            <div class="mono text-muted" style="font-size:11.5px;">${esc(row.invoice_no || '')} • ${esc(row.method || 'Tunai')} • Penagih: ${esc(row.received_by || '-')}</div>
+            <div class="mono text-muted" style="font-size:11.5px;">${esc(row.invoice_no || '')} â€¢ ${esc(row.method || 'Tunai')} â€¢ Penagih: ${esc(row.received_by || '-')}</div>
           </div>
           <div class="mono" style="font-size:18px;font-weight:800;color:#059669;">${fmtRp(amount)}</div>
         </div>
         <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:4px;font-size:11.5px;">
-          <div>1️⃣ <b>Billing, Tagihan &amp; Auto-Isolir:</b> Status invoice menjadi <b>${willFull ? '✓ LUNAS PENUH' : `⚡ PARTIAL (Sisa ${fmtRp(remAfter)})`}</b>${(willFull && isIso) ? ' + <span style="color:#059669;font-weight:800;">⚡ Auto Un-Isolir Pelanggan Aktif!</span>' : ''}</div>
-          <div>2️⃣ <b>Keuangan &amp; Buku Kas Global:</b> Otomatis tercatat sebagai <b>Uang Masuk (Tagihan Pelanggan)</b> dan menambah saldo akun kas tujuan di bawah.</div>
+          <div>1ï¸âƒ£ <b>Billing, Tagihan &amp; Auto-Isolir:</b> Status invoice menjadi <b>${willFull ? 'âœ“ LUNAS PENUH' : `âš¡ PARTIAL (Sisa ${fmtRp(remAfter)})`}</b>${(willFull && isIso) ? ' + <span style="color:#059669;font-weight:800;">âš¡ Auto Un-Isolir Pelanggan Aktif!</span>' : ''}</div>
+          <div>2ï¸âƒ£ <b>Keuangan &amp; Buku Kas Global:</b> Otomatis tercatat sebagai <b>Uang Masuk (Tagihan Pelanggan)</b> dan menambah saldo akun kas tujuan di bawah.</div>
         </div>
       </div>
 
@@ -975,7 +976,7 @@ async function validateCustomerSettlement(paymentId, receiptNo, customerName, am
         <label class="form-label">Pilih Akun Kas / Bank Tujuan di Buku Kas Global *</label>
         <select class="input" name="cash_account_id" required>
           ${accs.length
-            ? accs.map(a => `<option value="${a.id}" ${String(a.id) === defAccId ? 'selected' : ''}>🏦 ${esc(a.name)} (${esc((a.account_type || 'cash').toUpperCase())})</option>`).join('')
+            ? accs.map(a => `<option value="${a.id}" ${String(a.id) === defAccId ? 'selected' : ''}>ðŸ¦ ${esc(a.name)} (${esc((a.account_type || 'cash').toUpperCase())})</option>`).join('')
             : '<option value="">Kas / Bank Default (Auto-Map dari Metode Bayar)</option>'
           }
         </select>
@@ -983,7 +984,7 @@ async function validateCustomerSettlement(paymentId, receiptNo, customerName, am
 
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-emerald">✓ Validasi &amp; Sinkronkan Sekarang</button>
+        <button type="submit" class="btn btn-emerald">âœ“ Validasi &amp; Sinkronkan Sekarang</button>
       </div>
     </form>
   `, 540);
@@ -999,7 +1000,7 @@ async function validateCustomerSettlement(paymentId, receiptNo, customerName, am
       closeModal();
       toast(res.message, 'success');
       _csLastSyncBanner = {
-        title: `${d.receipt_no || receiptNo} (${d.customer_name || customerName}) — ${fmtRp(d.amount || amount)}`,
+        title: `${d.receipt_no || receiptNo} (${d.customer_name || customerName}) â€” ${fmtRp(d.amount || amount)}`,
         detail: `Invoice ${d.invoice_no || row.invoice_no || ''} berstatus ${String(d.status || 'paid').toUpperCase()}${d.auto_reactivated ? ' (+ Auto Un-Isolir)' : ''} & masuk ke ${d.cash_account_name || 'Buku Kas Global'}.`,
         invoiceNo: d.invoice_no || row.invoice_no || '',
         invoiceTab: d.status === 'partial' ? 'partial' : 'paid',
@@ -1031,22 +1032,22 @@ async function validateBatchCustSettlements() {
   const totalAmt = selectedRows.reduce((s, r) => s + Number(r.amount || 0), 0);
   const accs = _csCashAccountsCache || [];
 
-  openModal(`✓ Validasi Massal (${ids.length} Setoran Terpilih)`, `
+  openModal(`âœ“ Validasi Massal (${ids.length} Setoran Terpilih)`, `
     <form id="csBatchValForm">
       <div style="padding:12px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:12.5px;">
         <div>Total <b>${ids.length} setoran pelanggan</b> senilai <b class="mono" style="color:#059669;">${fmtRp(totalAmt)}</b> akan divalidasi sekaligus.</div>
         <div class="text-muted" style="font-size:11.5px;margin-top:4px;">Semua invoice terkait otomatis diperbarui di <b>Billing, Tagihan &amp; Auto-Isolir</b> (+ Auto Un-Isolir jika berhak) dan tercatat masuk ke <b>Keuangan &amp; Buku Kas Global</b>.</div>
       </div>
       <div class="form-group">
-        <label class="form-label">Akun Kas / Bank Tujuan (Opsional — Kosongkan untuk Auto-Map per Metode)</label>
+        <label class="form-label">Akun Kas / Bank Tujuan (Opsional â€” Kosongkan untuk Auto-Map per Metode)</label>
         <select class="input" name="cash_account_id">
-          <option value="">✨ Otomatis Sesuai Metode Pembayaran Masing-Masing (Tunai → Kas, Transfer → Bank)</option>
-          ${accs.map(a => `<option value="${a.id}">🏦 Semua Masuk ke: ${esc(a.name)} (${esc((a.account_type || 'cash').toUpperCase())})</option>`).join('')}
+          <option value="">âœ¨ Otomatis Sesuai Metode Pembayaran Masing-Masing (Tunai â†’ Kas, Transfer â†’ Bank)</option>
+          ${accs.map(a => `<option value="${a.id}">ðŸ¦ Semua Masuk ke: ${esc(a.name)} (${esc((a.account_type || 'cash').toUpperCase())})</option>`).join('')}
         </select>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-emerald">✓ Validasi ${ids.length} Setoran Sekarang</button>
+        <button type="submit" class="btn btn-emerald">âœ“ Validasi ${ids.length} Setoran Sekarang</button>
       </div>
     </form>
   `, 520);
@@ -1075,9 +1076,9 @@ async function validateBatchCustSettlements() {
 }
 
 function openCancelCustSettlementModal(paymentId, receiptNo, customerName, amount) {
-  openModal(`✕ Batalkan Setoran — ${esc(receiptNo)}`, `
+  openModal(`âœ• Batalkan Setoran â€” ${esc(receiptNo)}`, `
     <div style="padding:10px 12px;border-radius:10px;background:rgba(244,63,94,0.08);border:1px solid rgba(244,63,94,0.3);margin-bottom:12px;font-size:12.5px;">
-      <b>${esc(customerName)}</b> • Nominal Setoran: <b class="mono">${fmtRp(amount)}</b><br>
+      <b>${esc(customerName)}</b> â€¢ Nominal Setoran: <b class="mono">${fmtRp(amount)}</b><br>
       <span class="text-muted">Setoran / bukti transfer yang dibatalkan tidak masuk ke Buku Kas Umum dan tagihan pelanggan tetap terbuka.</span>
     </div>
     <form id="csCancelForm">
@@ -1088,7 +1089,7 @@ function openCancelCustSettlementModal(paymentId, receiptNo, customerName, amoun
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Tutup</button>
-        <button type="submit" class="btn btn-danger">✕ Konfirmasi Batalkan</button>
+        <button type="submit" class="btn btn-danger">âœ• Konfirmasi Batalkan</button>
       </div>
     </form>
   `, 460);
@@ -1114,13 +1115,13 @@ function openSubmitCustSettlementModal() {
   const first = _csOpenInvoicesCache[0];
   const defClaim = Math.round(Number(first.claimable_remaining ?? first.remaining_amount ?? 0));
   const actorName = window.App?.state?.user?.full_name || 'Penagih';
-  openModal('💳 Input Setoran Pelanggan ke Antrean Validasi', `
+  openModal('ðŸ’³ Input Setoran Pelanggan ke Antrean Validasi', `
     <form id="csSubmitForm">
       <div class="form-grid">
         <div class="form-group full">
           <label class="form-label">Pilih Tagihan Pelanggan *</label>
           <select id="csSubmitInvSel" name="invoice_id" class="input" required>
-            ${_csOpenInvoicesCache.map(inv => `<option value="${inv.id}" data-claim="${Math.round(Number(inv.claimable_remaining || 0))}" data-rem="${Math.round(Number(inv.remaining_amount || 0))}">${esc(inv.full_name)} • ${esc(inv.invoice_no)} (Bisa disetor: ${fmtRp(inv.claimable_remaining || 0)})</option>`).join('')}
+            ${_csOpenInvoicesCache.map(inv => `<option value="${inv.id}" data-claim="${Math.round(Number(inv.claimable_remaining || 0))}" data-rem="${Math.round(Number(inv.remaining_amount || 0))}">${esc(inv.full_name)} â€¢ ${esc(inv.invoice_no)} (Bisa disetor: ${fmtRp(inv.claimable_remaining || 0)})</option>`).join('')}
           </select>
         </div>
         <div class="form-group">
@@ -1130,9 +1131,9 @@ function openSubmitCustSettlementModal() {
         <div class="form-group">
           <label class="form-label">Metode Pembayaran *</label>
           <select name="method" class="input">
-            <option value="Tunai Kolektor">💵 Cash / Tunai Kolektor</option>
-            <option value="Transfer Bank">🏦 Transfer Bank</option>
-            <option value="QRIS">📱 QRIS</option>
+            <option value="Tunai Kolektor">ðŸ’µ Cash / Tunai Kolektor</option>
+            <option value="Transfer Bank">ðŸ¦ Transfer Bank</option>
+            <option value="QRIS">ðŸ“± QRIS</option>
           </select>
         </div>
         <div class="form-group">
@@ -1150,7 +1151,7 @@ function openSubmitCustSettlementModal() {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-emerald">⏳ Kirim ke Antrean Validasi</button>
+        <button type="submit" class="btn btn-emerald">â³ Kirim ke Antrean Validasi</button>
       </div>
     </form>
   `, 540);

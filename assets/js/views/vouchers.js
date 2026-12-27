@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=10.67';
+﻿import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=10.69';
 
 // =========================================================================
 // 8. HOTSPOT & VOUCHER GENERATOR (SMART MIKHMON-CLASS ENGINE)
@@ -64,7 +64,7 @@ async function vouchers(el, overrideFilter = null) {
       <div class="kpi-card">
         <div class="kpi-label">Terjual / Aktif</div>
         <div class="kpi-value" style="color:var(--emerald);margin-top:6px;">${activeTotal.toLocaleString('id-ID')}</div>
-        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">${st.active_cnt || 0} sedang aktif • ${st.used_cnt || 0} selesai</div>
+        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">${st.active_cnt || 0} sedang aktif â€¢ ${st.used_cnt || 0} selesai</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Omzet Voucher Terjual</div>
@@ -74,31 +74,31 @@ async function vouchers(el, overrideFilter = null) {
       <div class="kpi-card">
         <div class="kpi-label">Profil &amp; Penagihan Kasbon</div>
         <div class="kpi-value" style="color:var(--purple);margin-top:6px;">${profiles.length} <span style="font-size:13px;font-weight:600;color:var(--text-muted);">Profil</span></div>
-        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">${unpaidKasbonCnt > 0 ? `<span style="color:var(--rose);font-weight:700;">⏳ ${unpaidKasbonCnt} Kasbon (${fmtRp(unpaidKasbonSum)})</span>` : `${batches.length} Batch • ${resellers.length} Mitra`}</div>
+        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">${unpaidKasbonCnt > 0 ? `<span style="color:var(--rose);font-weight:700;">â³ ${unpaidKasbonCnt} Kasbon (${fmtRp(unpaidKasbonSum)})</span>` : `${batches.length} Batch â€¢ ${resellers.length} Mitra`}</div>
       </div>
     </div>
 
     <div class="card">
       <div class="toolbar" style="flex-wrap:wrap;gap:10px;">
         <div class="toolbar-group" style="gap:6px;flex-wrap:wrap;">
-          <button class="btn ${_voucherTab === 'list' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchVoucherTab('list')">🎫 Daftar Voucher (${items.length})</button>
-          <button class="btn ${_voucherTab === 'batches' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchVoucherTab('batches')">📦 Batch &amp; Rekap Reseller (${batches.length})</button>
-          <button class="btn ${_voucherTab === 'profiles' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchVoucherTab('profiles')">📄 Profil Voucher (${profiles.length})</button>
-          <button class="btn ${_voucherTab === 'kasbon' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchVoucherTab('kasbon')">⏳ Penagihan Kasbon ${unpaidKasbonCnt > 0 ? `<span class="badge badge-danger" style="margin-left:4px;">${unpaidKasbonCnt}</span>` : ''}</button>
+          <button class="btn ${_voucherTab === 'list' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchVoucherTab('list')">ðŸŽ« Daftar Voucher (${items.length})</button>
+          <button class="btn ${_voucherTab === 'batches' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchVoucherTab('batches')">ðŸ“¦ Batch &amp; Rekap Reseller (${batches.length})</button>
+          <button class="btn ${_voucherTab === 'profiles' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchVoucherTab('profiles')">ðŸ“„ Profil Voucher (${profiles.length})</button>
+          <button class="btn ${_voucherTab === 'kasbon' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchVoucherTab('kasbon')">â³ Penagihan Kasbon ${unpaidKasbonCnt > 0 ? `<span class="badge badge-danger" style="margin-left:4px;">${unpaidKasbonCnt}</span>` : ''}</button>
         </div>
         <div class="toolbar-group" style="gap:8px;flex-wrap:wrap;">
-          <a class="btn btn-ghost btn-sm" href="hotspot_beli.php" target="_blank" title="Portal Beli Voucher Mandiri (/hotspot/beli)">🌐 Portal Beli ↗</a>
+          <a class="btn btn-ghost btn-sm" href="hotspot_beli.php" target="_blank" title="Portal Beli Voucher Mandiri (/hotspot/beli)">ðŸŒ Portal Beli â†—</a>
           ${latestBatch ? `
-            <a class="btn btn-gold btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(latestBatch)}&cols=3" target="_blank">🖨 Cetak Terbaru</a>
+            <a class="btn btn-gold btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(latestBatch)}&cols=3" target="_blank">ðŸ–¨ Cetak Terbaru</a>
           ` : ''}
-          <button class="btn btn-emerald btn-sm" onclick="Views.openVoucherProfileModal()">📄 + Profil Voucher Baru</button>
-          <button class="btn btn-primary btn-sm" onclick="Views.openVoucherModal()">⚡ + Generate Batch Voucher</button>
+          <button class="btn btn-emerald btn-sm" onclick="Views.openVoucherProfileModal()">ðŸ“„ + Profil Voucher Baru</button>
+          <button class="btn btn-primary btn-sm" onclick="Views.openVoucherModal()">âš¡ + Generate Batch Voucher</button>
         </div>
       </div>
 
       ${_voucherTab === 'list' ? `
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;padding:10px 12px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);">
-          <input id="vcrFilterQ" class="input" style="flex:1;min-width:170px;padding:7px 11px;font-size:12.5px;line-height:1.35;" placeholder="🔍 Cari kode, batch, agen, catatan..." value="${esc(_voucherFilter.q)}" onkeydown="if(event.key==='Enter')Views.applyVoucherFilters()">
+          <input id="vcrFilterQ" class="input" style="flex:1;min-width:170px;padding:7px 11px;font-size:12.5px;line-height:1.35;" placeholder="ðŸ” Cari kode, batch, agen, catatan..." value="${esc(_voucherFilter.q)}" onkeydown="if(event.key==='Enter')Views.applyVoucherFilters()">
           <select id="vcrFilterBatch" class="input" style="width:auto;min-width:165px;padding:7px 11px;font-size:12.5px;line-height:1.35;" onchange="Views.applyVoucherFilters()">
             <option value="all">Semua Batch (${batches.length})</option>
             ${batches.map(b => `<option value="${esc(b.batch_code)}" ${_voucherFilter.batch === b.batch_code ? 'selected' : ''}>${esc(b.batch_code)} (${b.unused_cnt}/${b.total_cnt})</option>`).join('')}
@@ -111,7 +111,7 @@ async function vouchers(el, overrideFilter = null) {
           </select>
           <select id="vcrFilterReseller" class="input" style="width:auto;min-width:145px;padding:7px 11px;font-size:12.5px;line-height:1.35;" onchange="Views.applyVoucherFilters()">
             <option value="all">Semua Reseller</option>
-            ${resellers.map(r => `<option value="${esc(r)}" ${_voucherFilter.reseller === r ? 'selected' : ''}>🏪 ${esc(r)}</option>`).join('')}
+            ${resellers.map(r => `<option value="${esc(r)}" ${_voucherFilter.reseller === r ? 'selected' : ''}>ðŸª ${esc(r)}</option>`).join('')}
           </select>
           <button class="btn btn-primary btn-sm" onclick="Views.applyVoucherFilters()">Terapkan</button>
           ${(_voucherFilter.batch !== 'all' || _voucherFilter.status !== 'all' || _voucherFilter.reseller !== 'all' || _voucherFilter.q) ? `<button class="btn btn-ghost btn-sm" onclick="Views.resetVoucherFilters()">Reset</button>` : ''}
@@ -147,15 +147,15 @@ async function vouchers(el, overrideFilter = null) {
                     <td>
                       <div class="mono" style="font-size:11.5px;cursor:pointer;color:var(--text-main);" onclick="Views.filterVoucherByBatch('${escJs(v.batch_code)}')" title="Filter batch ini">${esc(v.batch_code)}</div>
                       ${v.reseller_name
-                        ? `<div style="font-size:11px;color:var(--emerald);margin-top:2px;">🏪 ${esc(v.reseller_name)}${commPct > 0 ? ` (${commPct}%)` : ''}</div>`
+                        ? `<div style="font-size:11px;color:var(--emerald);margin-top:2px;">ðŸª ${esc(v.reseller_name)}${commPct > 0 ? ` (${commPct}%)` : ''}</div>`
                         : `<div class="text-muted" style="font-size:10.5px;">Penjualan Langsung</div>`
                       }
-                      ${v.comment ? `<div class="text-muted" style="font-size:10.5px;">📝 ${esc(v.comment)}</div>` : ''}
+                      ${v.comment ? `<div class="text-muted" style="font-size:10.5px;">ðŸ“ ${esc(v.comment)}</div>` : ''}
                     </td>
                     <td>
                       <div style="font-weight:600;">${esc(v.package_name || v.profile_name)}</div>
                       <div class="text-muted" style="font-size:11px;">
-                        ${v.router_name ? `${esc(v.router_name)} • ` : 'FreeRADIUS • '}Kuota: <b>${fmtVoucherQuota(v.quota_mb)}</b> • ${Number(v.shared_users || 1)} dev
+                        ${v.router_name ? `${esc(v.router_name)} â€¢ ` : 'FreeRADIUS â€¢ '}Kuota: <b>${fmtVoucherQuota(v.quota_mb)}</b> â€¢ ${Number(v.shared_users || 1)} dev
                       </div>
                     </td>
                     <td>
@@ -171,8 +171,8 @@ async function vouchers(el, overrideFilter = null) {
                       ${v.expires_at ? `<div class="text-muted mono" style="font-size:10px;margin-top:3px;">Exp: ${esc(String(v.expires_at).slice(0, 16))}</div>` : ''}
                     </td>
                     <td class="text-right" style="white-space:nowrap;">
-                      <button class="btn btn-ghost btn-sm" onclick="Views.copyVoucherCred('${escJs(copyPayload)}')" title="Salin kode voucher">📋</button>
-                      ${v.status === 'unused' ? `<button class="btn btn-success btn-sm" onclick="Views.markVoucherSold(${v.id}, '${escJs(v.code)}')" title="Tandai sudah terjual &amp; aktifkan">✓ Jual</button>` : ''}
+                      <button class="btn btn-ghost btn-sm" onclick="Views.copyVoucherCred('${escJs(copyPayload)}')" title="Salin kode voucher">ðŸ“‹</button>
+                      ${v.status === 'unused' ? `<button class="btn btn-success btn-sm" onclick="Views.markVoucherSold(${v.id}, '${escJs(v.code)}')" title="Tandai sudah terjual &amp; aktifkan">âœ“ Jual</button>` : ''}
                     </td>
                   </tr>
                 `;
@@ -205,15 +205,15 @@ async function vouchers(el, overrideFilter = null) {
                   <tr>
                     <td>
                       <div class="mono" style="font-weight:800;color:var(--accent);">${esc(b.batch_code)}</div>
-                      <div class="text-muted" style="font-size:11px;">${esc(String(b.created_at || '').slice(0, 16))} • ${b.user_mode === 'separate' ? '🔐 User+Pass' : '🎫 User=Pass'}</div>
+                      <div class="text-muted" style="font-size:11px;">${esc(String(b.created_at || '').slice(0, 16))} â€¢ ${b.user_mode === 'separate' ? 'ðŸ” User+Pass' : 'ðŸŽ« User=Pass'}</div>
                     </td>
                     <td>
                       <div style="font-weight:600;">${esc(b.package_name || b.profile_name)}</div>
-                      <div class="text-muted" style="font-size:11px;">${b.router_name ? `${esc(b.router_name)} • ` : ''}${fmtVoucherDuration(b.validity_hours)} • ${fmtRp(b.unit_price)}/lbr</div>
+                      <div class="text-muted" style="font-size:11px;">${b.router_name ? `${esc(b.router_name)} â€¢ ` : ''}${fmtVoucherDuration(b.validity_hours)} â€¢ ${fmtRp(b.unit_price)}/lbr</div>
                     </td>
                     <td>
                       ${b.reseller_name
-                        ? `<div style="font-weight:600;color:var(--emerald);">🏪 ${esc(b.reseller_name)}</div><div class="text-muted" style="font-size:11px;">Komisi ${commPct}%</div>`
+                        ? `<div style="font-weight:600;color:var(--emerald);">ðŸª ${esc(b.reseller_name)}</div><div class="text-muted" style="font-size:11px;">Komisi ${commPct}%</div>`
                         : `<div class="text-muted">Penjualan Langsung (ISP)</div>`
                       }
                     </td>
@@ -227,14 +227,14 @@ async function vouchers(el, overrideFilter = null) {
                       </div>
                     </td>
                     <td>
-                      <div class="mono" style="font-size:11.5px;color:var(--text-muted);">Kotor: ${fmtRp(b.total_value)} ${commPct > 0 ? `• Komisi: ${fmtRp(b.commission_value)}` : ''}</div>
+                      <div class="mono" style="font-size:11.5px;color:var(--text-muted);">Kotor: ${fmtRp(b.total_value)} ${commPct > 0 ? `â€¢ Komisi: ${fmtRp(b.commission_value)}` : ''}</div>
                       <div class="mono" style="font-weight:800;color:var(--emerald);font-size:13px;margin-top:2px;">Net Setor: ${fmtRp(b.net_deposit)}</div>
                     </td>
                     <td class="text-right" style="white-space:nowrap;">
-                      <a class="btn btn-gold btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(b.batch_code)}&cols=3" target="_blank" title="Cetak A4 3 Kolom">🖨 3-Kol</a>
+                      <a class="btn btn-gold btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(b.batch_code)}&cols=3" target="_blank" title="Cetak A4 3 Kolom">ðŸ–¨ 3-Kol</a>
                       <a class="btn btn-ghost btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(b.batch_code)}&cols=4" target="_blank" title="Cetak A4 4 Kolom Hemat Kertas">4-Kol</a>
-                      <button class="btn btn-ghost btn-sm" onclick="Views.filterVoucherByBatch('${escJs(b.batch_code)}')" title="Lihat daftar voucher">🔍</button>
-                      ${unused > 0 ? `<button class="btn btn-danger btn-sm" onclick="Views.deleteVoucherBatch('${escJs(b.batch_code)}', ${unused})" title="Hapus voucher yang belum terjual">🗑</button>` : ''}
+                      <button class="btn btn-ghost btn-sm" onclick="Views.filterVoucherByBatch('${escJs(b.batch_code)}')" title="Lihat daftar voucher">ðŸ”</button>
+                      ${unused > 0 ? `<button class="btn btn-danger btn-sm" onclick="Views.deleteVoucherBatch('${escJs(b.batch_code)}', ${unused})" title="Hapus voucher yang belum terjual">ðŸ—‘</button>` : ''}
                     </td>
                   </tr>
                 `;
@@ -265,36 +265,36 @@ async function vouchers(el, overrideFilter = null) {
                 const isFreeCust = Number(pf.is_free_customer_profile || 0) === 1;
                 const margin = Number(pf.reseller_margin || 0);
                 const modal = Math.max(0, Number(pf.price || 0) - margin);
-                const durStr = isUnl ? '∞ Unlimited' : (pf.session_duration || `${pf.validity_days || 1}${pf.validity_unit === 'hours' ? 'h' : 'd'}`);
+                const durStr = isUnl ? 'âˆž Unlimited' : (pf.session_duration || `${pf.validity_days || 1}${pf.validity_unit === 'hours' ? 'h' : 'd'}`);
                 return `
                   <tr>
                     <td>
                       <div style="font-weight:700;">${esc(pf.name)}</div>
-                      <div class="mono text-muted" style="font-size:11px;">${esc(pf.code)} • ${esc(pf.mikrotik_profile || '')}</div>
+                      <div class="mono text-muted" style="font-size:11px;">${esc(pf.code)} â€¢ ${esc(pf.mikrotik_profile || '')}</div>
                       <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">
                         ${isFreeCust ? '<span class="badge badge-purple">Gratis Pelanggan Aktivasi</span>' : ''}
-                        ${isUnl ? '<span class="badge badge-success">∞ Gratis Selamanya</span>' : ''}
-                        ${Number(pf.require_kasbon || 0) === 1 ? '<span class="badge badge-danger">⏳ Wajib Kasbon System</span>' : ''}
+                        ${isUnl ? '<span class="badge badge-success">âˆž Gratis Selamanya</span>' : ''}
+                        ${Number(pf.require_kasbon || 0) === 1 ? '<span class="badge badge-danger">â³ Wajib Kasbon System</span>' : ''}
                         ${Number(pf.is_active ?? 1) === 0 ? '<span class="badge badge-muted">Nonaktif</span>' : ''}
                       </div>
                       ${pf.description ? `<div class="text-muted" style="font-size:11px;margin-top:3px;">${esc(pf.description)}</div>` : ''}
                     </td>
                     <td>
                       <div class="mono" style="font-weight:800;color:var(--emerald);">${Number(pf.price || 0) <= 0 ? 'Rp 0 (Gratis)' : fmtRp(pf.price)}</div>
-                      ${Number(pf.price || 0) > 0 ? `<div class="text-muted" style="font-size:11px;">Margin: <b class="mono">${fmtRp(margin)}</b> • Modal: <b class="mono">${fmtRp(modal)}</b></div>` : '<div class="text-muted" style="font-size:11px;">Tidak tampil di Reseller</div>'}
+                      ${Number(pf.price || 0) > 0 ? `<div class="text-muted" style="font-size:11px;">Margin: <b class="mono">${fmtRp(margin)}</b> â€¢ Modal: <b class="mono">${fmtRp(modal)}</b></div>` : '<div class="text-muted" style="font-size:11px;">Tidak tampil di Reseller</div>'}
                     </td>
                     <td>
-                      <div class="mono" style="font-weight:700;">⏱ ${esc(durStr)}</div>
-                      <div class="mono text-muted" style="font-size:11px;">⚡ Rate: ${esc(pf.rate_limit_str || pf.mikrotik_rate_limit || '-')}</div>
+                      <div class="mono" style="font-weight:700;">â± ${esc(durStr)}</div>
+                      <div class="mono text-muted" style="font-size:11px;">âš¡ Rate: ${esc(pf.rate_limit_str || pf.mikrotik_rate_limit || '-')}</div>
                     </td>
                     <td>
-                      <div>${Number(pf.shared_users || 1) === 1 ? '<span class="badge badge-warning">🔒 Strict 1 Device</span>' : `<span class="badge badge-info">👥 ${Number(pf.shared_users)} Device</span>`}</div>
-                      <div style="margin-top:4px;font-size:11px;">${Number(pf.show_in_portal ?? 1) === 1 ? '<span style="color:var(--emerald);">✓ Tampil di /hotspot/beli</span>' : '<span class="text-muted">Tidak tampil di portal beli</span>'}</div>
+                      <div>${Number(pf.shared_users || 1) === 1 ? '<span class="badge badge-warning">ðŸ”’ Strict 1 Device</span>' : `<span class="badge badge-info">ðŸ‘¥ ${Number(pf.shared_users)} Device</span>`}</div>
+                      <div style="margin-top:4px;font-size:11px;">${Number(pf.show_in_portal ?? 1) === 1 ? '<span style="color:var(--emerald);">âœ“ Tampil di /hotspot/beli</span>' : '<span class="text-muted">Tidak tampil di portal beli</span>'}</div>
                     </td>
                     <td class="text-right" style="white-space:nowrap;">
-                      <button class="btn btn-primary btn-sm" onclick="Views.openVoucherModal(${pf.id})">⚡ Generate</button>
-                      <button class="btn btn-ghost btn-sm" onclick="Views.openVoucherProfileModalById(${pf.id})">✎ Edit</button>
-                      <button class="btn btn-danger btn-sm" onclick="Views.deletePackage(${pf.id}, '${escJs(pf.name)}')">🗑</button>
+                      <button class="btn btn-primary btn-sm" onclick="Views.openVoucherModal(${pf.id})">âš¡ Generate</button>
+                      <button class="btn btn-ghost btn-sm" onclick="Views.openVoucherProfileModalById(${pf.id})">âœŽ Edit</button>
+                      <button class="btn btn-danger btn-sm" onclick="Views.deletePackage(${pf.id}, '${escJs(pf.name)}')">ðŸ—‘</button>
                     </td>
                   </tr>
                 `;
@@ -329,29 +329,29 @@ async function vouchers(el, overrideFilter = null) {
                   <td>
                     <div style="font-weight:600;">${esc(kb.package_name || kb.profile_name)}</div>
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px;">
-                      ${kb.reseller_name ? `<span style="font-size:11px;font-weight:700;color:var(--emerald);">🏪 ${esc(kb.reseller_name)}</span>` : ''}
+                      ${kb.reseller_name ? `<span style="font-size:11px;font-weight:700;color:var(--emerald);">ðŸª ${esc(kb.reseller_name)}</span>` : ''}
                       ${kb.reseller_pay_method === 'konsinyasi'
-                        ? '<span class="badge badge-info" style="font-size:9.5px;padding:1px 6px;">🤝 Konsinyasi</span>'
-                        : (kb.reseller_name ? '<span class="badge badge-warning" style="font-size:9.5px;padding:1px 6px;">⏳ Kasbon Reseller</span>' : '<span class="badge badge-muted" style="font-size:9.5px;padding:1px 6px;">🏢 Kantor</span>')}
+                        ? '<span class="badge badge-info" style="font-size:9.5px;padding:1px 6px;">ðŸ¤ Konsinyasi</span>'
+                        : (kb.reseller_name ? '<span class="badge badge-warning" style="font-size:9.5px;padding:1px 6px;">â³ Kasbon Reseller</span>' : '<span class="badge badge-muted" style="font-size:9.5px;padding:1px 6px;">ðŸ¢ Kantor</span>')}
                       <span class="text-muted" style="font-size:11px;">${esc(kb.comment || 'Generate Voucher')}</span>
                     </div>
                   </td>
-                  <td><b class="mono">${kb.total_cnt}</b> lbr <span class="text-muted" style="font-size:11px;">(${kb.used_cnt || 0} dipakai${kb.unused_cnt !== undefined ? ` • ${kb.unused_cnt} sisa` : ''})</span></td>
+                  <td><b class="mono">${kb.total_cnt}</b> lbr <span class="text-muted" style="font-size:11px;">(${kb.used_cnt || 0} dipakai${kb.unused_cnt !== undefined ? ` â€¢ ${kb.unused_cnt} sisa` : ''})</span></td>
                   <td>
                     <b class="mono" style="color:var(--gold);">${fmtRp(kb.net_billable ?? kb.total_amount ?? 0)}</b>
                     ${Number(kb.reseller_commission_pct || 0) > 0 ? `<div class="text-muted mono" style="font-size:10px;">Kotor ${fmtRp(kb.total_amount || 0)} (-${kb.reseller_commission_pct}%)</div>` : ''}
                   </td>
                   <td>
                     ${kb.kasbon_status === 'paid'
-                      ? `<span class="badge badge-success">✓ LUNAS</span><div class="text-muted mono" style="font-size:10px;margin-top:2px;">${esc(String(kb.kasbon_paid_at || '').slice(0, 16))}</div>`
+                      ? `<span class="badge badge-success">âœ“ LUNAS</span><div class="text-muted mono" style="font-size:10px;margin-top:2px;">${esc(String(kb.kasbon_paid_at || '').slice(0, 16))}</div>`
                       : (kb.reseller_pay_method === 'konsinyasi'
-                          ? '<span class="badge badge-warning">🤝 TITIP JUAL / BELUM SETOR</span>'
-                          : '<span class="badge badge-danger">⏳ BELUM LUNAS</span>')
+                          ? '<span class="badge badge-warning">ðŸ¤ TITIP JUAL / BELUM SETOR</span>'
+                          : '<span class="badge badge-danger">â³ BELUM LUNAS</span>')
                     }
                   </td>
                   <td class="text-right" style="white-space:nowrap;">
-                    <button class="btn btn-ghost btn-sm" onclick="Views.filterVoucherByBatch('${escJs(kb.batch_code)}')">🔍 Lihat</button>
-                    ${kb.kasbon_status !== 'paid' ? `<button class="btn btn-emerald btn-sm" onclick="Views.payKasbonBatch('${escJs(kb.batch_code)}', ${Number(kb.net_billable ?? kb.total_amount ?? 0)})">✓ Lunasi Tagihan</button>` : ''}
+                    <button class="btn btn-ghost btn-sm" onclick="Views.filterVoucherByBatch('${escJs(kb.batch_code)}')">ðŸ” Lihat</button>
+                    ${kb.kasbon_status !== 'paid' ? `<button class="btn btn-emerald btn-sm" onclick="Views.payKasbonBatch('${escJs(kb.batch_code)}', ${Number(kb.net_billable ?? kb.total_amount ?? 0)})">âœ“ Lunasi Tagihan</button>` : ''}
                   </td>
                 </tr>
               `).join('') : `<tr><td colspan="6" class="text-center text-muted" style="padding:32px;">Belum ada tagihan kasbon aktif.</td></tr>`}
@@ -471,7 +471,7 @@ function openVoucherProfileModal(existing = null) {
   }
   const isCustomDur = Boolean(initDur && !initUnlFree && !stdDurations.some(([k]) => k === initDur));
 
-  openModal(`📄 ${isEdit ? 'Edit Profil Voucher' : 'Tambah Profil Voucher Baru'}`, `
+  openModal(`ðŸ“„ ${isEdit ? 'Edit Profil Voucher' : 'Tambah Profil Voucher Baru'}`, `
     <div class="text-muted" style="font-size:12px;margin:-6px 0 14px;">Atur tarif, durasi sesi MikroTik, limit kecepatan, batas shared user, dan fee reseller.</div>
     <form id="vpForm">
       ${isEdit ? `<input type="hidden" name="id" value="${p.id}">` : ''}
@@ -489,7 +489,7 @@ function openVoucherProfileModal(existing = null) {
       <label style="display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:12px;background:rgba(16,185,129,0.08);border:1.5px solid rgba(16,185,129,0.35);margin-bottom:14px;cursor:pointer;">
         <input type="checkbox" id="vpUnlFreeChk" name="is_unlimited_free" value="1" ${initUnlFree ? 'checked' : ''} style="margin-top:3px;">
         <div>
-          <div style="font-weight:700;font-size:13px;color:var(--emerald);">∞ Voucher Gratis Tanpa Batas Durasi (Unlimited / Selamanya)</div>
+          <div style="font-weight:700;font-size:13px;color:var(--emerald);">âˆž Voucher Gratis Tanpa Batas Durasi (Unlimited / Selamanya)</div>
           <div class="text-secondary" style="font-size:11.5px;line-height:1.45;margin-top:2px;">Voucher gratis aktif selamanya tanpa timeout durasi. Harga &amp; fee otomatis dikunci Rp 0 (khusus menu Voucher Gratis, tidak tampil di akun reseller).</div>
         </div>
       </label>
@@ -507,7 +507,7 @@ function openVoucherProfileModal(existing = null) {
       <!-- TARIF & BAGI HASIL RESELLER / MITRA -->
       <div style="padding:14px;border-radius:14px;background:rgba(16,185,129,0.06);border:1.5px solid rgba(16,185,129,0.32);margin-bottom:14px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <div style="font-size:11.5px;font-weight:800;color:var(--emerald);text-transform:uppercase;letter-spacing:0.05em;">💲 TARIF &amp; BAGI HASIL RESELLER / MITRA</div>
+          <div style="font-size:11.5px;font-weight:800;color:var(--emerald);text-transform:uppercase;letter-spacing:0.05em;">ðŸ’² TARIF &amp; BAGI HASIL RESELLER / MITRA</div>
           <span class="text-muted" style="font-size:11px;">Kalkulator Otomatis</span>
         </div>
         <div class="form-grid" style="margin-bottom:10px;">
@@ -555,7 +555,7 @@ function openVoucherProfileModal(existing = null) {
         </select>
         <input id="vpDurCustom" class="input mono" placeholder="Contoh: 45m, 5h, 15d" value="${isCustomDur ? esc(initDur) : ''}" style="margin-top:6px;display:${isCustomDur ? 'block' : 'none'};">
         <div id="vpDurUnlNote" style="display:none;margin-top:6px;padding:8px 10px;border-radius:9px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);font-size:11.5px;color:var(--emerald);font-weight:700;">
-          ∞ Unlimited / Selamanya (Session-Timeout FreeRADIUS dihapus — aktif tanpa batas waktu)
+          âˆž Unlimited / Selamanya (Session-Timeout FreeRADIUS dihapus â€” aktif tanpa batas waktu)
         </div>
       </div>
 
@@ -567,7 +567,7 @@ function openVoucherProfileModal(existing = null) {
         </div>
         <div style="display:flex;gap:8px;">
           <input id="vpRateInp" name="rate_limit_str" class="input mono" value="${esc(initRate)}" placeholder="Contoh: 1M/1M">
-          <button type="button" id="vpRateCalcBtn" class="btn btn-ghost btn-sm" style="white-space:nowrap;">🧮 Kalkulator</button>
+          <button type="button" id="vpRateCalcBtn" class="btn btn-ghost btn-sm" style="white-space:nowrap;">ðŸ§® Kalkulator</button>
         </div>
         <div id="vpRateCalcBox" style="display:none;margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border-strong);">
           <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;">
@@ -616,7 +616,7 @@ function openVoucherProfileModal(existing = null) {
       <label id="vpKasbonCard" style="display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:12px;background:rgba(244,63,94,0.08);border:1.5px solid rgba(244,63,94,0.32);margin-bottom:16px;cursor:pointer;">
         <input type="checkbox" id="vpKasbonChk" name="require_kasbon" value="1" ${initKasbon ? 'checked' : ''} style="margin-top:3px;">
         <div>
-          <div style="font-weight:700;font-size:12.5px;color:var(--rose);">⏳ Wajib Masuk Penagihan Kasbon (Generate System)</div>
+          <div style="font-weight:700;font-size:12.5px;color:var(--rose);">â³ Wajib Masuk Penagihan Kasbon (Generate System)</div>
           <div class="text-secondary" style="font-size:11.5px;line-height:1.45;margin-top:2px;">Jika diaktifkan, setiap voucher berbayar dari profil ini yang di-generate melalui <b>System / Kantor (tanpa Reseller)</b> akan <b>otomatis berstatus Kasbon</b> dan menerbitkan tagihan resmi di menu <b>Penagihan Kasbon</b>.</div>
         </div>
       </label>
@@ -679,9 +679,9 @@ function openVoucherProfileModal(existing = null) {
     sumMargin.textContent = fmtRp(marg);
     sumModal.textContent = fmtRp(modal);
     if (marg > sell) {
-      marginHint.innerHTML = '<span style="color:var(--rose);font-weight:700;">⚠ Fee Reseller tidak boleh melebihi Harga Jual ke Pelanggan!</span>';
+      marginHint.innerHTML = '<span style="color:var(--rose);font-weight:700;">âš  Fee Reseller tidak boleh melebihi Harga Jual ke Pelanggan!</span>';
     } else {
-      marginHint.innerHTML = `💡 Saat reseller generate voucher, saldo mereka dipotong <b>${fmtRp(modal)}</b> (Modal) dan mendapat keuntungan <b>${fmtRp(marg)}</b> per voucher.`;
+      marginHint.innerHTML = `ðŸ’¡ Saat reseller generate voucher, saldo mereka dipotong <b>${fmtRp(modal)}</b> (Modal) dan mendapat keuntungan <b>${fmtRp(marg)}</b> per voucher.`;
     }
 
     if (isUnl) {
@@ -701,12 +701,12 @@ function openVoucherProfileModal(existing = null) {
       sharedBanner.style.background = 'rgba(245,158,11,0.1)';
       sharedBanner.style.border = '1px solid rgba(245,158,11,0.35)';
       sharedBanner.style.color = 'var(--text-main)';
-      sharedBanner.innerHTML = `<div style="font-weight:700;color:var(--gold);margin-bottom:2px;">🔒 Proteksi Ketat 1 Perangkat Aktif (Strict Port-Limit &amp; Simultaneous-Use)</div>1 kode voucher ini hanya dapat digunakan oleh <b>1 HP/Laptop</b> dalam satu waktu. Jika perangkat kedua mencoba login saat voucher sedang aktif, router MikroTik dan RADIUS akan <b>langsung menolak login</b>.`;
+      sharedBanner.innerHTML = `<div style="font-weight:700;color:var(--gold);margin-bottom:2px;">ðŸ”’ Proteksi Ketat 1 Perangkat Aktif (Strict Port-Limit &amp; Simultaneous-Use)</div>1 kode voucher ini hanya dapat digunakan oleh <b>1 HP/Laptop</b> dalam satu waktu. Jika perangkat kedua mencoba login saat voucher sedang aktif, router MikroTik dan RADIUS akan <b>langsung menolak login</b>.`;
     } else {
       sharedBanner.style.background = 'rgba(56,189,248,0.1)';
       sharedBanner.style.border = '1px solid rgba(56,189,248,0.35)';
       sharedBanner.style.color = 'var(--text-main)';
-      sharedBanner.innerHTML = `<div style="font-weight:700;color:var(--accent);margin-bottom:2px;">👥 Mode Multi-Perangkat (${sh} Perangkat Simultan)</div>1 kode voucher ini dapat dipakai bersama hingga <b>${sh} perangkat</b> secara simultan sesuai batas Simultaneous-Use FreeRADIUS.`;
+      sharedBanner.innerHTML = `<div style="font-weight:700;color:var(--accent);margin-bottom:2px;">ðŸ‘¥ Mode Multi-Perangkat (${sh} Perangkat Simultan)</div>1 kode voucher ini dapat dipakai bersama hingga <b>${sh} perangkat</b> secara simultan sesuai batas Simultaneous-Use FreeRADIUS.`;
     }
   };
 
@@ -765,7 +765,7 @@ function openVoucherProfileModal(existing = null) {
     body.require_kasbon = chkKasbon.checked ? 1 : 0;
     body.session_duration = durVal;
     const btn = document.getElementById('vpSaveBtn');
-    if (btn) { btn.disabled = true; btn.textContent = '⏳ Menyimpan Profil...'; }
+    if (btn) { btn.disabled = true; btn.textContent = 'â³ Menyimpan Profil...'; }
     try {
       const res = await api('voucher_profile_save', { method: 'POST', body });
       closeModal();
@@ -829,7 +829,7 @@ async function openVoucherModal(preselectPkgId = null) {
 
   const fmtShortDur = (p) => {
     if (!p) return '-';
-    if (Number(p.is_unlimited_free || 0) === 1) return '∞ Unlimited';
+    if (Number(p.is_unlimited_free || 0) === 1) return 'âˆž Unlimited';
     if (p.session_duration) return p.session_duration;
     return p.validity_unit === 'hours' ? `${p.validity_days || 1}h` : `${p.validity_days || 1}d`;
   };
@@ -840,17 +840,17 @@ async function openVoucherModal(preselectPkgId = null) {
     ${(_voucherResellersCache || []).filter(n => !resellerAgents.some(a => a.name === n)).map(n => `<option value="name:${esc(n)}" data-id="" data-name="${esc(n)}" data-disc="0" data-balance="0" data-limit="0">${esc(n)}</option>`).join('')}
   `;
 
-  openModal(`🎫 Generator Voucher Hotspot <span class="badge badge-info" style="font-size:10px;vertical-align:middle;margin-left:6px;">MikroTik / RADIUS</span>`, `
+  openModal(`ðŸŽ« Generator Voucher Hotspot <span class="badge badge-info" style="font-size:10px;vertical-align:middle;margin-left:6px;">MikroTik / RADIUS</span>`, `
     <div class="text-muted" style="font-size:12px;margin:-6px 0 12px;">Buat voucher kustom satuan atau cetak voucher massal otomatis</div>
 
     <!-- Tab Switcher -->
     <div style="display:flex;gap:8px;border-bottom:1.5px solid var(--border);margin-bottom:14px;padding-bottom:8px;">
       <button type="button" id="vgTabSingle" class="btn btn-primary btn-sm" style="gap:6px;">
-        <span>👤 Single Voucher (Satuan)</span>
+        <span>ðŸ‘¤ Single Voucher (Satuan)</span>
         <span class="badge" style="background:rgba(255,255,255,0.18);color:inherit;font-size:9.5px;padding:1px 6px;">Kustom</span>
       </button>
       <button type="button" id="vgTabBatch" class="btn btn-ghost btn-sm" style="gap:6px;">
-        <span>🖨 Generate Massal (Batch)</span>
+        <span>ðŸ–¨ Generate Massal (Batch)</span>
         <span class="badge badge-muted" style="font-size:9.5px;padding:1px 6px;">Otomatis</span>
       </button>
     </div>
@@ -866,7 +866,7 @@ async function openVoucherModal(preselectPkgId = null) {
               <option value="">-- Pilih Profil Paket --</option>
               ${pkgOptions.map(p => {
                 const h = fmtShortDur(p);
-                return `<option value="${p.id}" ${initSinglePkgId === String(p.id) ? 'selected' : ''}>${esc(p.name)} • Durasi: ${esc(h)} • Tarif: ${Number(p.price || 0) <= 0 ? 'Gratis' : fmtRp(p.price)}</option>`;
+                return `<option value="${p.id}" ${initSinglePkgId === String(p.id) ? 'selected' : ''}>${esc(p.name)} â€¢ Durasi: ${esc(h)} â€¢ Tarif: ${Number(p.price || 0) <= 0 ? 'Gratis' : fmtRp(p.price)}</option>`;
               }).join('')}
             </select>
           </div>
@@ -876,12 +876,12 @@ async function openVoucherModal(preselectPkgId = null) {
             <input type="hidden" id="vsTariffHid" name="tariff_mode" value="paid">
             <div class="inv-radio-grid-2" id="vsTariffCards">
               <button type="button" class="inv-radio-card active" data-val="paid" style="padding:9px 11px;">
-                <div><b style="font-size:12.5px;">💰 Berbayar</b><div class="text-muted" style="font-size:10.5px;">Sesuai tarif</div></div>
-                <span class="inv-radio-dot">✓</span>
+                <div><b style="font-size:12.5px;">ðŸ’° Berbayar</b><div class="text-muted" style="font-size:10.5px;">Sesuai tarif</div></div>
+                <span class="inv-radio-dot">âœ“</span>
               </button>
               <button type="button" class="inv-radio-card" data-val="free" style="padding:9px 11px;">
-                <div><b style="font-size:12.5px;">🎁 Gratis</b><div class="text-muted" style="font-size:10.5px;">Rp 0 / Free</div></div>
-                <span class="inv-radio-dot">✓</span>
+                <div><b style="font-size:12.5px;">ðŸŽ Gratis</b><div class="text-muted" style="font-size:10.5px;">Rp 0 / Free</div></div>
+                <span class="inv-radio-dot">âœ“</span>
               </button>
             </div>
           </div>
@@ -891,10 +891,10 @@ async function openVoucherModal(preselectPkgId = null) {
             <input type="hidden" id="vsCredModeHid" name="user_mode" value="same">
             <div class="inv-radio-grid-2" id="vsCredModeCards">
               <button type="button" class="inv-radio-card active" data-val="same" style="padding:8px 10px;">
-                <span style="font-size:12px;font-weight:700;">👤 User = Password</span>
+                <span style="font-size:12px;font-weight:700;">ðŸ‘¤ User = Password</span>
               </button>
               <button type="button" class="inv-radio-card" data-val="separate" style="padding:8px 10px;">
-                <span style="font-size:12px;font-weight:700;">🔑 User &amp; Pass Beda</span>
+                <span style="font-size:12px;font-weight:700;">ðŸ”‘ User &amp; Pass Beda</span>
               </button>
             </div>
           </div>
@@ -902,13 +902,13 @@ async function openVoucherModal(preselectPkgId = null) {
           <div style="padding:11px 12px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border-strong);">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
               <label class="form-label" style="margin:0;">Username / Kode Login *</label>
-              <button type="button" id="vsRandCodeBtn" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;color:var(--accent);">↻ Acak</button>
+              <button type="button" id="vsRandCodeBtn" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;color:var(--accent);">â†» Acak</button>
             </div>
             <input id="vsCodeInp" name="custom_code" class="input mono" required maxlength="40" value="${esc(initSingleCode)}" placeholder="Contoh: VCSJYG5" style="font-size:15px;font-weight:800;letter-spacing:0.06em;">
             <div id="vsPassWrap" style="display:none;margin-top:10px;padding-top:8px;border-top:1px dashed var(--border);">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
                 <label class="form-label" style="margin:0;">Password Login *</label>
-                <button type="button" id="vsRandPassBtn" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;color:var(--gold);">🎲 Acak</button>
+                <button type="button" id="vsRandPassBtn" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;color:var(--gold);">ðŸŽ² Acak</button>
               </div>
               <input id="vsPassInp" name="custom_password" class="input mono" maxlength="40" value="${esc(initSinglePass)}" placeholder="Min. 3 karakter" style="font-weight:700;">
             </div>
@@ -918,7 +918,7 @@ async function openVoucherModal(preselectPkgId = null) {
         <!-- Right Column -->
         <div style="display:flex;flex-direction:column;gap:12px;">
           <div style="padding:11px 13px;border-radius:12px;background:rgba(16,185,129,0.08);border:1.5px solid rgba(16,185,129,0.32);">
-            <div style="font-size:12px;font-weight:700;color:var(--emerald);margin-bottom:8px;">💬 Data Pembeli (Opsional — untuk kirim WA)</div>
+            <div style="font-size:12px;font-weight:700;color:var(--emerald);margin-bottom:8px;">ðŸ’¬ Data Pembeli (Opsional â€” untuk kirim WA)</div>
             <div class="form-grid" style="gap:8px;">
               <div class="form-group" style="margin:0;">
                 <label class="form-label" style="font-size:11px;">Nama Pembeli</label>
@@ -942,20 +942,20 @@ async function openVoucherModal(preselectPkgId = null) {
               <input type="hidden" id="vsResellerPayHid" name="reseller_pay_method" value="saldo">
               <div class="inv-radio-grid-2" id="vsResellerPayCards" style="gap:7px;">
                 <button type="button" class="inv-radio-card active" data-val="saldo" style="padding:7px 10px;justify-content:flex-start;gap:7px;">
-                  <span class="inv-radio-dot" style="margin-left:0;">✓</span>
-                  <span style="font-size:12px;font-weight:700;">💳 Saldo</span>
+                  <span class="inv-radio-dot" style="margin-left:0;">âœ“</span>
+                  <span style="font-size:12px;font-weight:700;">ðŸ’³ Saldo</span>
                 </button>
                 <button type="button" class="inv-radio-card" data-val="tunai" style="padding:7px 10px;justify-content:flex-start;gap:7px;">
-                  <span class="inv-radio-dot" style="margin-left:0;">✓</span>
-                  <span style="font-size:12px;font-weight:700;color:var(--emerald);">💵 Tunai</span>
+                  <span class="inv-radio-dot" style="margin-left:0;">âœ“</span>
+                  <span style="font-size:12px;font-weight:700;color:var(--emerald);">ðŸ’µ Tunai</span>
                 </button>
                 <button type="button" class="inv-radio-card" data-val="kasbon" style="padding:7px 10px;justify-content:flex-start;gap:7px;">
-                  <span class="inv-radio-dot" style="margin-left:0;">✓</span>
-                  <span style="font-size:12px;font-weight:700;color:var(--rose);">⏳ Kasbon</span>
+                  <span class="inv-radio-dot" style="margin-left:0;">âœ“</span>
+                  <span style="font-size:12px;font-weight:700;color:var(--rose);">â³ Kasbon</span>
                 </button>
                 <button type="button" class="inv-radio-card" data-val="konsinyasi" style="padding:7px 10px;justify-content:flex-start;gap:7px;">
-                  <span class="inv-radio-dot" style="margin-left:0;">✓</span>
-                  <span style="font-size:12px;font-weight:700;color:#0284c7;">🤝 Konsinyasi</span>
+                  <span class="inv-radio-dot" style="margin-left:0;">âœ“</span>
+                  <span style="font-size:12px;font-weight:700;color:#0284c7;">ðŸ¤ Konsinyasi</span>
                 </button>
               </div>
               <div id="vsResellerPayNote" style="margin-top:8px;font-size:11px;line-height:1.45;padding:6px 9px;border-radius:8px;display:none;"></div>
@@ -966,12 +966,12 @@ async function openVoucherModal(preselectPkgId = null) {
               <input type="hidden" id="vsOfficePayHid" name="office_payment_status" value="paid">
               <div class="inv-radio-grid-2" id="vsOfficePayCards">
                 <button type="button" class="inv-radio-card active" data-val="paid" style="padding:8px 10px;">
-                  <span style="font-size:12px;font-weight:700;">⚡ Lunas / System</span>
-                  <span class="inv-radio-dot">✓</span>
+                  <span style="font-size:12px;font-weight:700;">âš¡ Lunas / System</span>
+                  <span class="inv-radio-dot">âœ“</span>
                 </button>
                 <button type="button" class="inv-radio-card" data-val="kasbon" style="padding:8px 10px;">
-                  <span style="font-size:12px;font-weight:700;">⏳ Kasbon / Belum Bayar</span>
-                  <span class="inv-radio-dot">✓</span>
+                  <span style="font-size:12px;font-weight:700;">â³ Kasbon / Belum Bayar</span>
+                  <span class="inv-radio-dot">âœ“</span>
                 </button>
               </div>
             </div>
@@ -980,7 +980,7 @@ async function openVoucherModal(preselectPkgId = null) {
           <!-- Dark Live Preview Card -->
           <div style="padding:13px 14px;border-radius:13px;background:linear-gradient(135deg,#0f172a,#1e1b4b);border:1.5px solid rgba(99,102,241,0.35);color:#f8fafc;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <span style="font-size:10px;font-weight:800;letter-spacing:0.08em;color:#34d399;">● LIVE PREVIEW</span>
+              <span style="font-size:10px;font-weight:800;letter-spacing:0.08em;color:#34d399;">â— LIVE PREVIEW</span>
               <span id="vsPrevPriceBadge" class="badge mono" style="background:rgba(59,130,246,0.28);color:#93c5fd;font-size:11px;font-weight:800;">Rp 0</span>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;">
@@ -1008,12 +1008,12 @@ async function openVoucherModal(preselectPkgId = null) {
     <form id="vcrForm" style="display:none;">
       <!-- Smart Preset Bar -->
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:9px 12px;border-radius:12px;background:rgba(56,189,248,0.06);border:1px solid rgba(56,189,248,0.2);margin-bottom:14px;">
-        <span style="font-size:11px;font-weight:800;color:var(--accent);letter-spacing:0.05em;">✦ PRESET CEPAT:</span>
-        <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" data-vpreset="3h">⚡ 3 Jam • Rp 3rb</button>
-        <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" data-vpreset="24h">☀️ 24 Jam • Rp 5rb</button>
-        <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" data-vpreset="7d">📅 7 Hari • Rp 25rb</button>
-        <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" data-vpreset="30d">🏠 30 Hari • Rp 60rb</button>
-        <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" data-vpreset="reseller">🏪 Paket Agen (50 lbr • 15%)</button>
+        <span style="font-size:11px;font-weight:800;color:var(--accent);letter-spacing:0.05em;">âœ¦ PRESET CEPAT:</span>
+        <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" data-vpreset="3h">âš¡ 3 Jam â€¢ Rp 3rb</button>
+        <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" data-vpreset="24h">â˜€ï¸ 24 Jam â€¢ Rp 5rb</button>
+        <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" data-vpreset="7d">ðŸ“… 7 Hari â€¢ Rp 25rb</button>
+        <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" data-vpreset="30d">ðŸ  30 Hari â€¢ Rp 60rb</button>
+        <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" data-vpreset="reseller">ðŸª Paket Agen (50 lbr â€¢ 15%)</button>
       </div>
 
       <!-- Section 1 -->
@@ -1024,13 +1024,13 @@ async function openVoucherModal(preselectPkgId = null) {
           <select class="input" name="package_id" id="vcrPkg">
             ${pkgOptions.map(p => {
               const h = fmtShortDur(p);
-              return `<option value="${p.id}" ${Number(p.id) === Number(firstPkg.id) ? 'selected' : ''}>${esc(p.name)} • Durasi: ${esc(h)} • Tarif: ${Number(p.price || 0) <= 0 ? 'Gratis' : fmtRp(p.price)}</option>`;
+              return `<option value="${p.id}" ${Number(p.id) === Number(firstPkg.id) ? 'selected' : ''}>${esc(p.name)} â€¢ Durasi: ${esc(h)} â€¢ Tarif: ${Number(p.price || 0) <= 0 ? 'Gratis' : fmtRp(p.price)}</option>`;
             }).join('')}
           </select>
         </div>
         <div class="form-group">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-            <label class="form-label" style="margin:0;">Jumlah Voucher (1–500)</label>
+            <label class="form-label" style="margin:0;">Jumlah Voucher (1â€“500)</label>
             <div style="display:flex;gap:4px;">
               ${[12, 24, 50, 100, 200].map(q => `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;" data-vqty="${q}">${q}</button>`).join('')}
             </div>
@@ -1045,25 +1045,25 @@ async function openVoucherModal(preselectPkgId = null) {
         <div class="form-group">
           <label class="form-label">Mode Login Hotspot</label>
           <select class="input" name="user_mode" id="vcrUserMode">
-            <option value="same" selected>🎫 Kode Voucher (User = Pass)</option>
-            <option value="separate">🔐 Username &amp; Password Terpisah</option>
+            <option value="same" selected>ðŸŽ« Kode Voucher (User = Pass)</option>
+            <option value="separate">ðŸ” Username &amp; Password Terpisah</option>
           </select>
         </div>
         <div class="form-group">
           <label class="form-label">Format Karakter Acak</label>
           <select class="input" name="char_mode" id="vcrCharMode">
             <option value="alnum_upper" selected>Huruf Besar + Angka (Anti-Rancu A-Z, 2-9)</option>
-            <option value="digits_only">Angka Saja (0-9 — Mudah Ketik di HP)</option>
+            <option value="digits_only">Angka Saja (0-9 â€” Mudah Ketik di HP)</option>
             <option value="alpha_lower">Huruf Kecil Saja (a-z)</option>
             <option value="alnum_lower">Huruf Kecil + Angka (a-z, 2-9)</option>
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label">Prefix Kode (Opsional, 0–6 Huruf/Angka)</label>
+          <label class="form-label">Prefix Kode (Opsional, 0â€“6 Huruf/Angka)</label>
           <input class="input mono" name="prefix" id="vcrPrefix" value="VB" maxlength="6" placeholder="Kosongkan jika tanpa prefix">
         </div>
         <div class="form-group">
-          <label class="form-label">Panjang Karakter Acak (4–10)</label>
+          <label class="form-label">Panjang Karakter Acak (4â€“10)</label>
           <input class="input mono" type="number" min="4" max="10" name="code_length" id="vcrLen" value="6">
         </div>
       </div>
@@ -1119,7 +1119,7 @@ async function openVoucherModal(preselectPkgId = null) {
       <!-- Data Pembeli WA & Peruntukan Reseller -->
       <div class="form-grid" style="gap:12px;margin-bottom:14px;align-items:start;">
         <div style="padding:11px 13px;border-radius:12px;background:rgba(16,185,129,0.08);border:1.5px solid rgba(16,185,129,0.32);">
-          <div style="font-size:12px;font-weight:700;color:var(--emerald);margin-bottom:8px;">💬 Data Pembeli (Opsional — untuk kirim WA)</div>
+          <div style="font-size:12px;font-weight:700;color:var(--emerald);margin-bottom:8px;">ðŸ’¬ Data Pembeli (Opsional â€” untuk kirim WA)</div>
           <div class="form-grid" style="gap:8px;">
             <div class="form-group" style="margin:0;">
               <label class="form-label" style="font-size:11px;">Nama Pembeli</label>
@@ -1145,20 +1145,20 @@ async function openVoucherModal(preselectPkgId = null) {
             <input type="hidden" id="vcrBatchResellerPayHid" name="reseller_pay_method" value="saldo">
             <div class="inv-radio-grid-2" id="vcrBatchResellerPayCards" style="gap:7px;">
               <button type="button" class="inv-radio-card active" data-val="saldo" style="padding:7px 10px;justify-content:flex-start;gap:7px;">
-                <span class="inv-radio-dot" style="margin-left:0;">✓</span>
-                <span style="font-size:12px;font-weight:700;">💳 Saldo</span>
+                <span class="inv-radio-dot" style="margin-left:0;">âœ“</span>
+                <span style="font-size:12px;font-weight:700;">ðŸ’³ Saldo</span>
               </button>
               <button type="button" class="inv-radio-card" data-val="tunai" style="padding:7px 10px;justify-content:flex-start;gap:7px;">
-                <span class="inv-radio-dot" style="margin-left:0;">✓</span>
-                <span style="font-size:12px;font-weight:700;color:var(--emerald);">💵 Tunai</span>
+                <span class="inv-radio-dot" style="margin-left:0;">âœ“</span>
+                <span style="font-size:12px;font-weight:700;color:var(--emerald);">ðŸ’µ Tunai</span>
               </button>
               <button type="button" class="inv-radio-card" data-val="kasbon" style="padding:7px 10px;justify-content:flex-start;gap:7px;">
-                <span class="inv-radio-dot" style="margin-left:0;">✓</span>
-                <span style="font-size:12px;font-weight:700;color:var(--rose);">⏳ Kasbon</span>
+                <span class="inv-radio-dot" style="margin-left:0;">âœ“</span>
+                <span style="font-size:12px;font-weight:700;color:var(--rose);">â³ Kasbon</span>
               </button>
               <button type="button" class="inv-radio-card" data-val="konsinyasi" style="padding:7px 10px;justify-content:flex-start;gap:7px;">
-                <span class="inv-radio-dot" style="margin-left:0;">✓</span>
-                <span style="font-size:12px;font-weight:700;color:#0284c7;">🤝 Konsinyasi</span>
+                <span class="inv-radio-dot" style="margin-left:0;">âœ“</span>
+                <span style="font-size:12px;font-weight:700;color:#0284c7;">ðŸ¤ Konsinyasi</span>
               </button>
             </div>
             <div id="vcrBatchResellerPayNote" style="margin-top:8px;font-size:11px;line-height:1.45;padding:6px 9px;border-radius:8px;display:none;"></div>
@@ -1169,12 +1169,12 @@ async function openVoucherModal(preselectPkgId = null) {
             <input type="hidden" id="vcrBatchOfficePay" name="office_payment_status" value="paid">
             <div class="inv-radio-grid-2" id="vcrBatchOfficePayCards">
               <button type="button" class="inv-radio-card active" data-val="paid" style="padding:8px 10px;">
-                <span style="font-size:12px;font-weight:700;">⚡ Lunas / System</span>
-                <span class="inv-radio-dot">✓</span>
+                <span style="font-size:12px;font-weight:700;">âš¡ Lunas / System</span>
+                <span class="inv-radio-dot">âœ“</span>
               </button>
               <button type="button" class="inv-radio-card" data-val="kasbon" style="padding:8px 10px;">
-                <span style="font-size:12px;font-weight:700;">⏳ Kasbon / Belum Bayar</span>
-                <span class="inv-radio-dot">✓</span>
+                <span style="font-size:12px;font-weight:700;">â³ Kasbon / Belum Bayar</span>
+                <span class="inv-radio-dot">âœ“</span>
               </button>
             </div>
           </div>
@@ -1185,13 +1185,13 @@ async function openVoucherModal(preselectPkgId = null) {
       <div class="grid-2" style="gap:12px;margin-bottom:14px;">
         <div style="padding:12px 14px;border-radius:12px;background:rgba(56,189,248,0.06);border:1px solid rgba(56,189,248,0.28);">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <span style="font-size:10.5px;font-weight:800;color:var(--accent);letter-spacing:0.06em;">🎫 LIVE PREVIEW KARTU VOUCHER</span>
-            <button type="button" class="btn btn-ghost btn-sm" id="vcrRerollBtn" style="padding:2px 7px;font-size:10.5px;">🔄 Acak Contoh</button>
+            <span style="font-size:10.5px;font-weight:800;color:var(--accent);letter-spacing:0.06em;">ðŸŽ« LIVE PREVIEW KARTU VOUCHER</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="vcrRerollBtn" style="padding:2px 7px;font-size:10.5px;">ðŸ”„ Acak Contoh</button>
           </div>
           <div id="vcrCardPreview" style="background:var(--bg-card);border:1.5px dashed rgba(56,189,248,0.45);border-radius:10px;padding:10px 12px;"></div>
         </div>
         <div style="padding:12px 14px;border-radius:12px;background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.28);">
-          <div style="font-size:10.5px;font-weight:800;color:var(--emerald);letter-spacing:0.06em;margin-bottom:8px;">💰 KALKULATOR OMZET &amp; RADIUS SYNC</div>
+          <div style="font-size:10.5px;font-weight:800;color:var(--emerald);letter-spacing:0.06em;margin-bottom:8px;">ðŸ’° KALKULATOR OMZET &amp; RADIUS SYNC</div>
           <div id="vcrFinPreview" style="font-size:12px;line-height:1.65;"></div>
         </div>
       </div>
@@ -1200,7 +1200,7 @@ async function openVoucherModal(preselectPkgId = null) {
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-top:10px;border-top:1px solid var(--border);">
         <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;color:var(--text-main);">
           <input type="checkbox" id="vcrAutoPrint" checked>
-          <span>🖨 Langsung buka cetak kartu</span>
+          <span>ðŸ–¨ Langsung buka cetak kartu</span>
           <select id="vcrPrintCols" class="input" style="width:auto;height:28px;padding:2px 8px;font-size:11.5px;">
             <option value="3">3-Kolom (Standar)</option>
             <option value="4">4-Kolom (Hemat Kertas)</option>
@@ -1208,7 +1208,7 @@ async function openVoucherModal(preselectPkgId = null) {
         </label>
         <div style="display:flex;gap:8px;">
           <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-          <button type="submit" id="vcrSubmitBtn" class="btn btn-primary">⚡ Generate Voucher Sekarang</button>
+          <button type="submit" id="vcrSubmitBtn" class="btn btn-primary">âš¡ Generate Voucher Sekarang</button>
         </div>
       </div>
     </form>
@@ -1304,28 +1304,28 @@ async function openVoucherModal(preselectPkgId = null) {
           if (!rId) {
             vsResellerPayNote.style.background = 'rgba(245,158,11,0.12)';
             vsResellerPayNote.style.color = '#b45309';
-            vsResellerPayNote.innerHTML = `ℹ Reseller belum terdaftar di dompet saldo — pilih <b>Tunai / Kasbon / Konsinyasi</b>.`;
+            vsResellerPayNote.innerHTML = `â„¹ Reseller belum terdaftar di dompet saldo â€” pilih <b>Tunai / Kasbon / Konsinyasi</b>.`;
           } else if ((rBal + rLim) < modal) {
             vsResellerPayNote.style.background = 'rgba(244,63,94,0.1)';
             vsResellerPayNote.style.color = '#be123c';
-            vsResellerPayNote.innerHTML = `⚠ Saldo <b>${fmtRp(rBal)}</b> kurang dari modal <b>${fmtRp(modal)}</b>${discAmt > 0 ? ` (Margin ${fmtRp(discAmt)})` : ''}. Pilih Tunai/Kasbon/Konsinyasi atau topup saldo.`;
+            vsResellerPayNote.innerHTML = `âš  Saldo <b>${fmtRp(rBal)}</b> kurang dari modal <b>${fmtRp(modal)}</b>${discAmt > 0 ? ` (Margin ${fmtRp(discAmt)})` : ''}. Pilih Tunai/Kasbon/Konsinyasi atau topup saldo.`;
           } else {
             vsResellerPayNote.style.background = 'rgba(16,185,129,0.1)';
             vsResellerPayNote.style.color = '#047857';
-            vsResellerPayNote.innerHTML = `✓ Saldo dipotong modal <b>${fmtRp(modal)}</b>${discAmt > 0 ? ` • Margin reseller <b>${fmtRp(discAmt)}</b>` : ''}.`;
+            vsResellerPayNote.innerHTML = `âœ“ Saldo dipotong modal <b>${fmtRp(modal)}</b>${discAmt > 0 ? ` â€¢ Margin reseller <b>${fmtRp(discAmt)}</b>` : ''}.`;
           }
         } else if (payMode === 'tunai') {
           vsResellerPayNote.style.background = 'rgba(16,185,129,0.1)';
           vsResellerPayNote.style.color = '#047857';
-          vsResellerPayNote.innerHTML = `💵 Lunas Tunai modal <b>${fmtRp(modal)}</b>${discAmt > 0 ? ` (Margin ${fmtRp(discAmt)})` : ''} — saldo reseller tidak terpotong.`;
+          vsResellerPayNote.innerHTML = `ðŸ’µ Lunas Tunai modal <b>${fmtRp(modal)}</b>${discAmt > 0 ? ` (Margin ${fmtRp(discAmt)})` : ''} â€” saldo reseller tidak terpotong.`;
         } else if (payMode === 'kasbon') {
           vsResellerPayNote.style.background = 'rgba(245,158,11,0.12)';
           vsResellerPayNote.style.color = '#b45309';
-          vsResellerPayNote.innerHTML = `⏳ Masuk Penagihan Kasbon reseller sebesar modal <b>${fmtRp(modal)}</b>.`;
+          vsResellerPayNote.innerHTML = `â³ Masuk Penagihan Kasbon reseller sebesar modal <b>${fmtRp(modal)}</b>.`;
         } else {
           vsResellerPayNote.style.background = 'rgba(56,189,248,0.12)';
           vsResellerPayNote.style.color = '#0369a1';
-          vsResellerPayNote.innerHTML = `🤝 Titip Jual Konsinyasi modal <b>${fmtRp(modal)}</b> — masuk pemantauan Konsinyasi.`;
+          vsResellerPayNote.innerHTML = `ðŸ¤ Titip Jual Konsinyasi modal <b>${fmtRp(modal)}</b> â€” masuk pemantauan Konsinyasi.`;
         }
       } else {
         vsResellerPayNote.style.display = 'none';
@@ -1346,8 +1346,8 @@ async function openVoucherModal(preselectPkgId = null) {
     document.getElementById('vsPrevPkgName').textContent = pkg ? pkg.name : 'Pilih Profil';
     if (pkg) {
       const dur = fmtShortDur(pkg);
-      const payLabels = { saldo: '💳 Saldo', tunai: '💵 Tunai', kasbon: '⏳ Kasbon', konsinyasi: '🤝 Konsinyasi' };
-      const payTag = isFree ? '' : (hasReseller ? ` • ${payLabels[vsResellerPayHid.value] || 'Reseller'}` : (vsOfficePayHid.value === 'kasbon' ? ' • ⏳ Kasbon' : ''));
+      const payLabels = { saldo: 'ðŸ’³ Saldo', tunai: 'ðŸ’µ Tunai', kasbon: 'â³ Kasbon', konsinyasi: 'ðŸ¤ Konsinyasi' };
+      const payTag = isFree ? '' : (hasReseller ? ` â€¢ ${payLabels[vsResellerPayHid.value] || 'Reseller'}` : (vsOfficePayHid.value === 'kasbon' ? ' â€¢ â³ Kasbon' : ''));
       document.getElementById('vsPrevMeta').textContent = `Durasi: ${dur}${payTag}`;
     } else {
       document.getElementById('vsPrevMeta').textContent = '-';
@@ -1412,14 +1412,14 @@ async function openVoucherModal(preselectPkgId = null) {
       dns_name: defaultVoucherDns,
     };
     vsSubmitBtn.disabled = true;
-    vsSubmitBtn.textContent = '⏳ Membuat Voucher...';
+    vsSubmitBtn.textContent = 'â³ Membuat Voucher...';
     try {
       const res = await api('vouchers_generate', { method: 'POST', body });
       const sv = res.data?.single_voucher || {};
       toast(res.message, 'success');
-      openModal('🎫 Voucher Satuan Berhasil Dibuat!', `
+      openModal('ðŸŽ« Voucher Satuan Berhasil Dibuat!', `
         <div style="text-align:center;padding:8px 0 12px;">
-          <div style="font-size:34px;margin-bottom:4px;">✅</div>
+          <div style="font-size:34px;margin-bottom:4px;">âœ…</div>
           <div style="font-size:16px;font-weight:800;">${esc(sv.package_name || 'Voucher Hotspot')}</div>
           <div class="text-secondary" style="font-size:12.5px;margin-top:2px;">Tersinkronisasi langsung ke FreeRADIUS${sv.wa_sent ? ' &amp; terkirim ke WhatsApp pembeli!' : ''}</div>
         </div>
@@ -1428,13 +1428,13 @@ async function openVoucherModal(preselectPkgId = null) {
           <div class="mono" style="font-size:24px;font-weight:900;letter-spacing:0.1em;color:var(--accent);margin:6px 0;">${esc(sv.code)}</div>
           ${sv.user_mode === 'separate' ? `<div class="mono" style="font-size:14px;">Password: <b style="color:var(--gold);">${esc(sv.password)}</b></div>` : ''}
           <div class="text-secondary" style="font-size:12px;margin-top:8px;">
-            Tarif: <b>${Number(sv.price || 0) > 0 ? fmtRp(sv.price) : 'GRATIS'}</b> • Durasi: <b>${esc(sv.duration || '-')}</b>
-            ${res.data?.is_kasbon ? ' • <span class="badge badge-danger">⏳ Masuk Penagihan Kasbon</span>' : ''}
+            Tarif: <b>${Number(sv.price || 0) > 0 ? fmtRp(sv.price) : 'GRATIS'}</b> â€¢ Durasi: <b>${esc(sv.duration || '-')}</b>
+            ${res.data?.is_kasbon ? ' â€¢ <span class="badge badge-danger">â³ Masuk Penagihan Kasbon</span>' : ''}
           </div>
         </div>
         <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyVoucherCred('${escJs(sv.user_mode === 'separate' ? `User: ${sv.code} | Pass: ${sv.password}` : sv.code)}')">📋 Salin Kode</button>
-          ${res.data?.batch_code ? `<a class="btn btn-primary btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(res.data.batch_code)}&cols=3" target="_blank">🖨 Cetak Kartu</a>` : ''}
+          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyVoucherCred('${escJs(sv.user_mode === 'separate' ? `User: ${sv.code} | Pass: ${sv.password}` : sv.code)}')">ðŸ“‹ Salin Kode</button>
+          ${res.data?.batch_code ? `<a class="btn btn-primary btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(res.data.batch_code)}&cols=3" target="_blank">ðŸ–¨ Cetak Kartu</a>` : ''}
           <button type="button" class="btn btn-emerald btn-sm" onclick="App.closeModal();App.navigate('vouchers')">Selesai</button>
         </div>
       `, 480);
@@ -1561,7 +1561,7 @@ async function openVoucherModal(preselectPkgId = null) {
         </div>
       `}
       <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);">
-        <span>⏱ ${isUnlPkg ? '∞ Unlimited' : fmtVoucherDuration(hours)} • ${fmtVoucherQuota(quotaMb)} • ${shared} Dev</span>
+        <span>â± ${isUnlPkg ? 'âˆž Unlimited' : fmtVoucherDuration(hours)} â€¢ ${fmtVoucherQuota(quotaMb)} â€¢ ${shared} Dev</span>
         <span class="mono">http://${esc(dns)}</span>
       </div>
       ${resName ? `<div style="font-size:9.5px;color:var(--emerald);margin-top:4px;text-align:right;">Agen: ${esc(resName)}</div>` : ''}
@@ -1583,28 +1583,28 @@ async function openVoucherModal(preselectPkgId = null) {
           if (!bResId) {
             elBatchResellerPayNote.style.background = 'rgba(245,158,11,0.12)';
             elBatchResellerPayNote.style.color = '#b45309';
-            elBatchResellerPayNote.innerHTML = 'ℹ Reseller belum terdaftar di dompet saldo — pilih <b>Tunai / Kasbon / Konsinyasi</b>.';
+            elBatchResellerPayNote.innerHTML = 'â„¹ Reseller belum terdaftar di dompet saldo â€” pilih <b>Tunai / Kasbon / Konsinyasi</b>.';
           } else if ((bResBal + bResLim) < net) {
             elBatchResellerPayNote.style.background = 'rgba(244,63,94,0.1)';
             elBatchResellerPayNote.style.color = '#be123c';
-            elBatchResellerPayNote.innerHTML = `⚠ Saldo <b>${fmtRp(bResBal)}</b> kurang dari modal <b>${fmtRp(net)}</b>. Pilih Tunai / Kasbon / Konsinyasi.`;
+            elBatchResellerPayNote.innerHTML = `âš  Saldo <b>${fmtRp(bResBal)}</b> kurang dari modal <b>${fmtRp(net)}</b>. Pilih Tunai / Kasbon / Konsinyasi.`;
           } else {
             elBatchResellerPayNote.style.background = 'rgba(16,185,129,0.1)';
             elBatchResellerPayNote.style.color = '#047857';
-            elBatchResellerPayNote.innerHTML = `✓ Saldo dipotong modal <b>${fmtRp(net)}</b>${comm > 0 ? ` • Komisi <b>${fmtRp(comm)}</b>` : ''}.`;
+            elBatchResellerPayNote.innerHTML = `âœ“ Saldo dipotong modal <b>${fmtRp(net)}</b>${comm > 0 ? ` â€¢ Komisi <b>${fmtRp(comm)}</b>` : ''}.`;
           }
         } else if (resPayMethod === 'tunai') {
           elBatchResellerPayNote.style.background = 'rgba(16,185,129,0.1)';
           elBatchResellerPayNote.style.color = '#047857';
-          elBatchResellerPayNote.innerHTML = `💵 Lunas Tunai modal <b>${fmtRp(net)}</b> — saldo agen tidak terpotong.`;
+          elBatchResellerPayNote.innerHTML = `ðŸ’µ Lunas Tunai modal <b>${fmtRp(net)}</b> â€” saldo agen tidak terpotong.`;
         } else if (resPayMethod === 'kasbon') {
           elBatchResellerPayNote.style.background = 'rgba(245,158,11,0.12)';
           elBatchResellerPayNote.style.color = '#b45309';
-          elBatchResellerPayNote.innerHTML = `⏳ Masuk <b>Penagihan Reseller</b> sebesar modal <b>${fmtRp(net)}</b>.`;
+          elBatchResellerPayNote.innerHTML = `â³ Masuk <b>Penagihan Reseller</b> sebesar modal <b>${fmtRp(net)}</b>.`;
         } else {
           elBatchResellerPayNote.style.background = 'rgba(56,189,248,0.12)';
           elBatchResellerPayNote.style.color = '#0369a1';
-          elBatchResellerPayNote.innerHTML = `🤝 Titip Jual Konsinyasi modal <b>${fmtRp(net)}</b> — masuk tab <b>Konsinyasi</b>.`;
+          elBatchResellerPayNote.innerHTML = `ðŸ¤ Titip Jual Konsinyasi modal <b>${fmtRp(net)}</b> â€” masuk tab <b>Konsinyasi</b>.`;
         }
       } else {
         elBatchResellerPayNote.style.display = 'none';
@@ -1612,7 +1612,7 @@ async function openVoucherModal(preselectPkgId = null) {
     }
     elFinPrev.innerHTML = `
       <div style="display:flex;justify-content:space-between;">
-        <span class="text-muted">Nilai Kotor (${qty} × ${fmtRp(price)}):</span>
+        <span class="text-muted">Nilai Kotor (${qty} Ã— ${fmtRp(price)}):</span>
         <span class="mono" style="font-weight:700;">${fmtRp(gross)}</span>
       </div>
       <div style="display:flex;justify-content:space-between;">
@@ -1624,11 +1624,11 @@ async function openVoucherModal(preselectPkgId = null) {
         <span class="mono" style="font-weight:800;color:var(--emerald);">${fmtRp(net)}</span>
       </div>
       <div style="margin-top:8px;padding-top:7px;border-top:1px solid var(--border);font-size:10.5px;color:var(--text-muted);line-height:1.5;">
-        <div>🛡 FreeRADIUS Profile: <b class="mono" style="color:var(--text-main);">${esc(pkg.mikrotik_profile || 'PROF-HS-24H')}</b> • Rate: <b class="mono">${esc(pkg.rate_limit_str || pkg.mikrotik_rate_limit || '-')}</b></div>
-        <div>⚡ Timeout: <b class="mono">${isUnlPkg ? '∞ Tanpa Timeout' : `${hours * 3600}s`}</b> • Shared: <b>${shared}</b> • Quota: <b>${fmtVoucherQuota(quotaMb)}</b></div>
-        ${resName && resPayMethod === 'saldo' && batchSaldoShort ? `<div style="color:var(--rose);font-weight:700;margin-top:2px;">⚠ Saldo ${esc(resName)} (${fmtRp(bResBal)}) kurang dari modal ${fmtRp(net)}!</div>` : ''}
-        ${resName && resPayMethod === 'tunai' ? `<div style="color:var(--emerald);font-weight:700;margin-top:2px;">💵 Lunas Tunai (${esc(resName)}) — saldo agen tidak dipotong</div>` : ''}
-        ${isKasbonBatch ? `<div style="color:var(--rose);font-weight:700;margin-top:2px;">${resPayMethod === 'konsinyasi' ? '🤝 Batch Titip Jual Konsinyasi — masuk pantauan Konsinyasi' : '⏳ Batch ini masuk ke Penagihan Kasbon'}</div>` : ''}
+        <div>ðŸ›¡ FreeRADIUS Profile: <b class="mono" style="color:var(--text-main);">${esc(pkg.mikrotik_profile || 'PROF-HS-24H')}</b> â€¢ Rate: <b class="mono">${esc(pkg.rate_limit_str || pkg.mikrotik_rate_limit || '-')}</b></div>
+        <div>âš¡ Timeout: <b class="mono">${isUnlPkg ? 'âˆž Tanpa Timeout' : `${hours * 3600}s`}</b> â€¢ Shared: <b>${shared}</b> â€¢ Quota: <b>${fmtVoucherQuota(quotaMb)}</b></div>
+        ${resName && resPayMethod === 'saldo' && batchSaldoShort ? `<div style="color:var(--rose);font-weight:700;margin-top:2px;">âš  Saldo ${esc(resName)} (${fmtRp(bResBal)}) kurang dari modal ${fmtRp(net)}!</div>` : ''}
+        ${resName && resPayMethod === 'tunai' ? `<div style="color:var(--emerald);font-weight:700;margin-top:2px;">ðŸ’µ Lunas Tunai (${esc(resName)}) â€” saldo agen tidak dipotong</div>` : ''}
+        ${isKasbonBatch ? `<div style="color:var(--rose);font-weight:700;margin-top:2px;">${resPayMethod === 'konsinyasi' ? 'ðŸ¤ Batch Titip Jual Konsinyasi â€” masuk pantauan Konsinyasi' : 'â³ Batch ini masuk ke Penagihan Kasbon'}</div>` : ''}
       </div>
     `;
   };
@@ -1703,7 +1703,7 @@ async function openVoucherModal(preselectPkgId = null) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const submitBtn = document.getElementById('vcrSubmitBtn');
-    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '⏳ Membuat Batch & Sync RADIUS...'; }
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'â³ Membuat Batch & Sync RADIUS...'; }
     try {
       const body = Object.fromEntries(new FormData(e.target).entries());
       body.gen_mode = 'batch';
@@ -1713,7 +1713,7 @@ async function openVoucherModal(preselectPkgId = null) {
       const cols = document.getElementById('vcrPrintCols')?.value || '3';
       const res = await api('vouchers_generate', { method: 'POST', body });
       closeModal();
-      toast(res.message + (res.data?.wa_sent ? ' • Daftar voucher terkirim ke WhatsApp!' : ''), 'success');
+      toast(res.message + (res.data?.wa_sent ? ' â€¢ Daftar voucher terkirim ke WhatsApp!' : ''), 'success');
       if (autoPrint && res.data && res.data.batch_code) {
         window.open(`print.php?type=vouchers&batch=${encodeURIComponent(res.data.batch_code)}&cols=${encodeURIComponent(cols)}`, '_blank');
       }
@@ -1722,7 +1722,7 @@ async function openVoucherModal(preselectPkgId = null) {
       navigate('vouchers');
     } catch (err) {
       toast(err.message, 'error');
-      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = '⚡ Generate Voucher Sekarang'; }
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'âš¡ Generate Voucher Sekarang'; }
     }
   });
 }

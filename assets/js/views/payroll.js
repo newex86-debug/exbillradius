@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=10.67';
+﻿import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=10.69';
 
 // =========================================================================
 // 17. DATA KARYAWAN, INSENTIF, POTONGAN & SMART PAYROLL
@@ -25,11 +25,11 @@ async function payroll(el, tab = null) {
         <div class="toolbar-group">
           <label class="text-secondary" style="font-size:12.5px;">Periode Gaji:</label>
           <input id="payrollPeriodInput" class="input mono" type="month" style="width:165px;padding:7px 10px;" value="${esc(d.period)}" onchange="Views.changePayrollPeriod(this.value)">
-          <button class="btn btn-primary btn-sm" onclick="Views.generatePayroll()">⚡ Hitung / Generate Ulang</button>
+          <button class="btn btn-primary btn-sm" onclick="Views.generatePayroll()">âš¡ Hitung / Generate Ulang</button>
         </div>
         <div class="toolbar-group">
-          <a class="btn btn-ghost btn-sm" href="api.php?action=payroll_export_csv&period=${encodeURIComponent(d.period)}">⬇ Export CSV Bank</a>
-          <button class="btn btn-emerald btn-sm" onclick="Views.payAllPayroll()">✓ Bayar Semua &amp; Masuk Kas</button>
+          <a class="btn btn-ghost btn-sm" href="api.php?action=payroll_export_csv&period=${encodeURIComponent(d.period)}">â¬‡ Export CSV Bank</a>
+          <button class="btn btn-emerald btn-sm" onclick="Views.payAllPayroll()">âœ“ Bayar Semua &amp; Masuk Kas</button>
         </div>
       </div>
 
@@ -53,7 +53,7 @@ async function payroll(el, tab = null) {
                 <tr>
                   <td>
                     <div style="font-weight:700;">${esc(p.full_name)}</div>
-                    <div class="mono text-muted" style="font-size:11px;">${esc(p.slip_no)} • ${esc(p.position)} • ${esc(p.pop_code || 'POP')}</div>
+                    <div class="mono text-muted" style="font-size:11px;">${esc(p.slip_no)} â€¢ ${esc(p.position)} â€¢ ${esc(p.pop_code || 'POP')}</div>
                   </td>
                   <td class="text-right mono" style="font-size:12px;">
                     <div>${fmtRp(Number(p.base_salary) + Number(p.allowances_total))}</div>
@@ -71,8 +71,8 @@ async function payroll(el, tab = null) {
                   <td>${statusBadge(p.status)}</td>
                   <td class="text-right" style="white-space:nowrap;">
                     ${p.status === 'draft' ? `<button class="btn btn-ghost btn-sm" onclick="Views.approvePayrollSlip(${p.id})">Approve</button>` : ''}
-                    ${p.status !== 'paid' ? `<button class="btn btn-emerald btn-sm" onclick="Views.payPayrollSlip(${p.id})">✓ Bayar</button>` : ''}
-                    <a class="btn btn-primary btn-sm" href="print.php?type=payslip&payroll_id=${p.id}" target="_blank">🖨 Slip A4</a>
+                    ${p.status !== 'paid' ? `<button class="btn btn-emerald btn-sm" onclick="Views.payPayrollSlip(${p.id})">âœ“ Bayar</button>` : ''}
+                    <a class="btn btn-primary btn-sm" href="print.php?type=payslip&payroll_id=${p.id}" target="_blank">ðŸ–¨ Slip A4</a>
                   </td>
                 </tr>
               `;
@@ -97,7 +97,7 @@ async function payroll(el, tab = null) {
                 <tr>
                   <td>
                     <div style="font-weight:700;">${esc(e.full_name)}</div>
-                    <div class="mono text-muted" style="font-size:11px;">${esc(e.employee_code)} • ${esc(e.position)} (${esc(e.department)})</div>
+                    <div class="mono text-muted" style="font-size:11px;">${esc(e.employee_code)} â€¢ ${esc(e.position)} (${esc(e.department)})</div>
                   </td>
                   <td><span class="badge badge-info mono">${esc(e.pop_code || 'PUSAT')}</span><div class="text-muted" style="font-size:11px;margin-top:2px;">${esc(e.employment_type)}</div></td>
                   <td class="mono" style="font-size:11.5px;"><b>${esc(e.bank_name)}</b> ${esc(e.bank_account || '-')}<div class="text-muted">${esc(e.phone || '')}</div></td>
@@ -131,14 +131,14 @@ async function payroll(el, tab = null) {
           <tbody>
             ${d.adjustments.length ? d.adjustments.map(a => `
               <tr>
-                <td><div style="font-weight:700;">${esc(a.full_name)}</div><div class="mono text-muted" style="font-size:11px;">${esc(a.employee_code)} • ${esc(a.department)}</div></td>
+                <td><div style="font-weight:700;">${esc(a.full_name)}</div><div class="mono text-muted" style="font-size:11px;">${esc(a.employee_code)} â€¢ ${esc(a.department)}</div></td>
                 <td>${a.adj_type === 'incentive' ? '<span class="badge badge-success">+ INSENTIF</span>' : '<span class="badge badge-danger">- POTONGAN</span>'}</td>
-                <td><div style="font-weight:600;">${esc(a.title)}</div><div class="text-muted" style="font-size:11.5px;">${esc(a.category)} ${a.notes ? '• ' + esc(a.notes) : ''}</div></td>
+                <td><div style="font-weight:600;">${esc(a.title)}</div><div class="text-muted" style="font-size:11.5px;">${esc(a.category)} ${a.notes ? 'â€¢ ' + esc(a.notes) : ''}</div></td>
                 <td class="text-right mono" style="font-weight:800;color:${a.adj_type === 'incentive' ? 'var(--emerald)' : 'var(--rose)'};">
                   ${a.adj_type === 'incentive' ? '+' : '-'}${fmtRp(a.amount)}
                 </td>
                 <td class="text-muted" style="font-size:12px;">${esc(a.created_by)}</td>
-                <td class="text-right"><button class="btn btn-danger btn-sm" onclick="Views.deleteAdj(${a.id})">✕</button></td>
+                <td class="text-right"><button class="btn btn-danger btn-sm" onclick="Views.deleteAdj(${a.id})">âœ•</button></td>
               </tr>
             `).join('') : '<tr><td colspan="6" class="text-muted" style="text-align:center;padding:24px;">Belum ada insentif atau potongan pada periode ini.</td></tr>'}
           </tbody>
@@ -149,7 +149,7 @@ async function payroll(el, tab = null) {
     const posList = d.positions || [];
     tabBody = `
       <div class="toolbar">
-        <div class="text-secondary">Master <b>${posList.length} Jabatan &amp; Standar Kompensasi</b> — saat memilih jabatan di form Karyawan, Gaji Pokok, Tunjangan &amp; Tarif Insentif SLA/PSB otomatis terisi!</div>
+        <div class="text-secondary">Master <b>${posList.length} Jabatan &amp; Standar Kompensasi</b> â€” saat memilih jabatan di form Karyawan, Gaji Pokok, Tunjangan &amp; Tarif Insentif SLA/PSB otomatis terisi!</div>
         <button class="btn btn-primary btn-sm" onclick="Views.openPositionModal()">+ Tambah Jabatan Baru</button>
       </div>
       <div class="grid-2">
@@ -181,8 +181,8 @@ async function payroll(el, tab = null) {
               </div>
 
               <div class="text-secondary" style="font-size:12px;margin-bottom:12px;">
-                <div>🎯 <b>KPI:</b> ${esc(pos.kpi_target || '-')}</div>
-                <div class="text-muted" style="margin-top:2px;">⏱ Lembur: <span class="mono">${fmtRp(pos.overtime_hourly_rate)}/jam</span> • ${esc(pos.description || '')}</div>
+                <div>ðŸŽ¯ <b>KPI:</b> ${esc(pos.kpi_target || '-')}</div>
+                <div class="text-muted" style="margin-top:2px;">â± Lembur: <span class="mono">${fmtRp(pos.overtime_hourly_rate)}/jam</span> â€¢ ${esc(pos.description || '')}</div>
               </div>
 
               <div style="display:flex;gap:8px;">
@@ -231,8 +231,8 @@ async function payroll(el, tab = null) {
     <div class="ai-banner">
       <div>
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
-          <span class="badge badge-info">✦ SMART ISP PAYROLL &amp; JABATAN ENGINE</span>
-          <span class="badge badge-success">Periode ${esc(d.period)} • ${s.paid_count}/${s.total_slips} Slip Dibayar</span>
+          <span class="badge badge-info">âœ¦ SMART ISP PAYROLL &amp; JABATAN ENGINE</span>
+          <span class="badge badge-success">Periode ${esc(d.period)} â€¢ ${s.paid_count}/${s.total_slips} Slip Dibayar</span>
         </div>
         <div style="font-size:14px;font-weight:700;">
           Master Jabatan terintegrasi otomatis ke Gaji Pokok, Tunjangan, Tarif Insentif SLA/PSB/Uptime POP, BPJS, PPh 21 TER &amp; Slip Gaji A4!
@@ -274,11 +274,11 @@ async function payroll(el, tab = null) {
         <div class="toolbar-group">
           ${tabBtn('slips', `Payroll & Slip Gaji (${d.payrolls.length})`)}
           ${tabBtn('employees', `Data Karyawan (${d.employees.length})`)}
-          ${tabBtn('positions', `🏅 Master Jabatan (${(d.positions || []).length})`)}
+          ${tabBtn('positions', `ðŸ… Master Jabatan (${(d.positions || []).length})`)}
           ${tabBtn('adjustments', `Insentif & Potongan (${d.adjustments.length})`)}
-          ${tabBtn('analytics', '📊 Analitik SDM & Departemen')}
+          ${tabBtn('analytics', 'ðŸ“Š Analitik SDM & Departemen')}
         </div>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('incentives_deductions')">⚡ Pusat Insentif &amp; Potongan Auto →</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('incentives_deductions')">âš¡ Pusat Insentif &amp; Potongan Auto â†’</button>
       </div>
       ${tabBody}
     </div>
@@ -291,7 +291,7 @@ function changePayrollPeriod(per) { _payrollPeriod = per; navigate('payroll'); }
 function openEmployeeModal(existing = null) {
   const e = existing || {};
   const positions = state.cache.positions || [];
-  openModal(e.id ? `Edit Karyawan — ${e.full_name}` : 'Tambah Data Karyawan Baru', `
+  openModal(e.id ? `Edit Karyawan â€” ${e.full_name}` : 'Tambah Data Karyawan Baru', `
     <form id="empForm">
       <input type="hidden" name="id" value="${e.id || ''}">
       <div class="form-grid">
@@ -300,7 +300,7 @@ function openEmployeeModal(existing = null) {
           <label class="form-label">Master Jabatan (Auto-Fill Gaji &amp; Tunjangan) *</label>
           <select id="empPosSelect" class="input" name="position_id">
             <option value="">-- Pilih Jabatan Standar --</option>
-            ${positions.map(p => `<option value="${p.id}" data-name="${esc(p.name)}" data-dept="${esc(p.department)}" data-base="${p.default_base_salary}" data-posa="${p.default_position_allowance}" data-trans="${p.default_transport_allowance}" data-meal="${p.default_meal_allowance}" ${Number(e.position_id) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.name)} (${esc(p.level_grade)})</option>`).join('')}
+            ${positions.map(p => `<option value="${p.id}" data-name="${esc(p.name)}" data-dept="${esc(p.department)}" data-base="${p.default_base_salary}" data-posa="${p.default_position_allowance}" data-trans="${p.default_transport_allowance}" data-meal="${p.default_meal_allowance}" ${Number(e.position_id) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} â€” ${esc(p.name)} (${esc(p.level_grade)})</option>`).join('')}
           </select>
         </div>
         <div class="form-group"><label class="form-label">Nama Jabatan *</label><input id="empPosName" class="input" name="position" required value="${esc(e.position || '')}" placeholder="Otomatis terisi dari Master Jabatan"></div>
@@ -311,7 +311,7 @@ function openEmployeeModal(existing = null) {
         </div>
         <div class="form-group"><label class="form-label">POP / Cabang</label>
           <select class="input" name="pop_id">
-            ${(state.cache.pops || []).map(p => `<option value="${p.id}" ${Number(e.pop_id || state.selectedPopId) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.city)}</option>`).join('')}
+            ${(state.cache.pops || []).map(p => `<option value="${p.id}" ${Number(e.pop_id || state.selectedPopId) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} â€” ${esc(p.city)}</option>`).join('')}
           </select>
         </div>
         <div class="form-group"><label class="form-label">No WhatsApp</label><input class="input mono" name="phone" value="${esc(e.phone || '')}" placeholder="62812..."></div>
@@ -369,7 +369,7 @@ function openEmployeeModal(existing = null) {
 
 function openPositionModal(existing = null) {
   const p = existing || {};
-  openModal(p.id ? `Edit Master Jabatan — ${p.name}` : 'Tambah Master Jabatan & Grade Baru', `
+  openModal(p.id ? `Edit Master Jabatan â€” ${p.name}` : 'Tambah Master Jabatan & Grade Baru', `
     <form id="posForm">
       <input type="hidden" name="id" value="${p.id || ''}">
       <div class="form-grid">
@@ -451,7 +451,7 @@ function openAdjModal(adjType = 'incentive', preselectEmpId = null) {
         <div class="form-group full">
           <label class="form-label">Pilih Karyawan *</label>
           <select class="input" name="employee_id" required>
-            ${emps.map(e => `<option value="${e.id}" ${Number(preselectEmpId) === Number(e.id) ? 'selected' : ''}>${esc(e.employee_code)} — ${esc(e.full_name)} (${esc(e.position)})</option>`).join('')}
+            ${emps.map(e => `<option value="${e.id}" ${Number(preselectEmpId) === Number(e.id) ? 'selected' : ''}>${esc(e.employee_code)} â€” ${esc(e.full_name)} (${esc(e.position)})</option>`).join('')}
           </select>
         </div>
         <div class="form-group"><label class="form-label">Periode Payroll</label><input class="input mono" type="month" name="period" value="${esc(_payrollPeriod)}" required></div>

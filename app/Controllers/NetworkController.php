@@ -923,4 +923,437 @@ RSC;
             Response::error($e->getMessage(), 400);
         }
     }
+
+    private static function isValidGeoCoord($lat, $lng): bool
+    {
+        if ($lat === null || $lng === null || $lat === '' || $lng === '') {
+            return false;
+        }
+        if (!is_numeric($lat) || !is_numeric($lng)) {
+            return false;
+        }
+        $la = (float) $lat;
+        $ln = (float) $lng;
+        if (!is_finite($la) || !is_finite($ln)) {
+            return false;
+        }
+        if ($la < -90.0 || $la > 90.0 || $ln < -180.0 || $ln > 180.0) {
+            return false;
+        }
+        if (abs($la) < 0.00001 && abs($ln) < 0.00001) {
+            return false;
+        }
+        return true;
+    }
+
+    private static function haversineMeters(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $r = 6371000.0;
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLng = deg2rad($lng2 - $lng1);
+        $a = sin($dLat / 2) * sin($dLat / 2)
+            + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) * sin($dLng / 2);
+        $c = 2 * atan2(sqrt($a), sqrt(max(0.0, 1.0 - $a)));
+        return $r * $c;
+    }
+
+    public function radarOverview(?int $popId = null): never
+    {
+        $centerLatRaw = $_GET['center_lat'] ?? null;
+        $centerLngRaw = $_GET['center_lng'] ?? null;
+        $radiusMeters = isset($_GET['radius_m']) && is_numeric($_GET['radius_m']) ? max(0.0, (float) $_GET['radius_m']) : 0.0;
+        $hasCenter = self::isValidGeoCoord($centerLatRaw, $centerLngRaw);
+        $centerLat = $hasCenter ? (float) $centerLatRaw : null;
+        $centerLng = $hasCenter ? (float) $centerLngRaw : null;
+
+        $odpRows = $this->db->query(
+            'SELECT o.*, p.code AS pop_code, p.city AS pop_city
+             FROM odp_nodes o
+             LEFT JOIN pops p ON p.id = o.pop_id'
+            . ($popId ? ' WHERE o.pop_id = :pid' : '')
+            . ' ORDER BY o.code ASC, o.id ASC',
+            $popId ? [':pid' => $popId] : []
+        );
+
+        $custRows = $this->db->query(
+            "SELECT c.id, c.customer_code, c.full_name, c.phone, c.area, c.address,
+                    c.service_type, c.status, c.is_online, c.is_free,
+                    c.pop_id, c.odp_id, c.odp_port, c.rx_power_dbm,
+                    c.pppoe_username, c.static_ip, c.ont_name, c.ont_serial,
+                    c.latitude, c.longitude,
+                    pk.name AS package_name, pk.price AS package_price,
+                    p.code AS pop_code, p.city AS pop_city
+             FROM customers c
+             LEFT JOIN packages pk ON pk.id = c.package_id
+             LEFT JOIN pops p ON p.id = c.pop_id
+             WHERE c.status != 'terminated'"
+            . ($popId ? ' AND c.pop_id = :pid' : '')
+            . ' ORDER BY c.full_name ASC, c.id ASC',
+            $popId ? [':pid' => $popId] : []
+        );
+
+        $resBookRows = $this->db->query(
+            "SELECT odp_id, odp_port FROM installation_bookings
+             WHERE odp_port_reserved = 1 AND odp_id > 0 AND odp_port > 0 AND status NOT IN ('activated','cancelled')"
+        );
+        $reservedByOdp = [];
+        foreach ($resBookRows as $rb) {
+            $oid = (int) $rb['odp_id'];
+            $reservedByOdp[$oid][(int) $rb['odp_port']] = true;
+        }
+
+        $today = date('Y-m-d');
+        $invRows = $this->db->query(
+            "SELECT i.id, i.invoice_no, i.customer_id, i.billing_period, i.due_date,
+                    i.total_amount, COALESCE(i.paid_amount, 0) AS paid_amount, i.status
+             FROM invoices i
+             INNER JOIN customers c ON c.id = i.customer_id
+             WHERE i.status IN ('unpaid', 'partial', 'overdue')"
+            . ($popId ? ' AND c.pop_id = :pid' : '')
+            . ' ORDER BY i.due_date ASC, i.id ASC',
+            $popId ? [':pid' => $popId] : []
+        );
+
+        $invByCust = [];
+        foreach ($invRows as $ir) {
+            $cid = (int) $ir['customer_id'];
+            $rem = max(0.0, (float) $ir['total_amount'] - (float) $ir['paid_amount']);
+            if ($rem <= 0.0) {
+                continue;
+            }
+            if (!isset($invByCust[$cid])) {
+                $invByCust[$cid] = [
+                    'unpaid_count' => 0,
+                    'overdue_count' => 0,
+                    'unpaid_amount' => 0.0,
+                    'oldest_due_date' => null,
+                    'invoices' => [],
+                ];
+            }
+            $isOverdue = $ir['status'] === 'overdue' || ((string) $ir['due_date'] !== '' && (string) $ir['due_date'] < $today);
+            $invByCust[$cid]['unpaid_count']++;
+            if ($isOverdue) {
+                $invByCust[$cid]['overdue_count']++;
+            }
+            $invByCust[$cid]['unpaid_amount'] += $rem;
+            if ($invByCust[$cid]['oldest_due_date'] === null || (string) $ir['due_date'] < (string) $invByCust[$cid]['oldest_due_date']) {
+                $invByCust[$cid]['oldest_due_date'] = (string) $ir['due_date'];
+            }
+            if (count($invByCust[$cid]['invoices']) < 3) {
+                $invByCust[$cid]['invoices'][] = [
+                    'id' => (int) $ir['id'],
+                    'invoice_no' => (string) $ir['invoice_no'],
+                    'billing_period' => (string) $ir['billing_period'],
+                    'due_date' => (string) $ir['due_date'],
+                    'remaining' => round($rem, 2),
+                    'status' => $isOverdue ? 'overdue' : (string) $ir['status'],
+                ];
+            }
+        }
+
+        $odpOccupied = [];
+        foreach ($custRows as $cr) {
+            $oid = (int) ($cr['odp_id'] ?? 0);
+            $op = (int) ($cr['odp_port'] ?? 0);
+            if ($oid > 0 && $op > 0) {
+                $odpOccupied[$oid][$op] = true;
+            }
+        }
+
+        $odpIndex = [];
+        $odpsOut = [];
+        $sumLat = 0.0;
+        $sumLng = 0.0;
+        $gpsSumCnt = 0;
+
+        foreach ($odpRows as $o) {
+            $oid = (int) $o['id'];
+            $totalPorts = max(4, (int) ($o['total_ports'] ?? 8));
+            $occSet = ($odpOccupied[$oid] ?? []) + ($reservedByOdp[$oid] ?? []);
+            $usedPorts = count($occSet);
+            if ($usedPorts === 0 && (int) ($o['used_ports'] ?? 0) > 0) {
+                $usedPorts = min($totalPorts, (int) $o['used_ports']);
+            }
+            $freePorts = max(0, $totalPorts - $usedPorts);
+            $hasGps = self::isValidGeoCoord($o['latitude'] ?? null, $o['longitude'] ?? null);
+            $lat = $hasGps ? round((float) $o['latitude'], 7) : null;
+            $lng = $hasGps ? round((float) $o['longitude'], 7) : null;
+            $rawStatus = strtolower((string) ($o['status'] ?? 'healthy'));
+            $effStatus = $rawStatus === 'maintenance'
+                ? 'maintenance'
+                : ($usedPorts >= $totalPorts ? 'full' : ($rawStatus === 'warning' || $rawStatus === 'critical' ? 'warning' : 'active'));
+
+            $distM = ($hasCenter && $hasGps) ? round(self::haversineMeters($centerLat, $centerLng, $lat, $lng), 1) : null;
+
+            $item = [
+                'id' => $oid,
+                'code' => (string) $o['code'],
+                'name' => (string) $o['name'],
+                'olt_name' => (string) ($o['olt_name'] ?? ''),
+                'odc_code' => (string) ($o['odc_code'] ?? ''),
+                'vlan_id' => !empty($o['vlan_id']) ? (int) $o['vlan_id'] : null,
+                'pop_id' => (int) ($o['pop_id'] ?? 1),
+                'pop_code' => (string) ($o['pop_code'] ?? ''),
+                'area' => (string) ($o['area'] ?? ''),
+                'address' => (string) ($o['address'] ?? ''),
+                'total_ports' => $totalPorts,
+                'used_ports' => $usedPorts,
+                'free_ports' => $freePorts,
+                'utilization_pct' => $totalPorts > 0 ? (int) round(($usedPorts / $totalPorts) * 100) : 0,
+                'avg_rx_dbm' => round((float) ($o['avg_rx_dbm'] ?? -19.5), 2),
+                'status' => $rawStatus,
+                'effective_status' => $effStatus,
+                'has_gps' => $hasGps,
+                'lat' => $lat,
+                'lng' => $lng,
+                'distance_m' => $distM,
+                'est_dropcore_m' => $distM !== null ? (int) round($distM * 1.15) : null,
+                'customer_count' => 0,
+                'unpaid_count' => 0,
+                'unpaid_amount' => 0.0,
+            ];
+            if ($hasGps) {
+                $sumLat += $lat;
+                $sumLng += $lng;
+                $gpsSumCnt++;
+            }
+            $odpIndex[$oid] = $item;
+            $odpsOut[] = $item;
+        }
+
+        $customersOut = [];
+        $gpsExactCount = 0;
+        $gpsEstimatedCount = 0;
+        $unpaidCustCount = 0;
+        $unpaidTotalAmount = 0.0;
+        $isolatedCustCount = 0;
+        $odpStats = [];
+
+        foreach ($custRows as $c) {
+            $cid = (int) $c['id'];
+            $oid = (int) ($c['odp_id'] ?? 0);
+            $parentOdp = $oid > 0 && isset($odpIndex[$oid]) ? $odpIndex[$oid] : null;
+            $exactGps = self::isValidGeoCoord($c['latitude'] ?? null, $c['longitude'] ?? null);
+
+            $lat = null;
+            $lng = null;
+            $coordSource = 'none';
+
+            if ($exactGps) {
+                $lat = round((float) $c['latitude'], 7);
+                $lng = round((float) $c['longitude'], 7);
+                $coordSource = 'gps';
+                $gpsExactCount++;
+                $sumLat += $lat;
+                $sumLng += $lng;
+                $gpsSumCnt++;
+            } elseif ($parentOdp && !empty($parentOdp['has_gps'])) {
+                $slot = ((int) ($c['odp_port'] ?? 0) > 0) ? (int) $c['odp_port'] : (($cid % 12) + 1);
+                $angle = ($slot * 2.399963) + (($cid % 7) * 0.25);
+                $meters = 26.0 + (($slot % 6) * 9.0) + (($cid % 4) * 3.5);
+                $dLat = ($meters * cos($angle)) / 111320.0;
+                $dLng = ($meters * sin($angle)) / (111320.0 * max(0.25, cos(deg2rad((float) $parentOdp['lat']))));
+                $lat = round((float) $parentOdp['lat'] + $dLat, 7);
+                $lng = round((float) $parentOdp['lng'] + $dLng, 7);
+                $coordSource = 'odp_estimate';
+                $gpsEstimatedCount++;
+            }
+
+            $invInfo = $invByCust[$cid] ?? null;
+            $unpaidAmt = $invInfo ? round((float) $invInfo['unpaid_amount'], 2) : 0.0;
+            $unpaidCnt = $invInfo ? (int) $invInfo['unpaid_count'] : 0;
+            $overdueCnt = $invInfo ? (int) $invInfo['overdue_count'] : 0;
+            $isIsolated = strtolower((string) ($c['status'] ?? '')) === 'isolated';
+            $isUnpaid = $unpaidAmt > 0.0 || $unpaidCnt > 0;
+            $needsBilling = $isUnpaid || $isIsolated;
+
+            if ($isUnpaid) {
+                $unpaidCustCount++;
+                $unpaidTotalAmount += $unpaidAmt;
+            }
+            if ($isIsolated) {
+                $isolatedCustCount++;
+            }
+            if ($parentOdp) {
+                if (!isset($odpStats[$oid])) {
+                    $odpStats[$oid] = ['customer_count' => 0, 'unpaid_count' => 0, 'unpaid_amount' => 0.0];
+                }
+                $odpStats[$oid]['customer_count']++;
+                if ($isUnpaid) {
+                    $odpStats[$oid]['unpaid_count']++;
+                    $odpStats[$oid]['unpaid_amount'] += $unpaidAmt;
+                }
+            }
+
+            $distM = ($hasCenter && $lat !== null && $lng !== null)
+                ? round(self::haversineMeters($centerLat, $centerLng, $lat, $lng), 1)
+                : null;
+
+            $dropcoreM = ($parentOdp && !empty($parentOdp['has_gps']) && $lat !== null && $lng !== null)
+                ? (int) round(self::haversineMeters((float) $parentOdp['lat'], (float) $parentOdp['lng'], $lat, $lng) * 1.15)
+                : null;
+
+            $customersOut[] = [
+                'id' => $cid,
+                'customer_code' => (string) $c['customer_code'],
+                'full_name' => (string) $c['full_name'],
+                'phone' => (string) ($c['phone'] ?? ''),
+                'area' => (string) ($c['area'] ?? ''),
+                'address' => (string) ($c['address'] ?? ''),
+                'service_type' => (string) ($c['service_type'] ?? 'pppoe'),
+                'status' => (string) ($c['status'] ?? 'active'),
+                'is_online' => (int) ($c['is_online'] ?? 0) === 1,
+                'is_free' => (int) ($c['is_free'] ?? 0) === 1,
+                'pop_id' => (int) ($c['pop_id'] ?? 1),
+                'pop_code' => (string) ($c['pop_code'] ?? ''),
+                'odp_id' => $oid ?: null,
+                'odp_port' => (int) ($c['odp_port'] ?? 0),
+                'odp_code' => $parentOdp['code'] ?? '',
+                'odp_lat' => $parentOdp['lat'] ?? null,
+                'odp_lng' => $parentOdp['lng'] ?? null,
+                'rx_power_dbm' => round((float) ($c['rx_power_dbm'] ?? 0), 2),
+                'pppoe_username' => (string) ($c['pppoe_username'] ?? ''),
+                'static_ip' => (string) ($c['static_ip'] ?? ''),
+                'ont_name' => (string) ($c['ont_name'] ?? ''),
+                'ont_serial' => (string) ($c['ont_serial'] ?? ''),
+                'package_name' => (string) ($c['package_name'] ?? '-'),
+                'package_price' => round((float) ($c['package_price'] ?? 0), 2),
+                'has_gps' => $exactGps,
+                'coord_source' => $coordSource,
+                'lat' => $lat,
+                'lng' => $lng,
+                'distance_m' => $distM,
+                'dropcore_m' => $dropcoreM,
+                'unpaid_amount' => $unpaidAmt,
+                'unpaid_count' => $unpaidCnt,
+                'overdue_count' => $overdueCnt,
+                'oldest_due_date' => $invInfo['oldest_due_date'] ?? null,
+                'unpaid_invoices' => $invInfo['invoices'] ?? [],
+                'is_unpaid' => $isUnpaid,
+                'is_isolated' => $isIsolated,
+                'needs_billing' => $needsBilling,
+            ];
+        }
+
+        foreach ($odpsOut as &$odpItem) {
+            $st = $odpStats[$odpItem['id']] ?? null;
+            if ($st) {
+                $odpItem['customer_count'] = $st['customer_count'];
+                $odpItem['unpaid_count'] = $st['unpaid_count'];
+                $odpItem['unpaid_amount'] = round($st['unpaid_amount'], 2);
+            }
+        }
+        unset($odpItem);
+
+        $nearestOdps = [];
+        $nearestUnpaid = [];
+        if ($hasCenter) {
+            $nearestOdps = array_values(array_filter(
+                $odpsOut,
+                fn (array $x) => $x['distance_m'] !== null && ($radiusMeters <= 0 || $x['distance_m'] <= $radiusMeters)
+            ));
+            usort($nearestOdps, fn (array $a, array $b) => $a['distance_m'] <=> $b['distance_m']);
+
+            $nearestUnpaid = array_values(array_filter(
+                $customersOut,
+                fn (array $x) => $x['needs_billing'] && $x['distance_m'] !== null && ($radiusMeters <= 0 || $x['distance_m'] <= $radiusMeters)
+            ));
+            usort($nearestUnpaid, fn (array $a, array $b) => $a['distance_m'] <=> $b['distance_m']);
+        }
+
+        $defaultCenter = $gpsSumCnt > 0
+            ? ['lat' => round($sumLat / $gpsSumCnt, 6), 'lng' => round($sumLng / $gpsSumCnt, 6)]
+            : ['lat' => -6.2615, 'lng' => 106.8195];
+
+        $areas = $this->db->query(
+            'SELECT DISTINCT area FROM ('
+            . 'SELECT area FROM odp_nodes WHERE area IS NOT NULL AND area != \'\'' . ($popId ? ' AND pop_id = :p1' : '')
+            . ' UNION SELECT area FROM customers WHERE area IS NOT NULL AND area != \'\' AND status != \'terminated\'' . ($popId ? ' AND pop_id = :p2' : '')
+            . ') t ORDER BY area ASC',
+            $popId ? [':p1' => $popId, ':p2' => $popId] : []
+        );
+
+        Response::ok([
+            'odps' => $odpsOut,
+            'customers' => $customersOut,
+            'areas' => array_values(array_map(fn ($r) => (string) $r['area'], $areas)),
+            'default_center' => $defaultCenter,
+            'nearest_odps' => array_slice($nearestOdps, 0, 25),
+            'nearest_unpaid' => array_slice($nearestUnpaid, 0, 25),
+            'summary' => [
+                'total_odps' => count($odpsOut),
+                'odps_with_gps' => count(array_filter($odpsOut, fn ($x) => $x['has_gps'])),
+                'total_customers' => count($customersOut),
+                'customers_with_gps' => $gpsExactCount,
+                'customers_estimated_gps' => $gpsEstimatedCount,
+                'customers_no_coord' => max(0, count($customersOut) - $gpsExactCount - $gpsEstimatedCount),
+                'unpaid_customers' => $unpaidCustCount,
+                'unpaid_total_amount' => round($unpaidTotalAmount, 2),
+                'isolated_customers' => $isolatedCustCount,
+            ],
+        ]);
+    }
+
+    public function saveRadarCoordinate(array $actor, ?int $popScope = null): never
+    {
+        $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc', 'technician', 'collector']);
+        $in = Response::input();
+        $entityType = strtolower(trim((string) ($in['entity_type'] ?? '')));
+        $id = (int) ($in['id'] ?? 0);
+        if (!in_array($entityType, ['customer', 'odp'], true) || $id <= 0) {
+            Response::error('Target entitas tidak valid (harus customer atau odp).', 400);
+        }
+
+        $table = $entityType === 'odp' ? 'odp_nodes' : 'customers';
+        $row = $this->db->queryOne("SELECT * FROM {$table} WHERE id = :id", [':id' => $id]);
+        if (!$row) {
+            Response::error($entityType === 'odp' ? 'Node ODP tidak ditemukan.' : 'Data pelanggan tidak ditemukan.', 404);
+        }
+        if ($popScope && !empty($row['pop_id']) && (int) $row['pop_id'] !== $popScope) {
+            Response::error('Akses ditolak: target berada di POP cabang lain.', 403);
+        }
+
+        $clear = !empty($in['clear']);
+        $lat = $in['latitude'] ?? null;
+        $lng = $in['longitude'] ?? null;
+        $coordText = trim((string) ($in['coord_text'] ?? ''));
+        if (!$clear && $coordText !== '' && ($lat === null || $lat === '' || $lng === null || $lng === '')) {
+            if (preg_match('/(-?\d{1,2}\.\d+)\s*[,;\s]\s*(-?\d{1,3}\.\d+)/', $coordText, $m)) {
+                $lat = $m[1];
+                $lng = $m[2];
+            }
+        }
+
+        $update = [];
+        if ($clear) {
+            $update['latitude'] = null;
+            $update['longitude'] = null;
+        } else {
+            if (!self::isValidGeoCoord($lat, $lng)) {
+                Response::error('Koordinat GPS tidak valid. Masukkan format desimal valid (contoh: -6.261500, 106.819500).', 400);
+            }
+            $update['latitude'] = round((float) $lat, 7);
+            $update['longitude'] = round((float) $lng, 7);
+        }
+
+        if (array_key_exists('address', $in) && trim((string) $in['address']) !== '') {
+            $update['address'] = trim((string) $in['address']);
+        }
+
+        $this->db->update($table, $update, 'id = :id', [':id' => $id]);
+
+        $label = $entityType === 'odp'
+            ? ($row['code'] . ' — ' . $row['name'])
+            : ($row['customer_code'] . ' — ' . $row['full_name']);
+        $coordMsg = $clear ? 'dihapus/reset' : "{$update['latitude']}, {$update['longitude']}";
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'RADAR_COORD_SAVE', "Update tikor GPS {$label} menjadi {$coordMsg}", $entityType, $id);
+
+        Response::ok([
+            'entity_type' => $entityType,
+            'id' => $id,
+            'latitude' => $update['latitude'],
+            'longitude' => $update['longitude'],
+            'maps_url' => !$clear ? "https://maps.google.com/?q={$update['latitude']},{$update['longitude']}" : null,
+        ], $clear ? "Koordinat GPS {$label} berhasil direset." : "Koordinat GPS {$label} berhasil disimpan.");
+    }
 }

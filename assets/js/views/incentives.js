@@ -1,7 +1,7 @@
-/**
- * VizBill — Menu Insentif & Potongan (Manual & Auto Engine)
+﻿/**
+ * VizBill â€” Menu Insentif & Potongan (Manual & Auto Engine)
  */
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=10.67';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=10.69';
 
 let _incTab = 'adjustments';
 let _incPeriod = new Date().toISOString().slice(0, 7);
@@ -19,15 +19,15 @@ const TRIGGER_LABELS = {
 };
 
 function sourceBadgeHtml(src) {
-  if (src === 'auto_rule') return '<span class="badge badge-info" style="font-size:10px;">⚡ AUTO RULE</span>';
-  if (src === 'psb_fee') return '<span class="badge badge-purple" style="font-size:10px;">🔧 FEE PSB</span>';
-  return '<span class="badge badge-muted" style="font-size:10px;">✍ MANUAL</span>';
+  if (src === 'auto_rule') return '<span class="badge badge-info" style="font-size:10px;">âš¡ AUTO RULE</span>';
+  if (src === 'psb_fee') return '<span class="badge badge-purple" style="font-size:10px;">ðŸ”§ FEE PSB</span>';
+  return '<span class="badge badge-muted" style="font-size:10px;">âœ MANUAL</span>';
 }
 
 function previewStatusBadge(st) {
-  if (st === 'synced') return '<span class="badge badge-success" style="font-size:10px;">✓ Tersinkron</span>';
-  if (st === 'update') return '<span class="badge badge-warning" style="font-size:10px;">↻ Perlu Update</span>';
-  if (st === 'locked_paid') return '<span class="badge badge-muted" style="font-size:10px;">🔒 Slip Lunas</span>';
+  if (st === 'synced') return '<span class="badge badge-success" style="font-size:10px;">âœ“ Tersinkron</span>';
+  if (st === 'update') return '<span class="badge badge-warning" style="font-size:10px;">â†» Perlu Update</span>';
+  if (st === 'locked_paid') return '<span class="badge badge-muted" style="font-size:10px;">ðŸ”’ Slip Lunas</span>';
   return '<span class="badge badge-info" style="font-size:10px;">+ Siap Ditambahkan</span>';
 }
 
@@ -64,7 +64,7 @@ async function incentives_deductions(el, forcedTab = null) {
         ? Math.round((Number(s.total_incentives || 0) / (Number(s.total_incentives || 0) + Number(s.total_deductions || 0))) * 100)
         : 100,
       pill: 'Masuk Slip', numStyle: 'color:var(--emerald);',
-      meta: `Manual: ${fmtRp(s.manual_incentives || 0)} • Auto: ${fmtRp(s.auto_incentives || 0)} • PSB: ${fmtRp(s.psb_incentives || 0)}`,
+      meta: `Manual: ${fmtRp(s.manual_incentives || 0)} â€¢ Auto: ${fmtRp(s.auto_incentives || 0)} â€¢ PSB: ${fmtRp(s.psb_incentives || 0)}`,
       onclick: "Views.applyIncTileFilter('incentive')",
     },
     {
@@ -74,7 +74,7 @@ async function incentives_deductions(el, forcedTab = null) {
         ? Math.round((Number(s.total_deductions || 0) / (Number(s.total_incentives || 0) + Number(s.total_deductions || 0))) * 100)
         : 0,
       pill: 'Kurangi Slip', numStyle: 'color:var(--rose);',
-      meta: `Manual: ${fmtRp(s.manual_deductions || 0)} • Auto Engine: ${fmtRp(s.auto_deductions || 0)}`,
+      meta: `Manual: ${fmtRp(s.manual_deductions || 0)} â€¢ Auto Engine: ${fmtRp(s.auto_deductions || 0)}`,
       onclick: "Views.applyIncTileFilter('deduction')",
     },
     {
@@ -90,7 +90,7 @@ async function incentives_deductions(el, forcedTab = null) {
       title: 'Aturan Auto Engine', count: `${s.active_rules_count || 0} / ${s.total_rules_count || 0}`, unit: 'Aktif',
       pct: Number(s.total_rules_count || 0) > 0 ? Math.round((Number(s.active_rules_count || 0) / Number(s.total_rules_count || 1)) * 100) : 0,
       pill: `${s.preview_ready_count || 0} terhitung`,
-      meta: `Estimasi Auto: ${fmtRp(s.preview_total_amount || 0)} • Klik atur rule`,
+      meta: `Estimasi Auto: ${fmtRp(s.preview_total_amount || 0)} â€¢ Klik atur rule`,
       onclick: "Views.switchIncentiveTab('rules')",
     },
   ];
@@ -101,7 +101,7 @@ async function incentives_deductions(el, forcedTab = null) {
     tabContent = `
       <div class="toolbar" style="margin-bottom:12px;">
         <div class="toolbar-group" style="flex:1;">
-          <input id="incSearchInp" class="input" style="width:230px;" placeholder="🔍 Cari karyawan, judul, rule..." value="${esc(_incFilters.q)}" onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyIncentiveFilters();}">
+          <input id="incSearchInp" class="input" style="width:230px;" placeholder="ðŸ” Cari karyawan, judul, rule..." value="${esc(_incFilters.q)}" onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyIncentiveFilters();}">
           <select id="incTypeSel" class="input" style="width:155px;" onchange="Views.applyIncentiveFilters()">
             <option value="all" ${_incFilters.adj_type === 'all' ? 'selected' : ''}>Semua Tipe</option>
             <option value="incentive" ${_incFilters.adj_type === 'incentive' ? 'selected' : ''}>+ Insentif</option>
@@ -109,9 +109,9 @@ async function incentives_deductions(el, forcedTab = null) {
           </select>
           <select id="incSrcSel" class="input" style="width:165px;" onchange="Views.applyIncentiveFilters()">
             <option value="all" ${_incFilters.source_mode === 'all' ? 'selected' : ''}>Semua Sumber</option>
-            <option value="manual" ${_incFilters.source_mode === 'manual' ? 'selected' : ''}>✍ Manual</option>
-            <option value="auto_rule" ${_incFilters.source_mode === 'auto_rule' ? 'selected' : ''}>⚡ Auto Engine</option>
-            <option value="psb_fee" ${_incFilters.source_mode === 'psb_fee' ? 'selected' : ''}>🔧 Fee PSB Aktivasi</option>
+            <option value="manual" ${_incFilters.source_mode === 'manual' ? 'selected' : ''}>âœ Manual</option>
+            <option value="auto_rule" ${_incFilters.source_mode === 'auto_rule' ? 'selected' : ''}>âš¡ Auto Engine</option>
+            <option value="psb_fee" ${_incFilters.source_mode === 'psb_fee' ? 'selected' : ''}>ðŸ”§ Fee PSB Aktivasi</option>
           </select>
           <select id="incDeptSel" class="input" style="width:170px;" onchange="Views.applyIncentiveFilters()">
             <option value="all">Semua Departemen</option>
@@ -132,7 +132,7 @@ async function incentives_deductions(el, forcedTab = null) {
               <th>Karyawan</th>
               <th>Tipe &amp; Sumber</th>
               <th>Kategori &amp; Keterangan</th>
-              <th class="text-right">Qty × Tarif</th>
+              <th class="text-right">Qty Ã— Tarif</th>
               <th class="text-right">Nominal</th>
               <th>Slip Payroll</th>
               <th class="text-right">Aksi</th>
@@ -151,7 +151,7 @@ async function incentives_deductions(el, forcedTab = null) {
                       <span class="crm-avatar">${esc(getInitials(it.full_name))}</span>
                       <div style="min-width:0;">
                         <div style="font-weight:700;">${esc(it.full_name)}</div>
-                        <div class="mono text-muted" style="font-size:11px;">${esc(it.employee_code)} • ${esc(it.department)}</div>
+                        <div class="mono text-muted" style="font-size:11px;">${esc(it.employee_code)} â€¢ ${esc(it.department)}</div>
                       </div>
                     </div>
                   </td>
@@ -164,10 +164,10 @@ async function incentives_deductions(el, forcedTab = null) {
                   </td>
                   <td>
                     <div style="font-weight:600;">${esc(it.title)}</div>
-                    <div class="text-muted" style="font-size:11.5px;">${esc(it.category)}${it.notes ? ` • ${esc(it.notes)}` : ''}</div>
+                    <div class="text-muted" style="font-size:11.5px;">${esc(it.category)}${it.notes ? ` â€¢ ${esc(it.notes)}` : ''}</div>
                   </td>
                   <td class="text-right mono" style="font-size:11.5px;color:var(--text-secondary);">
-                    ${qty > 1 ? `${qty} × ${fmtRp(rate)}` : '1 × Tetap'}
+                    ${qty > 1 ? `${qty} Ã— ${fmtRp(rate)}` : '1 Ã— Tetap'}
                   </td>
                   <td class="text-right mono" style="font-weight:800;color:${isInc ? 'var(--emerald)' : 'var(--rose)'};">
                     ${isInc ? '+' : '-'}${fmtRp(it.amount)}
@@ -178,7 +178,7 @@ async function incentives_deductions(el, forcedTab = null) {
                   </td>
                   <td class="text-right" style="white-space:nowrap;">
                     ${locked
-                      ? '<span class="badge badge-muted" title="Slip gaji sudah dibayar dan terkunci">🔒 Terkunci</span>'
+                      ? '<span class="badge badge-muted" title="Slip gaji sudah dibayar dan terkunci">ðŸ”’ Terkunci</span>'
                       : `
                         <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openManualAdjModalById(${it.id})">Edit</button>
                         <button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteIncentiveAdj(${it.id}, '${escJs(it.title)}')">Hapus</button>
@@ -198,7 +198,7 @@ async function incentives_deductions(el, forcedTab = null) {
           Aturan Otomatis mengevaluasi metrik nyata ISP (Setoran Kolektor, Tiket SLA, Aktivasi PSB, Uptime POP, &amp; Cicilan Kasbon) tanpa duplikasi.
         </div>
         <div class="toolbar-group">
-          <button type="button" class="btn btn-emerald btn-sm" onclick="Views.syncIncentiveAutoRules()">⚡ Jalankan Semua Auto-Sync (${esc(d.period)})</button>
+          <button type="button" class="btn btn-emerald btn-sm" onclick="Views.syncIncentiveAutoRules()">âš¡ Jalankan Semua Auto-Sync (${esc(d.period)})</button>
           <button type="button" class="btn btn-primary btn-sm" onclick="Views.openAutoRuleModal()">+ Buat Aturan Auto Baru</button>
         </div>
       </div>
@@ -254,11 +254,11 @@ async function incentives_deductions(el, forcedTab = null) {
                   </td>
                   <td>
                     <button type="button" class="badge ${isAct ? 'badge-success' : 'badge-muted'}" style="cursor:pointer;" onclick="Views.toggleAutoRuleNow(${r.id})">
-                      ${isAct ? '● AKTIF' : '○ NONAKTIF'}
+                      ${isAct ? 'â— AKTIF' : 'â—‹ NONAKTIF'}
                     </button>
                   </td>
                   <td class="text-right" style="white-space:nowrap;">
-                    ${isAct ? `<button type="button" class="btn btn-emerald btn-sm" onclick="Views.syncIncentiveAutoRules(${r.id})" title="Jalankan rule ini ke periode ${esc(d.period)}">⚡ Sync</button>` : ''}
+                    ${isAct ? `<button type="button" class="btn btn-emerald btn-sm" onclick="Views.syncIncentiveAutoRules(${r.id})" title="Jalankan rule ini ke periode ${esc(d.period)}">âš¡ Sync</button>` : ''}
                     <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openAutoRuleModalById(${r.id})">Edit</button>
                     <button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteAutoRuleNow(${r.id}, '${escJs(r.name)}')">Hapus</button>
                   </td>
@@ -272,20 +272,20 @@ async function incentives_deductions(el, forcedTab = null) {
       <div style="padding:14px 16px;border-radius:12px;border:1px solid var(--border);background:var(--bg-elevated);">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
           <div>
-            <b style="font-size:13.5px;">🔍 Live Preview Hitungan Auto Engine — Periode ${esc(d.period)}</b>
+            <b style="font-size:13.5px;">ðŸ” Live Preview Hitungan Auto Engine â€” Periode ${esc(d.period)}</b>
             <div class="text-muted" style="font-size:11.5px;">Simulasi real-time dari data Setoran Kolektor, Tiket SLA, PSB Aktif &amp; Uptime POP sebelum masuk ke slip gaji</div>
           </div>
-          ${previewItems.length ? `<button type="button" class="btn btn-primary btn-sm" onclick="Views.syncIncentiveAutoRules()">⚡ Terapkan ${previewItems.length} Hitungan ke Slip</button>` : ''}
+          ${previewItems.length ? `<button type="button" class="btn btn-primary btn-sm" onclick="Views.syncIncentiveAutoRules()">âš¡ Terapkan ${previewItems.length} Hitungan ke Slip</button>` : ''}
         </div>
         <div class="table-wrap">
           <table class="data-table">
-            <thead><tr><th>Karyawan</th><th>Rule &amp; Keterangan</th><th class="text-right">Qty × Tarif</th><th class="text-right">Estimasi</th><th>Status Sinkron</th></tr></thead>
+            <thead><tr><th>Karyawan</th><th>Rule &amp; Keterangan</th><th class="text-right">Qty Ã— Tarif</th><th class="text-right">Estimasi</th><th>Status Sinkron</th></tr></thead>
             <tbody>
               ${previewItems.length ? previewItems.map(p => `
                 <tr>
                   <td><b>${esc(p.employee_name)}</b><div class="mono text-muted" style="font-size:10.5px;">${esc(p.department)}</div></td>
-                  <td><div style="font-weight:600;">${esc(p.title)}</div><div class="text-muted" style="font-size:11px;">${esc(p.rule_code)} • ${esc(p.notes)}</div></td>
-                  <td class="text-right mono" style="font-size:11.5px;">${p.qty} × ${fmtRp(p.unit_rate)}</td>
+                  <td><div style="font-weight:600;">${esc(p.title)}</div><div class="text-muted" style="font-size:11px;">${esc(p.rule_code)} â€¢ ${esc(p.notes)}</div></td>
+                  <td class="text-right mono" style="font-size:11.5px;">${p.qty} Ã— ${fmtRp(p.unit_rate)}</td>
                   <td class="text-right mono" style="font-weight:800;color:${p.adj_type === 'incentive' ? 'var(--emerald)' : 'var(--rose)'};">${p.adj_type === 'incentive' ? '+' : '-'}${fmtRp(p.amount)}</td>
                   <td>${previewStatusBadge(p.sync_status)}</td>
                 </tr>
@@ -299,7 +299,7 @@ async function incentives_deductions(el, forcedTab = null) {
     tabContent = `
       <div class="toolbar" style="margin-bottom:12px;">
         <div class="text-secondary" style="font-size:12.5px;">Rekap dampak Insentif &amp; Potongan terhadap Take Home Pay per karyawan pada periode <b class="mono">${esc(d.period)}</b>.</div>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('payroll')">Buka Slip Gaji A4 →</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('payroll')">Buka Slip Gaji A4 â†’</button>
       </div>
       <div class="table-wrap">
         <table class="data-table">
@@ -329,7 +329,7 @@ async function incentives_deductions(el, forcedTab = null) {
                       <span class="crm-avatar">${esc(getInitials(m.full_name))}</span>
                       <div>
                         <div style="font-weight:700;">${esc(m.full_name)}</div>
-                        <div class="mono text-muted" style="font-size:11px;">${esc(m.position)} • ${esc(m.pop_code)}</div>
+                        <div class="mono text-muted" style="font-size:11px;">${esc(m.position)} â€¢ ${esc(m.pop_code)}</div>
                       </div>
                     </div>
                   </td>
@@ -342,7 +342,7 @@ async function incentives_deductions(el, forcedTab = null) {
                   <td>${statusBadge(m.slip_status)}</td>
                   <td class="text-right" style="white-space:nowrap;">
                     ${locked
-                      ? '<span class="badge badge-muted">🔒 Lunas</span>'
+                      ? '<span class="badge badge-muted">ðŸ”’ Lunas</span>'
                       : `
                         <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openManualAdjModal('incentive', ${m.employee_id})">+ Insentif</button>
                         <button type="button" class="btn btn-danger btn-sm" onclick="Views.openManualAdjModal('deduction', ${m.employee_id})">- Potongan</button>
@@ -364,12 +364,12 @@ async function incentives_deductions(el, forcedTab = null) {
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
           <label class="text-secondary" style="font-size:12.5px;font-weight:600;">Periode:</label>
           <input id="incPeriodInput" type="month" class="input mono" style="width:160px;padding:6px 10px;" value="${esc(d.period)}" onchange="Views.changeIncentivePeriod(this.value)">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.syncIncentiveAutoRules()">⚡ Hitung &amp; Sync Auto (${s.preview_ready_count || 0})</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.syncIncentiveAutoRules()">âš¡ Hitung &amp; Sync Auto (${s.preview_ready_count || 0})</button>
         </div>
         <div style="display:flex;gap:7px;flex-wrap:wrap;">
           <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openManualAdjModal('incentive')">+ Insentif Manual</button>
           <button type="button" class="btn btn-danger btn-sm" onclick="Views.openManualAdjModal('deduction')">- Potongan Manual</button>
-          <button type="button" class="btn btn-primary btn-sm" onclick="Views.openAutoRuleModal()">⚙ + Aturan Auto</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="Views.openAutoRuleModal()">âš™ + Aturan Auto</button>
         </div>
       </div>
 
@@ -384,7 +384,7 @@ async function incentives_deductions(el, forcedTab = null) {
             <button type="button" class="segmented-tab ${_incTab === 'rules' ? 'active' : ''}" onclick="Views.switchIncentiveTab('rules')">Aturan Otomatis &amp; Preview (${rules.length})</button>
             <button type="button" class="segmented-tab ${_incTab === 'summary' ? 'active' : ''}" onclick="Views.switchIncentiveTab('summary')">Rekap per Karyawan (${empMatrix.length})</button>
           </div>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('payroll')">Slip Gaji &amp; Payroll →</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('payroll')">Slip Gaji &amp; Payroll â†’</button>
         </div>
         ${tabContent}
       </div>
@@ -443,7 +443,7 @@ function openManualAdjModal(adjType = 'incentive', preselectEmpId = null, existi
   const initRate = Number(ex.unit_rate || ex.amount || (isInc ? 150000 : 100000));
   const initAmt = Number(ex.amount || (initQty * initRate));
 
-  openModal(isEdit ? `Edit ${isInc ? 'Insentif' : 'Potongan'} — ${esc(ex.title)}` : (isInc ? '+ Tambah Insentif Manual' : '- Tambah Potongan Manual'), `
+  openModal(isEdit ? `Edit ${isInc ? 'Insentif' : 'Potongan'} â€” ${esc(ex.title)}` : (isInc ? '+ Tambah Insentif Manual' : '- Tambah Potongan Manual'), `
     <form id="incManualForm">
       <input type="hidden" name="id" value="${ex.id || ''}">
       <div class="form-grid">
@@ -463,7 +463,7 @@ function openManualAdjModal(adjType = 'incentive', preselectEmpId = null, existi
           <div class="form-group full">
             <label class="form-label">Karyawan</label>
             <select class="input" name="employee_id" required>
-              ${employees.map(e => `<option value="${e.id}" ${Number(ex.employee_id) === Number(e.id) ? 'selected' : ''}>${esc(e.employee_code)} — ${esc(e.full_name)} (${esc(e.position)})</option>`).join('')}
+              ${employees.map(e => `<option value="${e.id}" ${Number(ex.employee_id) === Number(e.id) ? 'selected' : ''}>${esc(e.employee_code)} â€” ${esc(e.full_name)} (${esc(e.position)})</option>`).join('')}
             </select>
           </div>
         ` : `
@@ -478,7 +478,7 @@ function openManualAdjModal(adjType = 'incentive', preselectEmpId = null, existi
           <div class="form-group full" id="incSingleEmpBox">
             <label class="form-label">Pilih Karyawan *</label>
             <select class="input" name="employee_id" id="incSingleEmpSel">
-              ${employees.map(e => `<option value="${e.id}" ${Number(preselectEmpId) === Number(e.id) ? 'selected' : ''}>${esc(e.employee_code)} — ${esc(e.full_name)} (${esc(e.position)})</option>`).join('')}
+              ${employees.map(e => `<option value="${e.id}" ${Number(preselectEmpId) === Number(e.id) ? 'selected' : ''}>${esc(e.employee_code)} â€” ${esc(e.full_name)} (${esc(e.position)})</option>`).join('')}
             </select>
           </div>
           <div class="form-group full" id="incMultiEmpBox" style="display:none;">
@@ -530,7 +530,7 @@ function openManualAdjModal(adjType = 'incentive', preselectEmpId = null, existi
       </div>
       <div class="modal-footer-bar">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn ${isInc ? 'btn-emerald' : 'btn-danger'}">${isEdit ? '💾 Simpan Perubahan' : (isInc ? '+ Simpan Insentif' : '- Simpan Potongan')}</button>
+        <button type="submit" class="btn ${isInc ? 'btn-emerald' : 'btn-danger'}">${isEdit ? 'ðŸ’¾ Simpan Perubahan' : (isInc ? '+ Simpan Insentif' : '- Simpan Potongan')}</button>
       </div>
     </form>
   `, 580);
@@ -612,7 +612,7 @@ function openAutoRuleModal(existing = null) {
   const scope = r.target_scope || 'all';
   const trig = r.trigger_mode || 'fixed_monthly';
 
-  openModal(r.id ? `Edit Aturan Auto — ${esc(r.name)}` : '⚙ + Buat Aturan Insentif / Potongan Otomatis', `
+  openModal(r.id ? `Edit Aturan Auto â€” ${esc(r.name)}` : 'âš™ + Buat Aturan Insentif / Potongan Otomatis', `
     <form id="incRuleForm">
       <input type="hidden" name="id" value="${r.id || ''}">
       <div class="form-grid">
@@ -641,7 +641,7 @@ function openAutoRuleModal(existing = null) {
           <label class="form-label">Rumus Hitung</label>
           <select class="input" name="calc_type">
             <option value="fixed" ${(r.calc_type || 'fixed') === 'fixed' ? 'selected' : ''}>Nominal Tetap (Rp)</option>
-            <option value="per_unit" ${r.calc_type === 'per_unit' ? 'selected' : ''}>Tarif × Jumlah Unit (Rp/Unit)</option>
+            <option value="per_unit" ${r.calc_type === 'per_unit' ? 'selected' : ''}>Tarif Ã— Jumlah Unit (Rp/Unit)</option>
             <option value="percent_metric" ${r.calc_type === 'percent_metric' ? 'selected' : ''}>Persentase Metrik (% Setoran)</option>
             <option value="percent_base" ${r.calc_type === 'percent_base' ? 'selected' : ''}>Persentase dari Gaji Pokok (%)</option>
           </select>
@@ -702,7 +702,7 @@ function openAutoRuleModal(existing = null) {
       </div>
       <div class="modal-footer-bar">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">💾 Simpan Aturan Auto</button>
+        <button type="submit" class="btn btn-primary">ðŸ’¾ Simpan Aturan Auto</button>
       </div>
     </form>
   `, 600);

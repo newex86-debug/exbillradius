@@ -17,6 +17,8 @@ return static function (Router $router): void {
     $router->authRoute('promise_create', fn (Container $c, array $actor) => $c->get('billCtrl')->createPromise($actor));
     $router->authRoute('promise_cancel', fn (Container $c, array $actor) => $c->get('billCtrl')->cancelPromise($actor));
     $router->authRoute('auto_isolir_run', fn (Container $c, array $actor) => $c->get('billCtrl')->runAutoIsolir($actor));
+    $router->authRoute('billing_stop_preview', fn (Container $c, array $actor, ?int $popScope) => $c->get('billCtrl')->stopPreview($popScope));
+    $router->authRoute('billing_stop_execute', fn (Container $c, array $actor, ?int $popScope) => $c->get('billCtrl')->executeStopPermanen($actor, $popScope));
     $router->authRoute('finance', fn (Container $c, array $actor, ?int $popScope) => $c->get('billCtrl')->financeOverview($popScope));
     $router->authRoute('global_cashbook', fn (Container $c, array $actor, ?int $popScope) => $c->get('billCtrl')->globalCashbook($popScope));
     $router->authRoute('cash_account_save', fn (Container $c, array $actor) => $c->get('billCtrl')->saveCashAccount($actor));

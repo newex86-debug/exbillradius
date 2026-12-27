@@ -343,6 +343,77 @@ class MikroTikService
         ];
     }
 
+    public function terminateCustomerOnRouter(int $customerId, string $reason = 'Stop Permanen / Terminasi'): array
+    {
+        $customer = $this->db->queryOne(
+            'SELECT c.*, r.name AS router_name, r.host, r.api_port, r.username AS r_user, r.password AS r_pass, r.mode AS r_mode
+             FROM customers c
+             LEFT JOIN routers r ON r.id = c.router_id
+             WHERE c.id = :id',
+            [':id' => $customerId]
+        );
+        if (!$customer) {
+            return ['ok' => false, 'message' => 'Pelanggan tidak ditemukan.'];
+        }
+
+        $isHotspot = ($customer['service_type'] ?? 'pppoe') === 'hotspot';
+        $u = (string) ($customer['pppoe_username'] ?? '');
+        $bonusUser = (string) ($customer['bonus_hotspot_username'] ?? '');
+        $routerName = (string) ($customer['router_name'] ?? 'Core Router');
+
+        if (($customer['r_mode'] ?? 'simulator') === 'live' && !empty($customer['host']) && ($u !== '' || $bonusUser !== '')) {
+            $sock = @fsockopen($customer['host'], (int) ($customer['api_port'] ?? 8728), $errno, $errstr, 3);
+            if ($sock) {
+                stream_set_timeout($sock, 3);
+                try {
+                    $this->talk($sock, ['/login', '=name=' . $customer['r_user'], '=password=' . $customer['r_pass']]);
+                    if ($u !== '') {
+                        if ($isHotspot) {
+                            $hsAct = $this->talk($sock, ['/ip/hotspot/active/print', '?user=' . $u]);
+                            if ($actId = $this->extractAttr($hsAct, '=.id=')) {
+                                $this->talk($sock, ['/ip/hotspot/active/remove', '=.id=' . $actId]);
+                            }
+                            $hsUsers = $this->talk($sock, ['/ip/hotspot/user/print', '?name=' . $u]);
+                            if ($hsId = $this->extractAttr($hsUsers, '=.id=')) {
+                                $this->talk($sock, ['/ip/hotspot/user/set', '=.id=' . $hsId, '=disabled=yes', '=comment=STOP PERMANEN: ' . mb_substr($reason, 0, 80)]);
+                            }
+                        } else {
+                            $pppAct = $this->talk($sock, ['/ppp/active/print', '?name=' . $u]);
+                            if ($actId = $this->extractAttr($pppAct, '=.id=')) {
+                                $this->talk($sock, ['/ppp/active/remove', '=.id=' . $actId]);
+                            }
+                            $secrets = $this->talk($sock, ['/ppp/secret/print', '?name=' . $u]);
+                            if ($secId = $this->extractAttr($secrets, '=.id=')) {
+                                $this->talk($sock, ['/ppp/secret/set', '=.id=' . $secId, '=disabled=yes', '=comment=STOP PERMANEN: ' . mb_substr($reason, 0, 80)]);
+                            }
+                        }
+                    }
+                    if ($bonusUser !== '') {
+                        $bAct = $this->talk($sock, ['/ip/hotspot/active/print', '?user=' . $bonusUser]);
+                        if ($bActId = $this->extractAttr($bAct, '=.id=')) {
+                            $this->talk($sock, ['/ip/hotspot/active/remove', '=.id=' . $bActId]);
+                        }
+                        $bUsr = $this->talk($sock, ['/ip/hotspot/user/print', '?name=' . $bonusUser]);
+                        if ($bUsrId = $this->extractAttr($bUsr, '=.id=')) {
+                            $this->talk($sock, ['/ip/hotspot/user/set', '=.id=' . $bUsrId, '=disabled=yes', '=comment=STOP PERMANEN']);
+                        }
+                    }
+                    return ['ok' => true, 'mode' => 'live', 'message' => "Akun {$u} diputus & dinonaktifkan permanen pada RouterOS {$routerName}."];
+                } catch (\Throwable $e) {
+                    return ['ok' => false, 'mode' => 'live', 'message' => "RouterOS live gagal dijangkau ({$e->getMessage()}), RADIUS sudah terhapus."];
+                } finally {
+                    @fclose($sock);
+                }
+            }
+        }
+
+        return [
+            'ok' => true,
+            'mode' => 'simulator',
+            'message' => "RouterOS Sync: Sesi {$u} diputus & secret lokal dinonaktifkan permanen di {$routerName}.",
+        ];
+    }
+
     public function kickSession(int $customerId, ?RadiusService $radius = null): array
     {
         $customer = $this->db->queryOne(

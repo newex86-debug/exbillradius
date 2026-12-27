@@ -25,6 +25,8 @@ return static function (Router $router): void {
     $router->authRoute('odp_delete', fn (Container $c, array $actor) => $c->get('netCtrl')->deleteOdp(Router::idParam(), $actor));
     $router->authRoute('odp_port_assign', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->assignOdpPort($actor, $popScope));
     $router->authRoute('odp_port_release', fn (Container $c, array $actor) => $c->get('netCtrl')->releaseOdpPort($actor));
+    $router->authRoute('radar_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->radarOverview($popScope));
+    $router->authRoute('radar_coord_save', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->saveRadarCoordinate($actor, $popScope));
 
     // Remote ONT via IP (Probe, MikroTik Ping/DST-NAT Tunnel & Reverse Proxy)
     $router->authRoute('remote_ont_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->remoteOntOverview($popScope));

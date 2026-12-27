@@ -1588,6 +1588,8 @@ class BookingService
                 'identity_no' => $b['identity_no'] ?? '',
                 'address' => $b['address'] ?? '',
                 'area' => $b['area'] ?? '',
+                'latitude' => isset($b['latitude']) && $b['latitude'] !== '' && $b['latitude'] !== null ? (float) $b['latitude'] : null,
+                'longitude' => isset($b['longitude']) && $b['longitude'] !== '' && $b['longitude'] !== null ? (float) $b['longitude'] : null,
                 'service_type' => $serviceType,
                 'package_id' => $b['package_id'],
                 'pop_id' => $b['pop_id'] ?: 1,

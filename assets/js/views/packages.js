@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=10.67';
+﻿import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=10.69';
 
 // =========================================================================
 // 4. PAKET INTERNET & LAYANAN (MODERN ISP PACKAGE CONFIGURATION ENGINE)
@@ -7,11 +7,11 @@ let _pkgCatFilter = 'all';
 let _pkgSearch = '';
 
 const PKG_ACCESS_META = {
-  pppoe:     { label: 'PPPoE (Broadband Fiber)', short: 'PPPOE',     cat: 'pppoe',     badge: 'badge-info',    ico: '🔌' },
-  hotspot:   { label: 'Hotspot (Member / WiFi)', short: 'HOTSPOT',   cat: 'hotspot',   badge: 'badge-purple',  ico: '📶' },
-  voucher:   { label: 'Voucher (Prabayar)',      short: 'VOUCHER',   cat: 'hotspot',   badge: 'badge-gold',    ico: '🎫' },
-  static_ip: { label: 'Static IP (Dedicated)',   short: 'STATIC IP', cat: 'dedicated', badge: 'badge-warning', ico: '🏢' },
-  other:     { label: 'Lainnya',                 short: 'LAINNYA',   cat: 'pppoe',     badge: 'badge-muted',   ico: '🌐' },
+  pppoe:     { label: 'PPPoE (Broadband Fiber)', short: 'PPPOE',     cat: 'pppoe',     badge: 'badge-info',    ico: 'ðŸ”Œ' },
+  hotspot:   { label: 'Hotspot (Member / WiFi)', short: 'HOTSPOT',   cat: 'hotspot',   badge: 'badge-purple',  ico: 'ðŸ“¶' },
+  voucher:   { label: 'Voucher (Prabayar)',      short: 'VOUCHER',   cat: 'hotspot',   badge: 'badge-gold',    ico: 'ðŸŽ«' },
+  static_ip: { label: 'Static IP (Dedicated)',   short: 'STATIC IP', cat: 'dedicated', badge: 'badge-warning', ico: 'ðŸ¢' },
+  other:     { label: 'Lainnya',                 short: 'LAINNYA',   cat: 'pppoe',     badge: 'badge-muted',   ico: 'ðŸŒ' },
 };
 
 const PKG_SWATCHES = ['#4f46e5', '#2563eb', '#0284c7', '#0d9488', '#16a34a', '#d97706', '#e11d48', '#9333ea'];
@@ -189,17 +189,17 @@ async function packages(el) {
 
     <div class="toolbar" style="margin-bottom:16px;">
       <div class="toolbar-group">
-        ${catTab('all', `⚡ Semua Aktif (${activeItems.length})`)}
-        ${catTab('pppoe', `🔌 PPPoE (${cntBy(p => _resolveAccessType(p) === 'pppoe')})`)}
-        ${catTab('dedicated', `🏢 Static IP (${cntBy(p => p.category === 'dedicated' || _resolveAccessType(p) === 'static_ip')})`)}
-        ${catTab('hotspot', `📶 Hotspot (${cntBy(p => _resolveAccessType(p) === 'hotspot')})`)}
-        ${catTab('voucher', `🎫 Voucher (${cntBy(p => _resolveAccessType(p) === 'voucher')})`)}
-        ${cntBy(p => _resolveAccessType(p) === 'other') > 0 ? catTab('other', `🌐 Lainnya (${cntBy(p => _resolveAccessType(p) === 'other')})`) : ''}
-        ${cntInactive > 0 ? catTab('inactive', `⏸ Nonaktif (${cntInactive})`) : ''}
+        ${catTab('all', `âš¡ Semua Aktif (${activeItems.length})`)}
+        ${catTab('pppoe', `ðŸ”Œ PPPoE (${cntBy(p => _resolveAccessType(p) === 'pppoe')})`)}
+        ${catTab('dedicated', `ðŸ¢ Static IP (${cntBy(p => p.category === 'dedicated' || _resolveAccessType(p) === 'static_ip')})`)}
+        ${catTab('hotspot', `ðŸ“¶ Hotspot (${cntBy(p => _resolveAccessType(p) === 'hotspot')})`)}
+        ${catTab('voucher', `ðŸŽ« Voucher (${cntBy(p => _resolveAccessType(p) === 'voucher')})`)}
+        ${cntBy(p => _resolveAccessType(p) === 'other') > 0 ? catTab('other', `ðŸŒ Lainnya (${cntBy(p => _resolveAccessType(p) === 'other')})`) : ''}
+        ${cntInactive > 0 ? catTab('inactive', `â¸ Nonaktif (${cntInactive})`) : ''}
       </div>
       <div class="toolbar-group">
-        <input id="pkgSearchInput" class="input" style="width:210px;padding:7px 11px;font-size:12.5px;" placeholder="🔍 Cari nama / kode / profil..." value="${esc(_pkgSearch)}">
-        <button class="btn btn-ghost btn-sm" onclick="Views.openVoucherProfileModal()">📄 + Profil Voucher</button>
+        <input id="pkgSearchInput" class="input" style="width:210px;padding:7px 11px;font-size:12.5px;" placeholder="ðŸ” Cari nama / kode / profil..." value="${esc(_pkgSearch)}">
+        <button class="btn btn-ghost btn-sm" onclick="Views.openVoucherProfileModal()">ðŸ“„ + Profil Voucher</button>
         <button class="btn btn-primary btn-sm" onclick="Views.openPackageModal()">+ Buat Paket Baru</button>
       </div>
     </div>
@@ -270,10 +270,10 @@ async function packages(el) {
                   </div>
                 </td>
                 <td>
-                  <div style="font-weight:700;font-size:12.5px;">⚡ ${esc(speedText)}</div>
+                  <div style="font-weight:700;font-size:12.5px;">âš¡ ${esc(speedText)}</div>
                   <div style="display:flex;align-items:center;gap:5px;margin-top:4px;">
                     <code class="mono" style="font-size:10.5px;padding:2px 6px;border-radius:6px;background:var(--accent-soft);color:var(--accent);max-width:210px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(rateStr)}">${esc(rateStr)}</code>
-                    <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 5px;font-size:10.5px;" onclick="Views.copyCode('${escJs(rateStr)}')" title="Salin Rate-Limit">📋</button>
+                    <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 5px;font-size:10.5px;" onclick="Views.copyCode('${escJs(rateStr)}')" title="Salin Rate-Limit">ðŸ“‹</button>
                   </div>
                 </td>
                 <td>
@@ -288,12 +288,12 @@ async function packages(el) {
                 <td>
                   <div style="font-size:12.5px;"><b>${p.subscriber_count}</b> <span class="text-muted">Pelanggan</span></div>
                   <div style="margin-top:4px;">
-                    <span class="badge ${isActive ? 'badge-success' : 'badge-muted'}" style="font-size:9.5px;padding:1.5px 7px;">${isActive ? '• ACTIVE' : '• NONAKTIF'}</span>
+                    <span class="badge ${isActive ? 'badge-success' : 'badge-muted'}" style="font-size:9.5px;padding:1.5px 7px;">${isActive ? 'â€¢ ACTIVE' : 'â€¢ NONAKTIF'}</span>
                   </div>
                 </td>
                 <td class="text-right" style="white-space:nowrap;">
-                  <button class="btn btn-ghost btn-sm" onclick="Views.openPackageModalById(${p.id})">✎ Edit</button>
-                  <button class="btn btn-ghost btn-sm" onclick="Views.duplicatePackageById(${p.id})" title="Duplikat Paket">📋</button>
+                  <button class="btn btn-ghost btn-sm" onclick="Views.openPackageModalById(${p.id})">âœŽ Edit</button>
+                  <button class="btn btn-ghost btn-sm" onclick="Views.duplicatePackageById(${p.id})" title="Duplikat Paket">ðŸ“‹</button>
                   <button class="btn btn-danger btn-sm" onclick="Views.deletePackage(${p.id})">Hapus</button>
                 </td>
               </tr>`;
@@ -403,7 +403,7 @@ function openPackageModal(existing = null, isDuplicate = false) {
   const fupGb = Number(p.fup_quota_gb || 0);
 
   openModal(
-    isEdit ? `Konfigurasi Paket — ${p.name}` : (isDuplicate ? `Duplikat Paket — ${p.name}` : 'Konfigurasi Paket Baru'),
+    isEdit ? `Konfigurasi Paket â€” ${p.name}` : (isDuplicate ? `Duplikat Paket â€” ${p.name}` : 'Konfigurasi Paket Baru'),
     `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:-8px 0 14px;">
       <span class="text-muted" style="font-size:12px;">ISP Package Configuration Tool &bull; Sinkron otomatis ke FreeRADIUS &amp; MikroTik</span>
@@ -434,7 +434,7 @@ function openPackageModal(existing = null, isDuplicate = false) {
           <div class="pkg-cfg-card">
             <div class="pkg-cfg-card-head">
               <div class="pkg-cfg-head-left">
-                <span class="pkg-cfg-icon" style="background:rgba(79,70,229,0.12);color:#4f46e5;">ⓘ</span>
+                <span class="pkg-cfg-icon" style="background:rgba(79,70,229,0.12);color:#4f46e5;">â“˜</span>
                 <span class="pkg-cfg-title">A. INFORMASI PAKET</span>
               </div>
               <span class="mono text-muted" id="pkgCodeBadge" style="font-size:11px;">Kode otomatis</span>
@@ -478,7 +478,7 @@ function openPackageModal(existing = null, isDuplicate = false) {
               <label class="form-label">Warna Aksen Paket (Tema Kartu &amp; Preview)</label>
               <div class="pkg-swatch-row" id="pkgSwatchRow">
                 ${PKG_SWATCHES.map(hex => `
-                  <button type="button" class="pkg-swatch-btn ${initAccent === hex ? 'active' : ''}" data-swatch="${hex}" style="background:${hex};" title="Warna ${hex}">${initAccent === hex ? '✓' : ''}</button>
+                  <button type="button" class="pkg-swatch-btn ${initAccent === hex ? 'active' : ''}" data-swatch="${hex}" style="background:${hex};" title="Warna ${hex}">${initAccent === hex ? 'âœ“' : ''}</button>
                 `).join('')}
                 <input type="color" id="pkgColorPicker" class="pkg-swatch-picker" value="${esc(initAccent)}" title="Pilih warna custom">
               </div>
@@ -489,29 +489,29 @@ function openPackageModal(existing = null, isDuplicate = false) {
           <div class="pkg-cfg-card">
             <div class="pkg-cfg-card-head">
               <div class="pkg-cfg-head-left">
-                <span class="pkg-cfg-icon" style="background:rgba(37,99,235,0.12);color:#2563eb;">🖧</span>
+                <span class="pkg-cfg-icon" style="background:rgba(37,99,235,0.12);color:#2563eb;">ðŸ–§</span>
                 <span class="pkg-cfg-title">B. KONFIGURASI MIKROTIK</span>
               </div>
-              <button type="button" id="btnToggleAdvGen" class="btn btn-ghost btn-sm" style="font-size:11.5px;border-color:var(--border-strong);color:var(--accent);">⚙ Advanced Generator</button>
+              <button type="button" id="btnToggleAdvGen" class="btn btn-ghost btn-sm" style="font-size:11.5px;border-color:var(--border-strong);color:var(--accent);">âš™ Advanced Generator</button>
             </div>
 
             <div class="form-group">
               <label class="form-label">
-                <span>Rate Limit <span class="text-muted" title="Format MikroTik Queue: rx/tx [burst-rx/tx thresh-rx/tx time prio min-rx/tx]">ⓘ</span></span>
+                <span>Rate Limit <span class="text-muted" title="Format MikroTik Queue: rx/tx [burst-rx/tx thresh-rx/tx time prio min-rx/tx]">â“˜</span></span>
                 <span id="pkgRateComputedBadge" class="mono text-muted" style="font-size:10.5px;"></span>
               </label>
               <div style="display:flex;gap:8px;align-items:center;">
                 <input id="pkgRateStr" class="input mono" name="rate_limit_str" value="${esc(p.rate_limit_str || '')}" placeholder="Contoh: 4M/4M 0/0 0/0 0/0 8 0/0" autocomplete="off">
-                <button type="button" id="btnCopyRateStr" class="btn btn-ghost btn-icon" title="Salin Rate Limit">📋</button>
+                <button type="button" id="btnCopyRateStr" class="btn btn-ghost btn-icon" title="Salin Rate Limit">ðŸ“‹</button>
               </div>
-              <div class="text-muted" style="font-size:11px;margin-top:4px;">⚡ Jika dikosongkan, VizBillRadius otomatis menerapkan <b>Default Profil</b> sesuai Kecepatan.</div>
+              <div class="text-muted" style="font-size:11px;margin-top:4px;">âš¡ Jika dikosongkan, VizBillRadius otomatis menerapkan <b>Default Profil</b> sesuai Kecepatan.</div>
             </div>
 
             <!-- Inline Collapsible Advanced Generator -->
             <div id="pkgAdvGenBox" class="pkg-adv-gen-box" style="display:none;">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                <span style="font-size:11.5px;font-weight:800;color:var(--accent);">⚙ Advanced MikroTik Rate-Limit &amp; Burst Generator</span>
-                <button type="button" id="btnApplyAdvGen" class="btn btn-primary btn-sm" style="padding:4px 10px;font-size:11px;">✓ Terapkan ke Rate Limit</button>
+                <span style="font-size:11.5px;font-weight:800;color:var(--accent);">âš™ Advanced MikroTik Rate-Limit &amp; Burst Generator</span>
+                <button type="button" id="btnApplyAdvGen" class="btn btn-primary btn-sm" style="padding:4px 10px;font-size:11px;">âœ“ Terapkan ke Rate Limit</button>
               </div>
               <div class="form-grid">
                 <div class="form-group" style="margin-bottom:6px;">
@@ -519,7 +519,7 @@ function openPackageModal(existing = null, isDuplicate = false) {
                   <input id="advGenUp" class="input mono" type="number" min="1" max="100000" value="${esc(initSpeedUp || initSpeedDown || 20)}">
                 </div>
                 <div class="form-group" style="margin-bottom:6px;">
-                  <label class="form-label">Priority Queue (1–8)</label>
+                  <label class="form-label">Priority Queue (1â€“8)</label>
                   <select id="advGenPrio" class="input">
                     ${[1,2,3,4,5,6,7,8].map(n => `<option value="${n}" ${Number(p.priority || (initCat === 'dedicated' ? 1 : 8)) === n ? 'selected' : ''}>Priority ${n}${n === 1 ? ' (Tertinggi)' : (n === 8 ? ' (Standar)' : '')}</option>`).join('')}
                   </select>
@@ -552,16 +552,16 @@ function openPackageModal(existing = null, isDuplicate = false) {
                 <div id="pkgCustomProfFields" style="display:${useCustomProf ? 'block' : 'none'};margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
                     <span class="form-label" style="margin:0;">Nama Group &amp; IP Pool</span>
-                    <button type="button" id="btnPullMikrotikRes" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:10.5px;color:var(--accent);">⟳ Tarik Router</button>
+                    <button type="button" id="btnPullMikrotikRes" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:10.5px;color:var(--accent);">âŸ³ Tarik Router</button>
                   </div>
                   <div id="comboPkgProfile" class="combo-wrap" style="margin-bottom:6px;">
                     <input id="pkgProfile" class="input mono" name="mikrotik_profile" autocomplete="off" value="${esc(p.mikrotik_profile || '')}" placeholder="PROF-CUSTOM-20M" style="font-size:12px;">
-                    <button type="button" class="combo-toggle" id="btnToggleProfCombo">▾</button>
+                    <button type="button" class="combo-toggle" id="btnToggleProfCombo">â–¾</button>
                     <div id="menuPkgProfile" class="combo-menu"></div>
                   </div>
                   <div id="comboPkgPool" class="combo-wrap">
                     <input id="pkgPool" class="input mono" name="ip_pool" autocomplete="off" value="${esc(p.ip_pool || '')}" placeholder="POOL-PPPOE" style="font-size:12px;">
-                    <button type="button" class="combo-toggle" id="btnTogglePoolCombo">▾</button>
+                    <button type="button" class="combo-toggle" id="btnTogglePoolCombo">â–¾</button>
                     <div id="menuPkgPool" class="combo-menu"></div>
                   </div>
                 </div>
@@ -587,7 +587,7 @@ function openPackageModal(existing = null, isDuplicate = false) {
           <div class="pkg-cfg-card">
             <div class="pkg-cfg-card-head">
               <div class="pkg-cfg-head-left">
-                <span class="pkg-cfg-icon" style="background:rgba(217,119,6,0.12);color:#d97706;">◷</span>
+                <span class="pkg-cfg-icon" style="background:rgba(217,119,6,0.12);color:#d97706;">â—·</span>
                 <span class="pkg-cfg-title">C. LIMITASI &amp; MASA AKTIF</span>
               </div>
             </div>
@@ -717,7 +717,7 @@ function openPackageModal(existing = null, isDuplicate = false) {
             <div class="pkg-partner-fee-box">
               <div class="pkg-partner-fee-head">
                 <div style="display:flex;align-items:center;gap:7px;">
-                  <span style="font-size:15px;">🤝</span>
+                  <span style="font-size:15px;">ðŸ¤</span>
                   <div>
                     <div style="font-size:11.5px;font-weight:800;letter-spacing:0.04em;color:var(--emerald);text-transform:uppercase;">Fee Mitra / Biller / Reseller</div>
                     <div class="text-muted" style="font-size:10.5px;">Otomatis dipakai saat Reseller beli paket/voucher, Loket Biller bayar tagihan, atau Mitra closing PSB</div>
@@ -776,7 +776,7 @@ function openPackageModal(existing = null, isDuplicate = false) {
           <div class="pkg-preview-eyebrow">E. PREVIEW VISUAL</div>
           <div id="pkgLivePreviewCard" class="pkg-preview-card" style="border-top-color:${esc(initAccent)};"></div>
           <div class="pkg-info-box" style="margin-top:2px;">
-            <span style="font-size:14px;">🛡️</span>
+            <span style="font-size:14px;">ðŸ›¡ï¸</span>
             <span id="pkgRadiusSummaryText" style="font-size:11px;">Sinkronisasi otomatis ke FreeRADIUS <b>radgroupcheck</b> &amp; <b>radgroupreply</b> saat disimpan.</span>
           </div>
         </div>
@@ -784,7 +784,7 @@ function openPackageModal(existing = null, isDuplicate = false) {
 
       <!-- STICKY FOOTER BAR -->
       <div class="modal-footer-bar" style="justify-content:space-between;flex-wrap:wrap;">
-        <div id="pkgValidationPill" class="pkg-valid-pill warn">⚠ Lengkapi Nama Paket, Kecepatan, dan Harga Jual</div>
+        <div id="pkgValidationPill" class="pkg-valid-pill warn">âš  Lengkapi Nama Paket, Kecepatan, dan Harga Jual</div>
         <div style="display:flex;align-items:center;gap:10px;margin-left:auto;">
           <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
           <button id="btnSavePkg" type="submit" class="btn btn-primary">Lanjutkan Simpan &gt;</button>
@@ -854,7 +854,7 @@ function openPackageModal(existing = null, isDuplicate = false) {
     document.querySelectorAll('#pkgSwatchRow .pkg-swatch-btn').forEach(btn => {
       const isMatch = btn.getAttribute('data-swatch') === clean;
       btn.classList.toggle('active', isMatch);
-      btn.textContent = isMatch ? '✓' : '';
+      btn.textContent = isMatch ? 'âœ“' : '';
     });
     syncPkgUi(false);
   }
@@ -928,8 +928,8 @@ function openPackageModal(existing = null, isDuplicate = false) {
     const sharedBox = document.getElementById('pkgSharedInfoBox');
     if (sharedBox) {
       sharedBox.innerHTML = sharedCnt === 1
-        ? `<span style="font-size:14px;flex-shrink:0;">🔒</span><div><strong style="display:block;color:var(--text-primary);">Batas Simultan 1 Perangkat (Port-Limit &amp; Simultaneous-Use)</strong>Hanya 1 HP/Laptop yang dapat login bersamaan. Perangkat kedua akan ditolak seketika oleh router MikroTik dan VizBillRadius.</div>`
-        : `<span style="font-size:14px;flex-shrink:0;">👥</span><div><strong style="display:block;color:var(--text-primary);">Multi-Device (${sharedCnt} Perangkat Simultan)</strong>Maksimal <b>${sharedCnt} perangkat</b> dapat terhubung bersamaan menggunakan akun yang sama pada router MikroTik &amp; FreeRADIUS.</div>`;
+        ? `<span style="font-size:14px;flex-shrink:0;">ðŸ”’</span><div><strong style="display:block;color:var(--text-primary);">Batas Simultan 1 Perangkat (Port-Limit &amp; Simultaneous-Use)</strong>Hanya 1 HP/Laptop yang dapat login bersamaan. Perangkat kedua akan ditolak seketika oleh router MikroTik dan VizBillRadius.</div>`
+        : `<span style="font-size:14px;flex-shrink:0;">ðŸ‘¥</span><div><strong style="display:block;color:var(--text-primary);">Multi-Device (${sharedCnt} Perangkat Simultan)</strong>Maksimal <b>${sharedCnt} perangkat</b> dapat terhubung bersamaan menggunakan akun yang sama pada router MikroTik &amp; FreeRADIUS.</div>`;
     }
 
     // Price & PPN calculation
@@ -969,21 +969,21 @@ function openPackageModal(existing = null, isDuplicate = false) {
         </div>
         <div class="pkg-fee-calc-col">
           <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--emerald);">Modal Reseller / Net ISP</div>
-          <div class="mono" style="font-size:13.5px;font-weight:800;margin-top:2px;color:${fReseller > priceNum ? 'var(--rose)' : 'var(--emerald)'};">${fReseller > priceNum ? '⚠ Melebihi Harga' : fmtRp(resellerModal)}</div>
+          <div class="mono" style="font-size:13.5px;font-weight:800;margin-top:2px;color:${fReseller > priceNum ? 'var(--rose)' : 'var(--emerald)'};">${fReseller > priceNum ? 'âš  Melebihi Harga' : fmtRp(resellerModal)}</div>
         </div>
       `;
     }
     const feeSimNote = document.getElementById('pkgFeeSimNote');
     if (feeSimNote) {
       if (feeInvalid) {
-        feeSimNote.innerHTML = `<span style="color:var(--rose);font-weight:700;">⚠ Fee Reseller atau Loket Biller tidak boleh melebihi Harga Jual Paket (${fmtRp(priceNum)}).</span>`;
+        feeSimNote.innerHTML = `<span style="color:var(--rose);font-weight:700;">âš  Fee Reseller atau Loket Biller tidak boleh melebihi Harga Jual Paket (${fmtRp(priceNum)}).</span>`;
       } else {
         const parts = [];
         if (fReseller > 0) parts.push(`<b>Reseller</b> dipotong saldo <b>${fmtRp(resellerModal)}</b> (untung <b>${fmtRp(fReseller)}</b>)`);
         if (fBiller > 0) parts.push(`<b>Loket Biller</b> mendapat komisi <b>${fmtRp(fBiller)}</b>/tagihan`);
         else parts.push(`<b>Loket Biller</b> memakai tarif default agen (Rp 0 = ikuti profil loket)`);
         if (fMitra > 0) parts.push(`<b>Mitra Sales</b> mendapat insentif closing <b>${fmtRp(fMitra)}</b>`);
-        feeSimNote.innerHTML = `💡 ${parts.join(' &bull; ')}.`;
+        feeSimNote.innerHTML = `ðŸ’¡ ${parts.join(' &bull; ')}.`;
       }
     }
 
@@ -1019,17 +1019,17 @@ function openPackageModal(existing = null, isDuplicate = false) {
     if (valPill) {
       if (isValid) {
         valPill.className = 'pkg-valid-pill ok';
-        valPill.innerHTML = '✓ Siap Disimpan &amp; Sync ke MikroTik / FreeRADIUS';
+        valPill.innerHTML = 'âœ“ Siap Disimpan &amp; Sync ke MikroTik / FreeRADIUS';
       } else if (feeInvalid) {
         valPill.className = 'pkg-valid-pill warn';
-        valPill.textContent = '⚠ Periksa kembali Fee Reseller / Biller agar tidak melebihi Harga Jual';
+        valPill.textContent = 'âš  Periksa kembali Fee Reseller / Biller agar tidak melebihi Harga Jual';
       } else {
         const missing = [];
         if (!hasName) missing.push('Nama Paket');
         if (!hasSpeed) missing.push('Kecepatan');
         if (!hasPrice) missing.push('Harga Jual');
         valPill.className = 'pkg-valid-pill warn';
-        valPill.textContent = `⚠ Lengkapi ${missing.join(', ')}`;
+        valPill.textContent = `âš  Lengkapi ${missing.join(', ')}`;
       }
     }
 
@@ -1068,25 +1068,25 @@ function openPackageModal(existing = null, isDuplicate = false) {
 
         <div class="pkg-preview-specs">
           <div class="pkg-preview-spec-row">
-            <span class="pkg-preview-spec-ico" style="background:rgba(59,130,246,0.12);color:#3b82f6;">⚡</span>
+            <span class="pkg-preview-spec-ico" style="background:rgba(59,130,246,0.12);color:#3b82f6;">âš¡</span>
             <span><b style="color:var(--text-primary);">${esc(speedDisplay)}</b></span>
           </div>
           <div class="pkg-preview-spec-row">
-            <span class="pkg-preview-spec-ico" style="background:rgba(249,115,22,0.12);color:#f97316;">📱</span>
+            <span class="pkg-preview-spec-ico" style="background:rgba(249,115,22,0.12);color:#f97316;">ðŸ“±</span>
             <span>Maks. <b style="color:var(--text-primary);">${sharedCnt} Perangkat</b> (Simultan)</span>
           </div>
           <div class="pkg-preview-spec-row">
-            <span class="pkg-preview-spec-ico" style="background:rgba(168,85,247,0.12);color:#a855f7;">🧭</span>
+            <span class="pkg-preview-spec-ico" style="background:rgba(168,85,247,0.12);color:#a855f7;">ðŸ§­</span>
             <span class="mono" style="font-size:11.5px;">${esc(profText)}</span>
           </div>
           ${addrText ? `
           <div class="pkg-preview-spec-row">
-            <span class="pkg-preview-spec-ico" style="background:rgba(14,165,164,0.12);color:#0ea5a4;">🧱</span>
+            <span class="pkg-preview-spec-ico" style="background:rgba(14,165,164,0.12);color:#0ea5a4;">ðŸ§±</span>
             <span class="mono" style="font-size:11px;">List: <b>${esc(addrText)}</b></span>
           </div>` : ''}
           ${(fReseller > 0 || fBiller > 0 || fMitra > 0) ? `
           <div class="pkg-preview-spec-row" style="align-items:flex-start;">
-            <span class="pkg-preview-spec-ico" style="background:rgba(16,185,129,0.12);color:#10b981;">🤝</span>
+            <span class="pkg-preview-spec-ico" style="background:rgba(16,185,129,0.12);color:#10b981;">ðŸ¤</span>
             <span style="font-size:11px;line-height:1.4;">
               ${fReseller > 0 ? `Reseller: <b>${fmtRp(fReseller)}</b>` : ''}
               ${fReseller > 0 && (fBiller > 0 || fMitra > 0) ? ' &bull; ' : ''}
@@ -1244,7 +1244,7 @@ function openPackageModal(existing = null, isDuplicate = false) {
       <button type="button" class="combo-item ${curVal === item.name ? 'active' : ''}" data-pick-prof="${esc(item.name)}" data-pick-pool="${esc(item.pool || '')}">
         <div style="min-width:0;">
           <div class="mono" style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(item.name)}</div>
-          <div class="text-muted mono" style="font-size:10px;">${esc(item.rate_limit || 'Auto Rate')}${item.pool ? ' • ' + esc(item.pool) : ''}</div>
+          <div class="text-muted mono" style="font-size:10px;">${esc(item.rate_limit || 'Auto Rate')}${item.pool ? ' â€¢ ' + esc(item.pool) : ''}</div>
         </div>
         <span class="badge badge-info" style="font-size:9.5px;padding:2px 6px;">${esc(item.source || item.type || 'MikroTik')}</span>
       </button>
@@ -1290,7 +1290,7 @@ function openPackageModal(existing = null, isDuplicate = false) {
   }
 
   async function loadRouterResources(notify = false) {
-    if (btnPullRes) { btnPullRes.disabled = true; btnPullRes.textContent = '⟳ Menarik...'; }
+    if (btnPullRes) { btnPullRes.disabled = true; btnPullRes.textContent = 'âŸ³ Menarik...'; }
     try {
       const res = await api('router_resources');
       const d = res.data || {};
@@ -1302,7 +1302,7 @@ function openPackageModal(existing = null, isDuplicate = false) {
     } catch (err) {
       if (notify) toast(err.message, 'error');
     } finally {
-      if (btnPullRes) { btnPullRes.disabled = false; btnPullRes.textContent = '⟳ Tarik Router'; }
+      if (btnPullRes) { btnPullRes.disabled = false; btnPullRes.textContent = 'âŸ³ Tarik Router'; }
     }
   }
 

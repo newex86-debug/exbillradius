@@ -1,7 +1,7 @@
-/**
- * VizBill — Laporan PPN, BHP Telekomunikasi & Kontribusi USO / KPU
+﻿/**
+ * VizBill â€” Laporan PPN, BHP Telekomunikasi & Kontribusi USO / KPU
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.67';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.69';
 
 let _taxTab = 'summary'; // 'summary' | 'ppn_detail' | 'bhp_uso' | 'settings'
 let _taxFilters = {
@@ -57,7 +57,7 @@ function renderAnnualTaxSvg(series) {
     const paidH = Math.round((Number(m.total_paid || 0) / maxVal) * ch);
     return `
       <g style="cursor:pointer;" onclick="Views.jumpTaxMonth('${escJs(m.ym)}')">
-        <title>${esc(m.ym)} • Kewajiban (PPN+BHP+USO): ${fmtRp(m.total_tax_due)} | Sudah Setor: ${fmtRp(m.total_paid)}</title>
+        <title>${esc(m.ym)} â€¢ Kewajiban (PPN+BHP+USO): ${fmtRp(m.total_tax_due)} | Sudah Setor: ${fmtRp(m.total_paid)}</title>
         <rect x="${x}" y="${14 + ch - dueH}" width="${half}" height="${Math.max(2, dueH)}" rx="3" fill="#4f46e5"></rect>
         <rect x="${x + half + 3}" y="${14 + ch - paidH}" width="${half}" height="${Math.max(2, paidH)}" rx="3" fill="#059669"></rect>
         <text x="${x + bw / 2}" y="${h - 8}" text-anchor="middle" font-size="10" fill="#64748b" font-family="JetBrains Mono, monospace">${esc(m.label)}</text>
@@ -123,8 +123,8 @@ export async function tax_report(el) {
         <div class="card" style="padding:16px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
             <div>
-              <b style="font-size:14.5px;">🧮 Kertas Kerja PPN, BHP (${cfg.bhp_rate}%) &amp; USO (${cfg.uso_rate}%)</b>
-              <div class="text-muted" style="font-size:11.5px;">${esc(win.label || '')} • Basis: <b>${basis === 'accrual' ? 'Accrual (Saat Invoice Terbit)' : 'Cash (Dana Lunas Diterima)'}</b></div>
+              <b style="font-size:14.5px;">ðŸ§® Kertas Kerja PPN, BHP (${cfg.bhp_rate}%) &amp; USO (${cfg.uso_rate}%)</b>
+              <div class="text-muted" style="font-size:11.5px;">${esc(win.label || '')} â€¢ Basis: <b>${basis === 'accrual' ? 'Accrual (Saat Invoice Terbit)' : 'Cash (Dana Lunas Diterima)'}</b></div>
             </div>
             <span class="badge badge-info mono">${cfg.ppn_dpp_mode === 'dpp_nilai_lain' ? `PMK 131/2024 (${cfg.effective_ppn_rate}%)` : `PPN ${cfg.ppn_rate}%`}</span>
           </div>
@@ -150,8 +150,8 @@ export async function tax_report(el) {
             <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>Pendapatan Usaha Telekomunikasi (DPP Sebelum PPN)</span><b class="mono">${fmtRp(s.telekom_gross_dpp || 0)}</b></div>
             <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>(-) Faktor Pengurang Resmi (Interkoneksi / NAP Upstream)</span><b class="mono" style="color:var(--emerald);">-${fmtRp(s.bhp_deductions || 0)}</b></div>
             <div style="display:flex;justify-content:space-between;margin-bottom:6px;padding-bottom:6px;border-bottom:1px dashed var(--border);"><span>(=) <b>Dasar Pengenaan BHP &amp; USO</b></span><b class="mono">${fmtRp(s.bhp_uso_base || 0)}</b></div>
-            <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>1. BHP Telekomunikasi (${cfg.bhp_rate}% × Dasar) • Setor: ${fmtRp(s.bhp_paid || 0)}</span><b class="mono">${fmtRp(s.bhp_due || 0)}</b></div>
-            <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>2. Kontribusi USO / KPU (${cfg.uso_rate}% × Dasar) • Setor: ${fmtRp(s.uso_paid || 0)}</span><b class="mono">${fmtRp(s.uso_due || 0)}</b></div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>1. BHP Telekomunikasi (${cfg.bhp_rate}% Ã— Dasar) â€¢ Setor: ${fmtRp(s.bhp_paid || 0)}</span><b class="mono">${fmtRp(s.bhp_due || 0)}</b></div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>2. Kontribusi USO / KPU (${cfg.uso_rate}% Ã— Dasar) â€¢ Setor: ${fmtRp(s.uso_paid || 0)}</span><b class="mono">${fmtRp(s.uso_due || 0)}</b></div>
             <div style="display:flex;justify-content:space-between;padding-top:6px;border-top:1px dashed var(--border);font-weight:800;">
               <span>(=) Total BHP + USO (PNBP Komdigi)</span>
               <span class="mono" style="color:var(--emerald);">${fmtRp(s.total_pnbp_due || 0)}</span>
@@ -160,14 +160,14 @@ export async function tax_report(el) {
 
           ${Number(s.cust_non_ppn_dpp || 0) > 0 ? `
           <div style="margin-top:10px;padding:9px 12px;border-radius:10px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.35);font-size:11.5px;color:#b45309;">
-            💡 Terdapat <b>${fmtRp(s.cust_non_ppn_dpp)}</b> omzet pelanggan dengan status <b>Non-PPN</b> (paket belum diaktifkan Include/Exclude PPN). Omzet tersebut tetap masuk dasar <b>BHP &amp; USO</b> sesuai regulasi PNBP.
+            ðŸ’¡ Terdapat <b>${fmtRp(s.cust_non_ppn_dpp)}</b> omzet pelanggan dengan status <b>Non-PPN</b> (paket belum diaktifkan Include/Exclude PPN). Omzet tersebut tetap masuk dasar <b>BHP &amp; USO</b> sesuai regulasi PNBP.
           </div>` : ''}
         </div>
 
         <!-- GRAFIK TREN 12 BULAN -->
         <div class="card" style="padding:16px;">
           <div style="margin-bottom:8px;">
-            <b style="font-size:14.5px;">📈 Tren Kewajiban Pajak &amp; PNBP Tahun ${esc(win.year || '')}</b>
+            <b style="font-size:14.5px;">ðŸ“ˆ Tren Kewajiban Pajak &amp; PNBP Tahun ${esc(win.year || '')}</b>
             <div class="text-muted" style="font-size:11.5px;">Klik salah satu batang bulan di grafik atau baris tabel untuk membuka rincian bulan tersebut.</div>
           </div>
           ${renderAnnualTaxSvg(series)}
@@ -178,7 +178,7 @@ export async function tax_report(el) {
       <div class="card" style="padding:14px 16px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
           <div>
-            <b style="font-size:14px;">📅 Rekapitulasi Tahunan ${esc(win.year || '')} (Januari – Desember)</b>
+            <b style="font-size:14px;">ðŸ“… Rekapitulasi Tahunan ${esc(win.year || '')} (Januari â€“ Desember)</b>
             <div class="text-muted" style="font-size:11.5px;">Siap pakai untuk pelaporan SPT Masa PPN DJP &amp; Laporan Keuangan Tahunan BHP/USO Komdigi.</div>
           </div>
           <span class="mono text-muted" style="font-size:11px;">NPWP: <b>${esc(cfg.isp_npwp || 'Belum diisi')}</b></span>
@@ -222,7 +222,7 @@ export async function tax_report(el) {
         <div class="card" style="padding:14px 16px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
             <div>
-              <b style="font-size:14px;">🧾 Faktur Pajak Masukan (Kredit PPN)</b>
+              <b style="font-size:14px;">ðŸ§¾ Faktur Pajak Masukan (Kredit PPN)</b>
               <div class="text-muted" style="font-size:11.5px;">Beli bandwidth upstream, colo, OLT/ONT ber-PKP untuk mengurangi PPN Kurang Bayar.</div>
             </div>
             <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openTaxEntryModal('ppn_masukan')">+ Catat PPN Masukan</button>
@@ -237,7 +237,7 @@ export async function tax_report(el) {
                     <td><b>${esc(e.vendor_name)}</b><div class="mono text-muted" style="font-size:10.5px;">${e.vendor_npwp ? 'NPWP: ' + esc(e.vendor_npwp) : esc(e.notes || '')}</div></td>
                     <td class="text-right mono">${fmtRp(e.dpp_amount)}</td>
                     <td class="text-right mono" style="font-weight:800;color:var(--emerald);">${fmtRp(e.tax_amount)}</td>
-                    <td class="text-right"><button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteTaxEntry(${e.id})">✕</button></td>
+                    <td class="text-right"><button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteTaxEntry(${e.id})">âœ•</button></td>
                   </tr>
                 `).join('') : '<tr><td colspan="5" class="text-center text-muted" style="padding:26px;">Belum ada Faktur Pajak Masukan dicatat pada periode ini.</td></tr>'}
               </tbody>
@@ -248,7 +248,7 @@ export async function tax_report(el) {
         <!-- RINGKASAN FAKTUR KELUARAN -->
         <div class="card" style="padding:14px 16px;">
           <div style="margin-bottom:10px;">
-            <b style="font-size:14px;">📤 Ringkasan PPN Keluaran Periode Ini</b>
+            <b style="font-size:14px;">ðŸ“¤ Ringkasan PPN Keluaran Periode Ini</b>
             <div class="text-muted" style="font-size:11.5px;">Total DPP &amp; PPN dari tagihan internet pelanggan (${s.cust_count || 0} transaksi) + Voucher Hotspot.</div>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
@@ -266,11 +266,11 @@ export async function tax_report(el) {
       <!-- DAFTAR INVOICE PELANGGAN -->
       <div class="card" style="padding:14px 16px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
-          <b>📄 Rincian Transaksi Pelanggan (${invRows.length} baris)</b>
+          <b>ðŸ“„ Rincian Transaksi Pelanggan (${invRows.length} baris)</b>
           <div style="display:flex;gap:6px;align-items:center;">
-            <button type="button" class="btn btn-ghost btn-sm" ${_taxInvPage <= 1 ? 'disabled' : ''} onclick="Views.changeTaxInvPage(${_taxInvPage - 1})">‹</button>
+            <button type="button" class="btn btn-ghost btn-sm" ${_taxInvPage <= 1 ? 'disabled' : ''} onclick="Views.changeTaxInvPage(${_taxInvPage - 1})">â€¹</button>
             <span class="mono" style="font-size:12px;">Hal ${_taxInvPage} / ${totalInvPages}</span>
-            <button type="button" class="btn btn-ghost btn-sm" ${_taxInvPage >= totalInvPages ? 'disabled' : ''} onclick="Views.changeTaxInvPage(${_taxInvPage + 1})">›</button>
+            <button type="button" class="btn btn-ghost btn-sm" ${_taxInvPage >= totalInvPages ? 'disabled' : ''} onclick="Views.changeTaxInvPage(${_taxInvPage + 1})">â€º</button>
           </div>
         </div>
         <div class="table-wrap">
@@ -289,7 +289,7 @@ export async function tax_report(el) {
               ${invSlice.length ? invSlice.map(r => `
                 <tr>
                   <td><div class="mono" style="font-size:11.5px;font-weight:700;">${esc(r.date)}</div><div class="mono text-muted" style="font-size:11px;">${esc(r.doc_no)}</div></td>
-                  <td><b>${esc(r.customer)}</b><div class="mono text-muted" style="font-size:11px;">${esc(r.customer_code)} • ${esc(r.pop_code)}</div></td>
+                  <td><b>${esc(r.customer)}</b><div class="mono text-muted" style="font-size:11px;">${esc(r.customer_code)} â€¢ ${esc(r.pop_code)}</div></td>
                   <td><div>${esc(r.package_name)}</div><span class="badge ${r.tax_mode === 'Non-PPN' ? 'badge-muted' : 'badge-info'}" style="font-size:10px;padding:1px 6px;">${esc(r.tax_mode)}</span></td>
                   <td class="text-right mono">${fmtRp(r.dpp)}</td>
                   <td class="text-right mono" style="font-weight:700;color:${Number(r.ppn) > 0 ? 'var(--accent)' : 'var(--text-muted)'};">${fmtRp(r.ppn)}</td>
@@ -308,7 +308,7 @@ export async function tax_report(el) {
         <div class="card" style="padding:14px 16px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
             <div>
-              <b style="font-size:14px;">✂ Faktor Pengurang Pendapatan Kotor BHP/USO</b>
+              <b style="font-size:14px;">âœ‚ Faktor Pengurang Pendapatan Kotor BHP/USO</b>
               <div class="text-muted" style="font-size:11.5px;">Biaya interkoneksi / sewa bandwidth upstream dari penyelenggara berizin (sesuai PP 43/2023).</div>
             </div>
             <button type="button" class="btn btn-gold btn-sm" onclick="Views.openTaxEntryModal('bhp_deduction')">+ Tambah Pengurang BHP</button>
@@ -322,7 +322,7 @@ export async function tax_report(el) {
                     <td><div class="mono" style="font-size:11.5px;font-weight:700;">${esc(e.tx_date)}</div><div class="mono text-muted" style="font-size:11px;">${esc(e.doc_no || '-')}</div></td>
                     <td><b>${esc(e.vendor_name)}</b><div class="text-muted" style="font-size:11px;">${esc(e.notes || '')}</div></td>
                     <td class="text-right mono" style="font-weight:800;color:var(--emerald);">${fmtRp(e.dpp_amount)}</td>
-                    <td class="text-right"><button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteTaxEntry(${e.id})">✕</button></td>
+                    <td class="text-right"><button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteTaxEntry(${e.id})">âœ•</button></td>
                   </tr>
                 `).join('') : '<tr><td colspan="4" class="text-center text-muted" style="padding:26px;">Belum ada faktor pengurang BHP/USO pada periode ini.</td></tr>'}
               </tbody>
@@ -334,7 +334,7 @@ export async function tax_report(el) {
         <div class="card" style="padding:14px 16px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
             <div>
-              <b style="font-size:14px;">🏛 Riwayat Setoran Pajak &amp; PNBP (NTPN / Simfoni)</b>
+              <b style="font-size:14px;">ðŸ› Riwayat Setoran Pajak &amp; PNBP (NTPN / Simfoni)</b>
               <div class="text-muted" style="font-size:11.5px;">Catat pembayaran PPN DJP, BHP Komdigi, dan Kontribusi USO BAKTI. Bisa langsung potong saldo Buku Kas Global.</div>
             </div>
             <button type="button" class="btn btn-primary btn-sm" onclick="Views.openTaxEntryModal('payment_ppn')">+ Catat Setoran</button>
@@ -346,10 +346,10 @@ export async function tax_report(el) {
                 ${payEntries.length ? payEntries.map(e => `
                   <tr>
                     <td><div class="mono" style="font-size:11.5px;font-weight:700;">${esc(e.tx_date)}</div>${entryLabel(e.entry_type)}</td>
-                    <td class="mono" style="font-size:11.5px;">${esc(e.doc_no || '-')}${e.cashbook_entry_id ? '<div class="text-muted" style="font-size:10px;">✓ Masuk Buku Kas</div>' : ''}</td>
+                    <td class="mono" style="font-size:11.5px;">${esc(e.doc_no || '-')}${e.cashbook_entry_id ? '<div class="text-muted" style="font-size:10px;">âœ“ Masuk Buku Kas</div>' : ''}</td>
                     <td><b>${esc(e.vendor_name)}</b><div class="text-muted" style="font-size:11px;">${esc(e.notes || '')}</div></td>
                     <td class="text-right mono" style="font-weight:800;color:var(--accent);">${fmtRp(e.tax_amount)}</td>
-                    <td class="text-right"><button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteTaxEntry(${e.id})">✕</button></td>
+                    <td class="text-right"><button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteTaxEntry(${e.id})">âœ•</button></td>
                   </tr>
                 `).join('') : '<tr><td colspan="5" class="text-center text-muted" style="padding:26px;">Belum ada bukti setoran PPN/BHP/USO dicatat.</td></tr>'}
               </tbody>
@@ -362,7 +362,7 @@ export async function tax_report(el) {
     tabContent = `
       <form id="taxConfigForm" class="card" style="padding:18px;max-width:860px;margin:0 auto;">
         <div style="margin-bottom:14px;">
-          <b style="font-size:15px;">⚙ Pengaturan Tarif &amp; Aturan Perhitungan PPN, BHP &amp; USO ISP</b>
+          <b style="font-size:15px;">âš™ Pengaturan Tarif &amp; Aturan Perhitungan PPN, BHP &amp; USO ISP</b>
           <div class="text-muted" style="font-size:12px;">Sesuaikan aturan fiskal perusahaan Anda (DJP &amp; Kementerian Komdigi / BAKTI).</div>
         </div>
         <div class="form-grid" style="gap:12px;">
@@ -381,8 +381,8 @@ export async function tax_report(el) {
           <div class="form-group">
             <label class="form-label">Metode DPP PPN</label>
             <select class="input" name="ppn_dpp_mode">
-              <option value="standard" ${cfg.ppn_dpp_mode === 'standard' ? 'selected' : ''}>DPP Penuh Standar (100% × Harga)</option>
-              <option value="dpp_nilai_lain" ${cfg.ppn_dpp_mode === 'dpp_nilai_lain' ? 'selected' : ''}>DPP Nilai Lain 11/12 (PMK 131/2024 • Tarif 12% = Efektif 11%)</option>
+              <option value="standard" ${cfg.ppn_dpp_mode === 'standard' ? 'selected' : ''}>DPP Penuh Standar (100% Ã— Harga)</option>
+              <option value="dpp_nilai_lain" ${cfg.ppn_dpp_mode === 'dpp_nilai_lain' ? 'selected' : ''}>DPP Nilai Lain 11/12 (PMK 131/2024 â€¢ Tarif 12% = Efektif 11%)</option>
             </select>
           </div>
           <div class="form-group">
@@ -417,13 +417,13 @@ export async function tax_report(el) {
           <div class="form-group">
             <label class="form-label">Sertakan Uang PPN ke Dasar BHP/USO?</label>
             <select class="input" name="bhp_include_ppn">
-              <option value="0" ${!cfg.bhp_include_ppn ? 'selected' : ''}>Tidak (Hanya dari DPP / Pendapatan Usaha — Standar Akuntansi)</option>
+              <option value="0" ${!cfg.bhp_include_ppn ? 'selected' : ''}>Tidak (Hanya dari DPP / Pendapatan Usaha â€” Standar Akuntansi)</option>
               <option value="1" ${cfg.bhp_include_ppn ? 'selected' : ''}>Ya (Hitung dari Omzet Bruto Termasuk PPN)</option>
             </select>
           </div>
         </div>
         <div style="display:flex;justify-content:flex-end;margin-top:14px;">
-          <button type="submit" class="btn btn-primary">💾 Simpan Tarif &amp; Aturan Pajak</button>
+          <button type="submit" class="btn btn-primary">ðŸ’¾ Simpan Tarif &amp; Aturan Pajak</button>
         </div>
       </form>
     `;
@@ -442,9 +442,9 @@ export async function tax_report(el) {
         <div style="display:flex;gap:7px;flex-wrap:wrap;">
           <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openTaxEntryModal('ppn_masukan')">+ PPN Masukan</button>
           <button type="button" class="btn btn-gold btn-sm" onclick="Views.openTaxEntryModal('bhp_deduction')">- Pengurang BHP</button>
-          <button type="button" class="btn btn-primary btn-sm" onclick="Views.openTaxEntryModal('payment_ppn')">🏛 Catat Setoran</button>
-          <a class="btn btn-ghost btn-sm" href="${escJs(buildTaxQueryUrl('api.php?action=tax_report_csv&'))}">⬇ CSV</a>
-          <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="window.open('${escJs(buildTaxQueryUrl('print.php?type=tax_report&'))}','_blank','noopener')">🖨 Print / PDF</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="Views.openTaxEntryModal('payment_ppn')">ðŸ› Catat Setoran</button>
+          <a class="btn btn-ghost btn-sm" href="${escJs(buildTaxQueryUrl('api.php?action=tax_report_csv&'))}">â¬‡ CSV</a>
+          <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="window.open('${escJs(buildTaxQueryUrl('print.php?type=tax_report&'))}','_blank','noopener')">ðŸ–¨ Print / PDF</button>
         </div>
       </div>
 
@@ -455,7 +455,7 @@ export async function tax_report(el) {
           title: Number(s.ppn_net_due || 0) >= 0 ? 'PPN Kurang Bayar' : 'PPN Lebih Bayar',
           count: fmtRp(Math.abs(Number(s.ppn_net_due || 0))), unit: '',
           pct: 100, pill: `PPN ${cfg.effective_ppn_rate || 11}%`,
-          meta: `Keluaran ${fmtRp(s.ppn_keluaran || 0)} − Masukan ${fmtRp(s.ppn_masukan || 0)}`,
+          meta: `Keluaran ${fmtRp(s.ppn_keluaran || 0)} âˆ’ Masukan ${fmtRp(s.ppn_masukan || 0)}`,
         },
         {
           key: 'bhp', cls: 'crm-tile-sky', icon: EXEC_ICONS.pulse,
@@ -463,7 +463,7 @@ export async function tax_report(el) {
           count: fmtRp(s.bhp_due || 0), unit: '',
           pct: Number(s.bhp_due || 0) > 0 ? Math.round((Number(s.bhp_paid || 0) / Number(s.bhp_due || 1)) * 100) : 100,
           pill: Number(s.bhp_unpaid || 0) <= 0 ? 'Lunas' : 'Komdigi',
-          meta: `Dasar: ${fmtRp(s.bhp_uso_base || 0)} • Setor: ${fmtRp(s.bhp_paid || 0)}`,
+          meta: `Dasar: ${fmtRp(s.bhp_uso_base || 0)} â€¢ Setor: ${fmtRp(s.bhp_paid || 0)}`,
         },
         {
           key: 'uso', cls: 'crm-tile-emerald', icon: EXEC_ICONS.trendUp,
@@ -488,7 +488,7 @@ export async function tax_report(el) {
       <div class="toolbar" style="gap:8px;flex-wrap:wrap;">
         <select id="taxScopeSel" class="input" style="max-width:155px;" onchange="Views.applyTaxFilters()">
           <option value="month" ${_taxFilters.scope === 'month' ? 'selected' : ''}>Bulanan</option>
-          <option value="quarter" ${_taxFilters.scope === 'quarter' ? 'selected' : ''}>Triwulanan (Q1–Q4)</option>
+          <option value="quarter" ${_taxFilters.scope === 'quarter' ? 'selected' : ''}>Triwulanan (Q1â€“Q4)</option>
           <option value="year" ${_taxFilters.scope === 'year' ? 'selected' : ''}>Tahunan Penuh</option>
           <option value="custom" ${_taxFilters.scope === 'custom' ? 'selected' : ''}>Rentang Tanggal</option>
         </select>
@@ -522,7 +522,7 @@ export async function tax_report(el) {
             ${pops.map(p => `<option value="${p.id}" ${String(_taxFilters.pop_filter) === String(p.id) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
           </select>
         ` : ''}
-        <input id="taxSearchInp" class="input" style="max-width:210px;" value="${esc(_taxFilters.q)}" placeholder="🔍 Cari faktur / pelanggan / NTPN..." onkeydown="if(event.key==='Enter')Views.applyTaxFilters()">
+        <input id="taxSearchInp" class="input" style="max-width:210px;" value="${esc(_taxFilters.q)}" placeholder="ðŸ” Cari faktur / pelanggan / NTPN..." onkeydown="if(event.key==='Enter')Views.applyTaxFilters()">
         <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyTaxFilters()">Terapkan</button>
         <button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetTaxFilters()">Reset</button>
       </div>
@@ -607,11 +607,11 @@ function openTaxEntryModal(defaultType = 'ppn_masukan') {
         <div class="form-group full">
           <label class="form-label">Jenis Pencatatan *</label>
           <select class="input" name="entry_type" id="txTypeSel">
-            <option value="ppn_masukan" ${defaultType === 'ppn_masukan' ? 'selected' : ''}>🧾 PPN Masukan (Faktur Pembelian Bandwidth / OLT / ONT PKP)</option>
-            <option value="bhp_deduction" ${defaultType === 'bhp_deduction' ? 'selected' : ''}>✂ Faktor Pengurang BHP/USO (Interkoneksi / NAP Upstream)</option>
-            <option value="payment_ppn" ${defaultType === 'payment_ppn' ? 'selected' : ''}>🏛 Bukti Setor PPN ke Kas Negara (NTPN DJP)</option>
-            <option value="payment_bhp" ${defaultType === 'payment_bhp' ? 'selected' : ''}>🏛 Bukti Setor BHP Telekomunikasi 0,5% (Simfoni PNBP)</option>
-            <option value="payment_uso" ${defaultType === 'payment_uso' ? 'selected' : ''}>🏛 Bukti Setor Kontribusi USO / KPU 1,25% (BAKTI)</option>
+            <option value="ppn_masukan" ${defaultType === 'ppn_masukan' ? 'selected' : ''}>ðŸ§¾ PPN Masukan (Faktur Pembelian Bandwidth / OLT / ONT PKP)</option>
+            <option value="bhp_deduction" ${defaultType === 'bhp_deduction' ? 'selected' : ''}>âœ‚ Faktor Pengurang BHP/USO (Interkoneksi / NAP Upstream)</option>
+            <option value="payment_ppn" ${defaultType === 'payment_ppn' ? 'selected' : ''}>ðŸ› Bukti Setor PPN ke Kas Negara (NTPN DJP)</option>
+            <option value="payment_bhp" ${defaultType === 'payment_bhp' ? 'selected' : ''}>ðŸ› Bukti Setor BHP Telekomunikasi 0,5% (Simfoni PNBP)</option>
+            <option value="payment_uso" ${defaultType === 'payment_uso' ? 'selected' : ''}>ðŸ› Bukti Setor Kontribusi USO / KPU 1,25% (BAKTI)</option>
           </select>
         </div>
         <div class="form-group"><label class="form-label">Tanggal Transaksi *</label><input type="date" class="input mono" name="tx_date" required value="${today}"></div>
@@ -635,7 +635,7 @@ function openTaxEntryModal(defaultType = 'ppn_masukan') {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">💾 Simpan Catatan Pajak</button>
+        <button type="submit" class="btn btn-primary">ðŸ’¾ Simpan Catatan Pajak</button>
       </div>
     </form>
   `, 620);

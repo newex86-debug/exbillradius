@@ -1,41 +1,42 @@
-/**
- * VizBill — Unified Tabbed Hub Views (Jaringan & NOC, Master Data, Komunikasi & Sistem)
+﻿/**
+ * VizBill â€” Unified Tabbed Hub Views (Jaringan & NOC, Master Data, Komunikasi & Sistem)
  */
-import { esc } from './shared.js?v=10.67';
+import { esc } from './shared.js?v=10.69';
 
 const HUB_DEFS = {
   network_hub: {
     title: 'Jaringan, RADIUS & NOC',
     subtitle: 'FreeRADIUS 3.x / NAS, MikroTik Live Monitor, Peta FTTH (OLT/ODP) & Remote ONT via IP',
     tabs: [
-      { id: 'radius',     label: 'RADIUS & NAS Server',  icon: '🛡️', badge: 'AAA' },
-      { id: 'routers',    label: 'Data Router Mikrotik', icon: '🖧',  badge: 'RTR' },
-      { id: 'noc',        label: 'MikroTik & Live NOC',  icon: '📡' },
-      { id: 'ftth',       label: 'Data Jaringan ODP',    icon: '🗺️' },
-      { id: 'remote_ont', label: 'Remote ONT (IP)',      icon: '🌐', badge: 'IP' },
+      { id: 'radius',     label: 'RADIUS & NAS Server',  icon: 'ðŸ›¡ï¸', badge: 'AAA' },
+      { id: 'routers',    label: 'Data Router Mikrotik', icon: 'ðŸ–§',  badge: 'RTR' },
+      { id: 'noc',        label: 'MikroTik & Live NOC',  icon: 'ðŸ“¡' },
+      { id: 'ftth',        label: 'Data Jaringan ODP',      icon: 'ðŸ—ºï¸' },
+      { id: 'radar_tikor', label: 'Radar Tikor & Terdekat', icon: 'ðŸŽ¯', badge: 'GPS' },
+      { id: 'remote_ont',  label: 'Remote ONT (IP)',        icon: 'ðŸŒ', badge: 'IP' },
     ],
   },
   master_hub: {
     title: 'Master Data & Pengaturan Inti',
     subtitle: 'Wilayah/ONT, Paket Internet, POP/Cabang, Karyawan & Payroll, Pengaturan Invoice & Payment Gateway',
     tabs: [
-      { id: 'master_data',   label: 'Wilayah, ONT & Referensi', icon: '🗂️', badge: 'REF' },
-      { id: 'packages',      label: 'Paket Internet',           icon: '⚡' },
-      { id: 'pops',          label: 'Manajemen POP / Cabang',   icon: '📍', badge: 'POP' },
-      { id: 'payroll',       label: 'Karyawan & Payroll',       icon: '👥', badge: 'HR' },
-      { id: 'billing_cycle', label: 'Pengaturan Invoice',       icon: '🗓️', badge: 'AUTO' },
-      { id: 'gateway',       label: 'Payment Gateway',          icon: '💳', badge: 'QRIS' },
+      { id: 'master_data',   label: 'Wilayah, ONT & Referensi', icon: 'ðŸ—‚ï¸', badge: 'REF' },
+      { id: 'packages',      label: 'Paket Internet',           icon: 'âš¡' },
+      { id: 'pops',          label: 'Manajemen POP / Cabang',   icon: 'ðŸ“', badge: 'POP' },
+      { id: 'payroll',       label: 'Karyawan & Payroll',       icon: 'ðŸ‘¥', badge: 'HR' },
+      { id: 'billing_cycle', label: 'Pengaturan Invoice',       icon: 'ðŸ—“ï¸', badge: 'AUTO' },
+      { id: 'gateway',       label: 'Payment Gateway',          icon: 'ðŸ’³', badge: 'QRIS' },
     ],
   },
   system_hub: {
     title: 'Komunikasi & Sistem',
     subtitle: 'Smart AI Insights, WhatsApp Gateway, Pengaturan Aplikasi & Manajemen Sewa SaaS',
     tabs: [
-      { id: 'intelligence', label: 'Smart AI Insights',  icon: '🧠', badge: 'AI' },
-      { id: 'whatsapp',     label: 'WhatsApp Gateway',   icon: '💬' },
-      { id: 'settings',     label: 'Pengaturan & Audit',  icon: '⚙️' },
-      { id: 'saas_manager', label: 'Sewa SaaS & Tenant',  icon: '💼', badge: 'SAAS' },
-      { id: 'migration',    label: 'Migrasi Billing Lain', icon: '🚚', badge: 'IMPORT' },
+      { id: 'intelligence', label: 'Smart AI Insights',  icon: 'ðŸ§ ', badge: 'AI' },
+      { id: 'whatsapp',     label: 'WhatsApp Gateway',   icon: 'ðŸ’¬' },
+      { id: 'settings',     label: 'Pengaturan & Audit',  icon: 'âš™ï¸' },
+      { id: 'saas_manager', label: 'Sewa SaaS & Tenant',  icon: 'ðŸ’¼', badge: 'SAAS' },
+      { id: 'migration',    label: 'Migrasi Billing Lain', icon: 'ðŸšš', badge: 'IMPORT' },
     ],
   },
 };

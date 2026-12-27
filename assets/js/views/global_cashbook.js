@@ -1,7 +1,7 @@
-/**
- * VizBill — Keuangan & Buku Kas Global (Terpadu: Multi-Akun Kas, Mutasi Saldo Berjalan & Laporan Laba Rugi)
+﻿/**
+ * VizBill â€” Keuangan & Buku Kas Global (Terpadu: Multi-Akun Kas, Mutasi Saldo Berjalan & Laporan Laba Rugi)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.67';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.69';
 
 let _gcbTab = 'ledger'; // 'ledger' | 'report'
 let _gcbFilters = {
@@ -58,7 +58,7 @@ function renderCashflowSvg(series) {
     const outH = Math.round((Number(d.out || 0) / maxVal) * ch);
     return `
       <g>
-        <title>${esc(d.date)} • Masuk: ${fmtRp(d.in)} | Keluar: ${fmtRp(d.out)}</title>
+        <title>${esc(d.date)} â€¢ Masuk: ${fmtRp(d.in)} | Keluar: ${fmtRp(d.out)}</title>
         <rect x="${x}" y="${14 + ch - inH}" width="${halfW}" height="${Math.max(2, inH)}" rx="3" fill="#059669"></rect>
         <rect x="${x + halfW + 2}" y="${14 + ch - outH}" width="${halfW}" height="${Math.max(2, outH)}" rx="3" fill="#e11d48" opacity="0.82"></rect>
         <text x="${x + bw / 2}" y="${h - 8}" text-anchor="middle" font-size="9.5" fill="#64748b" font-family="JetBrains Mono, monospace">${esc(d.label || d.date.slice(5))}</text>
@@ -129,17 +129,17 @@ export async function global_cashbook(el, forcedTab = null) {
       ${Number(s.pending_in_cnt || 0) > 0 ? `
       <div style="padding:11px 14px;border-radius:12px;border:1px solid rgba(245,158,11,0.45);background:rgba(245,158,11,0.07);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
         <div>
-          <div style="font-weight:700;font-size:12.5px;color:#b45309;">⏳ ${s.pending_in_cnt} Dana Menunggu Validasi (${fmtRp(s.pending_in_cash || 0)}) — Belum Masuk Saldo Kas</div>
+          <div style="font-weight:700;font-size:12.5px;color:#b45309;">â³ ${s.pending_in_cnt} Dana Menunggu Validasi (${fmtRp(s.pending_in_cash || 0)}) â€” Belum Masuk Saldo Kas</div>
           <div class="text-secondary" style="font-size:11.5px;margin-top:2px;">
-            ${Number(pend.customer_cnt || 0) > 0 ? `Pelanggan: ${pend.customer_cnt} (${fmtRp(pend.customer_amt)}) • ` : ''}
-            ${Number(pend.reseller_cnt || 0) > 0 ? `Reseller: ${pend.reseller_cnt} (${fmtRp(pend.reseller_amt)}) • ` : ''}
+            ${Number(pend.customer_cnt || 0) > 0 ? `Pelanggan: ${pend.customer_cnt} (${fmtRp(pend.customer_amt)}) â€¢ ` : ''}
+            ${Number(pend.reseller_cnt || 0) > 0 ? `Reseller: ${pend.reseller_cnt} (${fmtRp(pend.reseller_amt)}) â€¢ ` : ''}
             ${Number(pend.topup_cnt || 0) > 0 ? `Top-Up Mitra: ${pend.topup_cnt} (${fmtRp(pend.topup_amt)})` : ''}
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          ${Number(pend.customer_cnt || 0) > 0 ? '<button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate(\'customer_settlements\')">Validasi Pelanggan →</button>' : ''}
-          ${Number(pend.reseller_cnt || 0) > 0 ? '<button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate(\'reseller_settlements\')">Validasi Reseller →</button>' : ''}
-          ${Number(pend.topup_cnt || 0) > 0 ? '<button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate(\'resellers\')">Review Top-Up →</button>' : ''}
+          ${Number(pend.customer_cnt || 0) > 0 ? '<button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate(\'customer_settlements\')">Validasi Pelanggan â†’</button>' : ''}
+          ${Number(pend.reseller_cnt || 0) > 0 ? '<button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate(\'reseller_settlements\')">Validasi Reseller â†’</button>' : ''}
+          ${Number(pend.topup_cnt || 0) > 0 ? '<button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate(\'resellers\')">Review Top-Up â†’</button>' : ''}
         </div>
       </div>` : ''}
 
@@ -153,8 +153,8 @@ export async function global_cashbook(el, forcedTab = null) {
         <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
           <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openCashbookEntryModal('in')">+ Pemasukan Lain</button>
           <button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(244,63,94,0.35);" onclick="Views.openExpenseModal()">- Catat Pengeluaran</button>
-          <button type="button" class="btn btn-ghost btn-sm" style="color:var(--accent);border-color:rgba(79,70,229,0.35);" onclick="Views.openCashbookEntryModal('transfer')">⇄ Transfer Antar Kas</button>
-          <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="window.open('${escJs(buildGcbUrl('print.php?type=global_cashbook&'))}','_blank','noopener')">🖨 Print / PDF</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="color:var(--accent);border-color:rgba(79,70,229,0.35);" onclick="Views.openCashbookEntryModal('transfer')">â‡„ Transfer Antar Kas</button>
+          <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="window.open('${escJs(buildGcbUrl('print.php?type=global_cashbook&'))}','_blank','noopener')">ðŸ–¨ Print / PDF</button>
         </div>
       </div>
 
@@ -197,17 +197,17 @@ export async function global_cashbook(el, forcedTab = null) {
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:9px;">
           <div style="padding:10px 12px;border-radius:11px;cursor:pointer;border:1.5px solid ${_gcbFilters.account_id === 'all' ? 'var(--accent)' : 'var(--border)'};background:${_gcbFilters.account_id === 'all' ? 'var(--accent-soft)' : 'var(--bg-elevated)'};" onclick="Views.selectCashbookAccount('all')">
-            <div style="font-size:10.5px;font-weight:700;color:var(--accent);">🌐 SEMUA REKENING</div>
+            <div style="font-size:10.5px;font-weight:700;color:var(--accent);">ðŸŒ SEMUA REKENING</div>
             <div class="mono" style="font-size:16px;font-weight:800;margin-top:3px;">${fmtRp(totalAllAccountsLive)}</div>
           </div>
           ${accounts.map(a => {
             const active = String(_gcbFilters.account_id) === String(a.id);
-            const icon = a.account_type === 'bank' ? '🏦' : (a.account_type === 'gateway' ? '📱' : '💵');
+            const icon = a.account_type === 'bank' ? 'ðŸ¦' : (a.account_type === 'gateway' ? 'ðŸ“±' : 'ðŸ’µ');
             return `
               <div style="padding:10px 12px;border-radius:11px;cursor:pointer;border:1.5px solid ${active ? 'var(--accent)' : 'var(--border)'};background:${active ? 'var(--accent-soft)' : 'var(--bg-elevated)'};" onclick="Views.selectCashbookAccount('${a.id}')">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                   <span style="font-size:11px;font-weight:700;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${icon} ${esc(a.name)}</span>
-                  <button type="button" class="btn btn-ghost btn-sm" style="padding:0 5px;font-size:10px;" onclick="event.stopPropagation();Views.openCashAccountModalById(${a.id})" title="Edit Akun Kas">✏️</button>
+                  <button type="button" class="btn btn-ghost btn-sm" style="padding:0 5px;font-size:10px;" onclick="event.stopPropagation();Views.openCashAccountModalById(${a.id})" title="Edit Akun Kas">âœï¸</button>
                 </div>
                 <div class="mono" style="font-size:16px;font-weight:800;margin-top:3px;color:${Number(a.live_balance || 0) >= 0 ? 'var(--text-primary)' : 'var(--rose)'};">${fmtRp(a.live_balance || 0)}</div>
               </div>`;
@@ -236,9 +236,9 @@ export async function global_cashbook(el, forcedTab = null) {
             <label class="form-label" style="font-size:10.5px;">JENIS MUTASI</label>
             <select id="gcbDirSel" class="input" onchange="Views.applyGlobalCashbookFilters()">
               <option value="all" ${_gcbFilters.direction === 'all' ? 'selected' : ''}>Masuk &amp; Keluar</option>
-              <option value="in" ${_gcbFilters.direction === 'in' ? 'selected' : ''}>📥 Uang Masuk</option>
-              <option value="out" ${_gcbFilters.direction === 'out' ? 'selected' : ''}>📤 Uang Keluar</option>
-              <option value="transfer" ${_gcbFilters.direction === 'transfer' ? 'selected' : ''}>⇄ Transfer Kas</option>
+              <option value="in" ${_gcbFilters.direction === 'in' ? 'selected' : ''}>ðŸ“¥ Uang Masuk</option>
+              <option value="out" ${_gcbFilters.direction === 'out' ? 'selected' : ''}>ðŸ“¤ Uang Keluar</option>
+              <option value="transfer" ${_gcbFilters.direction === 'transfer' ? 'selected' : ''}>â‡„ Transfer Kas</option>
             </select>
           </div>
           <div class="form-group" style="margin:0;">
@@ -261,11 +261,11 @@ export async function global_cashbook(el, forcedTab = null) {
           </div>
           <div class="form-group" style="margin:0;">
             <label class="form-label" style="font-size:10.5px;">CARI TRANSAKSI</label>
-            <input id="gcbQueryInp" class="input" value="${esc(_gcbFilters.q)}" placeholder="🔍 Pelanggan, keterangan, no ref..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyGlobalCashbookFilters();}">
+            <input id="gcbQueryInp" class="input" value="${esc(_gcbFilters.q)}" placeholder="ðŸ” Pelanggan, keterangan, no ref..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyGlobalCashbookFilters();}">
           </div>
           <div style="display:flex;gap:6px;">
             <button type="button" class="btn btn-primary" onclick="Views.applyGlobalCashbookFilters()">Filter</button>
-            ${hasFilter ? '<button type="button" class="btn btn-ghost" onclick="Views.resetGlobalCashbookFilters()" title="Reset Filter">↺</button>' : ''}
+            ${hasFilter ? '<button type="button" class="btn btn-ghost" onclick="Views.resetGlobalCashbookFilters()" title="Reset Filter">â†º</button>' : ''}
           </div>
         </div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:9px;padding-top:9px;border-top:1px solid var(--border);font-size:11.5px;">
@@ -290,9 +290,9 @@ export async function global_cashbook(el, forcedTab = null) {
             <div class="card-subtitle">Semua uang masuk &amp; keluar yang sudah tervalidasi tercatat berurutan di sini.</div>
           </div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-            <a class="btn btn-ghost btn-sm" href="${esc(buildGcbUrl('api.php?action=global_cashbook_csv&'))}">⬇ Export CSV Kas</a>
+            <a class="btn btn-ghost btn-sm" href="${esc(buildGcbUrl('api.php?action=global_cashbook_csv&'))}">â¬‡ Export CSV Kas</a>
             <div class="mono" style="font-size:12px;font-weight:700;padding:5px 11px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border);">
-              Awal: ${fmtRp(s.opening_balance || 0)} → Akhir: <span style="color:var(--accent);">${fmtRp(s.closing_balance || 0)}</span>
+              Awal: ${fmtRp(s.opening_balance || 0)} â†’ Akhir: <span style="color:var(--accent);">${fmtRp(s.closing_balance || 0)}</span>
             </div>
           </div>
         </div>
@@ -319,20 +319,20 @@ export async function global_cashbook(el, forcedTab = null) {
                   <tr>
                     <td style="white-space:nowrap;">
                       <div class="mono" style="font-weight:700;font-size:12px;">${esc(String(r.tx_date || '').slice(0, 16))}</div>
-                      <div class="mono text-muted" style="font-size:10.5px;">${esc(r.ref_no)} • <span class="badge badge-muted" style="font-size:9px;padding:0 5px;">${esc(r.pop_code || 'PUSAT')}</span></div>
+                      <div class="mono text-muted" style="font-size:10.5px;">${esc(r.ref_no)} â€¢ <span class="badge badge-muted" style="font-size:9px;padding:0 5px;">${esc(r.pop_code || 'PUSAT')}</span></div>
                     </td>
                     <td>
                       <span class="badge ${srcBadge}" style="font-size:10px;">${esc(r.source_label)}</span>
                       <div style="font-size:11.5px;font-weight:600;margin-top:3px;">
-                        ${esc(r.account_name)}${r.to_account_name ? ` <span style="color:var(--accent);">→ ${esc(r.to_account_name)}</span>` : ''}
+                        ${esc(r.account_name)}${r.to_account_name ? ` <span style="color:var(--accent);">â†’ ${esc(r.to_account_name)}</span>` : ''}
                       </div>
-                      <div class="text-muted" style="font-size:10.5px;">${esc(r.method)} • ${esc(r.actor)}</div>
+                      <div class="text-muted" style="font-size:10.5px;">${esc(r.method)} â€¢ ${esc(r.actor)}</div>
                     </td>
                     <td>
                       <div style="font-weight:700;font-size:12.5px;">${esc(r.title)}</div>
-                      <div class="text-muted" style="font-size:11px;">${esc(r.category)}${r.notes ? ` • ${esc(r.notes)}` : ''}</div>
+                      <div class="text-muted" style="font-size:11px;">${esc(r.category)}${r.notes ? ` â€¢ ${esc(r.notes)}` : ''}</div>
                     </td>
-                    <td class="text-right mono" style="font-weight:700;color:var(--emerald);white-space:nowrap;">${delta > 0 ? '+' + fmtRp(delta) : (isTrf && delta === 0 ? `<span class="badge badge-info" style="font-size:10px;">⇄ ${fmtRp(r.amount)}</span>` : '-')}</td>
+                    <td class="text-right mono" style="font-weight:700;color:var(--emerald);white-space:nowrap;">${delta > 0 ? '+' + fmtRp(delta) : (isTrf && delta === 0 ? `<span class="badge badge-info" style="font-size:10px;">â‡„ ${fmtRp(r.amount)}</span>` : '-')}</td>
                     <td class="text-right mono" style="font-weight:700;color:var(--rose);white-space:nowrap;">${delta < 0 ? '-' + fmtRp(Math.abs(delta)) : '-'}</td>
                     <td class="text-right mono" style="font-weight:800;white-space:nowrap;">${fmtRp(r.running_balance || 0)}</td>
                     <td class="text-right" style="white-space:nowrap;">
@@ -348,11 +348,11 @@ export async function global_cashbook(el, forcedTab = null) {
 
         ${totalRows > 0 ? `
         <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border);margin-top:8px;font-size:12px;">
-          <div class="text-muted">Menampilkan <b>${startIdx + 1}–${Math.min(startIdx + _gcbPageSize, totalRows)}</b> dari <b>${totalRows}</b> mutasi</div>
+          <div class="text-muted">Menampilkan <b>${startIdx + 1}â€“${Math.min(startIdx + _gcbPageSize, totalRows)}</b> dari <b>${totalRows}</b> mutasi</div>
           <div style="display:flex;gap:6px;align-items:center;">
-            <button type="button" class="btn btn-ghost btn-sm" ${_gcbPage <= 1 ? 'disabled' : ''} onclick="Views.goGlobalCashbookPage(${_gcbPage - 1})">← Sebelumnya</button>
+            <button type="button" class="btn btn-ghost btn-sm" ${_gcbPage <= 1 ? 'disabled' : ''} onclick="Views.goGlobalCashbookPage(${_gcbPage - 1})">â† Sebelumnya</button>
             <span class="mono">Hal ${_gcbPage} / ${totalPages}</span>
-            <button type="button" class="btn btn-ghost btn-sm" ${_gcbPage >= totalPages ? 'disabled' : ''} onclick="Views.goGlobalCashbookPage(${_gcbPage + 1})">Berikutnya →</button>
+            <button type="button" class="btn btn-ghost btn-sm" ${_gcbPage >= totalPages ? 'disabled' : ''} onclick="Views.goGlobalCashbookPage(${_gcbPage + 1})">Berikutnya â†’</button>
           </div>
         </div>` : ''}
       </div>
@@ -372,7 +372,7 @@ export async function global_cashbook(el, forcedTab = null) {
         <div class="card">
           <div class="card-header">
             <div>
-              <h3 class="card-title" style="color:var(--emerald);">📥 Rincian Sumber Pemasukan</h3>
+              <h3 class="card-title" style="color:var(--emerald);">ðŸ“¥ Rincian Sumber Pemasukan</h3>
               <div class="card-subtitle">Total Masuk: <b>${fmtRp(s.total_in || 0)}</b></div>
             </div>
           </div>
@@ -394,7 +394,7 @@ export async function global_cashbook(el, forcedTab = null) {
         <div class="card">
           <div class="card-header">
             <div>
-              <h3 class="card-title" style="color:var(--rose);">📤 Rincian Kategori Pengeluaran</h3>
+              <h3 class="card-title" style="color:var(--rose);">ðŸ“¤ Rincian Kategori Pengeluaran</h3>
               <div class="card-subtitle">Total Keluar: <b>${fmtRp(s.total_out || 0)}</b></div>
             </div>
           </div>
@@ -415,14 +415,14 @@ export async function global_cashbook(el, forcedTab = null) {
       </div>
 
       <div class="card" style="padding:14px 16px;">
-        <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📄 Pusat Cetak &amp; Ekspor Laporan</div>
+        <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">ðŸ“„ Pusat Cetak &amp; Ekspor Laporan</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="window.open('${escJs(buildGcbUrl('print.php?type=global_cashbook&'))}','_blank','noopener')">🖨 Cetak Laporan Buku Kas</button>
-          <button type="button" class="btn btn-danger btn-sm" onclick="window.open('${escJs(buildGcbUrl('print.php?type=global_cashbook&autoprint=1&'))}','_blank','noopener')">📄 Unduh PDF Laporan</button>
-          <a class="btn btn-ghost btn-sm" href="${esc(buildGcbUrl('api.php?action=global_cashbook_csv&'))}">⬇ Mutasi Buku Kas (CSV)</a>
-          <a class="btn btn-ghost btn-sm" href="api.php?action=export_csv&type=payments">⬇ Riwayat Pembayaran Pelanggan (CSV)</a>
-          <a class="btn btn-ghost btn-sm" href="api.php?action=export_csv&type=invoices">⬇ Data Tagihan Invoice (CSV)</a>
-          <a class="btn btn-ghost btn-sm" href="api.php?action=export_csv&type=customers">⬇ Database Pelanggan (CSV)</a>
+          <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="window.open('${escJs(buildGcbUrl('print.php?type=global_cashbook&'))}','_blank','noopener')">ðŸ–¨ Cetak Laporan Buku Kas</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="window.open('${escJs(buildGcbUrl('print.php?type=global_cashbook&autoprint=1&'))}','_blank','noopener')">ðŸ“„ Unduh PDF Laporan</button>
+          <a class="btn btn-ghost btn-sm" href="${esc(buildGcbUrl('api.php?action=global_cashbook_csv&'))}">â¬‡ Mutasi Buku Kas (CSV)</a>
+          <a class="btn btn-ghost btn-sm" href="api.php?action=export_csv&type=payments">â¬‡ Riwayat Pembayaran Pelanggan (CSV)</a>
+          <a class="btn btn-ghost btn-sm" href="api.php?action=export_csv&type=invoices">â¬‡ Data Tagihan Invoice (CSV)</a>
+          <a class="btn btn-ghost btn-sm" href="api.php?action=export_csv&type=customers">â¬‡ Database Pelanggan (CSV)</a>
         </div>
       </div>
       `}
@@ -490,9 +490,9 @@ function switchGcbBreakTab(tab) {
 
 function openCashbookEntryModal(defaultType = 'in') {
   const titleMap = {
-    in: '📥 Catat Pemasukan Kas Manual',
-    out: '📤 Catat Pengeluaran Kas Kecil / Manual',
-    transfer: '⇄ Transfer / Mutasi Antar Akun Kas',
+    in: 'ðŸ“¥ Catat Pemasukan Kas Manual',
+    out: 'ðŸ“¤ Catat Pengeluaran Kas Kecil / Manual',
+    transfer: 'â‡„ Transfer / Mutasi Antar Akun Kas',
   };
   const cats = defaultType === 'in' ? _gcbManualInCats : (defaultType === 'out' ? _gcbManualOutCats : ['Mutasi Antar Akun Kas']);
   const firstAcc = _gcbAccountsCache[0]?.id || 1;
@@ -504,9 +504,9 @@ function openCashbookEntryModal(defaultType = 'in') {
         <div class="form-group">
           <label class="form-label">Jenis Transaksi *</label>
           <select id="gcbEntryTypeSel" name="entry_type" class="input">
-            <option value="in" ${defaultType === 'in' ? 'selected' : ''}>📥 Pemasukan Kas Manual</option>
-            <option value="out" ${defaultType === 'out' ? 'selected' : ''}>📤 Pengeluaran Kas Manual</option>
-            <option value="transfer" ${defaultType === 'transfer' ? 'selected' : ''}>⇄ Transfer Antar Akun Kas</option>
+            <option value="in" ${defaultType === 'in' ? 'selected' : ''}>ðŸ“¥ Pemasukan Kas Manual</option>
+            <option value="out" ${defaultType === 'out' ? 'selected' : ''}>ðŸ“¤ Pengeluaran Kas Manual</option>
+            <option value="transfer" ${defaultType === 'transfer' ? 'selected' : ''}>â‡„ Transfer Antar Akun Kas</option>
           </select>
         </div>
         <div class="form-group">
@@ -554,7 +554,7 @@ function openCashbookEntryModal(defaultType = 'in') {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">✓ Simpan ke Buku Kas</button>
+        <button type="submit" class="btn btn-primary">âœ“ Simpan ke Buku Kas</button>
       </div>
     </form>
   `, 560);
@@ -596,7 +596,7 @@ function openCashAccountModalById(id) {
 
 function openCashAccountModal(existing = null) {
   const a = existing || {};
-  openModal(a.id ? `Edit Akun Kas — ${esc(a.name)}` : '+ Tambah Akun Kas / Rekening Bank', `
+  openModal(a.id ? `Edit Akun Kas â€” ${esc(a.name)}` : '+ Tambah Akun Kas / Rekening Bank', `
     <form id="gcbAccForm">
       <input type="hidden" name="id" value="${a.id || ''}">
       <div class="form-grid">
@@ -607,10 +607,10 @@ function openCashAccountModal(existing = null) {
         <div class="form-group">
           <label class="form-label">Tipe Akun *</label>
           <select name="account_type" class="input">
-            <option value="cash" ${a.account_type === 'cash' ? 'selected' : ''}>💵 Kas Tunai</option>
-            <option value="bank" ${(!a.account_type || a.account_type === 'bank') ? 'selected' : ''}>🏦 Rekening Bank</option>
-            <option value="gateway" ${a.account_type === 'gateway' ? 'selected' : ''}>📱 Payment Gateway / QRIS</option>
-            <option value="ewallet" ${a.account_type === 'ewallet' ? 'selected' : ''}>💳 E-Wallet</option>
+            <option value="cash" ${a.account_type === 'cash' ? 'selected' : ''}>ðŸ’µ Kas Tunai</option>
+            <option value="bank" ${(!a.account_type || a.account_type === 'bank') ? 'selected' : ''}>ðŸ¦ Rekening Bank</option>
+            <option value="gateway" ${a.account_type === 'gateway' ? 'selected' : ''}>ðŸ“± Payment Gateway / QRIS</option>
+            <option value="ewallet" ${a.account_type === 'ewallet' ? 'selected' : ''}>ðŸ’³ E-Wallet</option>
           </select>
         </div>
         <div class="form-group full">
@@ -636,7 +636,7 @@ function openCashAccountModal(existing = null) {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">💾 Simpan Akun Kas</button>
+        <button type="submit" class="btn btn-primary">ðŸ’¾ Simpan Akun Kas</button>
       </div>
     </form>
   `, 520);

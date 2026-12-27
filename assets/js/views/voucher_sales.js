@@ -1,7 +1,7 @@
-/**
- * VizBill — Penjualan Voucher (Reseller & Kantor / System POS Center)
+﻿/**
+ * VizBill â€” Penjualan Voucher (Reseller & Kantor / System POS Center)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.67';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.69';
 
 let _vsTab = 'all';
 let _vsFilters = {
@@ -17,15 +17,15 @@ let _vsFilters = {
 let _vsCache = {};
 
 const CH_BADGE = {
-  kantor_cash:         { lbl: '🏢 Kasir Tunai',        cls: 'badge-success' },
-  kantor_transfer:     { lbl: '🏦 Transfer Kantor',    cls: 'badge-info' },
-  kantor_qris:         { lbl: '📱 QRIS Kantor',        cls: 'badge-info' },
-  system_portal:       { lbl: '⚙️ System / Portal',    cls: 'badge-purple' },
-  kasbon_kantor:       { lbl: '📝 Kasbon Kantor',      cls: 'badge-warning' },
-  reseller_saldo:      { lbl: '💳 Reseller Saldo',     cls: 'badge-info' },
-  reseller_tunai:      { lbl: '💵 Reseller Tunai',     cls: 'badge-success' },
-  reseller_kasbon:     { lbl: '📋 Reseller Kasbon',    cls: 'badge-warning' },
-  reseller_konsinyasi: { lbl: '🤝 Konsinyasi',         cls: 'badge-purple' },
+  kantor_cash:         { lbl: 'ðŸ¢ Kasir Tunai',        cls: 'badge-success' },
+  kantor_transfer:     { lbl: 'ðŸ¦ Transfer Kantor',    cls: 'badge-info' },
+  kantor_qris:         { lbl: 'ðŸ“± QRIS Kantor',        cls: 'badge-info' },
+  system_portal:       { lbl: 'âš™ï¸ System / Portal',    cls: 'badge-purple' },
+  kasbon_kantor:       { lbl: 'ðŸ“ Kasbon Kantor',      cls: 'badge-warning' },
+  reseller_saldo:      { lbl: 'ðŸ’³ Reseller Saldo',     cls: 'badge-info' },
+  reseller_tunai:      { lbl: 'ðŸ’µ Reseller Tunai',     cls: 'badge-success' },
+  reseller_kasbon:     { lbl: 'ðŸ“‹ Reseller Kasbon',    cls: 'badge-warning' },
+  reseller_konsinyasi: { lbl: 'ðŸ¤ Konsinyasi',         cls: 'badge-purple' },
 };
 
 function channelBadge(key, fallback) {
@@ -42,7 +42,7 @@ function renderOfficeRows(items) {
     const isSep = v.user_mode === 'separate' && v.password && v.password !== v.code;
     const credCopy = isSep ? `User: ${v.code} | Pass: ${v.password}` : String(v.code || '');
     const stBadge = v.is_live_session
-      ? '<span class="badge badge-success">● ONLINE</span>'
+      ? '<span class="badge badge-success">â— ONLINE</span>'
       : (v.status === 'active' || v.status === 'used'
         ? '<span class="badge badge-info">TERJUAL / AKTIF</span>'
         : '<span class="badge badge-muted">SIAP JUAL</span>');
@@ -55,7 +55,7 @@ function renderOfficeRows(items) {
         <td>
           <div style="display:flex;align-items:center;gap:5px;">
             <b class="mono" style="font-size:13px;color:var(--accent);">${esc(v.code)}</b>
-            <button type="button" class="btn btn-ghost btn-sm" style="padding:0 5px;font-size:10px;" onclick="Views.copyCode('${escJs(credCopy)}')" title="Salin Kredensial">📋</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:0 5px;font-size:10px;" onclick="Views.copyCode('${escJs(credCopy)}')" title="Salin Kredensial">ðŸ“‹</button>
           </div>
           <div style="margin-top:3px;">${stBadge}</div>
         </td>
@@ -65,7 +65,7 @@ function renderOfficeRows(items) {
         </td>
         <td>
           <div style="font-weight:600;font-size:12px;">${esc(v.buyer_name || 'Pembeli Umum / Retail')}</div>
-          ${v.buyer_phone ? `<div class="mono text-muted" style="font-size:10.5px;">📱 ${esc(v.buyer_phone)}</div>` : '<div class="text-muted" style="font-size:10px;">Tanpa No. WA</div>'}
+          ${v.buyer_phone ? `<div class="mono text-muted" style="font-size:10.5px;">ðŸ“± ${esc(v.buyer_phone)}</div>` : '<div class="text-muted" style="font-size:10px;">Tanpa No. WA</div>'}
         </td>
         <td>
           <div style="font-weight:700;font-size:12px;">${esc(v.package_name || v.profile_name)}</div>
@@ -76,10 +76,10 @@ function renderOfficeRows(items) {
         </td>
         <td class="text-right" style="white-space:nowrap;">
           <div style="display:inline-flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
-            ${(!v.is_paid || v.status === 'unused') ? `<button type="button" class="btn btn-emerald btn-sm" onclick="Views.confirmOfficeVoucherSale(${v.id}, '${escJs(v.code)}')" title="Konfirmasi Terjual &amp; Lunas">✅ Lunas</button>` : ''}
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openSendVoucherSaleWaModal(${v.id}, '${escJs(v.code)}', '${escJs(v.buyer_phone || '')}')" title="Kirim via WhatsApp">💬 WA</button>
-            <a class="btn btn-ghost btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(v.batch_code)}" target="_blank" title="Cetak Struk / Kartu">🖨️</a>
-            ${!v.is_live_session && v.status !== 'used' ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);" onclick="Views.voidOfficeVoucherSale(${v.id}, '${escJs(v.code)}')" title="Retur / Batalkan ke Stok">↩</button>` : ''}
+            ${(!v.is_paid || v.status === 'unused') ? `<button type="button" class="btn btn-emerald btn-sm" onclick="Views.confirmOfficeVoucherSale(${v.id}, '${escJs(v.code)}')" title="Konfirmasi Terjual &amp; Lunas">âœ… Lunas</button>` : ''}
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openSendVoucherSaleWaModal(${v.id}, '${escJs(v.code)}', '${escJs(v.buyer_phone || '')}')" title="Kirim via WhatsApp">ðŸ’¬ WA</button>
+            <a class="btn btn-ghost btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(v.batch_code)}" target="_blank" title="Cetak Struk / Kartu">ðŸ–¨ï¸</a>
+            ${!v.is_live_session && v.status !== 'used' ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);" onclick="Views.voidOfficeVoucherSale(${v.id}, '${escJs(v.code)}')" title="Retur / Batalkan ke Stok">â†©</button>` : ''}
           </div>
         </td>
       </tr>`;
@@ -99,7 +99,7 @@ function renderResellerRows(batches) {
           <div class="text-muted mono" style="font-size:10.5px;margin-top:2px;">${esc(String(b.created_at || '-').slice(0, 16))}</div>
         </td>
         <td>
-          <div style="font-weight:700;font-size:12.5px;">🏪 ${esc(b.reseller_name)}</div>
+          <div style="font-weight:700;font-size:12.5px;">ðŸª ${esc(b.reseller_name)}</div>
           <div style="margin-top:3px;">${channelBadge(b.channel_key, b.channel_label)}</div>
         </td>
         <td>
@@ -119,14 +119,14 @@ function renderResellerRows(batches) {
         </td>
         <td>
           ${b.is_paid
-            ? `<span class="badge badge-success">✓ Lunas (${fmtRp(b.paid_amount)})</span>`
-            : `<span class="badge badge-warning">⏳ Sisa ${fmtRp(b.remaining_debt)}</span>${b.bill_no ? `<div class="mono text-muted" style="font-size:10px;margin-top:2px;">${esc(b.bill_no)} • JT ${esc(b.due_date || '-')}</div>` : ''}`}
+            ? `<span class="badge badge-success">âœ“ Lunas (${fmtRp(b.paid_amount)})</span>`
+            : `<span class="badge badge-warning">â³ Sisa ${fmtRp(b.remaining_debt)}</span>${b.bill_no ? `<div class="mono text-muted" style="font-size:10px;margin-top:2px;">${esc(b.bill_no)} â€¢ JT ${esc(b.due_date || '-')}</div>` : ''}`}
         </td>
         <td class="text-right" style="white-space:nowrap;">
           <div style="display:inline-flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openResellerSaleBatchDetail('${escJs(b.batch_code)}')" title="Detail Kode Voucher Batch">🔍 Detail</button>
-            <a class="btn btn-ghost btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(b.batch_code)}&cols=4" target="_blank" title="Cetak Kartu Voucher">🖨️ Cetak</a>
-            ${!b.is_paid ? `<button type="button" class="btn btn-emerald btn-sm" onclick="App.navigate('reseller_billing')" title="Terima Pembayaran Kasbon/Konsinyasi">💵 Tagih</button>` : ''}
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openResellerSaleBatchDetail('${escJs(b.batch_code)}')" title="Detail Kode Voucher Batch">ðŸ” Detail</button>
+            <a class="btn btn-ghost btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(b.batch_code)}&cols=4" target="_blank" title="Cetak Kartu Voucher">ðŸ–¨ï¸ Cetak</a>
+            ${!b.is_paid ? `<button type="button" class="btn btn-emerald btn-sm" onclick="App.navigate('reseller_billing')" title="Terima Pembayaran Kasbon/Konsinyasi">ðŸ’µ Tagih</button>` : ''}
           </div>
         </td>
       </tr>`;
@@ -187,13 +187,13 @@ export async function voucher_sales(el, forcedTab = null) {
       <!-- TOP POS ACTION BAR -->
       <div class="card" style="padding:14px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
         <div>
-          <div style="font-weight:800;font-size:15px;color:var(--text-primary);">Pusat Penjualan Voucher — Kantor / System &amp; Reseller Mitra</div>
+          <div style="font-weight:800;font-size:15px;color:var(--text-primary);">Pusat Penjualan Voucher â€” Kantor / System &amp; Reseller Mitra</div>
           <div class="text-secondary" style="font-size:12px;margin-top:2px;">Kasir POS penjualan langsung kantor/portal otomatis masuk Buku Kas Global, plus order &amp; pelacakan batch reseller.</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-primary" onclick="Views.openOfficeVoucherPosModal()">🏢 + Jual Voucher Kantor / System</button>
-          <button type="button" class="btn btn-emerald" onclick="Views.openResellerOrderPosModal()">🏪 + Order / Jual ke Reseller</button>
-          <a class="btn btn-ghost" href="api.php?${csvParams}" target="_blank">📥 Export CSV</a>
+          <button type="button" class="btn btn-primary" onclick="Views.openOfficeVoucherPosModal()">ðŸ¢ + Jual Voucher Kantor / System</button>
+          <button type="button" class="btn btn-emerald" onclick="Views.openResellerOrderPosModal()">ðŸª + Order / Jual ke Reseller</button>
+          <a class="btn btn-ghost" href="api.php?${csvParams}" target="_blank">ðŸ“¥ Export CSV</a>
         </div>
       </div>
 
@@ -219,7 +219,7 @@ export async function voucher_sales(el, forcedTab = null) {
           title: 'Reseller / Mitra', count: fmtRp(s.reseller_gross || 0), unit: '',
           pct: Number(s.total_gross || 0) > 0 ? Math.round((Number(s.reseller_gross || 0) / Number(s.total_gross || 1)) * 100) : 0,
           pill: `${Number(s.reseller_batches || 0)} batch`,
-          meta: `${Number(s.reseller_qty_total || 0)} lbr • Fee: ${fmtRp(s.reseller_commission || 0)}`,
+          meta: `${Number(s.reseller_qty_total || 0)} lbr â€¢ Fee: ${fmtRp(s.reseller_commission || 0)}`,
           onclick: "Views.switchVoucherSalesTab('reseller')",
         },
         {
@@ -236,7 +236,7 @@ export async function voucher_sales(el, forcedTab = null) {
         <div style="display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr 1fr auto;gap:10px;align-items:end;">
           <div class="form-group" style="margin:0;">
             <label class="form-label" style="font-size:10.5px;">CARI KODE / BATCH / PEMBELI / MITRA</label>
-            <input id="vsQueryInp" class="input" value="${esc(_vsFilters.q)}" placeholder="🔍 Kode, batch, reseller, pembeli..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyVoucherSalesFilters();}">
+            <input id="vsQueryInp" class="input" value="${esc(_vsFilters.q)}" placeholder="ðŸ” Kode, batch, reseller, pembeli..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyVoucherSalesFilters();}">
           </div>
           <div class="form-group" style="margin:0;">
             <label class="form-label" style="font-size:10.5px;">PERIODE BULAN</label>
@@ -250,17 +250,17 @@ export async function voucher_sales(el, forcedTab = null) {
             <select id="vsChannelSel" class="input" onchange="Views.applyVoucherSalesFilters()">
               <option value="all">Semua Channel</option>
               <optgroup label="Kantor &amp; System">
-                <option value="kantor_cash" ${_vsFilters.channel === 'kantor_cash' ? 'selected' : ''}>Kantor • Kasir Tunai</option>
-                <option value="kantor_transfer" ${_vsFilters.channel === 'kantor_transfer' ? 'selected' : ''}>Kantor • Transfer Bank</option>
-                <option value="kantor_qris" ${_vsFilters.channel === 'kantor_qris' ? 'selected' : ''}>Kantor • QRIS</option>
+                <option value="kantor_cash" ${_vsFilters.channel === 'kantor_cash' ? 'selected' : ''}>Kantor â€¢ Kasir Tunai</option>
+                <option value="kantor_transfer" ${_vsFilters.channel === 'kantor_transfer' ? 'selected' : ''}>Kantor â€¢ Transfer Bank</option>
+                <option value="kantor_qris" ${_vsFilters.channel === 'kantor_qris' ? 'selected' : ''}>Kantor â€¢ QRIS</option>
                 <option value="system_portal" ${_vsFilters.channel === 'system_portal' ? 'selected' : ''}>System / Portal Hotspot</option>
-                <option value="kasbon_kantor" ${_vsFilters.channel === 'kasbon_kantor' ? 'selected' : ''}>Kantor • Kasbon Internal</option>
+                <option value="kasbon_kantor" ${_vsFilters.channel === 'kasbon_kantor' ? 'selected' : ''}>Kantor â€¢ Kasbon Internal</option>
               </optgroup>
               <optgroup label="Reseller / Mitra">
-                <option value="reseller_saldo" ${_vsFilters.channel === 'reseller_saldo' ? 'selected' : ''}>Reseller • Saldo Deposit</option>
-                <option value="reseller_tunai" ${_vsFilters.channel === 'reseller_tunai' ? 'selected' : ''}>Reseller • Tunai Kasir</option>
-                <option value="reseller_kasbon" ${_vsFilters.channel === 'reseller_kasbon' ? 'selected' : ''}>Reseller • Kasbon</option>
-                <option value="reseller_konsinyasi" ${_vsFilters.channel === 'reseller_konsinyasi' ? 'selected' : ''}>Reseller • Konsinyasi</option>
+                <option value="reseller_saldo" ${_vsFilters.channel === 'reseller_saldo' ? 'selected' : ''}>Reseller â€¢ Saldo Deposit</option>
+                <option value="reseller_tunai" ${_vsFilters.channel === 'reseller_tunai' ? 'selected' : ''}>Reseller â€¢ Tunai Kasir</option>
+                <option value="reseller_kasbon" ${_vsFilters.channel === 'reseller_kasbon' ? 'selected' : ''}>Reseller â€¢ Kasbon</option>
+                <option value="reseller_konsinyasi" ${_vsFilters.channel === 'reseller_konsinyasi' ? 'selected' : ''}>Reseller â€¢ Konsinyasi</option>
               </optgroup>
             </select>
           </div>
@@ -282,7 +282,7 @@ export async function voucher_sales(el, forcedTab = null) {
           </div>
           <div style="display:flex;gap:6px;">
             <button type="button" class="btn btn-primary" onclick="Views.applyVoucherSalesFilters()">Filter</button>
-            <button type="button" class="btn btn-ghost" onclick="Views.resetVoucherSalesFilters()" title="Reset Filter">↺</button>
+            <button type="button" class="btn btn-ghost" onclick="Views.resetVoucherSalesFilters()" title="Reset Filter">â†º</button>
           </div>
         </div>
       </div>
@@ -296,8 +296,8 @@ export async function voucher_sales(el, forcedTab = null) {
             <button type="button" class="segmented-tab ${_vsTab === 'reseller' ? 'active' : ''}" onclick="Views.switchVoucherSalesTab('reseller')">Penjualan Reseller (${resellerBatches.length})</button>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('vouchers')">🎫 Generator &amp; Cetak</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('voucher_finance')">💵 Keuangan Voucher</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('vouchers')">ðŸŽ« Generator &amp; Cetak</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('voucher_finance')">ðŸ’µ Keuangan Voucher</button>
           </div>
         </div>
 
@@ -317,7 +317,7 @@ export async function voucher_sales(el, forcedTab = null) {
                   const oH = Math.round((Number(x.office_gross || 0) / maxDaily) * 70);
                   const rH = Math.round((Number(x.reseller_gross || 0) / maxDaily) * 70);
                   return `
-                    <div style="display:flex;flex-direction:column;align-items:center;gap:3px;" title="${esc(x.date)}: Kantor ${fmtRp(x.office_gross)} • Reseller ${fmtRp(x.reseller_gross)}">
+                    <div style="display:flex;flex-direction:column;align-items:center;gap:3px;" title="${esc(x.date)}: Kantor ${fmtRp(x.office_gross)} â€¢ Reseller ${fmtRp(x.reseller_gross)}">
                       <div style="display:flex;align-items:flex-end;gap:2px;height:72px;">
                         <div style="width:8px;height:${Math.max(2, oH)}px;background:var(--emerald);border-radius:2px 2px 0 0;"></div>
                         <div style="width:8px;height:${Math.max(2, rH)}px;background:#6d28d9;border-radius:2px 2px 0 0;"></div>
@@ -330,14 +330,14 @@ export async function voucher_sales(el, forcedTab = null) {
 
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;">
               <div class="table-wrap" style="border:1px solid var(--border);border-radius:10px;padding:10px;">
-                <h4 style="margin:0 0 8px 0;font-size:13px;">🏆 Leaderboard Penjualan Reseller (${scorecard.length})</h4>
+                <h4 style="margin:0 0 8px 0;font-size:13px;">ðŸ† Leaderboard Penjualan Reseller (${scorecard.length})</h4>
                 <table class="data-table" style="font-size:11.5px;">
                   <thead><tr><th>Reseller</th><th>Batch / Qty</th><th class="text-right">Gross</th><th class="text-right">Net / Piutang</th></tr></thead>
                   <tbody>
                     ${scorecard.length ? scorecard.slice(0, 8).map(sc => `
                       <tr style="cursor:pointer;" onclick="Views.filterSalesByReseller(${sc.reseller_id || 0})">
                         <td><b>${esc(sc.reseller_name)}</b><div class="text-muted mono" style="font-size:10px;">${esc(sc.reseller_code || '-')}</div></td>
-                        <td class="mono">${sc.batches}x • ${sc.qty_total} lbr<div class="text-muted" style="font-size:10px;">Laku ${sc.qty_sold}</div></td>
+                        <td class="mono">${sc.batches}x â€¢ ${sc.qty_total} lbr<div class="text-muted" style="font-size:10px;">Laku ${sc.qty_sold}</div></td>
                         <td class="text-right mono">${fmtRp(sc.gross_total)}<div class="text-muted" style="font-size:10px;">Kom: ${fmtRp(sc.commission_total)}</div></td>
                         <td class="text-right mono"><b>${fmtRp(sc.net_total)}</b>${sc.debt_total > 0 ? `<div style="color:var(--rose);font-size:10px;">Utang ${fmtRp(sc.debt_total)}</div>` : '<div style="color:var(--emerald);font-size:10px;">Lunas</div>'}</td>
                       </tr>
@@ -347,7 +347,7 @@ export async function voucher_sales(el, forcedTab = null) {
               </div>
 
               <div class="table-wrap" style="border:1px solid var(--border);border-radius:10px;padding:10px;">
-                <h4 style="margin:0 0 8px 0;font-size:13px;">⚡ Penjualan per Profil Paket (${pkgScore.length})</h4>
+                <h4 style="margin:0 0 8px 0;font-size:13px;">âš¡ Penjualan per Profil Paket (${pkgScore.length})</h4>
                 <table class="data-table" style="font-size:11.5px;">
                   <thead><tr><th>Paket</th><th class="text-right">Kantor/Sys</th><th class="text-right">Reseller</th><th class="text-right">Net ISP</th></tr></thead>
                   <tbody>
@@ -366,8 +366,8 @@ export async function voucher_sales(el, forcedTab = null) {
 
             <div>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <h4 style="margin:0;">🏢 Transaksi Kantor / System Terbaru (${officeItems.length})</h4>
-                <button type="button" class="btn btn-ghost btn-sm" onclick="Views.switchVoucherSalesTab('office')">Lihat Semua Kantor/System →</button>
+                <h4 style="margin:0;">ðŸ¢ Transaksi Kantor / System Terbaru (${officeItems.length})</h4>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="Views.switchVoucherSalesTab('office')">Lihat Semua Kantor/System â†’</button>
               </div>
               <div class="table-wrap">
                 <table class="data-table">
@@ -379,8 +379,8 @@ export async function voucher_sales(el, forcedTab = null) {
 
             <div>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <h4 style="margin:0;">🏪 Order &amp; Penjualan Reseller Terbaru (${resellerBatches.length})</h4>
-                <button type="button" class="btn btn-ghost btn-sm" onclick="Views.switchVoucherSalesTab('reseller')">Lihat Semua Reseller →</button>
+                <h4 style="margin:0;">ðŸª Order &amp; Penjualan Reseller Terbaru (${resellerBatches.length})</h4>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="Views.switchVoucherSalesTab('reseller')">Lihat Semua Reseller â†’</button>
               </div>
               <div class="table-wrap">
                 <table class="data-table">
@@ -457,7 +457,7 @@ function openOfficeVoucherPosModal() {
   const routers = _vsCache.routers || [];
   const stockBatches = _vsCache.office_stock_batches || [];
 
-  openModal('🏢 POS Penjualan Voucher Kantor / System', `
+  openModal('ðŸ¢ POS Penjualan Voucher Kantor / System', `
     <form id="vsOfficePosForm">
       <div class="form-grid">
         <div class="form-group full">
@@ -477,14 +477,14 @@ function openOfficeVoucherPosModal() {
         <div id="vsGenPkgWrap" class="form-group">
           <label class="form-label">Paket Hotspot *</label>
           <select id="vsOffPkgSel" class="input" name="package_id" onchange="Views.syncOfficePosPrice()">
-            ${pkgs.map(p => `<option value="${p.id}" data-price="${p.price}">${esc(p.name)} — ${fmtRp(p.price)}</option>`).join('')}
+            ${pkgs.map(p => `<option value="${p.id}" data-price="${p.price}">${esc(p.name)} â€” ${fmtRp(p.price)}</option>`).join('')}
           </select>
         </div>
 
         <div id="vsStockBatchWrap" class="form-group" style="display:none;">
           <label class="form-label">Pilih Batch Stok Siap Jual</label>
           <select id="vsOffBatchSel" class="input" name="source_batch_code" onchange="Views.syncOfficePosPrice()">
-            ${stockBatches.length ? stockBatches.map(b => `<option value="${esc(b.batch_code)}" data-price="${b.price}">${esc(b.batch_code)} • ${esc(b.package_name)} (${b.unused_qty} lbr @ ${fmtRp(b.price)})</option>`).join('') : '<option value="">Tidak ada stok siap jual</option>'}
+            ${stockBatches.length ? stockBatches.map(b => `<option value="${esc(b.batch_code)}" data-price="${b.price}">${esc(b.batch_code)} â€¢ ${esc(b.package_name)} (${b.unused_qty} lbr @ ${fmtRp(b.price)})</option>`).join('') : '<option value="">Tidak ada stok siap jual</option>'}
           </select>
         </div>
 
@@ -496,11 +496,11 @@ function openOfficeVoucherPosModal() {
         <div class="form-group">
           <label class="form-label">Channel &amp; Metode Bayar</label>
           <select class="input" name="sale_channel">
-            <option value="kantor_cash">🏢 Kantor — Kasir Tunai (Masuk Kas)</option>
-            <option value="kantor_transfer">🏦 Kantor — Transfer Bank (Masuk Bank)</option>
-            <option value="kantor_qris">📱 Kantor — QRIS Kantor (Masuk Gateway)</option>
-            <option value="system_portal">⚙️ System — Pembelian Portal Otomatis</option>
-            <option value="kasbon_kantor">📝 Kantor — Kasbon / Bayar Nanti</option>
+            <option value="kantor_cash">ðŸ¢ Kantor â€” Kasir Tunai (Masuk Kas)</option>
+            <option value="kantor_transfer">ðŸ¦ Kantor â€” Transfer Bank (Masuk Bank)</option>
+            <option value="kantor_qris">ðŸ“± Kantor â€” QRIS Kantor (Masuk Gateway)</option>
+            <option value="system_portal">âš™ï¸ System â€” Pembelian Portal Otomatis</option>
+            <option value="kasbon_kantor">ðŸ“ Kantor â€” Kasbon / Bayar Nanti</option>
           </select>
         </div>
 
@@ -528,12 +528,12 @@ function openOfficeVoucherPosModal() {
 
         <label class="form-group full" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
           <input type="checkbox" name="send_wa" value="1" checked>
-          <span>💬 Kirim otomatis kode voucher ke WhatsApp pembeli (jika nomor diisi)</span>
+          <span>ðŸ’¬ Kirim otomatis kode voucher ke WhatsApp pembeli (jika nomor diisi)</span>
         </label>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">✓ Proses Penjualan Kantor/System</button>
+        <button type="submit" class="btn btn-primary">âœ“ Proses Penjualan Kantor/System</button>
       </div>
     </form>
   `, 580);
@@ -550,12 +550,12 @@ function openOfficeVoucherPosModal() {
       const res = await api('voucher_sales_office', { method: 'POST', body });
       closeModal();
       const d = res.data || {};
-      const listHtml = (d.vouchers || []).slice(0, 10).map(v => `<div class="mono" style="font-size:12px;padding:3px 0;border-bottom:1px dashed var(--border);">Kode: <b>${esc(v.code)}</b> ${v.password !== v.code ? `| Pass: <b>${esc(v.password)}</b>` : ''} — ${fmtRp(v.price)}</div>`).join('');
-      openModal('✅ Penjualan Kantor / System Berhasil', `
-        <div style="margin-bottom:10px;font-size:12.5px;">Batch <b class="mono">${esc(d.batch_code)}</b> • Total <b>${fmtRp(d.total_amount)}</b> (${d.count} voucher).</div>
+      const listHtml = (d.vouchers || []).slice(0, 10).map(v => `<div class="mono" style="font-size:12px;padding:3px 0;border-bottom:1px dashed var(--border);">Kode: <b>${esc(v.code)}</b> ${v.password !== v.code ? `| Pass: <b>${esc(v.password)}</b>` : ''} â€” ${fmtRp(v.price)}</div>`).join('');
+      openModal('âœ… Penjualan Kantor / System Berhasil', `
+        <div style="margin-bottom:10px;font-size:12.5px;">Batch <b class="mono">${esc(d.batch_code)}</b> â€¢ Total <b>${fmtRp(d.total_amount)}</b> (${d.count} voucher).</div>
         <div style="max-height:200px;overflow:auto;padding:8px 10px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;">${listHtml}</div>
         <div style="display:flex;justify-content:flex-end;gap:8px;">
-          <a class="btn btn-ghost" href="${esc(d.print_url)}" target="_blank">🖨️ Cetak Struk / Kartu</a>
+          <a class="btn btn-ghost" href="${esc(d.print_url)}" target="_blank">ðŸ–¨ï¸ Cetak Struk / Kartu</a>
           <button type="button" class="btn btn-primary" onclick="App.closeModal()">Selesai</button>
         </div>
       `, 480);
@@ -590,19 +590,19 @@ function openResellerOrderPosModal() {
   const pkgs = _vsCache.hotspot_packages || [];
   const routers = _vsCache.routers || [];
 
-  openModal('🏪 Order & Penjualan Voucher ke Reseller', `
+  openModal('ðŸª Order & Penjualan Voucher ke Reseller', `
     <form id="vsResPosForm">
       <div class="form-grid">
         <div class="form-group full">
           <label class="form-label">Pilih Mitra Reseller *</label>
           <select id="vsResAgentSel" class="input" name="reseller_id" required onchange="Views.syncResellerPosCalc()">
-            ${resellers.length ? resellers.map(r => `<option value="${r.id}" data-bal="${r.balance}" data-cred="${r.credit_limit}" data-disc="${r.voucher_discount_pct}">${esc(r.name)} (${esc(r.code)}) — Saldo: ${fmtRp(r.balance)}</option>`).join('') : '<option value="">Belum ada Reseller aktif</option>'}
+            ${resellers.length ? resellers.map(r => `<option value="${r.id}" data-bal="${r.balance}" data-cred="${r.credit_limit}" data-disc="${r.voucher_discount_pct}">${esc(r.name)} (${esc(r.code)}) â€” Saldo: ${fmtRp(r.balance)}</option>`).join('') : '<option value="">Belum ada Reseller aktif</option>'}
           </select>
         </div>
         <div class="form-group">
           <label class="form-label">Paket Hotspot *</label>
           <select id="vsResPkgSel" class="input" name="package_id" onchange="Views.syncResellerPosCalc()">
-            ${pkgs.map(p => `<option value="${p.id}" data-price="${p.price}" data-margin="${p.reseller_margin || 0}">${esc(p.name)} — ${fmtRp(p.price)}</option>`).join('')}
+            ${pkgs.map(p => `<option value="${p.id}" data-price="${p.price}" data-margin="${p.reseller_margin || 0}">${esc(p.name)} â€” ${fmtRp(p.price)}</option>`).join('')}
           </select>
         </div>
         <div class="form-group">
@@ -612,10 +612,10 @@ function openResellerOrderPosModal() {
         <div class="form-group">
           <label class="form-label">Metode Bayar Reseller</label>
           <select id="vsResMethodSel" class="input" name="pay_method" onchange="document.getElementById('vsResDueWrap').style.display=(this.value==='kasbon'||this.value==='konsinyasi')?'block':'none'">
-            <option value="saldo">💳 Potong Saldo Deposit Mitra</option>
-            <option value="tunai">💵 Tunai Kasir Langsung</option>
-            <option value="kasbon">📋 Kasbon Reseller (Tagih Nanti)</option>
-            <option value="konsinyasi">🤝 Konsinyasi Titip Jual</option>
+            <option value="saldo">ðŸ’³ Potong Saldo Deposit Mitra</option>
+            <option value="tunai">ðŸ’µ Tunai Kasir Langsung</option>
+            <option value="kasbon">ðŸ“‹ Kasbon Reseller (Tagih Nanti)</option>
+            <option value="konsinyasi">ðŸ¤ Konsinyasi Titip Jual</option>
           </select>
         </div>
         <div id="vsResDueWrap" class="form-group" style="display:none;">
@@ -640,12 +640,12 @@ function openResellerOrderPosModal() {
         </div>
         <label class="form-group full" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
           <input type="checkbox" name="send_wa" value="1" checked>
-          <span>💬 Kirim notifikasi batch &amp; tagihan ke WhatsApp Reseller</span>
+          <span>ðŸ’¬ Kirim notifikasi batch &amp; tagihan ke WhatsApp Reseller</span>
         </label>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-emerald">✓ Terbitkan Batch Reseller</button>
+        <button type="submit" class="btn btn-emerald">âœ“ Terbitkan Batch Reseller</button>
       </div>
     </form>
   `, 580);
@@ -714,7 +714,7 @@ async function voidOfficeVoucherSale(id, code) {
 }
 
 function openSendVoucherSaleWaModal(id, code, curPhone) {
-  openModal(`💬 Kirim Kredensial Voucher — ${esc(code)}`, `
+  openModal(`ðŸ’¬ Kirim Kredensial Voucher â€” ${esc(code)}`, `
     <form id="vsWaForm">
       <input type="hidden" name="id" value="${id}">
       <div class="form-group">
@@ -723,7 +723,7 @@ function openSendVoucherSaleWaModal(id, code, curPhone) {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-emerald">💬 Kirim Sekarang</button>
+        <button type="submit" class="btn btn-emerald">ðŸ’¬ Kirim Sekarang</button>
       </div>
     </form>
   `, 420);
@@ -745,11 +745,11 @@ async function openResellerSaleBatchDetail(batchCode) {
     const d = res.data || {};
     const vouchers = d.vouchers || [];
     const bill = d.bill || null;
-    openModal(`🔍 Rincian Batch Reseller — ${esc(d.batch_code)}`, `
+    openModal(`ðŸ” Rincian Batch Reseller â€” ${esc(d.batch_code)}`, `
       ${bill ? `
       <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-        <div>Tagihan: <b class="mono">${esc(bill.bill_no)}</b> • Jatuh Tempo: <span class="mono">${esc(bill.due_date || '-')}</span></div>
-        <div>Total: <b class="mono">${fmtRp(bill.total_amount)}</b> • Terbayar: <b class="mono" style="color:var(--emerald);">${fmtRp(bill.paid_amount)}</b></div>
+        <div>Tagihan: <b class="mono">${esc(bill.bill_no)}</b> â€¢ Jatuh Tempo: <span class="mono">${esc(bill.due_date || '-')}</span></div>
+        <div>Total: <b class="mono">${fmtRp(bill.total_amount)}</b> â€¢ Terbayar: <b class="mono" style="color:var(--emerald);">${fmtRp(bill.paid_amount)}</b></div>
       </div>` : ''}
       <div class="table-wrap" style="max-height:320px;overflow:auto;">
         <table class="data-table" style="font-size:11.5px;">
@@ -769,7 +769,7 @@ async function openResellerSaleBatchDetail(batchCode) {
         </table>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
-        <a class="btn btn-primary" href="print.php?type=vouchers&batch=${encodeURIComponent(d.batch_code)}&cols=4" target="_blank">🖨️ Cetak Kartu Voucher</a>
+        <a class="btn btn-primary" href="print.php?type=vouchers&batch=${encodeURIComponent(d.batch_code)}&cols=4" target="_blank">ðŸ–¨ï¸ Cetak Kartu Voucher</a>
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Tutup</button>
       </div>
     `, 680);

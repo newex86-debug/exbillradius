@@ -447,11 +447,16 @@ class RadiusService
         ];
     }
 
-    public function deleteCustomerRadius(string $username): void
+    public function deleteCustomerRadius(string $username, string $terminateCause = 'Admin-Reset'): void
     {
         if ($username === '') {
             return;
         }
+        $now = date('Y-m-d H:i:s');
+        $this->db->execute(
+            'UPDATE radacct SET acctstoptime = :st, acctupdatetime = :ut, acctterminatecause = :tc WHERE username = :u AND acctstoptime IS NULL',
+            [':st' => $now, ':ut' => $now, ':tc' => $terminateCause, ':u' => $username]
+        );
         $this->db->execute('DELETE FROM radcheck WHERE username = :u', [':u' => $username]);
         $this->db->execute('DELETE FROM radreply WHERE username = :u', [':u' => $username]);
         $this->db->execute('DELETE FROM radusergroup WHERE username = :u', [':u' => $username]);

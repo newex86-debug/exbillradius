@@ -2,9 +2,9 @@
  * VizBill — Modular ES View Loader & Lazy Registry Bridge
  * Splits the 11 domain modules cleanly into assets/js/views/*.js with on-demand browser caching.
  */
-import { copyCode, updateBookingBadge } from './views/shared.js?v=10.67';
+import { copyCode, updateBookingBadge } from './views/shared.js?v=10.69';
 
-const VERSION = '10.67';
+const VERSION = '10.69';
 const VIEWS_BASE = new URL('./views/', import.meta.url).href;
 const METHOD_TO_MODULE = {
     "dashboard": "dashboard.js",
@@ -83,6 +83,7 @@ const METHOD_TO_MODULE = {
     "billing_cycle": "invoices.js",
     "openGenerateInvoicesModal": "invoices.js",
     "openPayModal": "invoices.js",
+    "openBillingStopModal": "invoices.js",
     "runAutoIsolir": "invoices.js",
     "switchInvoiceTab": "invoices.js",
     "broadcastOverdueWa": "invoices.js",
@@ -106,6 +107,17 @@ const METHOD_TO_MODULE = {
     "routers": "network.js",
     "noc": "network.js",
     "ftth": "network.js",
+    "radar_tikor": "radar_tikor.js",
+    "openRadarCoordModal": "radar_tikor.js",
+    "radarSetCenter": "radar_tikor.js",
+    "radarOpenWaTagih": "radar_tikor.js",
+    "radarSelectNode": "radar_tikor.js",
+    "radarSwitchRightTab": "radar_tikor.js",
+    "radarApplyCenterCoordPrompt": "radar_tikor.js",
+    "radarUseMyGps": "radar_tikor.js",
+    "radarFitBounds": "radar_tikor.js",
+    "radarTogglePickMode": "radar_tikor.js",
+    "radarToggleOsm": "radar_tikor.js",
     "tickets": "network.js",
     "radius": "network.js",
     "openRouterModal": "network.js",

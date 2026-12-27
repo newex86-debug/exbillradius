@@ -1,7 +1,7 @@
-/**
- * VizBill — Penagihan Reseller Voucher (Kasbon, Konsinyasi, Janji Bayar & Penerimaan Setoran)
+﻿/**
+ * VizBill â€” Penagihan Reseller Voucher (Kasbon, Konsinyasi, Janji Bayar & Penerimaan Setoran)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.67';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.69';
 
 let _rbTab = 'unpaid';
 let _rbFilters = { area: 'all', due_from: '', due_to: '', q: '' };
@@ -81,10 +81,10 @@ async function reseller_billing(el, forcedTab = null) {
 
   const primaryTabs = [
     ['unpaid', 'Belum Lunas', counts.unpaid || 0, 'primary'],
-    ['today', '• Isi Saldo Hari Ini', counts.today || 0, 'info'],
-    ['upcoming', '• Berjalan / H-1', counts.upcoming || 0, 'sky'],
-    ['due_today', '• Jatuh Tempo', counts.due_today || 0, 'amber'],
-    ['overdue', '• Menunggak', counts.overdue || 0, 'rose'],
+    ['today', 'â€¢ Isi Saldo Hari Ini', counts.today || 0, 'info'],
+    ['upcoming', 'â€¢ Berjalan / H-1', counts.upcoming || 0, 'sky'],
+    ['due_today', 'â€¢ Jatuh Tempo', counts.due_today || 0, 'amber'],
+    ['overdue', 'â€¢ Menunggak', counts.overdue || 0, 'rose'],
     ['partial', 'Bayar Sebagian', counts.partial || 0, 'muted'],
     ['promised', 'Janji Bayar', counts.promised || 0, 'muted'],
     ['paid', 'Sudah Lunas', counts.paid || 0, 'muted'],
@@ -112,18 +112,18 @@ async function reseller_billing(el, forcedTab = null) {
           </div>
           <div class="form-group" style="margin:0;">
             <label class="form-label" style="font-size:10.5px;">PENCARIAN CEPAT</label>
-            <input type="text" id="rbQueryInp" class="input" value="${esc(_rbFilters.q)}" placeholder="🔍 Cari reseller, telepon, invoice..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyResellerBillingFilters();}">
+            <input type="text" id="rbQueryInp" class="input" value="${esc(_rbFilters.q)}" placeholder="ðŸ” Cari reseller, telepon, invoice..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyResellerBillingFilters();}">
           </div>
           <div style="display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;">
             <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openCreateResellerBillModal()">+ Tagihan</button>
-            <a class="btn btn-primary btn-sm" href="${esc(buildPrintQuery(false))}" target="_blank">🖨 Print Penagihan</a>
-            <a class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(244,63,94,0.35);" href="${esc(buildPrintQuery(true))}" target="_blank">📄 PDF</a>
+            <a class="btn btn-primary btn-sm" href="${esc(buildPrintQuery(false))}" target="_blank">ðŸ–¨ Print Penagihan</a>
+            <a class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(244,63,94,0.35);" href="${esc(buildPrintQuery(true))}" target="_blank">ðŸ“„ PDF</a>
           </div>
         </div>
         ${(_rbFilters.area !== 'all' || _rbFilters.due_from || _rbFilters.due_to || _rbFilters.q) ? `
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:8px;border-top:1px dashed var(--border);font-size:11.5px;">
-            <span class="text-muted">Filter aktif • Sisa Kasbon Terbuka: <b class="mono" style="color:var(--gold);">${fmtRp(summary.unpaid_total || 0)}</b> • Tertagih Hari Ini: <b class="mono" style="color:var(--emerald);">${fmtRp(summary.collected_today || 0)}</b></span>
-            <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 9px;font-size:11px;" onclick="Views.resetResellerBillingFilters()">↺ Reset Filter</button>
+            <span class="text-muted">Filter aktif â€¢ Sisa Kasbon Terbuka: <b class="mono" style="color:var(--gold);">${fmtRp(summary.unpaid_total || 0)}</b> â€¢ Tertagih Hari Ini: <b class="mono" style="color:var(--emerald);">${fmtRp(summary.collected_today || 0)}</b></span>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 9px;font-size:11px;" onclick="Views.resetResellerBillingFilters()">â†º Reset Filter</button>
           </div>
         ` : ''}
       </div>
@@ -136,7 +136,7 @@ async function reseller_billing(el, forcedTab = null) {
               <h3 class="card-title" style="margin:0;">Daftar Tagihan Kasbon Reseller</h3>
               <span class="badge badge-info" style="font-size:11px;">${esc(TAB_LABELS[_rbTab] || 'Semua')}</span>
             </div>
-            <div class="card-subtitle">Menampilkan kasbon deposit voucher reseller sesuai tab dan filter yang dipilih • Tertagih Hari Ini: <b class="mono" style="color:var(--emerald);">${fmtRp(summary.collected_today || 0)}</b></div>
+            <div class="card-subtitle">Menampilkan kasbon deposit voucher reseller sesuai tab dan filter yang dipilih â€¢ Tertagih Hari Ini: <b class="mono" style="color:var(--emerald);">${fmtRp(summary.collected_today || 0)}</b></div>
           </div>
           <div style="text-align:right;">
             <div style="font-size:11px;color:var(--text-muted);">Total Piutang Aktif</div>
@@ -164,13 +164,13 @@ async function reseller_billing(el, forcedTab = null) {
             <button type="button"
               onclick="Views.switchResellerBillingTab('konsinyasi')"
               style="display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:10px;cursor:pointer;font-size:12px;font-weight:700;border:1.5px solid ${_rbTab === 'konsinyasi' ? '#d97706' : 'rgba(245,158,11,0.4)'};background:${_rbTab === 'konsinyasi' ? 'rgba(245,158,11,0.22)' : 'rgba(245,158,11,0.09)'};color:#b45309;">
-              <span>🤝 Konsinyasi</span>
+              <span>ðŸ¤ Konsinyasi</span>
               <span class="mono" style="background:rgba(245,158,11,0.22);padding:1px 7px;border-radius:99px;font-size:11px;">${counts.konsinyasi || 0}</span>
             </button>
             <button type="button"
               onclick="Views.switchResellerBillingTab('transactions')"
               style="display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:10px;cursor:pointer;font-size:12px;font-weight:700;border:1.5px solid ${_rbTab === 'transactions' ? '#4f46e5' : 'rgba(99,102,241,0.35)'};background:${_rbTab === 'transactions' ? 'rgba(99,102,241,0.2)' : 'rgba(99,102,241,0.08)'};color:#4f46e5;">
-              <span>💳 Reseller Transaksi</span>
+              <span>ðŸ’³ Reseller Transaksi</span>
               <span class="mono" style="background:rgba(99,102,241,0.18);padding:1px 7px;border-radius:99px;font-size:11px;">${counts.transactions || 0}</span>
             </button>
           </div>
@@ -185,7 +185,7 @@ async function reseller_billing(el, forcedTab = null) {
                   <th>Reseller &amp; Wilayah</th>
                   <th>Tipe &amp; Metode</th>
                   <th>Nominal</th>
-                  <th>Saldo Sebelum → Sesudah</th>
+                  <th>Saldo Sebelum â†’ Sesudah</th>
                   <th>Status</th>
                 </tr>
               </thead>
@@ -198,18 +198,18 @@ async function reseller_billing(el, forcedTab = null) {
                     </td>
                     <td>
                       <div style="font-weight:700;">${esc(t.reseller_name)}</div>
-                      <div class="text-muted" style="font-size:11px;">${esc(t.reseller_area || '-')} ${t.reference_code ? `• <span class="mono">${esc(t.reference_code)}</span>` : ''}</div>
+                      <div class="text-muted" style="font-size:11px;">${esc(t.reseller_area || '-')} ${t.reference_code ? `â€¢ <span class="mono">${esc(t.reference_code)}</span>` : ''}</div>
                     </td>
                     <td>
                       <span class="badge badge-info" style="font-size:10.5px;">${esc(t.tx_type)}</span>
                       <div class="text-muted" style="font-size:11px;margin-top:2px;">${esc(t.payment_method || '-')}</div>
                     </td>
                     <td class="mono" style="font-weight:800;color:${t.direction === 'credit' ? 'var(--emerald)' : 'var(--accent)'};">${fmtRp(t.net_amount || 0)}</td>
-                    <td class="mono" style="font-size:11.5px;">${fmtRp(t.balance_before || 0)} → <b>${fmtRp(t.balance_after || 0)}</b></td>
+                    <td class="mono" style="font-size:11.5px;">${fmtRp(t.balance_before || 0)} â†’ <b>${fmtRp(t.balance_after || 0)}</b></td>
                     <td>
                       ${t.status === 'completed'
-                        ? '<span class="badge badge-success">✓ Completed</span>'
-                        : '<span class="badge badge-danger">⏳ Unpaid</span>'}
+                        ? '<span class="badge badge-success">âœ“ Completed</span>'
+                        : '<span class="badge badge-danger">â³ Unpaid</span>'}
                     </td>
                   </tr>
                 `).join('') : `<tr><td colspan="6" class="text-center text-muted" style="padding:36px;">Belum ada transaksi reseller.</td></tr>`}
@@ -233,16 +233,16 @@ async function reseller_billing(el, forcedTab = null) {
                   const isPaid = r.status === 'paid' || Number(r.remaining_amount || 0) <= 0.01;
                   const days = Number(r.days_diff || 0);
                   let statusPill = '<span class="badge badge-danger">Belum Lunas</span>';
-                  if (isPaid) statusPill = '<span class="badge badge-success">✓ Sudah Lunas</span>';
+                  if (isPaid) statusPill = '<span class="badge badge-success">âœ“ Sudah Lunas</span>';
                   else if (r.is_overdue) statusPill = '<span class="badge badge-danger">Menunggak</span>';
                   else if (r.status === 'partial') statusPill = '<span class="badge badge-warning">Bayar Sebagian</span>';
                   else if (r.promised_date) statusPill = '<span class="badge badge-purple">Janji Bayar</span>';
 
                   let countdownChip = '';
                   if (!isPaid) {
-                    if (days < 0) countdownChip = `<span class="badge badge-danger" style="font-size:10.5px;">⚠ Terlambat ${Math.abs(days)} hari</span>`;
-                    else if (days === 0) countdownChip = '<span class="badge badge-warning" style="font-size:10.5px;">⏰ Jatuh Tempo Hari Ini</span>';
-                    else countdownChip = `<span class="badge badge-success" style="font-size:10.5px;">📅 Sisa ${days} hari</span>`;
+                    if (days < 0) countdownChip = `<span class="badge badge-danger" style="font-size:10.5px;">âš  Terlambat ${Math.abs(days)} hari</span>`;
+                    else if (days === 0) countdownChip = '<span class="badge badge-warning" style="font-size:10.5px;">â° Jatuh Tempo Hari Ini</span>';
+                    else countdownChip = `<span class="badge badge-success" style="font-size:10.5px;">ðŸ“… Sisa ${days} hari</span>`;
                   }
 
                   const waPhone = (r.effective_phone || '').replace(/\D+/g, '').replace(/^0/, '62');
@@ -254,19 +254,19 @@ async function reseller_billing(el, forcedTab = null) {
                         <div class="mono" style="font-weight:800;font-size:13px;cursor:pointer;color:var(--text-main);" onclick="Views.openResellerBillDetailModal(${r.id})">${esc(r.bill_no)}</div>
                         <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
                           ${statusPill}
-                          ${r.bill_type === 'konsinyasi' ? '<span class="badge badge-info" style="font-size:10px;">🤝 Konsinyasi</span>' : ''}
+                          ${r.bill_type === 'konsinyasi' ? '<span class="badge badge-info" style="font-size:10px;">ðŸ¤ Konsinyasi</span>' : ''}
                         </div>
                       </td>
                       <td>
                         <div style="font-weight:700;font-size:13.5px;">${esc(r.reseller_name)}</div>
                         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;">
-                          ${r.collector_name ? `<span class="badge badge-warning" style="font-size:10.5px;padding:1px 7px;">✍ ${esc(r.collector_name)}</span>` : ''}
-                          ${r.effective_area ? `<span class="text-muted" style="font-size:11px;">📍 ${esc(r.effective_area)}</span>` : ''}
+                          ${r.collector_name ? `<span class="badge badge-warning" style="font-size:10.5px;padding:1px 7px;">âœ ${esc(r.collector_name)}</span>` : ''}
+                          ${r.effective_area ? `<span class="text-muted" style="font-size:11px;">ðŸ“ ${esc(r.effective_area)}</span>` : ''}
                         </div>
                         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:11.5px;color:var(--text-muted);">
                           <span>${esc(r.effective_phone || '-')}</span>
-                          ${waPhone ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10.5px;color:var(--emerald);" onclick="Views.quickSendWa(null, '${escJs(r.reseller_name)}', '${escJs(r.effective_phone)}', '${escJs(waMsg)}')">🟢 WA</button>` : ''}
-                          ${r.batch_code ? `<span class="badge badge-muted mono" style="font-size:10px;padding:1px 6px;">📍 ${esc(r.batch_code)} (${r.voucher_count} vcr • terjual ${r.sold_vouchers || 0})</span>` : (r.voucher_count > 0 ? `<span class="badge badge-muted" style="font-size:10px;padding:1px 6px;">🎫 ${r.voucher_count} vcr</span>` : '')}
+                          ${waPhone ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10.5px;color:var(--emerald);" onclick="Views.quickSendWa(null, '${escJs(r.reseller_name)}', '${escJs(r.effective_phone)}', '${escJs(waMsg)}')">ðŸŸ¢ WA</button>` : ''}
+                          ${r.batch_code ? `<span class="badge badge-muted mono" style="font-size:10px;padding:1px 6px;">ðŸ“ ${esc(r.batch_code)} (${r.voucher_count} vcr â€¢ terjual ${r.sold_vouchers || 0})</span>` : (r.voucher_count > 0 ? `<span class="badge badge-muted" style="font-size:10px;padding:1px 6px;">ðŸŽ« ${r.voucher_count} vcr</span>` : '')}
                         </div>
                       </td>
                       <td>
@@ -275,7 +275,7 @@ async function reseller_billing(el, forcedTab = null) {
                           ? `<div class="mono" style="font-weight:800;color:var(--emerald);margin-top:2px;">Lunas: ${fmtRp(r.paid_amount)}</div>`
                           : `<div class="mono" style="font-weight:800;font-size:13.5px;color:var(--primary,#4f46e5);margin-top:2px;">Sisa: ${fmtRp(r.remaining_amount)}</div>`}
                         ${!isPaid && Number(r.paid_amount || 0) > 0 ? `<div class="text-muted mono" style="font-size:10.5px;">Terbayar: ${fmtRp(r.paid_amount)}</div>` : ''}
-                        ${!isPaid && Number(r.pending_amount || 0) > 0 ? `<div class="badge badge-warning mono" style="font-size:10px;margin-top:3px;cursor:pointer;" onclick="Views.reseller_settlements(document.getElementById('viewContainer'), 'pending')">⏳ Menunggu Validasi: ${fmtRp(r.pending_amount)}</div>` : ''}
+                        ${!isPaid && Number(r.pending_amount || 0) > 0 ? `<div class="badge badge-warning mono" style="font-size:10px;margin-top:3px;cursor:pointer;" onclick="Views.reseller_settlements(document.getElementById('viewContainer'), 'pending')">â³ Menunggu Validasi: ${fmtRp(r.pending_amount)}</div>` : ''}
                       </td>
                       <td>
                         <div style="font-weight:700;font-size:13px;">${esc(fmtIdDate(r.due_date))}</div>
@@ -285,15 +285,15 @@ async function reseller_billing(el, forcedTab = null) {
                         </div>
                         <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
                           ${countdownChip}
-                          ${r.promised_date && !isPaid ? `<span class="badge badge-purple" style="font-size:10px;">🗓 Janji: ${esc(fmtIdDate(r.promised_date, true))}</span>` : ''}
+                          ${r.promised_date && !isPaid ? `<span class="badge badge-purple" style="font-size:10px;">ðŸ—“ Janji: ${esc(fmtIdDate(r.promised_date, true))}</span>` : ''}
                         </div>
                       </td>
                       <td class="text-right" style="white-space:nowrap;">
                         <div style="display:inline-flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
-                          ${!isPaid ? `<button type="button" class="btn btn-primary btn-sm" onclick="Views.openReceiveResellerPayModal(${r.id})">💰 Terima Uang</button>` : ''}
-                          ${!isPaid ? `<button type="button" class="btn btn-ghost btn-sm" style="color:#d97706;border-color:rgba(245,158,11,0.38);" onclick="Views.openResellerPromiseModal(${r.id})">📅 Janji Bayar</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.openResellerBillDetailModal(${r.id})">👁 Detail</button>`}
-                          <a class="btn btn-ghost btn-sm" style="color:var(--emerald);border-color:rgba(16,185,129,0.35);" href="print.php?type=reseller_bill&id=${r.id}" target="_blank">🖨 Print</a>
-                          ${(!isPaid && Number(r.paid_amount || 0) <= 0.01) ? `<button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteResellerBill(${r.id}, '${escJs(r.bill_no)}')">🗑 Hapus</button>` : ''}
+                          ${!isPaid ? `<button type="button" class="btn btn-primary btn-sm" onclick="Views.openReceiveResellerPayModal(${r.id})">ðŸ’° Terima Uang</button>` : ''}
+                          ${!isPaid ? `<button type="button" class="btn btn-ghost btn-sm" style="color:#d97706;border-color:rgba(245,158,11,0.38);" onclick="Views.openResellerPromiseModal(${r.id})">ðŸ“… Janji Bayar</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.openResellerBillDetailModal(${r.id})">ðŸ‘ Detail</button>`}
+                          <a class="btn btn-ghost btn-sm" style="color:var(--emerald);border-color:rgba(16,185,129,0.35);" href="print.php?type=reseller_bill&id=${r.id}" target="_blank">ðŸ–¨ Print</a>
+                          ${(!isPaid && Number(r.paid_amount || 0) <= 0.01) ? `<button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteResellerBill(${r.id}, '${escJs(r.bill_no)}')">ðŸ—‘ Hapus</button>` : ''}
                         </div>
                       </td>
                     </tr>
@@ -333,22 +333,22 @@ function resetResellerBillingFilters() {
 
 function openCreateResellerBillModal() {
   const defaultDue = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
-  openModal('➕ Buat Tagihan Kasbon / Konsinyasi Reseller', `
+  openModal('âž• Buat Tagihan Kasbon / Konsinyasi Reseller', `
     <form id="rbCreateForm">
       <div class="form-grid">
         <div class="form-group full">
           <label class="form-label">Pilih Reseller / Agen *</label>
           <select id="rbCRSel" name="reseller_id" class="input" required>
             <option value="">-- Pilih Reseller --</option>
-            ${_rbResellersCache.map(a => `<option value="${a.id}" data-name="${esc(a.name)}" data-phone="${esc(a.phone || '')}" data-area="${esc(a.area || '')}">${esc(a.name)} (${esc(a.code)} • Saldo ${fmtRp(a.balance || 0)})</option>`).join('')}
+            ${_rbResellersCache.map(a => `<option value="${a.id}" data-name="${esc(a.name)}" data-phone="${esc(a.phone || '')}" data-area="${esc(a.area || '')}">${esc(a.name)} (${esc(a.code)} â€¢ Saldo ${fmtRp(a.balance || 0)})</option>`).join('')}
           </select>
         </div>
         <div class="form-group">
           <label class="form-label">Jenis Tagihan *</label>
           <select name="bill_type" class="input">
-            <option value="kasbon">⏳ Kasbon Voucher</option>
-            <option value="konsinyasi">🤝 Konsinyasi Titip Jual</option>
-            <option value="topup_credit">💳 Isi Saldo Kasbon (Top-up Tempo)</option>
+            <option value="kasbon">â³ Kasbon Voucher</option>
+            <option value="konsinyasi">ðŸ¤ Konsinyasi Titip Jual</option>
+            <option value="topup_credit">ðŸ’³ Isi Saldo Kasbon (Top-up Tempo)</option>
           </select>
         </div>
         <div class="form-group">
@@ -413,10 +413,10 @@ function openReceiveResellerPayModal(billId) {
     toast(`Tagihan ${b.bill_no} sudah memiliki setoran Rp ${fmtRp(pend)} menunggu validasi di menu Pelunasan Reseller.`, 'warning');
     return;
   }
-  openModal(`💰 Terima Uang — ${esc(b.bill_no)}`, `
+  openModal(`ðŸ’° Terima Uang â€” ${esc(b.bill_no)}`, `
     <div style="padding:11px 13px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:14px;">
       <div style="font-weight:800;font-size:14px;">${esc(b.reseller_name)}</div>
-      <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Total: ${fmtRp(b.total_amount)} • Terbayar: ${fmtRp(b.paid_amount)}${pend > 0 ? ` • Menunggu Validasi: <b style="color:var(--gold);">${fmtRp(pend)}</b>` : ''} • <b style="color:var(--accent);">Dapat Disetor: ${fmtRp(claimable)}</b></div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Total: ${fmtRp(b.total_amount)} â€¢ Terbayar: ${fmtRp(b.paid_amount)}${pend > 0 ? ` â€¢ Menunggu Validasi: <b style="color:var(--gold);">${fmtRp(pend)}</b>` : ''} â€¢ <b style="color:var(--accent);">Dapat Disetor: ${fmtRp(claimable)}</b></div>
     </div>
     <form id="rbPayForm">
       <input type="hidden" name="bill_id" value="${b.id}">
@@ -432,10 +432,10 @@ function openReceiveResellerPayModal(billId) {
         <div class="form-group">
           <label class="form-label">Metode Pembayaran *</label>
           <select name="payment_method" class="input">
-            <option value="Cash">💵 Cash / Tunai</option>
-            <option value="Transfer Bank">🏦 Transfer Bank</option>
-            <option value="QRIS">📱 QRIS</option>
-            ${b.reseller_id ? '<option value="Saldo Deposit">💳 Potong Saldo Deposit Mitra</option>' : ''}
+            <option value="Cash">ðŸ’µ Cash / Tunai</option>
+            <option value="Transfer Bank">ðŸ¦ Transfer Bank</option>
+            <option value="QRIS">ðŸ“± QRIS</option>
+            ${b.reseller_id ? '<option value="Saldo Deposit">ðŸ’³ Potong Saldo Deposit Mitra</option>' : ''}
           </select>
         </div>
         <div class="form-group">
@@ -445,8 +445,8 @@ function openReceiveResellerPayModal(billId) {
         <div class="form-group">
           <label class="form-label">Alur Validasi Kas</label>
           <select name="validation_mode" class="input">
-            <option value="pending" selected>⏳ Kirim ke Pelunasan Reseller (Menunggu Validasi)</option>
-            <option value="validated">✓ Langsung Validasi &amp; Masuk Buku Kas Umum</option>
+            <option value="pending" selected>â³ Kirim ke Pelunasan Reseller (Menunggu Validasi)</option>
+            <option value="validated">âœ“ Langsung Validasi &amp; Masuk Buku Kas Umum</option>
           </select>
         </div>
         <div class="form-group full">
@@ -456,7 +456,7 @@ function openReceiveResellerPayModal(billId) {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">✓ Simpan Penerimaan</button>
+        <button type="submit" class="btn btn-primary">âœ“ Simpan Penerimaan</button>
       </div>
     </form>
   `, 540);
@@ -478,7 +478,7 @@ function openResellerPromiseModal(billId) {
   const b = _rbRowsCache.find(x => Number(x.id) === Number(billId));
   if (!b) return;
   const defDate = b.promised_date || new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
-  openModal(`📅 Janji Bayar — ${esc(b.bill_no)}`, `
+  openModal(`ðŸ“… Janji Bayar â€” ${esc(b.bill_no)}`, `
     <form id="rbPromForm">
       <input type="hidden" name="bill_id" value="${b.id}">
       <div class="form-group">
@@ -513,11 +513,11 @@ async function openResellerBillDetailModal(billId) {
     const res = await api('reseller_bill_detail', { params: { id: billId } });
     const b = res.data;
     const pays = b.payments || [];
-    openModal(`🧾 Detail Tagihan ${esc(b.bill_no)}`, `
+    openModal(`ðŸ§¾ Detail Tagihan ${esc(b.bill_no)}`, `
       <div style="padding:12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:12.5px;">
         <div><b>${esc(b.reseller_name)}</b> (${esc(b.reseller_phone || '-')})</div>
-        <div class="text-muted">Tipe: <b>${esc(String(b.bill_type).toUpperCase())}</b> • Penagih: <b>${esc(b.collector_name || '-')}</b> • Batch: <span class="mono">${esc(b.batch_code || '-')}</span></div>
-        <div style="margin-top:6px;">Total: <b class="mono">${fmtRp(b.total_amount)}</b> • Terbayar: <b class="mono" style="color:var(--emerald);">${fmtRp(b.paid_amount)}</b> • Sisa: <b class="mono" style="color:var(--accent);">${fmtRp(Math.max(0, Number(b.total_amount) - Number(b.paid_amount)))}</b></div>
+        <div class="text-muted">Tipe: <b>${esc(String(b.bill_type).toUpperCase())}</b> â€¢ Penagih: <b>${esc(b.collector_name || '-')}</b> â€¢ Batch: <span class="mono">${esc(b.batch_code || '-')}</span></div>
+        <div style="margin-top:6px;">Total: <b class="mono">${fmtRp(b.total_amount)}</b> â€¢ Terbayar: <b class="mono" style="color:var(--emerald);">${fmtRp(b.paid_amount)}</b> â€¢ Sisa: <b class="mono" style="color:var(--accent);">${fmtRp(Math.max(0, Number(b.total_amount) - Number(b.paid_amount)))}</b></div>
       </div>
       <div style="font-weight:700;font-size:12px;margin-bottom:6px;">Riwayat Penerimaan Uang (${pays.length})</div>
       ${pays.length ? `
@@ -529,7 +529,7 @@ async function openResellerBillDetailModal(billId) {
         </table></div>
       ` : '<div class="text-muted" style="font-size:12px;padding:8px 0;">Belum ada pembayaran diterima.</div>'}
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
-        <a class="btn btn-primary btn-sm" href="print.php?type=reseller_bill&id=${b.id}" target="_blank">🖨 Print Kwitansi</a>
+        <a class="btn btn-primary btn-sm" href="print.php?type=reseller_bill&id=${b.id}" target="_blank">ðŸ–¨ Print Kwitansi</a>
         <button type="button" class="btn btn-ghost btn-sm" onclick="App.closeModal()">Tutup</button>
       </div>
     `, 580);
@@ -605,7 +605,7 @@ async function reseller_settlements(el, forcedTab = null) {
           key: 'pending', cls: 'crm-tile-amber', icon: EXEC_ICONS.clock,
           title: 'Menunggu Validasi', count: fmtRp(s.pending_total || 0), unit: '',
           pct: 100, pill: `${Number(s.pending_count || 0)} antrean`,
-          meta: `Kasbon: ${Number(s.pending_kasbon_count || 0)} • Konsinyasi: ${Number(s.pending_konsinyasi_count || 0)}`,
+          meta: `Kasbon: ${Number(s.pending_kasbon_count || 0)} â€¢ Konsinyasi: ${Number(s.pending_konsinyasi_count || 0)}`,
           onclick: "Views.switchResellerSettlementTab('pending')",
         },
         {
@@ -624,7 +624,7 @@ async function reseller_settlements(el, forcedTab = null) {
           key: 'validated', cls: 'crm-tile-emerald', icon: EXEC_ICONS.check,
           title: 'Total Tervalidasi', count: fmtRp(s.validated_all_total || 0), unit: '',
           pct: 100, pill: `${Number(s.validated_all_count || 0)} masuk kas`,
-          meta: `Kasbon: ${Number(s.validated_kasbon_count || 0)} • Konsinyasi: ${Number(s.validated_konsinyasi_count || 0)}`,
+          meta: `Kasbon: ${Number(s.validated_kasbon_count || 0)} â€¢ Konsinyasi: ${Number(s.validated_konsinyasi_count || 0)}`,
           onclick: "Views.switchResellerSettlementTab('validated')",
         },
       ], _rsTab, 4, 'margin-bottom:0;')}
@@ -634,7 +634,7 @@ async function reseller_settlements(el, forcedTab = null) {
         <div style="display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr auto;gap:10px;align-items:end;margin-bottom:10px;">
           <div class="form-group" style="margin:0;">
             <label class="form-label" style="font-size:10.5px;">PENCARIAN DATA</label>
-            <input id="rsQueryInp" type="text" class="input" value="${esc(_rsFilters.q)}" placeholder="🔍 Cari nama reseller, invoice, penagih..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyResellerSettlementFilters();}">
+            <input id="rsQueryInp" type="text" class="input" value="${esc(_rsFilters.q)}" placeholder="ðŸ” Cari nama reseller, invoice, penagih..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyResellerSettlementFilters();}">
           </div>
           <div class="form-group" style="margin:0;">
             <label class="form-label" style="font-size:10.5px;">WILAYAH / AREA</label>
@@ -658,8 +658,8 @@ async function reseller_settlements(el, forcedTab = null) {
             </select>
           </div>
           <div style="display:flex;gap:6px;">
-            <button type="button" class="btn btn-primary" onclick="Views.applyResellerSettlementFilters()">⏳ Filter</button>
-            ${hasFilter ? '<button type="button" class="btn btn-ghost" onclick="Views.resetResellerSettlementFilters()" title="Reset Filter">↺</button>' : ''}
+            <button type="button" class="btn btn-primary" onclick="Views.applyResellerSettlementFilters()">â³ Filter</button>
+            ${hasFilter ? '<button type="button" class="btn btn-ghost" onclick="Views.resetResellerSettlementFilters()" title="Reset Filter">â†º</button>' : ''}
           </div>
         </div>
 
@@ -668,9 +668,9 @@ async function reseller_settlements(el, forcedTab = null) {
             <label class="form-label" style="font-size:10.5px;">JENIS SETORAN</label>
             <select id="rsBillTypeSel" class="input" onchange="Views.applyResellerSettlementFilters()">
               <option value="all" ${_rsFilters.bill_type === 'all' ? 'selected' : ''}>Semua Jenis (Kasbon &amp; Konsinyasi)</option>
-              <option value="kasbon" ${_rsFilters.bill_type === 'kasbon' ? 'selected' : ''}>⏳ Kasbon Voucher</option>
-              <option value="konsinyasi" ${_rsFilters.bill_type === 'konsinyasi' ? 'selected' : ''}>🤝 Konsinyasi Titip Jual</option>
-              <option value="topup_credit" ${_rsFilters.bill_type === 'topup_credit' ? 'selected' : ''}>💳 Isi Saldo Kasbon</option>
+              <option value="kasbon" ${_rsFilters.bill_type === 'kasbon' ? 'selected' : ''}>â³ Kasbon Voucher</option>
+              <option value="konsinyasi" ${_rsFilters.bill_type === 'konsinyasi' ? 'selected' : ''}>ðŸ¤ Konsinyasi Titip Jual</option>
+              <option value="topup_credit" ${_rsFilters.bill_type === 'topup_credit' ? 'selected' : ''}>ðŸ’³ Isi Saldo Kasbon</option>
             </select>
           </div>
           <div class="form-group" style="margin:0;">
@@ -683,7 +683,7 @@ async function reseller_settlements(el, forcedTab = null) {
           </div>
           <div style="display:flex;gap:6px;justify-content:flex-end;">
             <button type="button" class="btn btn-emerald" onclick="Views.openSubmitResellerSettlementModal()">+ Input Setoran</button>
-            <button type="button" class="btn btn-ghost" onclick="App.navigate('finance')" title="Lihat Buku Kas Umum">📒 Buku Kas</button>
+            <button type="button" class="btn btn-ghost" onclick="App.navigate('finance')" title="Lihat Buku Kas Umum">ðŸ“’ Buku Kas</button>
           </div>
         </div>
       </div>
@@ -696,7 +696,7 @@ async function reseller_settlements(el, forcedTab = null) {
             <div class="card-subtitle">Uang setoran kasbon maupun titip jual konsinyasi diverifikasi di sini sebelum masuk ke Buku Kas Umum.</div>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <button id="rsBatchValidateBtn" type="button" class="btn btn-emerald btn-sm" style="display:none;" onclick="Views.validateBatchResellerSettlements()">✓ Validasi Terpilih (<span id="rsBatchCnt">0</span>)</button>
+            <button id="rsBatchValidateBtn" type="button" class="btn btn-emerald btn-sm" style="display:none;" onclick="Views.validateBatchResellerSettlements()">âœ“ Validasi Terpilih (<span id="rsBatchCnt">0</span>)</button>
             <div style="display:inline-flex;gap:4px;padding:4px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);">
               <button type="button" class="btn ${_rsTab === 'pending' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchResellerSettlementTab('pending')">
                 Menunggu Validasi <span class="badge ${_rsTab === 'pending' ? 'badge-warning' : 'badge-muted'}" style="margin-left:4px;font-size:10px;padding:1px 6px;">${tc.pending ?? 0}</span>
@@ -733,8 +733,8 @@ async function reseller_settlements(el, forcedTab = null) {
                 const waPhone = (r.effective_phone || '').replace(/\D+/g, '').replace(/^0/, '62');
                 const waMsg = `Halo ${r.reseller_name}, setoran ${r.payment_no} untuk ${r.bill_no} sebesar ${fmtRp(r.amount)} ${isPend ? 'sedang diverifikasi admin' : 'telah divalidasi masuk kas'}. Terima kasih.`;
                 const refLine = r.batch_code
-                  ? `REF: <span class="mono">${esc(r.batch_code)}</span> • ${r.batch_sold_count > 0 ? `${r.batch_sold_count}/${r.batch_total_vouchers} terjual` : `${r.voucher_count} vch`}`
-                  : `REF: <span class="mono">${esc(r.bill_no)}</span>${r.package_name ? ` • ${esc(r.package_name)}` : ''}`;
+                  ? `REF: <span class="mono">${esc(r.batch_code)}</span> â€¢ ${r.batch_sold_count > 0 ? `${r.batch_sold_count}/${r.batch_total_vouchers} terjual` : `${r.voucher_count} vch`}`
+                  : `REF: <span class="mono">${esc(r.bill_no)}</span>${r.package_name ? ` â€¢ ${esc(r.package_name)}` : ''}`;
 
                 return `
                   <tr>
@@ -746,12 +746,12 @@ async function reseller_settlements(el, forcedTab = null) {
                     <td>
                       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                         <b style="font-size:13.5px;cursor:pointer;" onclick="Views.openResellerBillDetailModal(${r.bill_id})">${esc(r.reseller_name)}</b>
-                        <span class="badge ${isKons ? 'badge-warning' : 'badge-info'}" style="font-size:10px;padding:1.5px 7px;">${isKons ? '🤝 Konsinyasi' : '💳 Kasbon'}</span>
+                        <span class="badge ${isKons ? 'badge-warning' : 'badge-info'}" style="font-size:10px;padding:1.5px 7px;">${isKons ? 'ðŸ¤ Konsinyasi' : 'ðŸ’³ Kasbon'}</span>
                       </div>
                       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;font-size:11.5px;">
                         <span class="mono" style="color:var(--primary,#4f46e5);font-weight:700;">${esc(r.reseller_code || r.bill_no)}</span>
                         ${r.effective_phone ? `<span class="text-muted">(${esc(r.effective_phone)})</span>` : ''}
-                        ${waPhone ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10px;color:var(--emerald);" onclick="Views.quickSendWa(null, '${escJs(r.reseller_name)}', '${escJs(r.effective_phone)}', '${escJs(waMsg)}')">🟢 WA</button>` : ''}
+                        ${waPhone ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10px;color:var(--emerald);" onclick="Views.quickSendWa(null, '${escJs(r.reseller_name)}', '${escJs(r.effective_phone)}', '${escJs(waMsg)}')">ðŸŸ¢ WA</button>` : ''}
                       </div>
                       <div class="text-muted" style="font-size:11px;margin-top:2px;">${refLine}</div>
                     </td>
@@ -762,7 +762,7 @@ async function reseller_settlements(el, forcedTab = null) {
                       </div>
                       <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
                         <span class="badge badge-info" style="font-size:10px;">${esc(r.payment_method || 'Cash')}</span>
-                        <span class="badge ${r.will_settle_bill ? 'badge-success' : 'badge-warning'}" style="font-size:10px;">${r.will_settle_bill ? '✓ Lunas' : 'Cicilan'}</span>
+                        <span class="badge ${r.will_settle_bill ? 'badge-success' : 'badge-warning'}" style="font-size:10px;">${r.will_settle_bill ? 'âœ“ Lunas' : 'Cicilan'}</span>
                       </div>
                     </td>
                     <td>
@@ -772,29 +772,29 @@ async function reseller_settlements(el, forcedTab = null) {
                       </div>
                       <div style="font-size:11px;margin-top:3px;">
                         ${r.will_settle_bill
-                          ? '<span style="color:var(--emerald);font-weight:600;">✓ Lunas Wajib Setor</span>'
+                          ? '<span style="color:var(--emerald);font-weight:600;">âœ“ Lunas Wajib Setor</span>'
                           : `<span style="color:var(--gold);font-weight:600;">Sisa Tagihan: ${fmtRp(r.remaining_after_validate || 0)}</span>`}
-                        ${r.notes ? ` <span class="text-muted">• ${esc(r.notes)}</span>` : ''}
+                        ${r.notes ? ` <span class="text-muted">â€¢ ${esc(r.notes)}</span>` : ''}
                       </div>
                       ${isCanc && r.cancel_reason ? `<div style="font-size:10.5px;color:var(--rose);margin-top:2px;">Alasan: ${esc(r.cancel_reason)}</div>` : ''}
                     </td>
                     <td class="text-right" style="white-space:nowrap;">
                       ${isPend ? `
                         <div style="display:inline-flex;gap:6px;">
-                          <button type="button" class="btn btn-emerald btn-sm" onclick="Views.validateResellerSettlement(${r.id}, '${escJs(r.reseller_name)}', ${Number(r.amount || 0)})">✓ Validasi</button>
-                          <button type="button" class="btn btn-danger btn-sm" onclick="Views.openCancelResellerSettlementModal(${r.id}, '${escJs(r.payment_no)}', '${escJs(r.reseller_name)}', ${Number(r.amount || 0)})">✕ Cancel</button>
+                          <button type="button" class="btn btn-emerald btn-sm" onclick="Views.validateResellerSettlement(${r.id}, '${escJs(r.reseller_name)}', ${Number(r.amount || 0)})">âœ“ Validasi</button>
+                          <button type="button" class="btn btn-danger btn-sm" onclick="Views.openCancelResellerSettlementModal(${r.id}, '${escJs(r.payment_no)}', '${escJs(r.reseller_name)}', ${Number(r.amount || 0)})">âœ• Cancel</button>
                         </div>
                       ` : (!isCanc ? `
                         <div style="display:inline-flex;flex-direction:column;align-items:flex-end;gap:4px;">
                           <div style="display:inline-flex;gap:5px;align-items:center;">
-                            <span class="badge badge-success" style="font-size:10px;">✓ Masuk Kas</span>
-                            <a class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;" href="print.php?type=reseller_bill&id=${r.bill_id}" target="_blank">🖨 Kuitansi</a>
+                            <span class="badge badge-success" style="font-size:10px;">âœ“ Masuk Kas</span>
+                            <a class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;" href="print.php?type=reseller_bill&id=${r.bill_id}" target="_blank">ðŸ–¨ Kuitansi</a>
                           </div>
                           ${r.validated_by ? `<span class="text-muted" style="font-size:10px;">Oleh ${esc(r.validated_by)}</span>` : ''}
                         </div>
                       ` : `
                         <div>
-                          <span class="badge badge-danger" style="font-size:10px;">✕ Dibatalkan</span>
+                          <span class="badge badge-danger" style="font-size:10px;">âœ• Dibatalkan</span>
                           ${r.cancelled_by ? `<div class="text-muted" style="font-size:10px;margin-top:2px;">Oleh ${esc(r.cancelled_by)}</div>` : ''}
                         </div>
                       `)}
@@ -874,9 +874,9 @@ async function validateBatchResellerSettlements() {
 }
 
 function openCancelResellerSettlementModal(paymentId, payNo, resellerName, amount) {
-  openModal(`✕ Batalkan Setoran — ${esc(payNo)}`, `
+  openModal(`âœ• Batalkan Setoran â€” ${esc(payNo)}`, `
     <div style="padding:10px 12px;border-radius:10px;background:rgba(244,63,94,0.08);border:1px solid rgba(244,63,94,0.3);margin-bottom:12px;font-size:12.5px;">
-      <b>${esc(resellerName)}</b> • Nominal Setoran: <b class="mono">${fmtRp(amount)}</b><br>
+      <b>${esc(resellerName)}</b> â€¢ Nominal Setoran: <b class="mono">${fmtRp(amount)}</b><br>
       <span class="text-muted">Setoran yang dibatalkan tidak masuk ke Buku Kas Umum dan tagihan reseller tetap terbuka.</span>
     </div>
     <form id="rsCancelForm">
@@ -887,7 +887,7 @@ function openCancelResellerSettlementModal(paymentId, payNo, resellerName, amoun
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Tutup</button>
-        <button type="submit" class="btn btn-danger">✕ Konfirmasi Batalkan</button>
+        <button type="submit" class="btn btn-danger">âœ• Konfirmasi Batalkan</button>
       </div>
     </form>
   `, 460);
@@ -912,7 +912,7 @@ function openSubmitResellerSettlementModal() {
   }
   const first = _rsOpenBillsCache[0];
   const defRem = Math.round(Number(first.claimable_remaining ?? first.remaining_amount ?? 0));
-  openModal('💳 Input Setoran Reseller (Kasbon & Konsinyasi)', `
+  openModal('ðŸ’³ Input Setoran Reseller (Kasbon & Konsinyasi)', `
     <form id="rsSubmitForm">
       <div class="form-grid">
         <div class="form-group full">
@@ -920,7 +920,7 @@ function openSubmitResellerSettlementModal() {
           <select id="rsSubmitBillSel" name="bill_id" class="input" required>
             ${_rsOpenBillsCache.map(b => {
               const cr = Number(b.claimable_remaining ?? b.remaining_amount ?? 0);
-              return `<option value="${b.id}" data-rem="${cr}" data-collector="${esc(b.collector_name || '')}" data-hasres="${b.reseller_id ? '1' : '0'}">${esc(b.reseller_name)} — ${esc(b.bill_no)} (${b.bill_type === 'konsinyasi' ? 'Konsinyasi' : 'Kasbon'} • Sisa ${fmtRp(cr)})</option>`;
+              return `<option value="${b.id}" data-rem="${cr}" data-collector="${esc(b.collector_name || '')}" data-hasres="${b.reseller_id ? '1' : '0'}">${esc(b.reseller_name)} â€” ${esc(b.bill_no)} (${b.bill_type === 'konsinyasi' ? 'Konsinyasi' : 'Kasbon'} â€¢ Sisa ${fmtRp(cr)})</option>`;
             }).join('')}
           </select>
         </div>
@@ -931,10 +931,10 @@ function openSubmitResellerSettlementModal() {
         <div class="form-group">
           <label class="form-label">Metode Pembayaran *</label>
           <select name="payment_method" class="input">
-            <option value="Cash">💵 Cash / Tunai</option>
-            <option value="Transfer Bank">🏦 Transfer Bank</option>
-            <option value="QRIS">📱 QRIS</option>
-            <option value="Saldo Deposit">💳 Potong Saldo Deposit</option>
+            <option value="Cash">ðŸ’µ Cash / Tunai</option>
+            <option value="Transfer Bank">ðŸ¦ Transfer Bank</option>
+            <option value="QRIS">ðŸ“± QRIS</option>
+            <option value="Saldo Deposit">ðŸ’³ Potong Saldo Deposit</option>
           </select>
         </div>
         <div class="form-group">
@@ -944,8 +944,8 @@ function openSubmitResellerSettlementModal() {
         <div class="form-group">
           <label class="form-label">Status Validasi</label>
           <select name="validation_mode" class="input">
-            <option value="pending" selected>⏳ Menunggu Validasi (Antrean Kas)</option>
-            <option value="validated">✓ Langsung Validasi &amp; Masuk Kas</option>
+            <option value="pending" selected>â³ Menunggu Validasi (Antrean Kas)</option>
+            <option value="validated">âœ“ Langsung Validasi &amp; Masuk Kas</option>
           </select>
         </div>
         <div class="form-group full">
@@ -955,7 +955,7 @@ function openSubmitResellerSettlementModal() {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">✓ Simpan Setoran</button>
+        <button type="submit" class="btn btn-primary">âœ“ Simpan Setoran</button>
       </div>
     </form>
   `, 560);

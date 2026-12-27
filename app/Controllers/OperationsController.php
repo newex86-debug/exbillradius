@@ -1257,6 +1257,9 @@ class OperationsController
         if (!$inv) {
             Response::error('Tagihan tidak ditemukan.', 404);
         }
+        if (in_array((string) ($inv['status'] ?? ''), ['written_off', 'cancelled', 'void'], true)) {
+            Response::error('Tagihan ini sudah ditutup/dihapus buku karena layanan berhenti permanen.', 422);
+        }
         $method = trim((string) ($in['method'] ?? 'QRIS Otomatis'));
         $res = $this->billing->payInvoice($invId, $method, 'Portal Pelanggan Self-Service', 'Auto Payment Gateway', 'Dibayar mandiri via Portal Pelanggan', null, null, 'validated', ['source_type' => 'gateway']);
         Response::ok($res, 'Pembayaran berhasil diverifikasi otomatis! ' . ($res['auto_reactivated'] ? 'Layanan internet Anda telah aktif kembali!' : 'Terima kasih.'));
@@ -1284,6 +1287,9 @@ class OperationsController
         }
         if (($inv['status'] ?? '') === 'paid') {
             Response::error('Tagihan ini sudah berstatus LUNAS.', 422);
+        }
+        if (in_array((string) ($inv['status'] ?? ''), ['written_off', 'cancelled', 'void'], true)) {
+            Response::error('Tagihan ini sudah ditutup/dihapus buku karena layanan berhenti permanen.', 422);
         }
 
         $amount = isset($in['amount']) && (float) $in['amount'] > 0 ? (float) $in['amount'] : null;
@@ -1377,6 +1383,10 @@ class OperationsController
         $cid = (int) ($_SESSION['portal_customer_id'] ?? 0);
         if ($cid <= 0) {
             Response::error('Unauthorized', 401);
+        }
+        $cust = $this->db->queryOne('SELECT status FROM customers WHERE id = :id', [':id' => $cid]);
+        if ($cust && ($cust['status'] ?? '') === 'terminated') {
+            Response::error('Akun Anda berstatus Stop Permanen. Hubungi Admin/CS jika ingin mengajukan aktivasi ulang.', 422);
         }
         $in = Response::input();
         $subject = trim((string) ($in['subject'] ?? ''));

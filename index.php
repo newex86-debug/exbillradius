@@ -24,7 +24,7 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
-  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.67">
+  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.69">
 </head>
 <body>
 
@@ -163,6 +163,11 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
               <span class="nav-text">Tiket Gangguan SLA</span>
               <span id="badgeTickets" class="nav-pill" style="display:none;">0</span>
             </button>
+            <button class="nav-item" data-route="radar_tikor" data-search="radar tikor gps peta koordinat odp pelanggan belum bayar menunggak terdekat radius maps lokasi">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
+              <span class="nav-text">Radar Tikor GPS</span>
+              <span class="nav-pill" style="background:rgba(6,182,212,0.16);color:#0e7490;">RADAR</span>
+            </button>
           </div>
         </div>
 
@@ -251,10 +256,10 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
         </div>
 
         <!-- Unified Tabbed Hubs -->
-        <button class="nav-item" data-route="network_hub" data-search="jaringan noc radius nas server aaa coa pod freeradius data router mikrotik winbox backup failover live router traffic sesi pppoe data jaringan odp peta ftth olt socket port fisik vlan redaman optik remote ont ip proxy modem webui tunnel nat">
+        <button class="nav-item" data-route="network_hub" data-search="jaringan noc radius nas server aaa coa pod freeradius data router mikrotik winbox backup failover live router traffic sesi pppoe data jaringan odp peta ftth olt socket port fisik vlan redaman optik radar tikor gps pelanggan belum bayar terdekat remote ont ip proxy modem webui tunnel nat">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>
           <span class="nav-text">Jaringan &amp; NOC</span>
-          <span class="nav-pill">5 TAB</span>
+          <span class="nav-pill">6 TAB</span>
         </button>
 
         <button class="nav-item" data-route="master_hub" data-search="master data wilayah area desa ont cpe paket internet bandwidth speed profil pop cabang karyawan payroll gaji hr bpjs pph jabatan pengaturan invoice siklus prorata jatuh tempo payment gateway qris virtual account tripay midtrans xendit">
@@ -328,8 +333,8 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
   <div id="drawerRoot"></div>
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="assets/js/charts.js?v=10.67"></script>
-  <script src="assets/js/app.js?v=10.67"></script>
-  <script type="module" src="assets/js/views.js?v=10.67"></script>
+  <script src="assets/js/charts.js?v=10.69"></script>
+  <script src="assets/js/app.js?v=10.69"></script>
+  <script type="module" src="assets/js/views.js?v=10.69"></script>
 </body>
 </html>

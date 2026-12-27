@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=10.67';
+﻿import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=10.69';
 
 // =========================================================================
 // 10. KEUANGAN, KAS & LAPORAN P&L
@@ -18,9 +18,9 @@ async function finance(el) {
 
     <div class="toolbar">
       <div class="toolbar-group">
-        <a class="btn btn-ghost btn-sm" href="api.php?action=export_csv&type=payments">⬇ Export Pembayaran CSV</a>
-        <a class="btn btn-ghost btn-sm" href="api.php?action=export_csv&type=invoices">⬇ Export Tagihan CSV</a>
-        <a class="btn btn-ghost btn-sm" href="api.php?action=export_csv&type=customers">⬇ Export Pelanggan CSV</a>
+        <a class="btn btn-ghost btn-sm" href="api.php?action=export_csv&type=payments">â¬‡ Export Pembayaran CSV</a>
+        <a class="btn btn-ghost btn-sm" href="api.php?action=export_csv&type=invoices">â¬‡ Export Tagihan CSV</a>
+        <a class="btn btn-ghost btn-sm" href="api.php?action=export_csv&type=customers">â¬‡ Export Pelanggan CSV</a>
       </div>
       <button class="btn btn-primary btn-sm" onclick="Views.openExpenseModal()">+ Catat Pengeluaran</button>
     </div>
@@ -39,7 +39,7 @@ async function finance(el) {
                       <span>${esc(p.full_name)}</span>
                       ${p.source_type === 'reseller' ? '<span class="badge badge-purple" style="font-size:9.5px;padding:1px 6px;">Setoran Reseller</span>' : ''}
                     </div>
-                    <div class="mono text-muted" style="font-size:11px;">${esc(p.receipt_no)} • ${esc(p.paid_at)}</div>
+                    <div class="mono text-muted" style="font-size:11px;">${esc(p.receipt_no)} â€¢ ${esc(p.paid_at)}</div>
                   </td>
                   <td><span class="badge badge-info">${esc(p.method)}</span></td>
                   <td class="text-right mono" style="font-weight:700;color:var(--emerald);">+${fmtRp(p.amount)}</td>
@@ -58,7 +58,7 @@ async function finance(el) {
             <tbody>
               ${d.expenses.slice(0, 12).map(ex => `
                 <tr>
-                  <td><div style="font-weight:600;">${esc(ex.title)}</div><div class="text-muted" style="font-size:11px;">${esc(ex.vendor)} • ${esc(ex.expense_date)}</div></td>
+                  <td><div style="font-weight:600;">${esc(ex.title)}</div><div class="text-muted" style="font-size:11px;">${esc(ex.vendor)} â€¢ ${esc(ex.expense_date)}</div></td>
                   <td><span class="badge badge-muted">${esc(ex.category)}</span></td>
                   <td class="text-right mono" style="font-weight:700;color:var(--rose);">-${fmtRp(ex.amount)}</td>
                 </tr>
@@ -88,7 +88,7 @@ function openExpenseModal() {
         <div class="form-group"><label class="form-label">Nominal (Rp) *</label><input class="input" type="number" name="amount" required min="1000"></div>
         <div class="form-group"><label class="form-label">POP / Cabang</label>
           <select class="input" name="pop_id">
-            ${(state.cache.pops || []).map(p => `<option value="${p.id}" ${Number(state.selectedPopId) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.city)}</option>`).join('')}
+            ${(state.cache.pops || []).map(p => `<option value="${p.id}" ${Number(state.selectedPopId) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} â€” ${esc(p.city)}</option>`).join('')}
           </select>
         </div>
         <div class="form-group"><label class="form-label">Vendor / Penerima</label><input class="input" name="vendor" placeholder="PT FiberTech"></div>
@@ -124,7 +124,7 @@ async function whatsapp(el) {
         <div style="font-weight:700;font-size:15px;">WhatsApp Gateway: <span style="color:var(--emerald);">${esc(d.config.provider)}</span></div>
         <div class="text-secondary" style="font-size:12.5px;">Kirim pengingat tagihan massal ke seluruh pelanggan yang belum bayar dalam satu klik.</div>
       </div>
-      <button class="btn btn-emerald" onclick="Views.broadcastUnpaidWa()">📢 Broadcast Pengingat Belum Bayar</button>
+      <button class="btn btn-emerald" onclick="Views.broadcastUnpaidWa()">ðŸ“¢ Broadcast Pengingat Belum Bayar</button>
     </div>
 
     <div class="grid-2">
@@ -235,7 +235,7 @@ async function gateway(el, tab = null) {
   if (_pgTab === 'transactions') {
     tabBody = `
       <div class="toolbar">
-        <div class="text-secondary">Transaksi Checkout QRIS, Virtual Account, E-Wallet &amp; Retail — settlement otomatis membuka isolir pelanggan.</div>
+        <div class="text-secondary">Transaksi Checkout QRIS, Virtual Account, E-Wallet &amp; Retail â€” settlement otomatis membuka isolir pelanggan.</div>
         <button class="btn btn-primary btn-sm" onclick="Views.openCreatePgTxModalCached()">+ Buat Link Bayar (QRIS / VA)</button>
       </div>
       <div class="table-wrap">
@@ -246,11 +246,11 @@ async function gateway(el, tab = null) {
               <tr>
                 <td>
                   <div class="mono" style="font-weight:700;color:var(--accent);">${esc(t.reference)}</div>
-                  <div class="text-muted mono" style="font-size:11px;">${esc(t.merchant_ref)} • ${esc(t.provider.toUpperCase())}</div>
+                  <div class="text-muted mono" style="font-size:11px;">${esc(t.merchant_ref)} â€¢ ${esc(t.provider.toUpperCase())}</div>
                 </td>
                 <td>
-                  <div style="font-weight:600;">${esc(t.full_name)} ${t.tx_purpose === 'reseller_topup' ? '<span class="badge badge-info" style="font-size:9.5px;margin-left:4px;">🏪 TOP-UP MITRA</span>' : ''}</div>
-                  <div class="text-muted mono" style="font-size:11px;">${esc(t.customer_code)} • ${esc(t.billing_period)}</div>
+                  <div style="font-weight:600;">${esc(t.full_name)} ${t.tx_purpose === 'reseller_topup' ? '<span class="badge badge-info" style="font-size:9.5px;margin-left:4px;">ðŸª TOP-UP MITRA</span>' : ''}</div>
+                  <div class="text-muted mono" style="font-size:11px;">${esc(t.customer_code)} â€¢ ${esc(t.billing_period)}</div>
                 </td>
                 <td>
                   <div style="font-weight:600;font-size:12.5px;">${esc(t.channel_name)}</div>
@@ -265,11 +265,11 @@ async function gateway(el, tab = null) {
                   <div class="text-muted mono" style="font-size:10.5px;margin-top:2px;">${t.paid_at ? 'Paid ' + esc(t.paid_at) : 'Exp ' + esc(t.expired_at)}</div>
                 </td>
                 <td class="text-right" style="white-space:nowrap;">
-                  <a class="btn btn-ghost btn-sm" href="${esc(t.checkout_url)}" target="_blank">🔗 Checkout</a>
+                  <a class="btn btn-ghost btn-sm" href="${esc(t.checkout_url)}" target="_blank">ðŸ”— Checkout</a>
                   ${t.status === 'PENDING'
-                    ? `<button class="btn btn-emerald btn-sm" onclick="Views.simulatePgPaid('${escJs(t.reference)}')">⚡ Simulasi PAID</button>`
+                    ? `<button class="btn btn-emerald btn-sm" onclick="Views.simulatePgPaid('${escJs(t.reference)}')">âš¡ Simulasi PAID</button>`
                     : (t.tx_purpose === 'reseller_topup' || !Number(t.invoice_id || 0)
-                        ? '<span class="badge badge-success" style="font-size:10.5px;">✓ Saldo Masuk</span>'
+                        ? '<span class="badge badge-success" style="font-size:10.5px;">âœ“ Saldo Masuk</span>'
                         : `<a class="btn btn-ghost btn-sm" href="print.php?type=invoice&invoice_id=${t.invoice_id}" target="_blank">A4</a>`)
                   }
                 </td>
@@ -398,7 +398,7 @@ async function gateway(el, tab = null) {
                 <td class="mono text-muted" style="font-size:11.5px;white-space:nowrap;">${esc(w.received_at)}</td>
                 <td><span class="badge badge-purple">${esc(w.provider.toUpperCase())}</span><div class="mono text-muted" style="font-size:11px;margin-top:3px;">${esc(w.reference || '-')}</div></td>
                 <td class="mono" style="font-size:12px;font-weight:700;">${esc(w.event)}</td>
-                <td>${Number(w.signature_valid) ? '<span class="badge badge-success">✓ VALID</span>' : '<span class="badge badge-danger">✕ INVALID</span>'}</td>
+                <td>${Number(w.signature_valid) ? '<span class="badge badge-success">âœ“ VALID</span>' : '<span class="badge badge-danger">âœ• INVALID</span>'}</td>
                 <td class="mono text-muted" style="font-size:11px;max-width:340px;word-break:break-all;">${esc(w.payload)}</td>
               </tr>
             `).join('')}
@@ -412,8 +412,8 @@ async function gateway(el, tab = null) {
     <div class="ai-banner">
       <div>
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
-          <span class="badge badge-success">● PAYMENT GATEWAY AKTIF: ${esc(st.active_provider)}</span>
-          <span class="badge badge-info mono">MODE: ${esc(st.mode)} • ${st.active_channels} Channel Aktif</span>
+          <span class="badge badge-success">â— PAYMENT GATEWAY AKTIF: ${esc(st.active_provider)}</span>
+          <span class="badge badge-info mono">MODE: ${esc(st.mode)} â€¢ ${st.active_channels} Channel Aktif</span>
         </div>
         <div style="font-size:14px;font-weight:700;">
           Mendukung QRIS Dinamis, Virtual Account (BCA/Mandiri/BRI/BNI/Permata), E-Wallet &amp; Retail dengan Auto-Settle + Auto Un-Isolir FreeRADIUS.
@@ -450,7 +450,7 @@ async function gateway(el, tab = null) {
         <div class="toolbar-group">
           ${tabBtn('transactions', `Transaksi (${d.transactions.length})`)}
           ${tabBtn('channels', `Channel & Biaya (${d.channels.length})`)}
-          ${tabBtn('providers', '⚙ Konfigurasi Provider & API Key')}
+          ${tabBtn('providers', 'âš™ Konfigurasi Provider & API Key')}
           ${tabBtn('webhooks', `Webhook Logs (${d.webhooks.length})`)}
         </div>
       </div>
@@ -486,7 +486,7 @@ function openCreatePgTxModal(unpaidInvoices = [], activeChannels = []) {
       <div class="form-group">
         <label class="form-label">Pilih Tagihan Pelanggan *</label>
         <select class="input" name="invoice_id" required>
-          ${unpaidInvoices.map(i => `<option value="${i.id}">${esc(i.invoice_no)} — ${esc(i.full_name)} (${fmtRp(i.total_amount)}) [${esc(i.status.toUpperCase())}]</option>`).join('')}
+          ${unpaidInvoices.map(i => `<option value="${i.id}">${esc(i.invoice_no)} â€” ${esc(i.full_name)} (${fmtRp(i.total_amount)}) [${esc(i.status.toUpperCase())}]</option>`).join('')}
         </select>
       </div>
       <div class="form-group">
@@ -552,15 +552,15 @@ async function pops(el) {
     <div class="ai-banner">
       <div>
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
-          <span class="badge badge-info">🌐 ARSITEKTUR MULTI-POP ENTERPRISE</span>
-          <span class="badge badge-success">${t.pops_count} POP Aktif • Total Backbone ${t.total_backbone_gbps} Gbps</span>
+          <span class="badge badge-info">ðŸŒ ARSITEKTUR MULTI-POP ENTERPRISE</span>
+          <span class="badge badge-success">${t.pops_count} POP Aktif â€¢ Total Backbone ${t.total_backbone_gbps} Gbps</span>
         </div>
         <div style="font-size:14px;font-weight:700;">
           Klik <b>"Fokus ke POP"</b> atau gunakan switcher di pojok kanan atas untuk memfilter Dashboard, Pelanggan, Tagihan, NOC, ODP &amp; Keuangan per cabang.
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        ${state.selectedPopId ? `<button class="btn btn-ghost btn-sm" onclick="App.setGlobalPop('')">🌐 Reset ke Semua POP</button>` : ''}
+        ${state.selectedPopId ? `<button class="btn btn-ghost btn-sm" onclick="App.setGlobalPop('')">ðŸŒ Reset ke Semua POP</button>` : ''}
         ${!d.locked_pop_id ? `<button class="btn btn-primary btn-sm" onclick="Views.openPopModal()">+ Tambah POP / Cabang</button>` : ''}
       </div>
     </div>
@@ -598,7 +598,7 @@ async function pops(el) {
               <div>
                 <div class="mono" style="color:var(--accent);font-weight:800;">${esc(p.code)}</div>
                 <h3 style="margin:2px 0 0;font-size:16px;">${esc(p.name)}</h3>
-                <div class="text-muted" style="font-size:12px;">📍 ${esc(p.city)} • PIC: ${esc(p.pic_name || '-')}</div>
+                <div class="text-muted" style="font-size:12px;">ðŸ“ ${esc(p.city)} â€¢ PIC: ${esc(p.pic_name || '-')}</div>
               </div>
               ${statusBadge(p.status)}
             </div>
@@ -607,7 +607,7 @@ async function pops(el) {
               <div><div class="text-muted" style="font-size:10.5px;">MRR POP</div><b class="mono" style="font-size:13.5px;">${fmtRp(m.mrr)}</b></div>
               <div><div class="text-muted" style="font-size:10.5px;">NET PROFIT</div><b class="mono" style="font-size:13.5px;color:${m.net_profit_month >= 0 ? 'var(--emerald)' : 'var(--rose)'};">${fmtRp(m.net_profit_month)}</b></div>
               <div><div class="text-muted" style="font-size:10.5px;">PELANGGAN</div><b>${m.customers_active} Aktif</b> <span class="text-muted">(${m.customers_isolated} isolir)</span></div>
-              <div><div class="text-muted" style="font-size:10.5px;">TRAFIK LIVE</div><b class="mono" style="color:var(--accent);">↓ ${m.rx_mbps}M</b></div>
+              <div><div class="text-muted" style="font-size:10.5px;">TRAFIK LIVE</div><b class="mono" style="color:var(--accent);">â†“ ${m.rx_mbps}M</b></div>
             </div>
 
             <div style="margin-bottom:10px;">
@@ -619,12 +619,12 @@ async function pops(el) {
 
             <div class="text-secondary" style="font-size:11.5px;margin-bottom:12px;">
               <div>Uplink: <b>${esc(p.uplink_provider)}</b> (${p.backbone_gbps}G)</div>
-              <div>Infra: <b>${m.routers_count} Router</b> • <b>${m.odps_count} ODP</b> • Avg ${opticalBadge(m.avg_rx_dbm)} • ${m.open_tickets} Tiket</div>
+              <div>Infra: <b>${m.routers_count} Router</b> â€¢ <b>${m.odps_count} ODP</b> â€¢ Avg ${opticalBadge(m.avg_rx_dbm)} â€¢ ${m.open_tickets} Tiket</div>
             </div>
 
             <div style="display:flex;gap:8px;">
               <button class="btn ${isFocused ? 'btn-emerald' : 'btn-primary'} btn-sm" style="flex:1;" onclick="App.setGlobalPop('${p.id}')">
-                ${isFocused ? '✓ Sedang Difokuskan' : '🎯 Fokus ke POP Ini'}
+                ${isFocused ? 'âœ“ Sedang Difokuskan' : 'ðŸŽ¯ Fokus ke POP Ini'}
               </button>
               ${!d.locked_pop_id ? `<button class="btn btn-ghost btn-sm" onclick="Views.openPopModalById(${p.id})">Edit</button>` : ''}
             </div>
@@ -643,9 +643,9 @@ async function pops(el) {
               const m = p.metrics;
               return `
                 <tr>
-                  <td><div style="font-weight:700;">${esc(p.code)} — ${esc(p.name)}</div><div class="text-muted" style="font-size:11.5px;">${esc(p.city)} • ${esc(p.pic_name)}</div></td>
+                  <td><div style="font-weight:700;">${esc(p.code)} â€” ${esc(p.name)}</div><div class="text-muted" style="font-size:11.5px;">${esc(p.city)} â€¢ ${esc(p.pic_name)}</div></td>
                   <td><b>${m.customers_active}/${m.customers_total}</b> <span class="badge badge-success">${m.sessions_online} On</span></td>
-                  <td class="mono" style="font-size:12px;">${m.routers_count} Rtr • ${m.odps_count} ODP</td>
+                  <td class="mono" style="font-size:12px;">${m.routers_count} Rtr â€¢ ${m.odps_count} ODP</td>
                   <td class="text-right mono">${fmtRp(m.mrr)}</td>
                   <td class="text-right mono" style="color:var(--emerald);font-weight:700;">${fmtRp(m.collected_month)} (${m.collection_rate}%)</td>
                   <td class="text-right mono" style="color:var(--rose);">${fmtRp(m.expense_month)}</td>
@@ -662,7 +662,7 @@ async function pops(el) {
 
 function openPopModal(existing = null) {
   const p = existing || {};
-  openModal(p.id ? `Edit POP — ${p.code}` : 'Tambah POP / Cabang Baru', `
+  openModal(p.id ? `Edit POP â€” ${p.code}` : 'Tambah POP / Cabang Baru', `
     <form id="popForm">
       <input type="hidden" name="id" value="${p.id || ''}">
       <div class="form-grid">
