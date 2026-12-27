@@ -1,0 +1,1803 @@
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=10.65';
+
+// =========================================================================
+// 5. TAGIHAN, PEMBAYARAN, SURAT JANJI BAYAR & BAYAR SEBAGIAN
+// =========================================================================
+let _invTab = 'all';
+let _invFilters = {
+  q: '',
+  period: 'all',
+  area: 'all',
+  date_field: 'due_date',
+  date_from: '',
+  date_to: '',
+  date_preset: '',
+};
+
+function _fmtIsoDate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function applyInvoiceDatePreset(preset) {
+  const now = new Date();
+  const today = _fmtIsoDate(now);
+  let from = '';
+  let to = '';
+  let field = _invFilters.date_field || 'due_date';
+
+  if (preset === 'today') {
+    from = today;
+    to = today;
+  } else if (preset === 'last7') {
+    const d = new Date(now);
+    d.setDate(d.getDate() - 6);
+    from = _fmtIsoDate(d);
+    to = today;
+  } else if (preset === 'this_month') {
+    from = _fmtIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
+    to = _fmtIsoDate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+  } else if (preset === 'last_month') {
+    from = _fmtIsoDate(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+    to = _fmtIsoDate(new Date(now.getFullYear(), now.getMonth(), 0));
+  } else if (preset === 'overdue_before_today') {
+    const yest = new Date(now);
+    yest.setDate(yest.getDate() - 1);
+    field = _invTab === 'promise' ? 'promised_date' : 'due_date';
+    from = '';
+    to = _fmtIsoDate(yest);
+  } else if (preset === 'next7_due') {
+    const nxt = new Date(now);
+    nxt.setDate(nxt.getDate() + 7);
+    field = _invTab === 'promise' ? 'promised_date' : 'due_date';
+    from = today;
+    to = _fmtIsoDate(nxt);
+  } else {
+    preset = '';
+  }
+
+  _invFilters = {
+    ..._invFilters,
+    date_field: field,
+    date_from: from,
+    date_to: to,
+    date_preset: preset,
+  };
+  const vc = document.getElementById('viewContainer');
+  if (vc) invoices(vc, _invFilters);
+}
+
+function applyInvoiceAreaChip(areaName) {
+  const next = (!areaName || areaName === 'all') ? 'all' : areaName;
+  _invFilters = { ..._invFilters, area: next };
+  const dd = document.getElementById('invAreaDropdown');
+  if (dd) dd.classList.remove('open');
+  const vc = document.getElementById('viewContainer');
+  if (vc) invoices(vc, _invFilters);
+}
+
+function toggleAreaDropdown(e) {
+  if (e) e.stopPropagation();
+  const dd = document.getElementById('invAreaDropdown');
+  if (!dd) return;
+  const willOpen = !dd.classList.contains('open');
+  dd.classList.toggle('open', willOpen);
+  if (willOpen) {
+    const inp = document.getElementById('invAreaSearchInput');
+    if (inp) {
+      inp.value = '';
+      filterAreaDropdownList('');
+      setTimeout(() => inp.focus(), 20);
+    }
+  }
+}
+
+function filterAreaDropdownList(term) {
+  const q = String(term || '').trim().toLowerCase();
+  document.querySelectorAll('#invAreaDropdownList .smart-dd-item').forEach(btn => {
+    const label = (btn.getAttribute('data-area-label') || '').toLowerCase();
+    btn.style.display = (!q || label.includes(q)) ? 'flex' : 'none';
+  });
+}
+
+function resetInvoiceFilters() {
+  _invFilters = {
+    q: '',
+    period: 'all',
+    area: 'all',
+    date_field: _invTab === 'promise' ? 'promised_date' : 'due_date',
+    date_from: '',
+    date_to: '',
+    date_preset: '',
+  };
+  const vc = document.getElementById('viewContainer');
+  if (vc) invoices(vc, _invFilters);
+}
+
+async function invoices(el, filters = null) {
+  if (filters && typeof filters === 'object') {
+    if (filters.tab) _invTab = filters.tab;
+    _invFilters = { ..._invFilters, ...filters };
+  }
+  const f = _invFilters;
+  const reqParams = {
+    tab: _invTab,
+    q: f.q || '',
+    period: f.period || 'all',
+    area: f.area || 'all',
+    date_field: f.date_field || 'due_date',
+    date_from: f.date_from || '',
+    date_to: f.date_to || '',
+  };
+  const res = await api('invoices', { params: reqParams });
+  const items = res.data.items || [];
+  const promises = res.data.promises || [];
+  const periods = res.data.periods || [];
+  const areas = res.data.areas || [];
+  const sum = res.data.summary || {};
+
+  const tabBtn = (id, label) =>
+    `<button class="btn ${_invTab === id ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchInvoiceTab('${id}')">${label}</button>`;
+
+  const csvParams = new URLSearchParams({ action: 'export_csv', type: 'invoices', tab: _invTab });
+  if (state.selectedPopId) csvParams.set('pop_id', state.selectedPopId);
+  if (f.q) csvParams.set('q', f.q);
+  if (f.period && f.period !== 'all') csvParams.set('period', f.period);
+  if (f.area && f.area !== 'all') csvParams.set('area', f.area);
+  if (f.date_from || f.date_to) {
+    csvParams.set('date_field', f.date_field || 'due_date');
+    if (f.date_from) csvParams.set('date_from', f.date_from);
+    if (f.date_to) csvParams.set('date_to', f.date_to);
+  }
+  const csvHref = `api.php?${csvParams.toString()}`;
+
+  const dateFieldLabels = {
+    due_date: 'Jatuh Tempo',
+    issue_date: 'Tgl Terbit',
+    paid_at: 'Tgl Bayar',
+    promised_date: 'Tgl Janji Bayar',
+  };
+  const hasActiveFilter = Boolean(
+    (f.q && f.q.trim() !== '') ||
+    (f.period && f.period !== 'all') ||
+    (f.area && f.area !== 'all') ||
+    f.date_from ||
+    f.date_to
+  );
+
+  const activeFilterTags = [];
+  if (f.area && f.area !== 'all') activeFilterTags.push(`📍 Area: <b>${esc(f.area)}</b>`);
+  if (f.period && f.period !== 'all') activeFilterTags.push(`📆 Periode: <b>${esc(f.period)}</b>`);
+  if (f.date_from || f.date_to) {
+    const rangeLbl = f.date_from && f.date_to
+      ? `${esc(f.date_from)} s/d ${esc(f.date_to)}`
+      : (f.date_from ? `≥ ${esc(f.date_from)}` : `≤ ${esc(f.date_to)}`);
+    activeFilterTags.push(`🗓 ${esc(dateFieldLabels[f.date_field] || 'Jatuh Tempo')}: <b>${rangeLbl}</b>`);
+  }
+  if (f.q && f.q.trim() !== '') activeFilterTags.push(`🔍 Cari: <b>"${esc(f.q.trim())}"</b>`);
+
+  const presetBtn = (id, label) =>
+    `<button type="button" class="btn ${f.date_preset === id ? 'btn-primary' : 'btn-ghost'} btn-sm" style="padding:4px 10px;font-size:11.5px;" onclick="Views.applyInvoiceDatePreset('${id}')">${label}</button>`;
+
+  let mainTableHtml = '';
+
+  if (_invTab === 'promise') {
+    mainTableHtml = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+        <div class="text-secondary" style="font-size:12.5px;">
+          Daftar resmi <b>Surat Janji Bayar (SPB)</b> — otomatis menunda isolir &amp; membuka koneksi sementara selama masa janji, otomatis lunas/ditepati saat dibayar, dan otomatis berstatus <b>Wanprestasi</b> jika lewat jatuh tempo janji.
+        </div>
+        <button class="btn btn-gold btn-sm" onclick="Views.openCreatePromisePicker()">+ Buat Surat Janji Baru</button>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>No Surat Janji</th><th>Pelanggan &amp; Area</th><th>Tgl Janji / Sisa Hari</th><th class="text-right">Nominal Janji</th><th>Status</th><th class="text-right">Surat &amp; Aksi</th></tr></thead>
+          <tbody>
+            ${promises.length ? promises.map(pr => {
+              const rem = Math.max(0, Number(pr.total_amount) - Number(pr.paid_amount || 0));
+              const diffDays = Math.ceil((new Date(pr.promised_date + 'T23:59:59') - new Date()) / 86400000);
+              const countdown = pr.status === 'active'
+                ? (diffDays >= 0 ? `<span class="badge badge-info">H-${diffDays} lagi</span>` : '<span class="badge badge-danger">Lewat Batas</span>')
+                : '';
+              return `
+                <tr>
+                  <td>
+                    <div class="mono" style="font-weight:800;color:var(--gold);">${esc(pr.letter_no)}</div>
+                    <div class="text-muted" style="font-size:11px;">${Number(pr.auto_unisolir) ? '⚡ Auto Un-Isolir Aktif' : 'Tunda Isolir'} • ${esc(pr.created_by)}</div>
+                  </td>
+                  <td>
+                    <div style="font-weight:700;cursor:pointer;color:var(--accent);" onclick="Views.openCustomerDrawer(${pr.customer_id})">${esc(pr.full_name)}</div>
+                    <div class="mono text-muted" style="font-size:11px;">${esc(pr.invoice_no)} • 📍 ${esc(pr.area || '-')} • ${esc(pr.reason || '')}</div>
+                  </td>
+                  <td class="mono" style="font-size:12px;">
+                    <div><b>${esc(pr.promised_date)}</b></div>
+                    <div style="margin-top:3px;">${countdown}</div>
+                  </td>
+                  <td class="text-right mono" style="font-weight:800;">
+                    <div>${fmtRp(rem > 0 ? rem : pr.promised_amount)}</div>
+                    <div class="text-muted" style="font-size:10.5px;">Total ${fmtRp(pr.total_amount)}</div>
+                  </td>
+                  <td>${statusBadge(pr.status)}</td>
+                  <td class="text-right" style="white-space:nowrap;">
+                    <a class="btn btn-gold btn-sm" href="print.php?type=promise&promise_id=${pr.id}" target="_blank">📄 Surat Janji A4</a>
+                    ${pr.invoice_status !== 'paid' ? `<button class="btn btn-emerald btn-sm" onclick="Views.openPayModal(${pr.invoice_id}, '${escJs(pr.invoice_no)}', '${escJs(pr.full_name)}', ${pr.total_amount}, ${pr.paid_amount || 0})">✓ Bayar</button>` : ''}
+                    ${pr.status === 'active' ? `<button class="btn btn-ghost btn-sm" onclick="Views.quickSendWa(${pr.customer_id}, '${escJs(pr.full_name)}', '${escJs(pr.phone)}', 'Halo ${escJs(pr.full_name)}, mengingatkan Surat Janji Bayar ${escJs(pr.letter_no)} jatuh tempo tanggal ${escJs(pr.promised_date)} sebesar ${fmtRp(rem)}.')">💬 WA</button>` : ''}
+                    ${pr.status === 'active' ? `<button class="btn btn-danger btn-sm" onclick="Views.cancelPromiseLetter(${pr.id})">✕</button>` : ''}
+                  </td>
+                </tr>
+              `;
+            }).join('') : '<tr><td colspan="6" class="text-muted" style="text-align:center;padding:28px;">Tidak ada Surat Janji Bayar sesuai filter area/tanggal saat ini.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } else {
+    const overdueBannerHtml = _invTab === 'overdue' ? `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 15px;border-radius:12px;background:var(--rose-soft);border:1px solid rgba(244,63,94,0.34);margin-bottom:14px;">
+        <div>
+          <div style="font-weight:800;color:var(--rose);font-size:13.5px;">! Daftar Tagihan Menunggak (Lewat Jatuh Tempo) — ${items.length} Tagihan (${fmtRp(sum.total_overdue || 0)})</div>
+          <div class="text-secondary" style="font-size:12px;margin-top:2px;">Diurutkan dari keterlambatan paling lama. Kirim peringatan WA massal, terbitkan Surat Janji, atau eksekusi isolir langsung per pelanggan.</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-gold btn-sm" onclick="Views.broadcastOverdueWa()">💬 Broadcast WA Menunggak</button>
+          <a class="btn btn-ghost btn-sm" href="${csvHref}">⬇ CSV Daftar Tunggakan</a>
+        </div>
+      </div>` : '';
+
+    mainTableHtml = `
+      ${overdueBannerHtml}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>No Invoice</th>
+              <th>Pelanggan &amp; Area</th>
+              <th>Periode / Tanggal</th>
+              <th class="text-right">Total &amp; Progres Bayar</th>
+              <th>Status</th>
+              <th class="text-right">Aksi &amp; Cetak</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${items.length ? items.map(i => {
+              const paidAmt = Number(i.paid_amount || 0);
+              const remAmt = Number(i.remaining_amount ?? Math.max(0, Number(i.total_amount) - paidAmt));
+              const pct = Number(i.paid_pct || 0);
+              const lateDays = Number(i.overdue_days || 0);
+              const lateMonths = Number(i.customer_overdue_months || 0);
+              return `
+                <tr>
+                  <td>
+                    <div class="mono" style="font-weight:700;">${esc(i.invoice_no)}</div>
+                    <div class="text-muted" style="font-size:11px;">${esc(i.package_name || '-')}</div>
+                  </td>
+                  <td>
+                    <div style="font-weight:600;cursor:pointer;color:var(--accent);" onclick="Views.openCustomerDrawer(${i.customer_id})">${esc(i.full_name)}</div>
+                    <div class="text-muted mono" style="font-size:11px;">${esc(i.customer_code)} • <span style="color:var(--text-secondary);cursor:pointer;text-decoration:underline dotted;" onclick="Views.applyInvoiceAreaChip('${escJs(i.area)}')" title="Klik untuk filter area ini">📍 ${esc(i.area)}</span></div>
+                  </td>
+                  <td class="mono" style="font-size:11.5px;">
+                    <div><b>${esc(i.billing_period)}</b> <span class="text-muted">• Terbit: ${esc(i.issue_date || '-')}</span></div>
+                    <div style="color:${i.status === 'overdue' ? 'var(--rose)' : 'var(--text-muted)'};">JT: <b>${esc(i.due_date)}</b>${i.paid_at ? ` • <span style="color:var(--emerald);">Bayar: ${esc(String(i.paid_at).slice(0, 10))}</span>` : ''}</div>
+                  </td>
+                  <td class="text-right mono" style="min-width:170px;">
+                    <div style="font-weight:700;">${fmtRp(i.total_amount)}</div>
+                    ${i.status === 'partial'
+                      ? `<div style="margin-top:4px;">
+                           <div style="font-size:10.5px;color:var(--emerald);">Dibayar ${fmtRp(paidAmt)} (${pct}%)</div>
+                           <div class="progress-track" style="height:5px;margin:3px 0;"><div class="progress-fill" style="width:${pct}%;background:var(--purple);"></div></div>
+                           <div style="font-size:10.5px;color:var(--rose);font-weight:700;">Sisa: ${fmtRp(remAmt)}</div>
+                         </div>`
+                      : `<div class="text-muted" style="font-size:10.5px;">PPN ${fmtRp(i.tax_amount)}</div>`
+                    }
+                  </td>
+                  <td>
+                    ${statusBadge(i.status)}
+                    ${i.status !== 'paid' && Number(i.pending_amount || 0) > 0 ? `<div style="margin-top:4px;"><span class="badge badge-warning" style="font-size:10px;">⏳ Menunggu Validasi: ${fmtRp(i.pending_amount)}</span></div>` : ''}
+                    ${lateDays > 0 ? `<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;"><span class="badge badge-danger mono" style="font-size:10px;padding:2px 7px;">⏱ Telat ${lateDays} hari</span>${lateMonths > 1 ? `<span class="badge badge-warning mono" style="font-size:10px;padding:2px 7px;">${lateMonths} bln nunggak</span>` : ''}</div>` : ''}
+                    ${i.active_promise_id ? `<div style="margin-top:4px;"><a class="badge badge-warning mono" href="print.php?type=promise&promise_id=${i.active_promise_id}" target="_blank" style="text-decoration:none;">🤝 ${esc(i.active_promise_letter)} (${esc(i.active_promise_date)})</a></div>` : ''}
+                    ${i.payment_method ? `<div class="text-muted" style="font-size:11px;margin-top:2px;">${esc(i.payment_method)}</div>` : ''}
+                  </td>
+                  <td class="text-right" style="white-space:nowrap;">
+                    ${i.status !== 'paid'
+                      ? `${Number(i.claimable_remaining ?? (remAmt - Number(i.pending_amount || 0))) > 0.01
+                          ? `<button class="btn btn-emerald btn-sm" onclick="Views.openPayModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${i.total_amount}, ${paidAmt}, ${Number(i.pending_amount || 0)})">${i.status === 'partial' ? '+ Cicil / Setor' : '⏳ Terima / Setor'}</button>`
+                          : `<button class="btn btn-ghost btn-sm" style="color:#b45309;border-color:rgba(245,158,11,0.4);" onclick="App.navigate('customer_settlements')">⏳ Antrean Pelunasan</button>`}
+                         <button class="btn btn-gold btn-sm" onclick="Views.openPromiseLetterModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${remAmt})" title="Terbitkan Surat Janji Bayar">🤝 Janji</button>
+                         ${_invTab === 'overdue' ? `<button class="btn btn-ghost btn-sm" onclick="Views.quickSendWa(${i.customer_id}, '${escJs(i.full_name)}', '${escJs(i.phone)}', 'Halo ${escJs(i.full_name)}, tagihan ${escJs(i.invoice_no)} (JT ${escJs(i.due_date)}) telah menunggak ${lateDays} hari sebesar ${fmtRp(remAmt)}. Mohon segera lunasi agar layanan tidak terisolir.')" title="Kirim Peringatan WA">💬 WA</button>` : ''}
+                         ${_invTab === 'overdue' && i.customer_status === 'active' ? `<button class="btn btn-danger btn-sm" onclick="Views.toggleIsolir(${i.customer_id}, true)" title="Isolir Pelanggan Ini">⚡ Isolir</button>` : ''}
+                         <a class="btn btn-primary btn-sm" href="pay.php?invoice_id=${i.id}" target="_blank" title="Checkout QRIS / VA">💳 Link</a>`
+                      : ''
+                    }
+                    <a class="btn btn-ghost btn-sm" href="print.php?type=invoice&invoice_id=${i.id}" target="_blank" title="Invoice A4">A4</a>
+                    <a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${i.id}" target="_blank" title="Struk Thermal 58mm">🖨 58mm</a>
+                  </td>
+                </tr>
+              `;
+            }).join('') : '<tr><td colspan="6" class="text-muted" style="text-align:center;padding:28px;">Tidak ada data tagihan yang cocok dengan filter Area / Tanggal saat ini.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  el.innerHTML = `
+    <div class="grid-kpi">
+      <div class="kpi-card" style="cursor:pointer;" onclick="Views.switchInvoiceTab('paid')" title="Klik untuk lihat tab Sudah Lunas">
+        <div class="kpi-label">Sudah Lunas / Terbayar</div>
+        <div class="kpi-value" style="color:var(--emerald);margin-top:6px;">${fmtRp(sum.total_paid)}</div>
+        <div class="kpi-meta">${sum.cnt_paid || 0} invoice lunas penuh${f.area && f.area !== 'all' ? ' • 📍 ' + esc(f.area) : ''}</div>
+      </div>
+      <div class="kpi-card" style="cursor:pointer;" onclick="Views.switchInvoiceTab('unpaid')" title="Klik untuk lihat tab Belum Lunas (Belum JT)">
+        <div class="kpi-label">Belum Lunas (Belum JT)</div>
+        <div class="kpi-value" style="color:var(--amber);margin-top:6px;">${fmtRp(sum.total_unpaid)}</div>
+        <div class="kpi-meta">${sum.cnt_unpaid || 0} tagihan aktif menunggu</div>
+      </div>
+      <div class="kpi-card" style="cursor:pointer;border-color:${Number(sum.cnt_overdue || 0) > 0 ? 'rgba(244,63,94,0.38)' : 'var(--border)'};" onclick="Views.switchInvoiceTab('overdue')" title="Klik untuk lihat tab Menunggak">
+        <div class="kpi-label">Menunggak (Lewat JT)</div>
+        <div class="kpi-value" style="color:var(--rose);margin-top:6px;">${fmtRp(sum.total_overdue)}</div>
+        <div class="kpi-meta">${sum.cnt_overdue || 0} tagihan menunggak • Siap ditindak</div>
+      </div>
+      <div class="kpi-card" style="cursor:pointer;" onclick="Views.switchInvoiceTab('promise')" title="Klik untuk lihat tab Janji Bayar">
+        <div class="kpi-label">Janji Bayar &amp; Sebagian</div>
+        <div class="kpi-value" style="color:var(--purple);margin-top:6px;">${sum.cnt_promise || 0} <span style="font-size:14px;color:var(--text-muted);">Janji</span> / ${sum.cnt_partial || 0} <span style="font-size:14px;color:var(--text-muted);">Cicil</span></div>
+        <div class="kpi-meta">Sisa Cicilan: <b>${fmtRp(sum.total_partial_remaining || 0)}</b></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar" style="border-bottom:1px solid var(--border);padding-bottom:14px;margin-bottom:14px;">
+        <div class="toolbar-group">
+          ${tabBtn('all', `📋 Semua (${sum.cnt_all || 0})`)}
+          ${tabBtn('paid', `✓ Sudah Lunas (${sum.cnt_paid || 0})`)}
+          ${tabBtn('unpaid', `◷ Belum Lunas (${sum.cnt_unpaid || 0})`)}
+          <button class="btn ${_invTab === 'overdue' ? 'btn-danger' : 'btn-ghost'} btn-sm" style="${_invTab !== 'overdue' && Number(sum.cnt_overdue || 0) > 0 ? 'border-color:rgba(244,63,94,0.45);color:var(--rose);' : ''}" onclick="Views.switchInvoiceTab('overdue')">! Menunggak (${sum.cnt_overdue || 0})</button>
+          ${tabBtn('promise', `🤝 Janji Bayar / Surat Janji (${sum.cnt_promise || 0})`)}
+          ${tabBtn('partial', `◐ Bayar Sebagian (${sum.cnt_partial || 0})`)}
+        </div>
+        <div class="toolbar-group">
+          <button class="btn btn-ghost btn-sm" onclick="Views.switchCycleTab('rules')" title="Atur siklus invoice, prorata & jatuh tempo">⚙ Pengaturan Invoice</button>
+          <a class="btn btn-ghost btn-sm" href="${csvHref}" title="Ekspor CSV sesuai filter aktif">⬇ CSV</a>
+          <button class="btn btn-danger btn-sm" onclick="Views.runAutoIsolir()">⚡ Auto-Isolir</button>
+          <button class="btn btn-primary btn-sm" onclick="Views.openGenerateInvoicesModal()">+ Generate Tagihan</button>
+        </div>
+      </div>
+
+      <!-- SMART FILTER BAR: AREA DROPDOWN, PERIODE & RENTANG TANGGAL -->
+      <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:14px;padding:13px 14px;margin-bottom:14px;">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <input id="invSearch" class="input" style="width:205px;padding:8px 11px;font-size:12.5px;" placeholder="🔍 Cari invoice / nama / area..." value="${esc(f.q || '')}">
+
+          <!-- SMART SEARCHABLE AREA DROPDOWN -->
+          ${(() => {
+            const selAreaObj = areas.find(a => a.area === f.area);
+            const totalUnpaidAreas = areas.filter(a => a.unpaid_cnt > 0).length;
+            const btnLabel = selAreaObj
+              ? `📍 ${esc(selAreaObj.area)}`
+              : `📍 Semua Area (${areas.length})`;
+            const btnPill = selAreaObj
+              ? (selAreaObj.unpaid_cnt > 0
+                  ? `<span class="badge badge-danger mono" style="padding:2px 6px;font-size:10px;">${selAreaObj.unpaid_cnt} belum</span>`
+                  : `<span class="badge badge-success mono" style="padding:2px 6px;font-size:10px;">${selAreaObj.total_cnt} inv</span>`)
+              : (totalUnpaidAreas > 0
+                  ? `<span class="mono text-muted" style="font-size:10.5px;">▾</span>`
+                  : `<span class="mono text-muted" style="font-size:10.5px;">▾</span>`);
+            return `
+              <div id="invAreaDropdown" class="smart-dd">
+                <button type="button" class="smart-dd-btn" style="border-color:${selAreaObj ? 'var(--accent)' : 'var(--border-strong)'};" onclick="Views.toggleAreaDropdown(event)">
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${btnLabel}</span>
+                  <span style="display:inline-flex;align-items:center;gap:5px;flex-shrink:0;">${btnPill}${selAreaObj ? '<span style="font-size:10px;opacity:0.7;">▾</span>' : ''}</span>
+                </button>
+                <div class="smart-dd-menu" onclick="event.stopPropagation()">
+                  <div class="smart-dd-search">
+                    <input id="invAreaSearchInput" class="input" style="width:100%;padding:6px 10px;font-size:12px;" placeholder="🔍 Cari nama area wilayah..." oninput="Views.filterAreaDropdownList(this.value)">
+                  </div>
+                  <div id="invAreaDropdownList" class="smart-dd-list">
+                    <button type="button" class="smart-dd-item ${!selAreaObj ? 'active' : ''}" data-area-label="semua area" onclick="Views.applyInvoiceAreaChip('all')">
+                      <span>🌐 Semua Area Wilayah</span>
+                      <span class="badge badge-info mono" style="padding:2px 7px;font-size:10.5px;">${areas.length} area</span>
+                    </button>
+                    ${areas.map(a => {
+                      const isAct = f.area === a.area;
+                      return `
+                        <button type="button" class="smart-dd-item ${isAct ? 'active' : ''}" data-area-label="${esc(a.area)}" onclick="Views.applyInvoiceAreaChip('${escJs(a.area)}')">
+                          <div style="min-width:0;">
+                            <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📍 ${esc(a.area)}</div>
+                            ${a.unpaid_cnt > 0 ? `<div class="mono text-muted" style="font-size:10px;">Tunggakan ${fmtRp(a.unpaid_amount)}</div>` : `<div class="mono text-muted" style="font-size:10px;">Semua lunas</div>`}
+                          </div>
+                          <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+                            ${a.unpaid_cnt > 0 ? `<span class="badge badge-danger mono" style="padding:2px 6px;font-size:10px;">${a.unpaid_cnt} belum</span>` : ''}
+                            <span class="badge badge-muted mono" style="padding:2px 6px;font-size:10px;">${a.total_cnt}</span>
+                          </div>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              </div>
+            `;
+          })()}
+
+          <select id="invPeriod" class="input" style="width:162px;padding:8px 10px;font-size:12.5px;">
+            <option value="all">📆 Semua Periode</option>
+            ${periods.map(p => `<option value="${esc(p)}" ${f.period === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+          </select>
+
+          <select id="invDateField" class="input" style="width:160px;padding:8px 10px;font-size:12.5px;">
+            <option value="due_date" ${(f.date_field || 'due_date') === 'due_date' ? 'selected' : ''}>🗓 Tgl Jatuh Tempo</option>
+            <option value="issue_date" ${f.date_field === 'issue_date' ? 'selected' : ''}>🗓 Tgl Terbit</option>
+            <option value="paid_at" ${f.date_field === 'paid_at' ? 'selected' : ''}>🗓 Tgl Bayar / Lunas</option>
+            <option value="promised_date" ${f.date_field === 'promised_date' ? 'selected' : ''}>🗓 Tgl Janji Bayar</option>
+          </select>
+
+          <div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <input id="invDateFrom" type="date" class="input mono" style="width:142px;padding:7px 9px;font-size:12px;" value="${esc(f.date_from || '')}" title="Dari Tanggal">
+            <span class="text-muted" style="font-size:11.5px;font-weight:700;">s/d</span>
+            <input id="invDateTo" type="date" class="input mono" style="width:142px;padding:7px 9px;font-size:12px;" value="${esc(f.date_to || '')}" title="Sampai Tanggal">
+          </div>
+
+          <button class="btn btn-primary btn-sm" id="btnInvFilter">Terapkan</button>
+          ${hasActiveFilter ? `<button class="btn btn-ghost btn-sm" onclick="Views.resetInvoiceFilters()">↺ Reset</button>` : ''}
+        </div>
+
+        <!-- QUICK DATE PRESETS -->
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);">
+          <span class="text-muted" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;margin-right:2px;">⚡ Cepat Tanggal:</span>
+          ${presetBtn('today', 'Hari Ini')}
+          ${presetBtn('last7', '7 Hari Terakhir')}
+          ${presetBtn('this_month', 'Bulan Ini')}
+          ${presetBtn('last_month', 'Bulan Lalu')}
+          ${presetBtn('overdue_before_today', 'Lewat JT (< Hari Ini)')}
+          ${presetBtn('next7_due', 'JT 7 Hari Ke Depan')}
+          ${(f.date_from || f.date_to) ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:4px 9px;font-size:11px;color:var(--rose);" onclick="Views.applyInvoiceDatePreset('')">✕ Hapus Tanggal</button>` : ''}
+        </div>
+      </div>
+
+      ${hasActiveFilter ? `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:9px 14px;border-radius:11px;background:var(--accent-soft);border:1px solid rgba(0,212,255,0.28);margin-bottom:14px;font-size:12px;">
+        <div>✦ <b>Filter Aktif:</b> ${activeFilterTags.join(' &nbsp;•&nbsp; ')} &nbsp;—&nbsp; Menampilkan <b>${_invTab === 'promise' ? promises.length : items.length}</b> data</div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <a class="btn btn-ghost btn-sm" style="padding:4px 10px;font-size:11.5px;" href="${csvHref}">⬇ Unduh CSV Filter Ini</a>
+          <button type="button" class="btn btn-ghost btn-sm" style="padding:4px 10px;font-size:11.5px;" onclick="Views.resetInvoiceFilters()">✕ Reset Semua</button>
+        </div>
+      </div>` : ''}
+
+      ${mainTableHtml}
+    </div>
+  `;
+
+  const applyFilters = (clearPreset = false) => {
+    const next = {
+      tab: _invTab,
+      q: document.getElementById('invSearch').value,
+      area: _invFilters.area || 'all',
+      period: document.getElementById('invPeriod').value,
+      date_field: document.getElementById('invDateField').value,
+      date_from: document.getElementById('invDateFrom').value,
+      date_to: document.getElementById('invDateTo').value,
+      date_preset: clearPreset ? '' : _invFilters.date_preset,
+    };
+    invoices(el, next);
+  };
+
+  if (!window._invAreaOutsideBound) {
+    window._invAreaOutsideBound = true;
+    document.addEventListener('click', () => {
+      const dd = document.getElementById('invAreaDropdown');
+      if (dd) dd.classList.remove('open');
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const dd = document.getElementById('invAreaDropdown');
+        if (dd) dd.classList.remove('open');
+      }
+    });
+  }
+
+  const btnF = document.getElementById('btnInvFilter');
+  if (btnF) btnF.addEventListener('click', () => applyFilters(false));
+  const elSearch = document.getElementById('invSearch');
+  if (elSearch) elSearch.addEventListener('keydown', (e) => { if (e.key === 'Enter') applyFilters(false); });
+  const elPer = document.getElementById('invPeriod');
+  if (elPer) elPer.addEventListener('change', () => applyFilters(false));
+  const elDf = document.getElementById('invDateField');
+  if (elDf) elDf.addEventListener('change', () => {
+    if (document.getElementById('invDateFrom').value || document.getElementById('invDateTo').value) applyFilters(false);
+    else _invFilters.date_field = elDf.value;
+  });
+  const elFrom = document.getElementById('invDateFrom');
+  if (elFrom) elFrom.addEventListener('change', () => applyFilters(true));
+  const elTo = document.getElementById('invDateTo');
+  if (elTo) elTo.addEventListener('change', () => applyFilters(true));
+}
+
+function switchInvoiceTab(tab) {
+  _invTab = tab;
+  if (tab === 'promise' && _invFilters.date_field === 'due_date' && !_invFilters.date_from && !_invFilters.date_to) {
+    _invFilters.date_field = 'promised_date';
+  }
+  const vc = document.getElementById('viewContainer');
+  if (vc) invoices(vc, _invFilters);
+  else navigate('invoices');
+}
+
+async function broadcastOverdueWa() {
+  const areaLbl = (_invFilters.area && _invFilters.area !== 'all') ? ` khusus area ${_invFilters.area}` : '';
+  if (!confirm(`Kirim Broadcast Peringatan WhatsApp ke seluruh pelanggan yang sedang MENUNGGAK${areaLbl}?`)) return;
+  try {
+    const res = await api('whatsapp_send', {
+      method: 'POST',
+      body: { mode: 'broadcast_overdue', area: _invFilters.area || 'all' },
+    });
+    toast(res.message, 'success');
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+function openGenerateInvoicesModal() {
+  const nextMonth = new Date();
+  nextMonth.setMonth(nextMonth.getMonth() + 1);
+  const defaultPeriod = nextMonth.toISOString().slice(0, 7);
+
+  openModal('Generate Tagihan Bulanan Massal', `
+    <form id="genInvForm">
+      <div class="form-group">
+        <label class="form-label">Periode Tagihan (YYYY-MM)</label>
+        <input class="input mono" name="period" required value="${defaultPeriod}" pattern="\\d{4}-\\d{2}">
+      </div>
+      <div class="form-group">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" name="notify_wa" value="1" checked>
+          <span>Kirim notifikasi invoice otomatis via WhatsApp Gateway</span>
+        </label>
+      </div>
+      <div class="text-secondary" style="font-size:12.5px;margin-bottom:16px;">
+        Sistem otomatis menghitung tarif paket, diskon pelanggan, PPN 11%, dan kode unik. Pelanggan yang sudah memiliki invoice pada periode tersebut akan dilewati (anti-duplikat).
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
+        <button type="submit" class="btn btn-primary">Terbitkan Invoice Sekarang</button>
+      </div>
+    </form>
+  `, 480);
+
+  document.getElementById('genInvForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try {
+      const res = await api('invoices_generate', {
+        method: 'POST',
+        body: { period: fd.get('period'), notify_wa: fd.get('notify_wa') === '1' },
+      });
+      closeModal();
+      toast(res.message, 'success');
+      navigate('invoices');
+    } catch (err) { toast(err.message, 'error'); }
+  });
+}
+
+function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 0, pendingAmount = 0) {
+  const remaining = Math.max(0, Math.round(Number(amount) - Number(alreadyPaid || 0)));
+  const pend = Math.max(0, Math.round(Number(pendingAmount || 0)));
+  const claimable = Math.max(0, remaining - pend);
+  if (claimable <= 0) {
+    toast(`Tagihan ${invoiceNo} sudah memiliki setoran ${fmtRp(pend)} menunggu validasi di menu Pelunasan Pelanggan.`, 'warning');
+    return;
+  }
+  openModal(`Ajukan Setoran Pelunasan — ${invoiceNo}`, `
+    <form id="payForm">
+      <input type="hidden" name="invoice_id" value="${invoiceId}">
+      <input type="hidden" name="validation_mode" value="pending">
+      <input type="hidden" name="source_type" value="collector">
+      <div style="padding:14px 16px;border-radius:12px;background:var(--bg-elevated);margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div class="text-muted" style="font-size:11px;">PELANGGAN</div>
+          <div style="font-weight:700;font-size:15px;">${esc(customerName)}</div>
+          ${Number(alreadyPaid) > 0 ? `<div class="mono text-secondary" style="font-size:11px;">Sudah dibayar: ${fmtRp(alreadyPaid)} dari ${fmtRp(amount)}</div>` : ''}
+          ${pend > 0 ? `<div class="mono" style="font-size:11px;color:#b45309;">Menunggu validasi: ${fmtRp(pend)}</div>` : ''}
+        </div>
+        <div class="text-right">
+          <div class="text-muted" style="font-size:11px;">DAPAT DISETOR</div>
+          <div class="mono" style="font-weight:800;font-size:19px;color:var(--emerald);">${fmtRp(claimable)}</div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Tipe Setoran</label>
+        <select id="payModeSel" class="input" name="pay_mode">
+          <option value="full">⏳ Setor Penuh (${fmtRp(claimable)})</option>
+          <option value="partial">◐ Setor Sebagian / Cicilan</option>
+        </select>
+      </div>
+
+      <div id="partialAmtWrap" class="form-group" style="display:none;">
+        <label class="form-label">Nominal Setor Sebagian (Rp)</label>
+        <input id="payAmountInput" class="input mono" type="number" name="pay_amount" min="1000" max="${claimable}" value="${Math.max(1000, Math.round(claimable / 2))}">
+        <div style="display:flex;gap:6px;margin-top:6px;">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${Math.max(1000, Math.round(claimable * 0.25))}">25%</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${Math.max(1000, Math.round(claimable * 0.5))}">50%</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${Math.max(1000, Math.round(claimable * 0.75))}">75%</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${claimable}">100%</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Metode Pembayaran</label>
+        <select class="input" name="method">
+          <option value="Tunai Kolektor">💵 Tunai Kolektor / Lapangan</option>
+          <option value="Transfer Bank">🏦 Transfer Bank</option>
+          <option value="QRIS">📱 QRIS</option>
+          <option value="Virtual Account">💳 Virtual Account</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Catatan (Opsional)</label>
+        <input class="input" name="notes" placeholder="Contoh: Setoran penagih / Bukti transfer BCA">
+      </div>
+      <div style="padding:10px 12px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.35);font-size:12px;color:#b45309;margin-bottom:14px;">
+        ⏳ <b>Wajib Antrean Pelunasan:</b> Penagihan tidak dapat langsung melunasi invoice. Setoran masuk ke menu <b>Pelunasan Pelanggan</b> — status invoice otomatis <b>Lunas &amp; Auto Un-Isolir</b> segera setelah divalidasi.
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
+        <button type="submit" class="btn btn-primary">⏳ Kirim ke Pelunasan Pelanggan</button>
+      </div>
+    </form>
+  `, 510);
+
+  document.getElementById('payModeSel').addEventListener('change', (e) => {
+    document.getElementById('partialAmtWrap').style.display = e.target.value === 'partial' ? 'flex' : 'none';
+  });
+
+  document.getElementById('payForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const body = Object.fromEntries(new FormData(e.target).entries());
+      body.validation_mode = 'pending';
+      const res = await api('invoice_pay', { method: 'POST', body });
+      closeModal();
+      closeDrawer();
+      toast(res.message, 'success');
+      navigate(state.route);
+    } catch (err) { toast(err.message, 'error'); }
+  });
+}
+
+function openPromiseLetterModal(invoiceId, invoiceNo, customerName, remainingAmount) {
+  const defDate = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
+  openModal(`Terbitkan Surat Janji Bayar (SPB) — ${invoiceNo}`, `
+    <form id="promiseLetterForm">
+      <input type="hidden" name="invoice_id" value="${invoiceId}">
+      <div style="padding:12px 14px;border-radius:12px;background:var(--bg-elevated);margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div class="text-muted" style="font-size:11px;">PELANGGAN</div>
+          <div style="font-weight:700;">${esc(customerName)}</div>
+        </div>
+        <div class="text-right">
+          <div class="text-muted" style="font-size:11px;">NILAI KOMITMEN</div>
+          <div class="mono" style="font-weight:800;font-size:17px;color:var(--gold);">${fmtRp(remainingAmount)}</div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tanggal Janji Pelunasan *</label>
+        <input class="input" type="date" name="promised_date" required value="${defDate}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Alasan / Catatan Perjanjian</label>
+        <textarea class="input" name="reason" placeholder="Contoh: Menunggu gaji bulanan cair, berkomitmen melunasi penuh sesuai tanggal janji."></textarea>
+      </div>
+      <div class="form-group">
+        <label style="display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:10px;background:var(--emerald-soft);border:1px solid rgba(16,185,129,0.3);cursor:pointer;">
+          <input type="checkbox" name="auto_unisolir" value="1" checked>
+          <span style="font-size:12.5px;font-weight:600;color:var(--emerald);">⚡ Otomatis Buka Isolir Sementara (Auto Un-Isolir FreeRADIUS &amp; MikroTik) selama masa janji aktif</span>
+        </label>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
+        <button type="submit" class="btn btn-gold">🤝 Terbitkan Surat Janji &amp; Kirim WA</button>
+      </div>
+    </form>
+  `, 520);
+
+  document.getElementById('promiseLetterForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const body = Object.fromEntries(fd.entries());
+    body.auto_unisolir = fd.has('auto_unisolir') ? 1 : 0;
+    try {
+      const res = await api('promise_create', { method: 'POST', body });
+      closeModal();
+      toast(res.message, 'success');
+      _invTab = 'promise';
+      navigate('invoices');
+    } catch (err) { toast(err.message, 'error'); }
+  });
+}
+
+async function openCreatePromisePicker() {
+  const res = await api('invoices', { params: { tab: 'unpaid_all' } });
+  const list = res.data.items || [];
+  if (!list.length) return toast('Tidak ada tagihan belum lunas saat ini.', 'info');
+  const first = list[0];
+  openModal('Pilih Tagihan untuk Surat Janji Bayar (SPB)', `
+    <form id="pickPromiseForm">
+      <div class="form-group">
+        <label class="form-label">Tagihan Belum Lunas *</label>
+        <select class="input" name="invoice_id" required>
+          ${list.map(i => `<option value="${i.id}">${esc(i.invoice_no)} — ${esc(i.full_name)} (Sisa ${fmtRp(i.remaining_amount)})</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label">Tanggal Janji Bayar *</label><input class="input" type="date" name="promised_date" required value="${new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10)}"></div>
+      <div class="form-group"><label class="form-label">Alasan / Komitmen</label><textarea class="input" name="reason">Berkomitmen melunasi penuh sesuai tanggal janji.</textarea></div>
+      <div class="form-group">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" name="auto_unisolir" value="1" checked><span>⚡ Otomatis Buka Isolir Sementara jika pelanggan sedang terisolir</span></label>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
+        <button type="submit" class="btn btn-gold">🤝 Terbitkan Surat Janji</button>
+      </div>
+    </form>
+  `, 520);
+  document.getElementById('pickPromiseForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const body = Object.fromEntries(fd.entries());
+    body.auto_unisolir = fd.has('auto_unisolir') ? 1 : 0;
+    try {
+      const r = await api('promise_create', { method: 'POST', body });
+      closeModal();
+      toast(r.message, 'success');
+      navigate('invoices');
+    } catch (err) { toast(err.message, 'error'); }
+  });
+}
+
+async function cancelPromiseLetter(id) {
+  if (!confirm('Batalkan Surat Janji Bayar ini? Pelanggan tidak lagi dilindungi dari Auto-Isolir.')) return;
+  try {
+    const res = await api('promise_cancel', { method: 'POST', body: { id } });
+    toast(res.message, 'info');
+    navigate('invoices');
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+async function runAutoIsolir() {
+  if (!confirm('Jalankan Auto-Isolir untuk semua pelanggan dengan tagihan melewati grace period?')) return;
+  try {
+    const res = await api('auto_isolir_run', { method: 'POST' });
+    toast(res.message, res.data.isolated_count > 0 ? 'warning' : 'success');
+    navigate(state.route);
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+
+// 16. SIKLUS PENAGIHAN CERDAS (7-STAGE SMART BILLING & DUNNING ENGINE)
+// =========================================================================
+let _cycleTab = 'rules';
+
+async function billing_cycle(el, tab = null) {
+  if (tab) _cycleTab = tab;
+  const res = await api('cycle_overview');
+  const d = res.data;
+  const r = d.rules;
+  const sum = d.summary;
+  const cat = d.catalog || { billing_modes: [], payment_schemes: [], payment_methods: [], prorata_modes: [] };
+
+  const tabBtn = (id, label) =>
+    `<button class="btn ${_cycleTab === id ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchCycleTab('${id}')">${label}</button>`;
+
+  const stageColors = ['#00d4ff', '#10b981', '#3b82f6', '#f59e0b', '#fb923c', '#f43f5e', '#a855f7'];
+  const stagesHtml = `
+    <div style="display:grid;grid-template-columns:repeat(7,minmax(125px,1fr));gap:10px;overflow-x:auto;margin-bottom:20px;padding-bottom:4px;">
+      ${d.stages.map((st, idx) => `
+        <div class="card" style="padding:13px 14px;border-top:3px solid ${stageColors[idx]};">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span class="mono" style="font-size:10.5px;font-weight:800;color:${stageColors[idx]};">TAHAP ${st.step}</span>
+            <span style="font-size:20px;font-weight:800;color:${st.count > 0 ? stageColors[idx] : 'var(--text-muted)'};">${st.count}</span>
+          </div>
+          <div style="font-weight:700;font-size:12.5px;margin-bottom:3px;">${esc(st.label)}</div>
+          <div class="text-muted" style="font-size:11px;line-height:1.35;">${esc(st.desc)}</div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+
+  let tabBody = '';
+
+  if (_cycleTab === 'pipeline') {
+    const actionRows = [...(d.queues.grace_and_isolir || []), ...(d.queues.shielded || []), ...(d.queues.reminders || [])];
+    tabBody = `
+      <div class="grid-kpi" style="margin-bottom:16px;">
+        <div class="kpi-card"><div class="kpi-label">Siap Auto-Isolir</div><div class="kpi-value" style="color:var(--rose);margin-top:4px;">${sum.ready_isolir_count}</div><div class="kpi-meta">Lewat grace ${r.cycle_grace_days} hari</div></div>
+        <div class="kpi-card"><div class="kpi-label">Dilindungi (VIP / Janji Bayar)</div><div class="kpi-value" style="color:var(--gold);margin-top:4px;">${sum.vip_exempt_count + sum.active_promise_count}</div><div class="kpi-meta">${sum.vip_exempt_count} VIP • ${sum.active_promise_count} Janji Bayar</div></div>
+        <div class="kpi-card"><div class="kpi-label">Total Saldo Deposit</div><div class="kpi-value" style="color:var(--emerald);margin-top:4px;">${fmtRp(sum.total_deposit_wallet)}</div><div class="kpi-meta">Auto-Pay saat terbit tagihan</div></div>
+        <div class="kpi-card"><div class="kpi-label">Tagihan Aktif Berjalan</div><div class="kpi-value" style="color:var(--accent);margin-top:4px;">${sum.open_invoices}</div><div class="kpi-meta">Periode ${esc(d.period)}</div></div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Pelanggan &amp; Siklus</th><th>Invoice / JT</th><th class="text-right">Total</th><th>Status Pelindung</th><th class="text-right">Kontrol Cerdas</th></tr></thead>
+          <tbody>
+            ${actionRows.length ? actionRows.map(inv => `
+              <tr>
+                <td>
+                  <div style="font-weight:700;cursor:pointer;color:var(--accent);" onclick="Views.openCustomerDrawer(${inv.customer_id})">${esc(inv.full_name)}</div>
+                  <div class="mono text-muted" style="font-size:11px;">${esc(inv.customer_code)} • ${esc(inv.pop_code || 'POP')} • Mode ${esc((inv.billing_cycle_type || 'fixed').toUpperCase())}</div>
+                </td>
+                <td class="mono" style="font-size:12px;">
+                  <div><b>${esc(inv.invoice_no)}</b></div>
+                  <div style="color:${inv.days_past_due > 0 ? 'var(--rose)' : 'var(--amber)'};">JT ${esc(inv.due_date)} ${inv.days_past_due > 0 ? '(+' + inv.days_past_due + 'h)' : ''}</div>
+                </td>
+                <td class="text-right mono" style="font-weight:700;">${fmtRp(inv.total_amount)}</td>
+                <td>
+                  ${inv.shield_reason
+                    ? `<span class="badge badge-warning">🛡 ${esc(inv.shield_reason)}</span>`
+                    : (inv.days_past_due >= r.cycle_grace_days ? '<span class="badge badge-danger">⚡ Siap Isolir</span>' : '<span class="badge badge-info">◷ Antrean Dunning</span>')
+                  }
+                </td>
+                <td class="text-right" style="white-space:nowrap;">
+                  <button class="btn btn-gold btn-sm" onclick="Views.openPromiseModal(${inv.customer_id}, '${escJs(inv.full_name)}', '${escJs(inv.promise_to_pay_until || '')}')">🤝 Janji Bayar</button>
+                  <button class="btn btn-ghost btn-sm" onclick="Views.toggleVipExempt(${inv.customer_id}, ${Number(inv.auto_isolir_exempt) ? 'false' : 'true'})">${Number(inv.auto_isolir_exempt) ? '★ VIP' : '☆ VIP'}</button>
+                  <a class="btn btn-primary btn-sm" href="pay.php?invoice_id=${inv.id}" target="_blank">💳 Link</a>
+                </td>
+              </tr>
+            `).join('') : '<tr><td colspan="5" class="text-muted" style="text-align:center;padding:24px;">Tidak ada antrean penagihan kritis hari ini. Semua pelanggan sehat!</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } else if (_cycleTab === 'wallet') {
+    const pkgs = (state.cache.packages || []).filter(p => p.category !== 'hotspot');
+    tabBody = `
+      <div class="card" style="background:var(--bg-elevated);margin-bottom:20px;">
+        <h4 style="margin:0 0 12px;">🧮 Kalkulator &amp; Perbandingan 8 Mode Pro-Rata Sekaligus</h4>
+        <div class="form-grid" style="grid-template-columns:1.4fr 1fr 1.2fr;">
+          <div class="form-group">
+            <label class="form-label">Pilih Paket Internet</label>
+            <select id="prPkg" class="input" onchange="Views.calcProrataLive()">
+              ${pkgs.map(p => `<option value="${p.price}">${esc(p.name)} — ${fmtRp(p.price)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Tanggal Aktivasi Pelanggan</label>
+            <input id="prDate" class="input" type="date" value="${esc(d.today)}" onchange="Views.calcProrataLive()">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Mode Pro-Rata Utama</label>
+            <select id="prMode" class="input" onchange="Views.calcProrataLive()">
+              ${cat.prorata_modes.map(pm => `<option value="${esc(pm.code)}" ${r.cycle_prorata_mode === pm.code ? 'selected' : ''}>${esc(pm.label)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div id="prResultBox" style="padding:14px 16px;border-radius:12px;border:1px solid var(--border-strong);background:var(--bg-card-solid);font-size:13px;">
+          Menghitung perbandingan 8 mode Pro-Rata...
+        </div>
+      </div>
+
+      <div class="card" style="background:var(--bg-elevated);margin-bottom:20px;">
+        <h4 style="margin:0 0 10px;">💰 Top-Up Saldo Deposit Pelanggan (Auto-Deduct)</h4>
+        <form id="depositTopupForm">
+          <div class="form-grid" style="grid-template-columns:1.4fr 0.9fr 1fr 1fr auto;align-items:end;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label">Pelanggan *</label>
+              <select class="input" name="customer_id" required>
+                ${d.customers_wallet.map(c => `<option value="${c.id}">${esc(c.customer_code)} — ${esc(c.full_name)} (Saldo: ${fmtRp(c.credit_balance)})</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:0;"><label class="form-label">Nominal Top-Up (Rp) *</label><input class="input mono" type="number" name="amount" required min="10000" value="500000"></div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label">Metode Pembayaran</label>
+              <select class="input" name="payment_method">
+                <option value="Transfer Bank">🏦 Transfer Bank</option>
+                <option value="Kas Tunai">💵 Kas Tunai</option>
+                <option value="QRIS">📱 QRIS / Gateway</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:0;"><label class="form-label">Keterangan</label><input class="input" name="notes" placeholder="Transfer deposit"></div>
+            <button class="btn btn-emerald" type="submit">+ Top-Up</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <h4 style="margin:0 0 10px;">Daftar Dompet, VIP &amp; Janji Bayar Pelanggan</h4>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Pelanggan</th><th>Saldo Deposit</th><th>Perlindungan</th><th>Aksi</th></tr></thead>
+              <tbody>
+                ${d.customers_wallet.slice(0, 15).map(c => `
+                  <tr>
+                    <td><div style="font-weight:600;">${esc(c.full_name)}</div><div class="mono text-muted" style="font-size:11px;">${esc(c.customer_code)} • JT tgl ${c.billing_day} (${esc(c.billing_cycle_type || 'fixed_date')})</div></td>
+                    <td class="mono" style="font-weight:700;color:${Number(c.credit_balance) > 0 ? 'var(--emerald)' : 'var(--text-muted)'};">${fmtRp(c.credit_balance)}</td>
+                    <td>
+                      ${Number(c.auto_isolir_exempt) ? '<span class="badge badge-warning">★ VIP</span> ' : ''}
+                      ${c.promise_to_pay_until ? `<span class="badge badge-info">🤝 ${esc(c.promise_to_pay_until)}</span>` : (!Number(c.auto_isolir_exempt) ? '<span class="text-muted">Normal</span>' : '')}
+                    </td>
+                    <td style="white-space:nowrap;">
+                      <button class="btn btn-ghost btn-sm" onclick="Views.openPromiseModal(${c.id}, '${escJs(c.full_name)}', '${escJs(c.promise_to_pay_until || '')}')">🤝</button>
+                      <button class="btn btn-ghost btn-sm" onclick="Views.toggleVipExempt(${c.id}, ${Number(c.auto_isolir_exempt) ? 'false' : 'true'})">${Number(c.auto_isolir_exempt) ? '★' : '☆'}</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h4 style="margin:0 0 10px;">Mutasi Saldo Deposit Terbaru</h4>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Pelanggan / Waktu</th><th>Tipe</th><th class="text-right">Nominal</th></tr></thead>
+              <tbody>
+                ${d.deposit_logs.map(l => `
+                  <tr>
+                    <td><div style="font-weight:600;">${esc(l.full_name)}</div><div class="text-muted mono" style="font-size:11px;">${esc(l.notes)} • ${esc(l.created_at)}</div></td>
+                    <td><span class="badge ${l.tx_type === 'topup' ? 'badge-success' : 'badge-info'}">${esc(l.tx_type.toUpperCase())}</span></td>
+                    <td class="text-right mono" style="font-weight:700;color:${Number(l.amount) >= 0 ? 'var(--emerald)' : 'var(--accent)'};">${Number(l.amount) >= 0 ? '+' : ''}${fmtRp(l.amount)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  } else if (_cycleTab === 'rules') {
+    const cycleModeVal = r.cycle_default_type === 'anniversary' ? 'anniversary' : 'fixed_date';
+    const payModeVal = r.cycle_default_payment_mode === 'postpaid' ? 'postpaid' : 'prepaid';
+    const prorataEnabled = !!r.cycle_prorata_enabled;
+    const prorataVal = ['daily_exact', 'daily_30', 'half_month'].includes(r.cycle_prorata_mode) ? r.cycle_prorata_mode : 'daily_exact';
+    const dueModeVal = r.cycle_due_mode === 'relative_days' ? 'relative_days' : 'fixed_day';
+    const issueDayVal = Math.max(1, Math.min(28, Number(r.cycle_issue_day || 1)));
+    const dueDayVal = Math.max(1, Math.min(31, Number(r.cycle_due_day || 12)));
+    const dueDaysAfterVal = Math.max(1, Math.min(60, Number(r.cycle_due_days_after || 7)));
+    const isolirTimeVal = r.cycle_isolir_time || '23:59';
+
+    tabBody = `
+      <!-- SECTION 1: SIKLUS PENAGIHAN DEFAULT -->
+      <form id="cycleSection1Form" class="inv-cfg-card">
+        <input type="hidden" id="cfgCycleType" name="cycle_default_type" value="${esc(cycleModeVal)}">
+        <input type="hidden" id="cfgPayMode" name="cycle_default_payment_mode" value="${esc(payModeVal)}">
+        <input type="hidden" id="cfgProrataMode" name="cycle_prorata_mode" value="${esc(prorataVal)}">
+
+        <div class="inv-cfg-head">
+          <div class="inv-cfg-icon" style="background:rgba(99,102,241,0.14);color:#818cf8;">🧾</div>
+          <div>
+            <h3 style="margin:0;font-size:16px;font-weight:800;">Siklus Penagihan Default</h3>
+            <div class="text-secondary" style="font-size:12.5px;margin-top:2px;">Tentukan standar jenis siklus dan metode penagihan sistem. Nilai ini menjadi acuan default saat aktivasi pelanggan baru dan dapat disesuaikan per pelanggan.</div>
+          </div>
+        </div>
+
+        <!-- 1. Mode Penentuan Tanggal Tagihan -->
+        <div class="inv-cfg-block">
+          <div style="font-weight:700;font-size:13px;margin-bottom:2px;">1. Mode Penentuan Tanggal Tagihan (Billing Cycle Mode):</div>
+          <div class="text-muted" style="font-size:12px;margin-bottom:10px;">Pilih bagaimana sistem menentukan tanggal terbit invoice rutin bulanan untuk pelanggan.</div>
+          <div class="inv-radio-grid-2" id="cfgCycleCards">
+            <button type="button" class="inv-radio-card ${cycleModeVal === 'anniversary' ? 'active' : ''}" data-val="anniversary">
+              <div style="min-width:0;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                  <b style="font-size:13px;">Sesuai Tanggal Aktivasi</b>
+                  <span class="badge badge-success" style="font-size:10px;padding:2px 7px;">Disarankan</span>
+                </div>
+                <div class="text-secondary" style="font-size:11.5px;line-height:1.45;">Anniversary Billing — Tagihan terbit mengikuti tanggal aktivasi tiap pelanggan (misal aktif tgl 12 → ditagih tiap tgl 12). Tagihan merata tiap hari tanpa prorata.</div>
+              </div>
+              <span class="inv-radio-dot">✓</span>
+            </button>
+            <button type="button" class="inv-radio-card ${cycleModeVal === 'fixed_date' ? 'active' : ''}" data-val="fixed_date">
+              <div style="min-width:0;">
+                <div style="font-weight:700;font-size:13px;margin-bottom:4px;">Tanggal Serentak (Kalender)</div>
+                <div class="text-secondary" style="font-size:11.5px;line-height:1.45;">Fixed Calendar — Semua tagihan diterbitkan serentak pada satu tanggal tertentu (misal tgl 1). Pelanggan baru di tengah bulan dapat dikenakan prorata.</div>
+              </div>
+              <span class="inv-radio-dot">✓</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. Metode Pembayaran Tagihan Default -->
+        <div class="inv-cfg-block">
+          <div style="font-weight:700;font-size:13px;margin-bottom:10px;">2. Metode Pembayaran Tagihan Default:</div>
+          <div class="inv-radio-grid-2" id="cfgPayModeCards">
+            <button type="button" class="inv-radio-card ${payModeVal === 'prepaid' ? 'active' : ''}" data-val="prepaid">
+              <div>
+                <div style="font-weight:700;font-size:13px;margin-bottom:2px;">Prabayar</div>
+                <div class="text-secondary" style="font-size:11.5px;">Bayar dulu baru pakai (Prepaid)</div>
+              </div>
+              <span class="inv-radio-dot">✓</span>
+            </button>
+            <button type="button" class="inv-radio-card ${payModeVal === 'postpaid' ? 'active' : ''}" data-val="postpaid">
+              <div>
+                <div style="font-weight:700;font-size:13px;margin-bottom:2px;">Pasca Bayar</div>
+                <div class="text-secondary" style="font-size:11.5px;">Pakai dulu baru bayar (Postpaid)</div>
+              </div>
+              <span class="inv-radio-dot">✓</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. Prorata Tagihan Pertama (Kalender Serentak) -->
+        <div class="inv-prorata-box">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:10px;">
+            <div>
+              <div style="font-weight:700;font-size:13px;color:var(--accent);display:flex;align-items:center;gap:6px;">
+                <span>ⓘ</span><span>Prorata Tagihan Pertama (Kalender Serentak)</span>
+              </div>
+              <div class="text-secondary" style="font-size:12px;margin-top:3px;">
+                Aktifkan prorata otomatis untuk tagihan pertama pelanggan baru. Pengaturan ini <b>hanya berlaku 1 kali</b> saat bulan aktivasi, bulan berikutnya otomatis normal pascabayar/prabayar serentak.
+              </div>
+            </div>
+            <label class="inv-switch" title="Aktifkan / Nonaktifkan Prorata Otomatis">
+              <input type="checkbox" id="cfgProrataToggle" name="cycle_prorata_enabled" value="1" ${prorataEnabled ? 'checked' : ''}>
+              <span class="inv-switch-slider"></span>
+            </label>
+          </div>
+
+          <div id="cfgProrataOptionsWrap" style="display:${prorataEnabled ? 'block' : 'none'};">
+            <div style="font-weight:700;font-size:12px;margin-bottom:8px;">Pilih Rumusan Prorata:</div>
+            <div class="inv-radio-list" id="cfgProrataCards">
+              <button type="button" class="inv-radio-card ${prorataVal === 'daily_exact' ? 'active' : ''}" data-val="daily_exact">
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;margin-bottom:2px;">
+                    <b style="font-size:13px;">Sangat Akurat (Bulan Berjalan)</b>
+                    <span class="badge badge-success" style="font-size:10px;padding:2px 7px;">Disarankan</span>
+                  </div>
+                  <div class="text-secondary" style="font-size:11.5px;">Harga / Total Hari di Bulan Ini x Hari Pemakaian (Adil untuk pelanggan)</div>
+                </div>
+                <span class="inv-radio-dot">✓</span>
+              </button>
+              <button type="button" class="inv-radio-card ${prorataVal === 'daily_30' ? 'active' : ''}" data-val="daily_30">
+                <div>
+                  <div style="font-weight:700;font-size:13px;margin-bottom:2px;">Konstan 30 Hari</div>
+                  <div class="text-secondary" style="font-size:11.5px;">Harga / 30 x Hari Pemakaian (Bulan apapun dianggap rata 30 hari)</div>
+                </div>
+                <span class="inv-radio-dot">✓</span>
+              </button>
+              <button type="button" class="inv-radio-card ${prorataVal === 'half_month' ? 'active' : ''}" data-val="half_month">
+                <div>
+                  <div style="font-weight:700;font-size:13px;margin-bottom:2px;">Paruh Bulan (Cut-Off Tengah)</div>
+                  <div class="text-secondary" style="font-size:11.5px;">Aktivasi sebelum pertengahan siklus : Bayar Penuh, Lewat pertengahan : Diskon 50%</div>
+                </div>
+                <span class="inv-radio-dot">✓</span>
+              </button>
+            </div>
+          </div>
+          <div id="cfgProrataOffNote" class="text-muted" style="display:${prorataEnabled ? 'none' : 'block'};font-size:12px;padding:8px 10px;border-radius:8px;background:var(--bg-elevated);">
+            Prorata otomatis dinonaktifkan — pelanggan baru langsung ditagih 100% tarif normal pada bulan aktivasi.
+          </div>
+        </div>
+
+        <button type="submit" id="btnSaveCycleSec1" class="btn btn-primary">✓ Simpan Siklus Penagihan</button>
+      </form>
+
+      <!-- SECTION 2: TIMELINE & PENJADWALAN -->
+      <form id="cycleSection2Form" class="inv-cfg-card">
+        <input type="hidden" id="cfgDueMode" name="cycle_due_mode" value="${esc(dueModeVal)}">
+
+        <div class="inv-cfg-head">
+          <div class="inv-cfg-icon" style="background:rgba(16,185,129,0.14);color:var(--emerald);">🗓</div>
+          <div>
+            <h3 style="margin:0;font-size:16px;font-weight:800;">Timeline &amp; Penjadwalan</h3>
+            <div class="text-secondary" style="font-size:12.5px;margin-top:2px;">Atur tanggal terbit tagihan bulanan serentak, batas jatuh tempo pembayaran, dan waktu eksekusi isolir otomatis (WIB).</div>
+          </div>
+        </div>
+
+        <!-- Tanggal Terbit Invoice Serentak -->
+        <div class="inv-timeline-issue-box">
+          <div style="min-width:240px;flex:1;">
+            <div style="font-weight:700;font-size:13px;">Tanggal Terbit Invoice Serentak</div>
+            <div class="text-secondary" style="font-size:12px;margin-top:2px;">Tanggal rutin setiap bulan saat sistem menerbitkan tagihan baru secara serentak untuk seluruh pelanggan aktif.</div>
+          </div>
+          <div class="inv-addon-group">
+            <span class="inv-addon-unit" style="border-left:none;border-right:1px solid var(--border);">📅</span>
+            <input id="cfgIssueDay" name="cycle_issue_day" type="number" min="1" max="28" value="${issueDayVal}" style="width:68px;" required>
+            <span class="inv-addon-unit">Tiap bln</span>
+          </div>
+        </div>
+
+        <!-- Mode Jatuh Tempo & Jadwal Isolir -->
+        <div class="inv-timeline-due-box">
+          <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:12px;">
+            <div class="inv-cfg-icon" style="width:28px;height:28px;border-radius:8px;background:var(--rose-soft);color:var(--rose);font-size:13px;">⊘</div>
+            <div>
+              <div style="font-weight:700;font-size:13px;">Mode Jatuh Tempo &amp; Jadwal Isolir</div>
+              <div class="text-secondary" style="font-size:12px;">Pilih cara menghitung batas pembayaran &amp; isolir otomatis (WIB). Pengaturan yang tidak dipilih disembunyikan agar tetap ringkas.</div>
+            </div>
+          </div>
+
+          <div class="inv-radio-grid-2" id="cfgDueModeCards" style="margin-bottom:12px;">
+            <button type="button" class="inv-radio-card danger ${dueModeVal === 'relative_days' ? 'active' : ''}" data-val="relative_days">
+              <div>
+                <div style="font-weight:700;font-size:13px;margin-bottom:2px;">H+Hari dari Terbit / Aktivasi</div>
+                <div class="text-secondary" style="font-size:11.5px;">Batas bayar dihitung X hari setelah tanggal terbit atau aktivasi.</div>
+              </div>
+              <span class="inv-radio-dot">✓</span>
+            </button>
+            <button type="button" class="inv-radio-card danger ${dueModeVal === 'fixed_day' ? 'active' : ''}" data-val="fixed_day">
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:2px;">
+                  <b style="font-size:13px;">Tanggal Tetap Setiap Bulan</b>
+                  <span class="badge badge-info" style="font-size:10px;padding:2px 7px;">Khusus Kalender</span>
+                </div>
+                <div class="text-secondary" style="font-size:11.5px;">Semua tagihan jatuh tempo di satu tanggal kalender tetap tiap bulan.</div>
+              </div>
+              <span class="inv-radio-dot">✓</span>
+            </button>
+          </div>
+
+          <!-- Panel A: Relative Days (shown only when relative_days active) -->
+          <div id="cfgDueRelativePanel" class="inv-cfg-block" style="margin-bottom:0;display:${dueModeVal === 'relative_days' ? 'block' : 'none'};">
+            <div style="font-weight:700;font-size:12.5px;margin-bottom:10px;">Batas Hari Jatuh Tempo, Grace Period &amp; Jam Isolir WIB</div>
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
+              <div class="inv-addon-group">
+                <span class="inv-addon-unit" style="border-left:none;border-right:1px solid var(--border);">H+</span>
+                <input id="cfgDueDaysAfter" name="cycle_due_days_after" type="number" min="1" max="60" value="${dueDaysAfterVal}" style="width:68px;">
+                <span class="inv-addon-unit">Hari</span>
+              </div>
+              <span class="text-muted" style="font-size:11.5px;font-weight:800;">GRACE</span>
+              <div class="inv-addon-group">
+                <input id="cfgGraceRel" name="cycle_grace_days" type="number" min="0" max="30" value="${r.cycle_grace_days}" style="width:64px;">
+                <span class="inv-addon-unit">Hari</span>
+              </div>
+              <span class="text-muted" style="font-size:11.5px;font-weight:800;">PUKUL</span>
+              <input id="cfgIsolirTimeRel" class="input mono" type="time" value="${esc(isolirTimeVal)}" style="width:128px;">
+              <span class="text-muted" style="font-size:12px;font-weight:700;">WIB</span>
+            </div>
+            <div id="cfgRelativePreview" class="text-secondary" style="font-size:11.5px;"></div>
+          </div>
+
+          <!-- Panel B: Fixed Calendar Day (shown only when fixed_day active) -->
+          <div id="cfgDueFixedPanel" class="inv-cfg-block" style="margin-bottom:0;display:${dueModeVal === 'fixed_day' ? 'block' : 'none'};">
+            <div style="font-weight:700;font-size:12.5px;margin-bottom:10px;">Tanggal Tetap Bulanan &amp; Jam Isolir WIB</div>
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+              <div class="inv-addon-group">
+                <input id="cfgDueDayFixed" name="cycle_due_day" type="number" min="1" max="31" value="${dueDayVal}" style="width:74px;">
+                <span class="inv-addon-unit">Tanggal</span>
+              </div>
+              <span class="text-muted" style="font-size:11.5px;font-weight:800;">PUKUL</span>
+              <input id="cfgIsolirTimeFixed" class="input mono" type="time" value="${esc(isolirTimeVal)}" style="width:132px;">
+              <span class="text-muted" style="font-size:12px;font-weight:700;">WIB</span>
+            </div>
+            <div class="text-secondary" style="font-size:11.5px;line-height:1.5;">
+              Jika tanggal isolir lebih kecil dari tanggal terbit, jadwal masuk bulan berikutnya. Tanggal 29–31 menyesuaikan hari terakhir pada bulan yang lebih pendek. Janji bayar aktif tetap dihormati.
+            </div>
+            <div id="cfgFixedPreview" style="margin-top:8px;padding:8px 11px;border-radius:8px;background:var(--bg-elevated);font-size:12px;"></div>
+          </div>
+        </div>
+
+        <button type="submit" id="btnSaveCycleSec2" class="btn btn-emerald">✓ Simpan Timeline &amp; Penjadwalan</button>
+      </form>
+
+      <!-- SECTION 3: PENGATURAN LANJUTAN (COLLAPSIBLE) -->
+      <details class="card" style="padding:16px 20px;">
+        <summary style="cursor:pointer;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:space-between;list-style:none;">
+          <span>⚙ Pengaturan Lanjutan (Denda, Pembayaran Default, Otomasi 7-Tahap &amp; Cron)</span>
+          <span class="badge badge-muted">Klik untuk Buka / Tutup ▾</span>
+        </summary>
+        <form id="cycleAdvancedForm" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);">
+          <div class="grid-2">
+            <div>
+              <div class="form-grid">
+                <div class="form-group full">
+                  <label class="form-label">Metode Pembayaran Tagihan Default</label>
+                  <select class="input" name="cycle_default_payment_method">
+                    ${cat.payment_methods.map(pm => `<option value="${esc(pm.code)}" ${r.cycle_default_payment_method === pm.code ? 'selected' : ''}>${esc(pm.label)}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="form-group"><label class="form-label">Jam Eksekusi Cron Harian</label><input class="input mono" type="time" name="cycle_cron_time" value="${esc(r.cycle_cron_time)}"></div>
+                <div class="form-group"><label class="form-label">Pengingat WA Sebelum JT (Hari)</label><input class="input" type="number" min="1" max="14" name="cycle_reminder_h3" value="${r.cycle_reminder_h3}"></div>
+                <div class="form-group"><label class="form-label">Grace Period (Hari)</label><input class="input" type="number" min="0" max="30" name="cycle_grace_days" value="${r.cycle_grace_days}"></div>
+                <div class="form-group"><label class="form-label">Auto-Suspend Setelah (Hari)</label><input class="input" type="number" min="7" max="180" name="cycle_suspend_after_days" value="${r.cycle_suspend_after_days}"></div>
+                <div class="form-group"><label class="form-label">Tipe Denda Keterlambatan</label>
+                  <select class="input" name="cycle_late_fee_type">
+                    <option value="flat" ${r.cycle_late_fee_type === 'flat' ? 'selected' : ''}>Nominal Tetap (Rp)</option>
+                    <option value="percent" ${r.cycle_late_fee_type === 'percent' ? 'selected' : ''}>Persentase (%) dari Tagihan</option>
+                  </select>
+                </div>
+                <div class="form-group"><label class="form-label">Nilai Denda (Rp atau %)</label><input class="input mono" type="number" min="0" name="cycle_late_fee_value" value="${r.cycle_late_fee_value}"></div>
+              </div>
+            </div>
+            <div>
+              <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+                ${[
+                  ['cycle_auto_deposit_enabled', 'Aktifkan Auto-Deduct Saldo Deposit (Auto-Pay)', r.cycle_auto_deposit_enabled],
+                  ['cycle_auto_reminder_enabled', 'Aktifkan Pengingat WhatsApp H-3 & H-0 + Link QRIS', r.cycle_auto_reminder_enabled],
+                  ['cycle_auto_isolir_enabled', 'Aktifkan Auto-Isolir FreeRADIUS + CoA PoD (VIP/Janji Bayar Shield)', r.cycle_auto_isolir_enabled],
+                  ['cycle_auto_suspend_enabled', 'Aktifkan Auto-Suspend setelah terisolir lama', r.cycle_auto_suspend_enabled],
+                ].map(([key, lbl, val]) => `
+                  <label style="display:flex;align-items:center;gap:10px;padding:8px 11px;border:1px solid var(--border);border-radius:10px;cursor:pointer;background:var(--bg-elevated);">
+                    <input type="checkbox" name="${key}" value="1" ${val ? 'checked' : ''}>
+                    <span style="font-size:12.5px;">${lbl}</span>
+                  </label>
+                `).join('')}
+              </div>
+              <div class="card" style="padding:12px 14px;background:var(--bg-elevated);">
+                <div style="font-weight:700;font-size:12.5px;margin-bottom:6px;">⏱ Perintah Cron Otomatis</div>
+                <div style="display:flex;gap:6px;margin-bottom:6px;"><input id="cronWin" class="input mono" style="font-size:11px;padding:6px 8px;" value="${esc(d.cron_commands.windows_schtasks)}" readonly><button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyCode('cronWin')">Win</button></div>
+                <div style="display:flex;gap:6px;"><input id="cronLin" class="input mono" style="font-size:11px;padding:6px 8px;" value="${esc(d.cron_commands.linux_cron)}" readonly><button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyCode('cronLin')">Linux</button></div>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">
+            <button type="submit" class="btn btn-primary">✓ Simpan Pengaturan Lanjutan</button>
+            <button type="button" class="btn btn-gold" onclick="Views.switchCycleTab('wallet')">🧮 Bandingkan 8 Mode Pro-Rata →</button>
+          </div>
+        </form>
+      </details>
+    `;
+  } else {
+    tabBody = `
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Run Code &amp; Waktu</th><th>Mode</th><th>Terbit</th><th>Auto-Dep</th><th>WA</th><th>Denda</th><th>Isolir</th><th>Dilindungi</th><th>Log Ringkas</th></tr></thead>
+          <tbody>
+            ${d.runs.map(run => `
+              <tr>
+                <td><div class="mono" style="font-weight:700;color:var(--accent);">${esc(run.run_code)}</div><div class="text-muted mono" style="font-size:11px;">${esc(run.executed_at)} • ${esc(run.actor_name)}</div></td>
+                <td>${Number(run.is_dry_run) ? '<span class="badge badge-info">DRY-RUN</span>' : `<span class="badge badge-success">${esc(run.trigger_mode.toUpperCase())}</span>`}</td>
+                <td class="mono"><b>${run.invoices_generated}</b></td>
+                <td class="mono" style="color:var(--emerald);"><b>${run.auto_paid_deposit}</b></td>
+                <td class="mono">${run.reminders_sent}</td>
+                <td class="mono">${run.late_fees_applied}</td>
+                <td class="mono" style="color:var(--rose);"><b>${run.customers_isolated}</b></td>
+                <td class="mono" style="color:var(--gold);"><b>${run.skipped_promise_vip}</b></td>
+                <td style="font-size:11.5px;max-width:260px;">${(run.details || []).slice(0, 2).map(x => `<div>• <b>${esc(x.stage)}</b>: ${esc(x.msg)}</div>`).join('') || '-'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  el.innerHTML = `
+    <div class="ai-banner">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+          <span class="badge badge-success">● SMART BILLING CYCLE ENGINE AKTIF</span>
+          <span class="badge badge-info mono">Periode ${esc(d.period)} • Cron Harian ${esc(r.cycle_cron_time)} WIB</span>
+        </div>
+        <div style="font-size:14px;font-weight:700;">
+          7 Tahap Otomasi Penuh: Terbit Pro-Rata → Auto-Deposit → WA H-3/H-0 → Denda → Auto-Isolir (VIP/Janji Bayar Shield) → Suspend → Un-Isolir Instan.
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-ghost btn-sm" onclick="Views.executeSmartCycle(true)">🧪 Simulasi Dry-Run</button>
+        <button class="btn btn-primary btn-sm" onclick="Views.executeSmartCycle(false)">⚡ Jalankan Siklus Sekarang</button>
+      </div>
+    </div>
+
+    ${stagesHtml}
+
+    <div class="card">
+      <div class="toolbar" style="border-bottom:1px solid var(--border);padding-bottom:14px;">
+        <div class="toolbar-group">
+          ${tabBtn('rules', '⚙ Mode Siklus, Pembayaran & Pro-Rata')}
+          ${tabBtn('wallet', '🧮 Perbandingan 8 Mode Pro-Rata & Deposit')}
+          ${tabBtn('pipeline', 'Antrean & Pelindung Siklus')}
+          ${tabBtn('runs', `Riwayat Eksekusi (${d.runs.length})`)}
+        </div>
+      </div>
+      ${tabBody}
+    </div>
+  `;
+
+  if (_cycleTab === 'wallet') {
+    calcProrataLive();
+    const depForm = document.getElementById('depositTopupForm');
+    if (depForm) {
+      depForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const rTop = await api('cycle_deposit_topup', { method: 'POST', body: Object.fromEntries(new FormData(e.target).entries()) });
+          toast(rTop.message, 'success');
+          navigate('billing_cycle');
+        } catch (err) { toast(err.message, 'error'); }
+      });
+    }
+  }
+
+  const sec1Form = document.getElementById('cycleSection1Form');
+  if (sec1Form) {
+    const bindRadioGroup = (containerId, hiddenId, onChange = null) => {
+      const box = document.getElementById(containerId);
+      const hid = document.getElementById(hiddenId);
+      if (!box || !hid) return;
+      box.querySelectorAll('.inv-radio-card[data-val]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          box.querySelectorAll('.inv-radio-card').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          hid.value = btn.getAttribute('data-val') || '';
+          if (onChange) onChange(hid.value);
+        });
+      });
+    };
+    bindRadioGroup('cfgCycleCards', 'cfgCycleType');
+    bindRadioGroup('cfgPayModeCards', 'cfgPayMode');
+    bindRadioGroup('cfgProrataCards', 'cfgProrataMode');
+
+    const prToggle = document.getElementById('cfgProrataToggle');
+    const syncProrataVis = () => {
+      const on = !!(prToggle && prToggle.checked);
+      const opts = document.getElementById('cfgProrataOptionsWrap');
+      const note = document.getElementById('cfgProrataOffNote');
+      if (opts) opts.style.display = on ? 'block' : 'none';
+      if (note) note.style.display = on ? 'none' : 'block';
+    };
+    if (prToggle) prToggle.addEventListener('change', syncProrataVis);
+
+    sec1Form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btnSaveCycleSec1');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Menyimpan...'; }
+      const body = {
+        cycle_default_type: document.getElementById('cfgCycleType').value,
+        cycle_default_payment_mode: document.getElementById('cfgPayMode').value,
+        cycle_prorata_enabled: prToggle && prToggle.checked ? '1' : '0',
+        cycle_prorata_mode: document.getElementById('cfgProrataMode').value,
+      };
+      try {
+        const rSave = await api('cycle_rules_save', { method: 'POST', body });
+        toast(rSave.message, 'success');
+        navigate('billing_cycle');
+      } catch (err) {
+        toast(err.message, 'error');
+        if (btn) { btn.disabled = false; btn.textContent = '✓ Simpan Siklus Penagihan'; }
+      }
+    });
+  }
+
+  const sec2Form = document.getElementById('cycleSection2Form');
+  if (sec2Form) {
+    const dueHid = document.getElementById('cfgDueMode');
+    const dueCards = document.getElementById('cfgDueModeCards');
+    const relPanel = document.getElementById('cfgDueRelativePanel');
+    const fixPanel = document.getElementById('cfgDueFixedPanel');
+    const issueEl = document.getElementById('cfgIssueDay');
+    const dueFixEl = document.getElementById('cfgDueDayFixed');
+    const dueAfterEl = document.getElementById('cfgDueDaysAfter');
+    const graceRelEl = document.getElementById('cfgGraceRel');
+    const timeRelEl = document.getElementById('cfgIsolirTimeRel');
+    const timeFixEl = document.getElementById('cfgIsolirTimeFixed');
+
+    const updateTimelinePreviews = () => {
+      const mode = dueHid ? dueHid.value : 'fixed_day';
+      if (relPanel) relPanel.style.display = mode === 'relative_days' ? 'block' : 'none';
+      if (fixPanel) fixPanel.style.display = mode === 'fixed_day' ? 'block' : 'none';
+
+      const issueDay = Math.max(1, Math.min(28, Number(issueEl ? issueEl.value : 1)));
+      const now = new Date();
+      const ymY = now.getFullYear();
+      const ymM = now.getMonth() + 1;
+
+      const fixPrev = document.getElementById('cfgFixedPreview');
+      if (fixPrev && dueFixEl) {
+        const dDay = Math.max(1, Math.min(31, Number(dueFixEl.value || 12)));
+        const rollNext = dDay < issueDay;
+        const tM = rollNext ? (ymM === 12 ? 1 : ymM + 1) : ymM;
+        const tY = rollNext && ymM === 12 ? ymY + 1 : ymY;
+        const maxD = new Date(tY, tM, 0).getDate();
+        const finalD = Math.min(maxD, dDay);
+        const febMax = new Date(tY, 2, 0).getDate();
+        const febD = Math.min(febMax, dDay);
+        const tmTxt = timeFixEl ? timeFixEl.value || '23:59' : '23:59';
+        fixPrev.innerHTML = `📅 Simulasi: Terbit tgl <b>${issueDay}</b> → Jatuh tempo &amp; isolir <b>${String(finalD).padStart(2, '0')}/${String(tM).padStart(2, '0')}/${tY}</b> pukul <b>${esc(tmTxt)} WIB</b>${rollNext ? ' <span class="badge badge-warning" style="font-size:10px;">Masuk Bulan Berikutnya</span>' : ''}${dDay > 28 ? ` • Bulan Feb: tgl <b>${febD}</b>` : ''}`;
+      }
+
+      const relPrev = document.getElementById('cfgRelativePreview');
+      if (relPrev && dueAfterEl) {
+        const hDays = Math.max(1, Math.min(60, Number(dueAfterEl.value || 7)));
+        const gDays = Math.max(0, Math.min(30, Number(graceRelEl ? graceRelEl.value : 3)));
+        const exDue = new Date(ymY, ymM - 1, issueDay + hDays);
+        const exIso = new Date(ymY, ymM - 1, issueDay + hDays + gDays);
+        const fmtD = dt => `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}/${dt.getFullYear()}`;
+        const tmTxt = timeRelEl ? timeRelEl.value || '23:59' : '23:59';
+        relPrev.innerHTML = `📅 Simulasi: Terbit tgl <b>${issueDay}</b> → Jatuh Tempo <b>${fmtD(exDue)}</b> (H+${hDays}) → Isolir otomatis <b>${fmtD(exIso)}</b> pukul <b>${esc(tmTxt)} WIB</b> (+Grace ${gDays}h).`;
+      }
+    };
+
+    if (dueCards && dueHid) {
+      dueCards.querySelectorAll('.inv-radio-card[data-val]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          dueCards.querySelectorAll('.inv-radio-card').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          dueHid.value = btn.getAttribute('data-val') || 'fixed_day';
+          updateTimelinePreviews();
+        });
+      });
+    }
+    [issueEl, dueFixEl, dueAfterEl, graceRelEl, timeRelEl, timeFixEl].forEach(el => {
+      if (el) el.addEventListener('input', updateTimelinePreviews);
+    });
+    if (timeRelEl && timeFixEl) {
+      timeRelEl.addEventListener('input', () => { timeFixEl.value = timeRelEl.value; });
+      timeFixEl.addEventListener('input', () => { timeRelEl.value = timeFixEl.value; });
+    }
+    updateTimelinePreviews();
+
+    sec2Form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const mode = dueHid ? dueHid.value : 'fixed_day';
+      const issueVal = Number(issueEl ? issueEl.value : 1);
+      if (issueVal < 1 || issueVal > 28) {
+        toast('Tanggal terbit invoice serentak harus antara 1 sampai 28.', 'error');
+        return;
+      }
+      const btn = document.getElementById('btnSaveCycleSec2');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Menyimpan...'; }
+      const body = {
+        cycle_issue_day: String(issueVal),
+        cycle_due_mode: mode,
+        cycle_isolir_time: (mode === 'relative_days' ? (timeRelEl && timeRelEl.value) : (timeFixEl && timeFixEl.value)) || '23:59',
+      };
+      if (mode === 'relative_days') {
+        body.cycle_due_days_after = String(Math.max(1, Math.min(60, Number(dueAfterEl ? dueAfterEl.value : 7))));
+        body.cycle_grace_days = String(Math.max(0, Math.min(30, Number(graceRelEl ? graceRelEl.value : 3))));
+      } else {
+        body.cycle_due_day = String(Math.max(1, Math.min(31, Number(dueFixEl ? dueFixEl.value : 12))));
+      }
+      try {
+        const rSave = await api('cycle_rules_save', { method: 'POST', body });
+        toast(rSave.message, 'success');
+        navigate('billing_cycle');
+      } catch (err) {
+        toast(err.message, 'error');
+        if (btn) { btn.disabled = false; btn.textContent = '✓ Simpan Timeline & Penjadwalan'; }
+      }
+    });
+  }
+
+  const advForm = document.getElementById('cycleAdvancedForm');
+  if (advForm) {
+    advForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const body = Object.fromEntries(fd.entries());
+      ['cycle_auto_deposit_enabled', 'cycle_auto_reminder_enabled', 'cycle_auto_isolir_enabled', 'cycle_auto_suspend_enabled']
+        .forEach(k => { body[k] = fd.has(k) ? '1' : '0'; });
+      try {
+        const rSave = await api('cycle_rules_save', { method: 'POST', body });
+        toast(rSave.message, 'success');
+        navigate('billing_cycle');
+      } catch (err) { toast(err.message, 'error'); }
+    });
+  }
+}
+
+function switchCycleTab(tab) {
+  _cycleTab = tab;
+  navigate('billing_cycle');
+}
+
+async function executeSmartCycle(dryRun) {
+  if (!dryRun && !confirm('Jalankan seluruh 7 tahap Siklus Penagihan Cerdas secara LIVE sekarang? (Terbit tagihan, Auto-Deposit, Reminder WA, Denda, & Auto-Isolir)')) return;
+  try {
+    const res = await api('cycle_run', { method: 'POST', body: { dry_run: dryRun } });
+    const d = res.data;
+    toast(res.message, dryRun ? 'info' : 'success');
+    openModal(dryRun ? `Hasil Simulasi Dry-Run (${d.run_code})` : `Laporan Eksekusi Siklus Live (${d.run_code})`, `
+      <div class="grid-3" style="margin-bottom:14px;">
+        <div style="padding:10px;border-radius:10px;background:var(--bg-elevated);text-align:center;"><div class="text-muted" style="font-size:11px;">TERBIT</div><b style="font-size:18px;color:var(--accent);">${d.invoices_generated}</b></div>
+        <div style="padding:10px;border-radius:10px;background:var(--bg-elevated);text-align:center;"><div class="text-muted" style="font-size:11px;">AUTO-DEPOSIT</div><b style="font-size:18px;color:var(--emerald);">${d.auto_paid_deposit}</b></div>
+        <div style="padding:10px;border-radius:10px;background:var(--bg-elevated);text-align:center;"><div class="text-muted" style="font-size:11px;">WA / DENDA</div><b style="font-size:18px;">${d.reminders_sent} / ${d.late_fees_applied}</b></div>
+        <div style="padding:10px;border-radius:10px;background:var(--bg-elevated);text-align:center;"><div class="text-muted" style="font-size:11px;">ISOLIR</div><b style="font-size:18px;color:var(--rose);">${d.customers_isolated}</b></div>
+        <div style="padding:10px;border-radius:10px;background:var(--bg-elevated);text-align:center;"><div class="text-muted" style="font-size:11px;">DILINDUNGI</div><b style="font-size:18px;color:var(--gold);">${d.skipped_promise_vip}</b></div>
+        <div style="padding:10px;border-radius:10px;background:var(--bg-elevated);text-align:center;"><div class="text-muted" style="font-size:11px;">SUSPEND</div><b style="font-size:18px;color:var(--purple);">${d.customers_suspended}</b></div>
+      </div>
+      <div style="max-height:260px;overflow-y:auto;border:1px solid var(--border);border-radius:12px;padding:10px;font-size:12px;">
+        ${(d.details || []).length ? d.details.map(item => `<div style="padding:5px 0;border-bottom:1px solid var(--border);"><span class="badge badge-info" style="margin-right:6px;">${esc(item.stage)}</span>${esc(item.msg)}</div>`).join('') : '<div class="text-muted">Tidak ada aksi tertunda saat ini — semua siklus sudah terproses.</div>'}
+      </div>
+      <div style="text-align:right;margin-top:14px;"><button class="btn btn-primary" onclick="App.closeModal(); App.navigate('billing_cycle');">Tutup</button></div>
+    `, 620);
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+async function calcProrataLive() {
+  const pEl = document.getElementById('prPkg');
+  const dEl = document.getElementById('prDate');
+  const mEl = document.getElementById('prMode');
+  const cEl = document.getElementById('prCutoff');
+  const out = document.getElementById('prResultBox');
+  if (!pEl || !dEl || !out) return;
+  try {
+    const mode = mEl ? mEl.value : 'daily_exact';
+    const cutoff = cEl ? cEl.value : 25;
+    const res = await api('cycle_prorata_calc', { params: { monthly_price: pEl.value, start_date: dEl.value, ppn_rate: 11, mode, cutoff_day: cutoff } });
+    const sel = res.data.selected;
+    const comp = res.data.comparison || [];
+    out.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--border);">
+        <div>
+          <span class="badge badge-success">MODE DIPILIH: ${esc(sel.mode.toUpperCase())}</span>
+          <div style="font-size:13px;margin-top:4px;"><b>${esc(sel.formula_note)}</b> (${sel.ratio_pct}% dari tarif bulanan)</div>
+        </div>
+        <div class="text-right">
+          <div class="text-muted" style="font-size:11px;">TOTAL TAGIHAN (+PPN 11% ${fmtRp(sel.tax_amount)})</div>
+          <div class="mono" style="font-size:22px;font-weight:800;color:var(--emerald);">${fmtRp(sel.total_amount)}</div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Mode Pro-Rata (8 Pilihan)</th><th>Rumus / Aturan</th><th class="text-right">Subtotal</th><th class="text-right">PPN 11%</th><th class="text-right">Total Tagihan</th></tr></thead>
+          <tbody>
+            ${comp.map(row => `
+              <tr style="${row.mode === sel.mode ? 'background:var(--accent-soft);' : ''}">
+                <td><div style="font-weight:700;">${row.mode === sel.mode ? '✦ ' : ''}${esc(row.label)}</div><div class="text-muted" style="font-size:11px;">${esc(row.desc)}</div></td>
+                <td class="mono" style="font-size:11.5px;">${esc(row.formula_note)}</td>
+                <td class="text-right mono">${fmtRp(row.prorata_subtotal)}</td>
+                <td class="text-right mono text-muted">${fmtRp(row.tax_amount)}</td>
+                <td class="text-right mono" style="font-weight:800;color:${row.mode === sel.mode ? 'var(--accent)' : 'var(--emerald)'};">${fmtRp(row.total_amount)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } catch (_) {}
+}
+
+function syncSimDateFromSlider(dayVal) {
+  const dtEl = document.getElementById('simJoinDate');
+  if (!dtEl) return;
+  const base = (dtEl.value || new Date().toISOString().slice(0, 10)).slice(0, 7);
+  const [y, m] = base.split('-').map(Number);
+  const maxD = new Date(y, m, 0).getDate();
+  const d = Math.min(maxD, Math.max(1, Number(dayVal)));
+  dtEl.value = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  updateInlineCycleSim();
+}
+
+function syncSimSliderFromDate() {
+  const dtEl = document.getElementById('simJoinDate');
+  const slEl = document.getElementById('simDaySlider');
+  if (dtEl && slEl && dtEl.value) {
+    slEl.value = Number(dtEl.value.split('-')[2] || 15);
+  }
+  updateInlineCycleSim();
+}
+
+function updateInlineCycleSim() {
+  const out = document.getElementById('inlineSimOutput');
+  if (!out) return;
+
+  const cycleSel = document.getElementById('ruleCycleMode');
+  const paySchemeSel = document.getElementById('rulePayScheme');
+  const payMethodSel = document.getElementById('rulePayMethod');
+  const prorataSel = document.getElementById('ruleProrataMode');
+  const cutoffEl = document.getElementById('ruleCutoffDay');
+  const issueEl = document.getElementById('ruleIssueDay');
+  const dueEl = document.getElementById('ruleDueDay');
+  const h3El = document.getElementById('ruleH3Days');
+  const graceEl = document.getElementById('ruleGraceDays');
+
+  // Update live helper descriptions in the 3 cards
+  if (cycleSel) {
+    const o = cycleSel.options[cycleSel.selectedIndex];
+    const dEl = document.getElementById('descCycleMode');
+    if (o && dEl) dEl.textContent = o.getAttribute('data-desc') || '';
+  }
+  if (payMethodSel) {
+    const o = payMethodSel.options[payMethodSel.selectedIndex];
+    const dEl = document.getElementById('descPayMethod');
+    if (o && dEl) dEl.textContent = o.getAttribute('data-desc') || '';
+  }
+  if (prorataSel) {
+    const o = prorataSel.options[prorataSel.selectedIndex];
+    const dEl = document.getElementById('descProrataMode');
+    if (o && dEl) dEl.textContent = o.getAttribute('data-desc') || '';
+  }
+
+  const pkgSel = document.getElementById('simPkg');
+  const dtEl = document.getElementById('simJoinDate');
+  const psbSel = document.getElementById('simPsbMode');
+  const ppnSel = document.getElementById('simPpn');
+
+  const pkgOpt = pkgSel && pkgSel.options[pkgSel.selectedIndex];
+  const monthlyPrice = Number(pkgSel ? pkgSel.value : 345000);
+  const pkgName = pkgOpt ? (pkgOpt.getAttribute('data-name') || 'Paket Internet') : 'Paket Internet';
+  const pkgPsb = pkgOpt ? Number(pkgOpt.getAttribute('data-psb') || 0) : 250000;
+  const psbChoice = psbSel ? psbSel.value : 'pkg';
+  const psbFee = psbChoice === 'free' ? 0 : (psbChoice === 'pkg' ? pkgPsb : Number(psbChoice));
+
+  const ppnRate = Number(ppnSel ? ppnSel.value : 11);
+  const cycleMode = cycleSel ? cycleSel.value : 'fixed_date';
+  const paySchemeLabel = paySchemeSel ? paySchemeSel.options[paySchemeSel.selectedIndex].text.split(' ')[0] : 'Prabayar';
+  const payMethodLabel = payMethodSel ? payMethodSel.options[payMethodSel.selectedIndex].text : 'QRIS Instan';
+  const prorataMode = prorataSel ? prorataSel.value : 'daily_exact';
+  const prorataLabel = prorataSel ? prorataSel.options[prorataSel.selectedIndex].text : 'Harian Presisi';
+  const cutoffDay = Number(cutoffEl ? cutoffEl.value : 25);
+  const issueDay = Math.min(28, Math.max(1, Number(issueEl ? issueEl.value : 1)));
+  const dueDay = Math.min(28, Math.max(1, Number(dueEl ? dueEl.value : 10)));
+  const h3Days = Number(h3El ? h3El.value : 3);
+  const graceDays = Number(graceEl ? graceEl.value : 3);
+
+  const joinStr = (dtEl && dtEl.value) ? dtEl.value : new Date().toISOString().slice(0, 10);
+  const [jy, jm, jd] = joinStr.split('-').map(Number);
+  const daysInMonth = new Date(jy, jm, 0).getDate();
+  const activeDays = Math.max(1, (daysInMonth - jd) + 1);
+
+  const lblDay = document.getElementById('simDayLabel');
+  if (lblDay) lblDay.textContent = `Tgl ${jd} (${activeDays}/${daysInMonth} hari aktif)`;
+
+  // Compute Pro-Rata exactly mirroring SmartBillingCycleService
+  let ratio = activeDays / daysInMonth;
+  let sub1 = Math.round(monthlyPrice * ratio);
+  let formulaTxt = `${activeDays} hari ÷ ${daysInMonth} hari aktual`;
+  if (prorataMode === 'daily_30') {
+    ratio = Math.min(1, activeDays / 30);
+    sub1 = Math.round(monthlyPrice * ratio);
+    formulaTxt = `${activeDays} hari ÷ 30 hari flat`;
+  } else if (prorataMode === 'half_month') {
+    ratio = jd <= 15 ? 1 : 0.5;
+    sub1 = Math.round(monthlyPrice * ratio);
+    formulaTxt = jd <= 15 ? 'Tgl 1–15 (Tier 100%)' : 'Tgl 16–31 (Tier 50%)';
+  } else if (prorataMode === 'weekly_tier') {
+    ratio = jd <= 7 ? 1 : (jd <= 15 ? 0.75 : (jd <= 23 ? 0.5 : 0.25));
+    sub1 = Math.round(monthlyPrice * ratio);
+    formulaTxt = `Tier Mingguan ${Math.round(ratio * 100)}%`;
+  } else if (prorataMode === 'cutoff_free_next') {
+    if (jd > cutoffDay) {
+      ratio = 0; sub1 = 0;
+      formulaTxt = `Lewat cut-off tgl ${cutoffDay} → GRATIS bulan ini!`;
+    } else {
+      formulaTxt = `Sebelum cut-off tgl ${cutoffDay} (${activeDays}/${daysInMonth}h)`;
+    }
+  } else if (prorataMode === 'cutoff_merge_next') {
+    ratio = (activeDays / daysInMonth) + 1;
+    sub1 = Math.round(monthlyPrice * ratio);
+    formulaTxt = `Pro-Rata ${activeDays}/${daysInMonth}h + 1 Bulan Penuh Depan`;
+  } else if (prorataMode === 'round_up_5000') {
+    sub1 = Math.ceil((monthlyPrice * ratio) / 5000) * 5000;
+    formulaTxt = `${activeDays}/${daysInMonth}h dibulatkan ke Rp 5.000`;
+  } else if (prorataMode === 'round_up_10000') {
+    sub1 = Math.ceil((monthlyPrice * ratio) / 10000) * 10000;
+    formulaTxt = `${activeDays}/${daysInMonth}h dibulatkan ke Rp 10.000`;
+  } else if (prorataMode === 'full_no_prorata') {
+    ratio = 1; sub1 = monthlyPrice;
+    formulaTxt = 'Tarif penuh 100% (tanpa pro-rata)';
+  }
+
+  const tax1 = Math.round((sub1 + psbFee) * (ppnRate / 100));
+  const total1 = sub1 + psbFee + tax1;
+
+  // Multiplier & next cycle dates
+  const mult = cycleMode === 'bi_monthly' ? 2 : (cycleMode === 'quarterly' ? 3 : (cycleMode === 'annual' ? 12 : 1));
+  const nextSub = monthlyPrice * mult;
+  const nextTax = Math.round(nextSub * (ppnRate / 100));
+  const nextTotal = nextSub + nextTax;
+
+  const fmtDate = (dObj) => dObj.toISOString().slice(0, 10);
+  const makeCycleDue = (monthOffset) => {
+    if (cycleMode === 'rolling_30') {
+      const dt = new Date(jy, jm - 1, jd);
+      dt.setDate(dt.getDate() + (30 * monthOffset));
+      return dt;
+    }
+    const ty = jy + Math.floor((jm - 1 + monthOffset) / 12);
+    const tm = ((jm - 1 + monthOffset) % 12);
+    const dim = new Date(ty, tm + 1, 0).getDate();
+    const targetDay = cycleMode === 'end_of_month' ? dim : (cycleMode === 'anniversary' ? Math.min(dim, jd) : Math.min(dim, dueDay));
+    return new Date(ty, tm, targetDay);
+  };
+
+  const due2 = makeCycleDue(mult);
+  const rem2 = new Date(due2); rem2.setDate(rem2.getDate() - h3Days);
+  const iso2 = new Date(due2); iso2.setDate(iso2.getDate() + graceDays);
+  const due3 = makeCycleDue(mult * 2);
+
+  const badge = document.getElementById('simBadgeSummary');
+  if (badge) badge.textContent = `${paySchemeLabel.toUpperCase()} • ${prorataMode.toUpperCase()}`;
+
+  out.innerHTML = `
+    <div style="padding:15px 16px;border-radius:14px;background:var(--bg-card-solid);border:1px solid var(--border-strong);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <b>📄 Rincian Tagihan Pertama (Aktivasi ${esc(joinStr)})</b>
+        <span class="badge badge-success">${Math.round(ratio * 100)}%</span>
+      </div>
+      <div style="font-size:12.5px;display:flex;flex-direction:column;gap:5px;">
+        <div style="display:flex;justify-content:space-between;"><span class="text-secondary">Paket (${esc(pkgName)})</span><span class="mono">${fmtRp(monthlyPrice)}/bln</span></div>
+        <div style="display:flex;justify-content:space-between;"><span class="text-secondary">Formula: <b>${esc(formulaTxt)}</b></span><b class="mono" style="color:var(--accent);">${fmtRp(sub1)}</b></div>
+        <div style="display:flex;justify-content:space-between;"><span class="text-secondary">Biaya Pasang Baru (PSB)</span>${psbFee === 0 ? '<span class="badge badge-success">🎉 GRATIS (Rp 0)</span>' : `<b class="mono">${fmtRp(psbFee)}</b>`}</div>
+        <div style="display:flex;justify-content:space-between;"><span class="text-secondary">PPN (${ppnRate}%)</span><span class="mono">${fmtRp(tax1)}</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;margin-top:4px;border-top:1px solid var(--border);">
+          <b>TOTAL BAYAR AWAL</b>
+          <span class="mono" style="font-size:21px;font-weight:800;color:var(--emerald);">${fmtRp(total1)}</span>
+        </div>
+        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">Metode Default: <b>${esc(paySchemeLabel)} — ${esc(payMethodLabel)}</b></div>
+      </div>
+    </div>
+
+    <div style="padding:15px 16px;border-radius:14px;background:var(--bg-card-solid);border:1px solid var(--border-strong);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <b>📅 Simulasi Timeline Siklus Otomatis</b>
+        <span class="badge badge-info">${mult > 1 ? `Per ${mult} Bulan` : 'Bulanan'}</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:12px;">
+        <div style="padding:8px 10px;border-radius:10px;background:var(--bg-elevated);border-left:3px solid var(--accent);">
+          <div style="display:flex;justify-content:space-between;"><b>Siklus 1 • Aktivasi &amp; Pro-Rata</b><b class="mono" style="color:var(--emerald);">${fmtRp(total1)}</b></div>
+          <div class="text-muted mono" style="font-size:11px;">Pasang: ${esc(joinStr)} • ${esc(prorataLabel)}</div>
+        </div>
+        <div style="padding:8px 10px;border-radius:10px;background:var(--bg-elevated);border-left:3px solid var(--gold);">
+          <div style="display:flex;justify-content:space-between;"><b>Siklus 2 • Tagihan Reguler (${mult}x)</b><b class="mono">${fmtRp(nextTotal)}</b></div>
+          <div class="text-muted mono" style="font-size:11px;">JT: <b>${fmtDate(due2)}</b> • WA H-${h3Days}: ${fmtDate(rem2)} • Isolir (+${graceDays}h): <span style="color:var(--rose);">${fmtDate(iso2)}</span></div>
+        </div>
+        <div style="padding:8px 10px;border-radius:10px;background:var(--bg-elevated);border-left:3px solid var(--emerald);">
+          <div style="display:flex;justify-content:space-between;"><b>Siklus 3 • Tagihan Reguler (${mult}x)</b><b class="mono">${fmtRp(nextTotal)}</b></div>
+          <div class="text-muted mono" style="font-size:11px;">Jatuh Tempo: <b>${fmtDate(due3)}</b> • Terbit rutin tgl ${issueDay}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function openPromiseModal(customerId, name, currentDate) {
+  const defDate = currentDate || new Date(Date.now() + 4 * 86400000).toISOString().slice(0, 10);
+  openModal(`Set Janji Bayar (Tunda Auto-Isolir) — ${name}`, `
+    <form id="p2pForm">
+      <input type="hidden" name="customer_id" value="${customerId}">
+      <div class="form-group">
+        <label class="form-label">Lindungi dari Auto-Isolir Sampai Tanggal</label>
+        <input class="input" type="date" name="promise_to_pay_until" value="${esc(defDate)}">
+      </div>
+      <div class="text-secondary" style="font-size:12px;margin-bottom:14px;">
+        Pelanggan akan dilewati oleh mesin Auto-Isolir sampai tanggal tersebut. Kosongkan tanggal untuk mencabut Janji Bayar.
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn btn-danger btn-sm" onclick="Views.clearPromise(${customerId})">Cabut Janji Bayar</button>
+        <button type="submit" class="btn btn-gold">🤝 Simpan Janji Bayar</button>
+      </div>
+    </form>
+  `, 470);
+  document.getElementById('p2pForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const res = await api('cycle_promise_set', { method: 'POST', body: Object.fromEntries(new FormData(e.target).entries()) });
+      closeModal();
+      toast(res.message, 'success');
+      navigate('billing_cycle');
+    } catch (err) { toast(err.message, 'error'); }
+  });
+}
+
+async function clearPromise(customerId) {
+  try {
+    const res = await api('cycle_promise_set', { method: 'POST', body: { customer_id: customerId, promise_to_pay_until: '' } });
+    closeModal();
+    toast(res.message, 'info');
+    navigate('billing_cycle');
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+async function toggleVipExempt(customerId, exempt) {
+  try {
+    const res = await api('cycle_vip_toggle', { method: 'POST', body: { customer_id: customerId, exempt } });
+    toast(res.message, 'success');
+    navigate('billing_cycle');
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+
+export const exportsMap = {
+  invoices,
+  billing_cycle,
+  openGenerateInvoicesModal,
+  openPayModal,
+  runAutoIsolir,
+  switchInvoiceTab,
+  broadcastOverdueWa,
+  applyInvoiceDatePreset,
+  applyInvoiceAreaChip,
+  toggleAreaDropdown,
+  filterAreaDropdownList,
+  resetInvoiceFilters,
+  openPromiseLetterModal,
+  openCreatePromisePicker,
+  cancelPromiseLetter,
+  switchCycleTab,
+  executeSmartCycle,
+  calcProrataLive,
+  updateInlineCycleSim,
+  syncSimDateFromSlider,
+  syncSimSliderFromDate,
+  openPromiseModal,
+  clearPromise,
+  toggleVipExempt,
+};

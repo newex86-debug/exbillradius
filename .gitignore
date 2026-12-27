@@ -1,0 +1,35 @@
+# Runtime Databases & SQLite Locks
+/storage/database/*.sqlite
+/storage/database/*.sqlite-*
+/storage/database/*.db
+/storage/tenants/*.sqlite
+/storage/tenants/*.sqlite-*
+
+# Runtime Caches & Logs
+/storage/cache/*
+!/storage/cache/.gitkeep
+/storage/logs/*
+*.log
+*.tmp
+
+# Uploaded Proofs & Media
+/uploads/saas_proofs/*
+!/uploads/saas_proofs/.gitkeep
+
+# Keep empty folder structure
+!/storage/database/.gitkeep
+!/storage/tenants/.gitkeep
+
+# Environment & Local Secrets
+.env
+.env.*
+!.env.example
+
+# OS & IDE Junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+node_modules/
+vendor/

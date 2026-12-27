@@ -1,0 +1,1375 @@
+<?php
+namespace App\Controllers;
+
+use App\Core\Auth;
+use App\Core\Database;
+use App\Core\Response;
+use App\Services\BillingService;
+use App\Services\GlobalCashbookService;
+use App\Services\TaxComplianceService;
+
+class BillingController
+{
+    private Database $db;
+    private Auth $auth;
+    private BillingService $billing;
+    private GlobalCashbookService $cashbook;
+    private TaxComplianceService $tax;
+
+    public function __construct(
+        Database $db,
+        Auth $auth,
+        BillingService $billing,
+        ?GlobalCashbookService $cashbook = null,
+        ?TaxComplianceService $tax = null
+    ) {
+        $this->db = $db;
+        $this->auth = $auth;
+        $this->billing = $billing;
+        $this->cashbook = $cashbook ?? new GlobalCashbookService($db, $auth);
+        $this->tax = $tax ?? new TaxComplianceService($db, $auth, null, $this->cashbook);
+    }
+
+    private function sanitizeDate(string $val): string
+    {
+        $val = trim($val);
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $val) ? $val : '';
+    }
+
+    private function applyDateFilter(array &$where, array &$params, string $dateField, string $dateFrom, string $dateTo, string $prefix = 'df'): void
+    {
+        if ($dateFrom === '' && $dateTo === '') {
+            return;
+        }
+        $colExpr = match ($dateField) {
+            'issue_date'    => 'i.issue_date',
+            'paid_at'       => "SUBSTR(COALESCE(i.paid_at, ''), 1, 10)",
+            'promised_date' => "(SELECT pp2.promised_date FROM payment_promises pp2 WHERE pp2.invoice_id = i.id ORDER BY pp2.id DESC LIMIT 1)",
+            default         => 'i.due_date',
+        };
+        if ($dateField === 'paid_at') {
+            $where[] = "i.paid_at IS NOT NULL AND i.paid_at != ''";
+        } elseif ($dateField === 'promised_date') {
+            $where[] = "EXISTS (SELECT 1 FROM payment_promises pp3 WHERE pp3.invoice_id = i.id)";
+        }
+        if ($dateFrom !== '') {
+            $where[] = "{$colExpr} >= :{$prefix}_from";
+            $params[":{$prefix}_from"] = $dateFrom;
+        }
+        if ($dateTo !== '') {
+            $where[] = "{$colExpr} <= :{$prefix}_to";
+            $params[":{$prefix}_to"] = $dateTo;
+        }
+    }
+
+    public function listInvoices(?int $popId = null): never
+    {
+        $status = trim((string) ($_GET['status'] ?? ''));
+        $tab = trim((string) ($_GET['tab'] ?? 'all'));
+        $period = trim((string) ($_GET['period'] ?? ''));
+        $area = trim((string) ($_GET['area'] ?? ''));
+        $dateField = trim((string) ($_GET['date_field'] ?? 'due_date'));
+        if (!in_array($dateField, ['due_date', 'issue_date', 'paid_at', 'promised_date'], true)) {
+            $dateField = 'due_date';
+        }
+        $dateFrom = $this->sanitizeDate((string) ($_GET['date_from'] ?? ''));
+        $dateTo = $this->sanitizeDate((string) ($_GET['date_to'] ?? ''));
+        $q = trim((string) ($_GET['q'] ?? ''));
+
+        $today = date('Y-m-d');
+        // Auto-sync overdue status & expired active promises (Wanprestasi)
+        $this->db->execute("UPDATE invoices SET status = 'overdue' WHERE status = 'unpaid' AND due_date < :today", [':today' => $today]);
+        $this->db->execute("UPDATE payment_promises SET status = 'breached' WHERE status = 'active' AND promised_date < :today", [':today' => $today]);
+
+        $where = ['1=1'];
+        $params = [];
+
+        if ($popId) {
+            $where[] = 'c.pop_id = :pid';
+            $params[':pid'] = $popId;
+        }
+
+        if ($tab === 'paid') {
+            $where[] = "i.status = 'paid'";
+        } elseif ($tab === 'unpaid' || $tab === 'unpaid_all') {
+            $where[] = "i.status = 'unpaid'";
+        } elseif ($tab === 'overdue') {
+            $where[] = "i.status = 'overdue'";
+        } elseif ($tab === 'partial') {
+            $where[] = "i.status = 'partial'";
+        } elseif ($tab === 'promise') {
+            $where[] = "EXISTS (SELECT 1 FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached'))";
+        } elseif ($status !== '' && $status !== 'all') {
+            $where[] = 'i.status = :st';
+            $params[':st'] = $status;
+        }
+        if ($period !== '' && $period !== 'all') {
+            $where[] = 'i.billing_period = :per';
+            $params[':per'] = $period;
+        }
+        if ($area !== '' && $area !== 'all') {
+            $where[] = 'c.area = :area';
+            $params[':area'] = $area;
+        }
+        $this->applyDateFilter($where, $params, $dateField, $dateFrom, $dateTo, 'inv');
+        if ($q !== '') {
+            $where[] = '(i.invoice_no LIKE :q OR c.full_name LIKE :q2 OR c.customer_code LIKE :q3 OR c.area LIKE :q4)';
+            $like = '%' . $q . '%';
+            $params[':q'] = $like;
+            $params[':q2'] = $like;
+            $params[':q3'] = $like;
+            $params[':q4'] = $like;
+        }
+
+        $rows = $this->db->query(
+            "SELECT i.*, c.full_name, c.customer_code, c.phone, c.area, c.status AS customer_status,
+                    p.name AS package_name,
+                    (SELECT COUNT(*) FROM invoices i2 WHERE i2.customer_id = i.customer_id AND i2.status = 'overdue') AS customer_overdue_months,
+                    (SELECT pp.id FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_id,
+                    (SELECT pp.letter_no FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_letter,
+                    (SELECT pp.promised_date FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_date,
+                    (SELECT pp.status FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_status,
+                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount
+             FROM invoices i
+             JOIN customers c ON c.id = i.customer_id
+             LEFT JOIN packages p ON p.id = i.package_id
+             WHERE " . implode(' AND ', $where) . "
+             ORDER BY " . ($tab === 'overdue' ? 'i.due_date ASC, i.id DESC' : "i.billing_period DESC, CASE WHEN i.status = 'overdue' THEN 0 WHEN i.status = 'partial' THEN 1 WHEN i.status = 'unpaid' THEN 2 ELSE 3 END, i.id DESC") . "
+             LIMIT 200",
+            $params
+        );
+        $todayTs = strtotime($today);
+        foreach ($rows as &$r) {
+            $tot = (float) $r['total_amount'];
+            $paid = (float) ($r['paid_amount'] ?? 0);
+            $pend = round((float) ($r['pending_amount'] ?? 0), 2);
+            $r['remaining_amount'] = max(0, round($tot - $paid, 2));
+            $r['pending_amount'] = $pend;
+            $r['claimable_remaining'] = max(0, round($r['remaining_amount'] - $pend, 2));
+            $r['paid_pct'] = $tot > 0 ? min(100, round(($paid / $tot) * 100)) : 0;
+            $dueTs = !empty($r['due_date']) ? strtotime((string) $r['due_date']) : $todayTs;
+            $r['overdue_days'] = ($r['status'] !== 'paid' && $dueTs < $todayTs)
+                ? (int) floor(($todayTs - $dueTs) / 86400)
+                : 0;
+            $r['customer_overdue_months'] = (int) ($r['customer_overdue_months'] ?? 0);
+        }
+
+        $periods = array_column($this->db->query('SELECT DISTINCT billing_period FROM invoices ORDER BY billing_period DESC'), 'billing_period');
+
+        // Area breakdown (filtered by POP, period, and date range, but NOT locked to single area so chips stay clickable)
+        $areaWhere = ["c.area IS NOT NULL AND c.area != ''"];
+        $areaParams = [];
+        if ($popId) {
+            $areaWhere[] = 'c.pop_id = :apid';
+            $areaParams[':apid'] = $popId;
+        }
+        if ($period !== '' && $period !== 'all') {
+            $areaWhere[] = 'i.billing_period = :aper';
+            $areaParams[':aper'] = $period;
+        }
+        $this->applyDateFilter($areaWhere, $areaParams, $dateField, $dateFrom, $dateTo, 'ab');
+        $areaStats = $this->db->query(
+            "SELECT c.area,
+                    COUNT(*) AS total_cnt,
+                    SUM(CASE WHEN i.status IN ('unpaid','overdue','partial') THEN 1 ELSE 0 END) AS unpaid_cnt,
+                    COALESCE(SUM(CASE WHEN i.status IN ('unpaid','overdue','partial') THEN (i.total_amount - i.paid_amount) ELSE 0 END), 0) AS unpaid_amount,
+                    COALESCE(SUM(CASE WHEN i.status = 'paid' THEN i.total_amount ELSE i.paid_amount END), 0) AS paid_amount
+             FROM invoices i
+             JOIN customers c ON c.id = i.customer_id
+             WHERE " . implode(' AND ', $areaWhere) . "
+             GROUP BY c.area
+             ORDER BY unpaid_cnt DESC, total_cnt DESC, c.area ASC",
+            $areaParams
+        );
+
+        // Also ensure any customer area without invoices in the date slice still appears in dropdown
+        $allAreasRows = $this->db->query(
+            "SELECT DISTINCT area FROM customers WHERE area IS NOT NULL AND area != ''" . ($popId ? ' AND pop_id = :pid' : '') . " ORDER BY area ASC",
+            $popId ? [':pid' => $popId] : []
+        );
+        $areaMap = [];
+        foreach ($areaStats as $as) {
+            $areaMap[$as['area']] = [
+                'area'          => $as['area'],
+                'total_cnt'     => (int) $as['total_cnt'],
+                'unpaid_cnt'    => (int) $as['unpaid_cnt'],
+                'unpaid_amount' => round((float) $as['unpaid_amount']),
+                'paid_amount'   => round((float) $as['paid_amount']),
+            ];
+        }
+        foreach ($allAreasRows as $ar) {
+            $aName = (string) $ar['area'];
+            if (!isset($areaMap[$aName])) {
+                $areaMap[$aName] = [
+                    'area'          => $aName,
+                    'total_cnt'     => 0,
+                    'unpaid_cnt'    => 0,
+                    'unpaid_amount' => 0,
+                    'paid_amount'   => 0,
+                ];
+            }
+        }
+        $areas = array_values($areaMap);
+
+        // Summary KPIs & Tab Counters (respect POP, period, area, date range & search)
+        $sumWhere = ['1=1'];
+        $sumParams = [];
+        if ($period !== '' && $period !== 'all') {
+            $sumWhere[] = 'i.billing_period = :p';
+            $sumParams[':p'] = $period;
+        }
+        if ($popId) {
+            $sumWhere[] = 'c.pop_id = :pid';
+            $sumParams[':pid'] = $popId;
+        }
+        if ($area !== '' && $area !== 'all') {
+            $sumWhere[] = 'c.area = :sarea';
+            $sumParams[':sarea'] = $area;
+        }
+        $this->applyDateFilter($sumWhere, $sumParams, $dateField, $dateFrom, $dateTo, 'sum');
+        if ($q !== '') {
+            $sumWhere[] = '(i.invoice_no LIKE :sq OR c.full_name LIKE :sq2 OR c.customer_code LIKE :sq3 OR c.area LIKE :sq4)';
+            $like = '%' . $q . '%';
+            $sumParams[':sq'] = $like;
+            $sumParams[':sq2'] = $like;
+            $sumParams[':sq3'] = $like;
+            $sumParams[':sq4'] = $like;
+        }
+        $summary = $this->db->queryOne(
+            "SELECT
+                COALESCE(SUM(CASE WHEN i.status = 'paid' THEN i.total_amount ELSE i.paid_amount END), 0) AS total_paid,
+                COALESCE(SUM(CASE WHEN i.status = 'unpaid' THEN (i.total_amount - i.paid_amount) ELSE 0 END), 0) AS total_unpaid,
+                COALESCE(SUM(CASE WHEN i.status = 'overdue' THEN (i.total_amount - i.paid_amount) ELSE 0 END), 0) AS total_overdue,
+                COALESCE(SUM(CASE WHEN i.status = 'partial' THEN (i.total_amount - i.paid_amount) ELSE 0 END), 0) AS total_partial_remaining,
+                COUNT(*) AS cnt_all,
+                SUM(CASE WHEN i.status = 'paid' THEN 1 ELSE 0 END) AS cnt_paid,
+                SUM(CASE WHEN i.status = 'unpaid' THEN 1 ELSE 0 END) AS cnt_unpaid,
+                SUM(CASE WHEN i.status = 'overdue' THEN 1 ELSE 0 END) AS cnt_overdue,
+                SUM(CASE WHEN i.status IN ('unpaid','overdue') THEN 1 ELSE 0 END) AS cnt_unpaid_all,
+                SUM(CASE WHEN i.status = 'partial' THEN 1 ELSE 0 END) AS cnt_partial
+             FROM invoices i JOIN customers c ON c.id = i.customer_id
+             WHERE " . implode(' AND ', $sumWhere),
+            $sumParams
+        );
+
+        // Payment Promises (also respect POP, area, period, date range & search!)
+        $prWhere = ['1=1'];
+        $prParams = [];
+        if ($popId) {
+            $prWhere[] = 'c.pop_id = :ppid';
+            $prParams[':ppid'] = $popId;
+        }
+        if ($area !== '' && $area !== 'all') {
+            $prWhere[] = 'c.area = :parea';
+            $prParams[':parea'] = $area;
+        }
+        if ($period !== '' && $period !== 'all') {
+            $prWhere[] = 'i.billing_period = :pper';
+            $prParams[':pper'] = $period;
+        }
+        if ($dateFrom !== '' || $dateTo !== '') {
+            $prDateCol = match ($dateField) {
+                'issue_date' => 'i.issue_date',
+                'paid_at'    => "SUBSTR(COALESCE(i.paid_at, ''), 1, 10)",
+                'due_date'   => 'i.due_date',
+                default      => 'pp.promised_date',
+            };
+            if ($dateFrom !== '') {
+                $prWhere[] = "{$prDateCol} >= :pr_from";
+                $prParams[':pr_from'] = $dateFrom;
+            }
+            if ($dateTo !== '') {
+                $prWhere[] = "{$prDateCol} <= :pr_to";
+                $prParams[':pr_to'] = $dateTo;
+            }
+        }
+        if ($q !== '') {
+            $prWhere[] = '(pp.letter_no LIKE :pq OR i.invoice_no LIKE :pq2 OR c.full_name LIKE :pq3 OR c.area LIKE :pq4)';
+            $like = '%' . $q . '%';
+            $prParams[':pq'] = $like;
+            $prParams[':pq2'] = $like;
+            $prParams[':pq3'] = $like;
+            $prParams[':pq4'] = $like;
+        }
+
+        $promises = $this->db->query(
+            "SELECT pp.*, i.invoice_no, i.billing_period, i.total_amount, i.paid_amount, i.status AS invoice_status,
+                    c.full_name, c.customer_code, c.phone, c.area, c.status AS customer_status, p.name AS package_name
+             FROM payment_promises pp
+             JOIN invoices i ON i.id = pp.invoice_id
+             JOIN customers c ON c.id = pp.customer_id
+             LEFT JOIN packages p ON p.id = i.package_id
+             WHERE " . implode(' AND ', $prWhere) . "
+             ORDER BY CASE WHEN pp.status = 'active' THEN 0 WHEN pp.status = 'breached' THEN 1 ELSE 2 END, pp.id DESC LIMIT 80",
+            $prParams
+        );
+        $summary['cnt_promise'] = count(array_filter($promises, fn($x) => in_array($x['status'], ['active', 'breached'], true)));
+
+        Response::ok([
+            'items'    => $rows,
+            'promises' => $promises,
+            'periods'  => $periods,
+            'areas'    => $areas,
+            'summary'  => $summary,
+        ]);
+    }
+
+    public function generateInvoices(array $actor): never
+    {
+        $in = Response::input();
+        $period = trim((string) ($in['period'] ?? date('Y-m')));
+        $notifyWa = !empty($in['notify_wa']);
+        $res = $this->billing->generateMonthlyInvoices($period, $actor, $notifyWa);
+        Response::ok($res, "Berhasil menerbitkan {$res['created']} invoice periode {$period}.");
+    }
+
+    public function payInvoice(array $actor): never
+    {
+        $in = Response::input();
+        $invoiceId = (int) ($in['invoice_id'] ?? 0);
+        if ($invoiceId <= 0) {
+            Response::error('ID Invoice tidak valid.');
+        }
+        $method = trim((string) ($in['method'] ?? 'QRIS Otomatis'));
+        $channel = trim((string) ($in['channel'] ?? 'Admin Console'));
+        $receivedBy = trim((string) ($in['collector_name'] ?? '')) ?: (string) ($actor['full_name'] ?? 'Admin');
+        $notes = trim((string) ($in['notes'] ?? ''));
+        $payMode = trim((string) ($in['pay_mode'] ?? 'full'));
+        $payAmount = ($payMode === 'partial' && isset($in['pay_amount']) && (float) $in['pay_amount'] > 0)
+            ? (float) $in['pay_amount']
+            : null;
+        if ($payAmount === null && isset($in['amount']) && (float) $in['amount'] > 0) {
+            $payAmount = (float) $in['amount'];
+        }
+        // Mandatory two-stage settlement policy: manual billing/collection MUST enter Pelunasan Pelanggan queue
+        // and can only update invoice status to Paid/Partial after explicit admin validation.
+        $validationMode = 'pending';
+        $meta = [
+            'source_type'   => trim((string) ($in['source_type'] ?? 'collector')) ?: 'collector',
+            'sender_name'   => trim((string) ($in['sender_name'] ?? '')),
+            'transfer_bank' => trim((string) ($in['transfer_bank'] ?? '')),
+            'proof_url'     => trim((string) ($in['proof_url'] ?? '')),
+        ];
+
+        try {
+            $res = $this->billing->payInvoice($invoiceId, $method, $channel, $receivedBy, $notes, (int) ($actor['id'] ?? 0), $payAmount, $validationMode, $meta);
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+
+        if (($res['validation_status'] ?? 'validated') === 'pending') {
+            $msg = "Setoran {$res['receipt_no']} sebesar Rp " . number_format((float) $res['amount'], 0, ',', '.') . ' dikirim ke antrean Pelunasan Pelanggan (Menunggu Validasi).';
+        } elseif (!empty($res['is_partial'])) {
+            $msg = 'Pembayaran sebagian Rp ' . number_format((float) $res['amount'], 0, ',', '.') . ' dicatat! Sisa tagihan: Rp ' . number_format((float) $res['remaining'], 0, ',', '.') . '.';
+        } else {
+            $msg = 'Pembayaran LUNAS berhasil dicatat & kuitansi diterbitkan.';
+            if ($res['auto_reactivated']) {
+                $msg .= ' Layanan pelanggan otomatis aktif kembali (Auto Un-Isolir)!';
+            }
+        }
+        Response::ok($res, $msg);
+    }
+
+    public function createPromise(array $actor): never
+    {
+        $in = Response::input();
+        $invoiceId = (int) ($in['invoice_id'] ?? 0);
+        $promisedDate = trim((string) ($in['promised_date'] ?? ''));
+        $reason = trim((string) ($in['reason'] ?? ''));
+        $autoUnisolir = !empty($in['auto_unisolir']);
+
+        if ($invoiceId <= 0 || $promisedDate === '') {
+            Response::error('Invoice dan tanggal janji bayar wajib diisi.');
+        }
+        $res = $this->billing->createPaymentPromise($invoiceId, $promisedDate, $reason, $autoUnisolir, $actor);
+        $msg = "Surat Janji Bayar {$res['letter_no']} diterbitkan s/d {$res['promised_date']}." . ($res['auto_unisolated'] ? ' Layanan otomatis dibuka sementara (Auto Un-Isolir)!' : '');
+        Response::ok($res, $msg);
+    }
+
+    public function cancelPromise(array $actor): never
+    {
+        $in = Response::input();
+        $id = (int) ($in['id'] ?? 0);
+        if ($id <= 0) {
+            Response::error('ID Surat Janji tidak valid.');
+        }
+        $res = $this->billing->cancelPaymentPromise($id, $actor);
+        Response::ok($res, "Surat Janji Bayar {$res['letter_no']} dibatalkan.");
+    }
+
+    public function runAutoIsolir(array $actor): never
+    {
+        $res = $this->billing->runAutoIsolirBatch($actor);
+        Response::ok($res, "Auto-Isolir selesai: {$res['isolated_count']} pelanggan diisolir.");
+    }
+
+    public function financeOverview(?int $popId = null): never
+    {
+        $period = trim((string) ($_GET['period'] ?? date('Y-m')));
+        $cAnd = $popId ? ' AND c.pop_id = :pid' : '';
+        $eWhere = $popId ? ' WHERE pop_id = :pid' : '';
+        $pArg = $popId ? [':pid' => $popId] : [];
+
+        $rAnd = $popId ? ' AND rbp.pop_id = :pid' : '';
+        $custPayments = $this->db->query(
+            "SELECT pay.id, pay.receipt_no, pay.amount, pay.method, COALESCE(pay.validated_at, pay.paid_at) AS paid_at, c.full_name, c.customer_code, i.invoice_no, i.billing_period, 'customer' AS source_type
+             FROM payments pay
+             JOIN customers c ON c.id = pay.customer_id
+             JOIN invoices i ON i.id = pay.invoice_id
+             WHERE COALESCE(pay.validation_status, 'validated') = 'validated'{$cAnd}
+             ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC LIMIT 60",
+            $pArg
+        );
+        $resellerPayments = $this->db->query(
+            "SELECT rbp.id, rbp.payment_no AS receipt_no, rbp.amount, rbp.payment_method AS method, COALESCE(rbp.validated_at, rbp.paid_at) AS paid_at,
+                    COALESCE(rb.reseller_name, 'Mitra') AS full_name,
+                    COALESCE(r.code, rb.bill_no) AS customer_code,
+                    rb.bill_no AS invoice_no,
+                    SUBSTR(COALESCE(rbp.validated_at, rbp.paid_at), 1, 7) AS billing_period,
+                    'reseller' AS source_type
+             FROM reseller_bill_payments rbp
+             JOIN reseller_bills rb ON rb.id = rbp.bill_id
+             LEFT JOIN resellers r ON r.id = rbp.reseller_id
+             WHERE COALESCE(rbp.validation_status, 'validated') = 'validated'
+               AND rbp.payment_method != 'Saldo Deposit'{$rAnd}
+             ORDER BY COALESCE(rbp.validated_at, rbp.paid_at) DESC LIMIT 40",
+            $pArg
+        );
+        foreach ($resellerPayments as &$rp) {
+            $rp['full_name'] = 'Reseller: ' . $rp['full_name'];
+        }
+        unset($rp);
+        $payments = array_merge($custPayments, $resellerPayments);
+        usort($payments, static fn (array $a, array $b): int => strcmp((string) ($b['paid_at'] ?? ''), (string) ($a['paid_at'] ?? '')));
+        $payments = array_slice($payments, 0, 60);
+
+        $expenses = $this->db->query(
+            "SELECT e.*, pop.code AS pop_code FROM expenses e LEFT JOIN pops pop ON pop.id = e.pop_id" . ($popId ? ' WHERE e.pop_id = :pid' : '') . " ORDER BY e.expense_date DESC, e.id DESC LIMIT 60",
+            $pArg
+        );
+
+        $revCustMonth = (float) ($this->db->queryOne(
+            "SELECT COALESCE(SUM(pay.amount), 0) AS s FROM payments pay JOIN customers c ON c.id = pay.customer_id WHERE COALESCE(pay.validation_status, 'validated') = 'validated' AND COALESCE(pay.validated_at, pay.paid_at) LIKE :p{$cAnd}",
+            array_merge([':p' => $period . '%'], $pArg)
+        )['s'] ?? 0);
+        $revResMonth = (float) ($this->db->queryOne(
+            "SELECT COALESCE(SUM(rbp.amount), 0) AS s FROM reseller_bill_payments rbp
+             WHERE COALESCE(rbp.validation_status, 'validated') = 'validated'
+               AND rbp.payment_method != 'Saldo Deposit'
+               AND COALESCE(rbp.validated_at, rbp.paid_at) LIKE :p{$rAnd}",
+            array_merge([':p' => $period . '%'], $pArg)
+        )['s'] ?? 0);
+        $revMonth = $revCustMonth + $revResMonth;
+        $expMonth = (float) ($this->db->queryOne(
+            "SELECT COALESCE(SUM(amount), 0) AS s FROM expenses WHERE expense_date LIKE :p" . ($popId ? ' AND pop_id = :pid' : ''),
+            array_merge([':p' => $period . '%'], $pArg)
+        )['s'] ?? 0);
+
+        $revCustAll = (float) ($this->db->queryOne(
+            "SELECT COALESCE(SUM(pay.amount), 0) AS s FROM payments pay JOIN customers c ON c.id = pay.customer_id WHERE COALESCE(pay.validation_status, 'validated') = 'validated'{$cAnd}",
+            $pArg
+        )['s'] ?? 0);
+        $revResAll = (float) ($this->db->queryOne(
+            "SELECT COALESCE(SUM(rbp.amount), 0) AS s FROM reseller_bill_payments rbp
+             WHERE COALESCE(rbp.validation_status, 'validated') = 'validated'
+               AND rbp.payment_method != 'Saldo Deposit'{$rAnd}",
+            $pArg
+        )['s'] ?? 0);
+        $revAll = $revCustAll + $revResAll;
+        $expAll = (float) ($this->db->queryOne("SELECT COALESCE(SUM(amount), 0) AS s FROM expenses{$eWhere}", $pArg)['s'] ?? 0);
+
+        $byMethod = $this->db->query(
+            "SELECT pay.method, COUNT(*) AS cnt, COALESCE(SUM(pay.amount), 0) AS total
+             FROM payments pay JOIN customers c ON c.id = pay.customer_id
+             WHERE COALESCE(pay.validation_status, 'validated') = 'validated'{$cAnd}
+             GROUP BY pay.method ORDER BY total DESC",
+            $pArg
+        );
+        $byExpCat = $this->db->query(
+            "SELECT category, COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS total
+             FROM expenses{$eWhere}
+             GROUP BY category ORDER BY total DESC",
+            $pArg
+        );
+
+        Response::ok([
+            'period' => $period,
+            'summary' => [
+                'revenue_month' => round($revMonth),
+                'expense_month' => round($expMonth),
+                'net_profit_month' => round($revMonth - $expMonth),
+                'profit_margin_pct' => $revMonth > 0 ? round((($revMonth - $expMonth) / $revMonth) * 100, 1) : 0,
+                'revenue_total' => round($revAll),
+                'expense_total' => round($expAll),
+                'net_profit_total' => round($revAll - $expAll),
+            ],
+            'payments' => $payments,
+            'expenses' => $expenses,
+            'by_method' => $byMethod,
+            'by_expense_category' => $byExpCat,
+        ]);
+    }
+
+    public function addExpense(array $actor, ?int $popScope = null): never
+    {
+        $in = Response::input();
+        $title = trim((string) ($in['title'] ?? ''));
+        $amount = (float) ($in['amount'] ?? 0);
+        if ($title === '' || $amount <= 0) {
+            Response::error('Nama pengeluaran dan nominal valid wajib diisi.');
+        }
+
+        $seq = ((int) ($this->db->queryOne('SELECT COUNT(*) AS c FROM expenses')['c'] ?? 0)) + 101;
+        $expNo = 'EXP-' . date('Ym') . '-' . $seq;
+        $id = $this->db->insert('expenses', [
+            'expense_no' => $expNo,
+            'category' => trim((string) ($in['category'] ?? 'Operasional & Teknisi')),
+            'title' => $title,
+            'amount' => $amount,
+            'expense_date' => trim((string) ($in['expense_date'] ?? date('Y-m-d'))),
+            'vendor' => trim((string) ($in['vendor'] ?? '-')),
+            'payment_method' => trim((string) ($in['payment_method'] ?? 'Transfer Bank')),
+            'pop_id' => $popScope ?: (!empty($in['pop_id']) ? (int) $in['pop_id'] : 1),
+            'notes' => trim((string) ($in['notes'] ?? '')),
+            'created_by' => $actor['full_name'],
+            'created_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'EXPENSE_CREATE', "Pengeluaran {$expNo}: {$title} Rp " . number_format($amount, 0, ',', '.'), 'expense', $id);
+        Response::ok(['id' => $id, 'expense_no' => $expNo], 'Pengeluaran operasional berhasil dicatat.');
+    }
+
+    public function exportCsv(string $type, ?int $popId = null): never
+    {
+        if ($type === 'customers') {
+            $rows = $this->db->query(
+                "SELECT c.customer_code, c.full_name, c.phone, c.area, p.name AS pkg, p.price, c.pppoe_username, c.rx_power_dbm, c.status, c.join_date
+                 FROM customers c LEFT JOIN packages p ON p.id = c.package_id"
+                . ($popId ? ' WHERE c.pop_id = :pid' : '') . " ORDER BY c.id ASC",
+                $popId ? [':pid' => $popId] : []
+            );
+            Response::csv('vizbill_pelanggan_' . date('Ymd') . '.csv', ['Kode', 'Nama', 'Telepon', 'Area', 'Paket', 'Harga', 'PPPoE', 'Rx dBm', 'Status', 'Tgl Gabung'], $rows);
+        }
+
+        if ($type === 'invoices') {
+            $tab = trim((string) ($_GET['tab'] ?? 'all'));
+            $period = trim((string) ($_GET['period'] ?? ''));
+            $area = trim((string) ($_GET['area'] ?? ''));
+            $dateField = trim((string) ($_GET['date_field'] ?? 'due_date'));
+            $dateFrom = $this->sanitizeDate((string) ($_GET['date_from'] ?? ''));
+            $dateTo = $this->sanitizeDate((string) ($_GET['date_to'] ?? ''));
+            $q = trim((string) ($_GET['q'] ?? ''));
+
+            $where = ['1=1'];
+            $params = [];
+            if ($popId) {
+                $where[] = 'c.pop_id = :pid';
+                $params[':pid'] = $popId;
+            }
+            if ($tab === 'paid') {
+                $where[] = "i.status = 'paid'";
+            } elseif ($tab === 'unpaid' || $tab === 'unpaid_all') {
+                $where[] = "i.status = 'unpaid'";
+            } elseif ($tab === 'overdue') {
+                $where[] = "i.status = 'overdue'";
+            } elseif ($tab === 'partial') {
+                $where[] = "i.status = 'partial'";
+            } elseif ($tab === 'promise') {
+                $where[] = "EXISTS (SELECT 1 FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached'))";
+            }
+            if ($period !== '' && $period !== 'all') {
+                $where[] = 'i.billing_period = :per';
+                $params[':per'] = $period;
+            }
+            if ($area !== '' && $area !== 'all') {
+                $where[] = 'c.area = :area';
+                $params[':area'] = $area;
+            }
+            $this->applyDateFilter($where, $params, $dateField, $dateFrom, $dateTo, 'csv');
+            if ($q !== '') {
+                $where[] = '(i.invoice_no LIKE :q OR c.full_name LIKE :q2 OR c.customer_code LIKE :q3 OR c.area LIKE :q4)';
+                $like = '%' . $q . '%';
+                $params[':q'] = $like;
+                $params[':q2'] = $like;
+                $params[':q3'] = $like;
+                $params[':q4'] = $like;
+            }
+
+            $rows = $this->db->query(
+                "SELECT i.invoice_no, c.customer_code, c.full_name, c.phone, c.area, i.billing_period, i.issue_date, i.due_date, i.subtotal, i.tax_amount, i.late_fee, i.total_amount, i.paid_amount, (i.total_amount - COALESCE(i.paid_amount, 0)) AS remaining_amount, i.status, i.payment_method, i.paid_at
+                 FROM invoices i JOIN customers c ON c.id = i.customer_id
+                 WHERE " . implode(' AND ', $where) . "
+                 ORDER BY " . ($tab === 'overdue' ? 'i.due_date ASC, i.id DESC' : 'i.billing_period DESC, i.id DESC'),
+                $params
+            );
+            $todayTs = strtotime(date('Y-m-d'));
+            foreach ($rows as &$r) {
+                $dueTs = !empty($r['due_date']) ? strtotime((string) $r['due_date']) : $todayTs;
+                $r['overdue_days'] = ($r['status'] !== 'paid' && $dueTs < $todayTs) ? (int) floor(($todayTs - $dueTs) / 86400) : 0;
+            }
+            $baseName = $tab === 'overdue' ? 'vizbill_menunggak' : 'vizbill_tagihan';
+            $suffix = $area !== '' && $area !== 'all' ? '_' . preg_replace('/[^a-zA-Z0-9]+/', '_', strtolower($area)) : '';
+            Response::csv($baseName . $suffix . '_' . date('Ymd') . '.csv', ['No Invoice', 'Kode', 'Pelanggan', 'WhatsApp', 'Area', 'Periode', 'Tgl Terbit', 'Jatuh Tempo', 'Subtotal', 'PPN', 'Denda', 'Total', 'Terbayar', 'Sisa', 'Status', 'Metode', 'Tgl Bayar', 'Telat (Hari)'], $rows);
+        }
+
+        $rows = $this->db->query(
+            "SELECT pay.receipt_no, i.invoice_no, c.full_name, c.area, pay.amount, pay.method, pay.channel, pay.received_by, COALESCE(pay.validated_at, pay.paid_at) AS paid_at
+             FROM payments pay JOIN customers c ON c.id = pay.customer_id JOIN invoices i ON i.id = pay.invoice_id
+             WHERE COALESCE(pay.validation_status, 'validated') = 'validated'"
+            . ($popId ? ' AND c.pop_id = :pid' : '') . " ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC",
+            $popId ? [':pid' => $popId] : []
+        );
+        Response::csv('vizbill_pembayaran_' . date('Ymd') . '.csv', ['No Kuitansi', 'No Invoice', 'Pelanggan', 'Area', 'Nominal', 'Metode', 'Channel', 'Diterima Oleh', 'Waktu Bayar'], $rows);
+    }
+
+    /**
+     * Build Penagihan Pelanggan Collector Overview data (shared by API & Print Engine).
+     */
+    public function getCustomerBillingData(?int $popScope = null, array $actor = [], array $opts = []): array
+    {
+        $today = date('Y-m-d');
+        $todayTs = strtotime($today);
+        $curMonth = date('Y-m');
+
+        $this->db->execute("UPDATE invoices SET status = 'overdue' WHERE status = 'unpaid' AND due_date < :today", [':today' => $today]);
+        $this->db->execute("UPDATE payment_promises SET status = 'breached' WHERE status = 'active' AND promised_date < :today", [':today' => $today]);
+
+        $scope = ($opts['scope'] ?? 'global') === 'mine' ? 'mine' : 'global';
+        $tab = trim((string) ($opts['tab'] ?? 'unpaid'));
+        if (!in_array($tab, ['unpaid', 'partial', 'promise', 'overdue', 'paid', 'unpaid_overdue'], true)) {
+            $tab = 'unpaid';
+        }
+        $periodOpt = trim((string) ($opts['period'] ?? 'current'));
+        $isCurrentPeriodMode = ($periodOpt === '' || $periodOpt === 'current');
+        $targetPeriod = $isCurrentPeriodMode ? $curMonth : ($periodOpt === 'all' ? 'all' : $periodOpt);
+        $areaFilter = trim((string) ($opts['area'] ?? 'all'));
+        $popFilterRaw = trim((string) ($opts['pop_filter'] ?? 'all'));
+        $effPop = $popScope ?: ($popFilterRaw !== '' && $popFilterRaw !== 'all' ? (int) $popFilterRaw : null);
+        $dueFrom = $this->sanitizeDate((string) ($opts['due_from'] ?? ''));
+        $dueTo = $this->sanitizeDate((string) ($opts['due_to'] ?? ''));
+        $q = strtolower(trim((string) ($opts['q'] ?? '')));
+        $actorName = trim((string) ($actor['full_name'] ?? 'Admin'));
+
+        $where = ['1=1'];
+        $params = [];
+        if ($effPop) {
+            $where[] = 'c.pop_id = :pid';
+            $params[':pid'] = $effPop;
+        }
+        if ($areaFilter !== '' && $areaFilter !== 'all') {
+            $where[] = 'c.area = :area';
+            $params[':area'] = $areaFilter;
+        }
+        if ($dueFrom !== '') {
+            $where[] = 'i.due_date >= :dfrom';
+            $params[':dfrom'] = $dueFrom;
+        }
+        if ($dueTo !== '') {
+            $where[] = 'i.due_date <= :dto';
+            $params[':dto'] = $dueTo;
+        }
+        if ($q !== '') {
+            $where[] = '(LOWER(i.invoice_no) LIKE :q OR LOWER(c.full_name) LIKE :q2 OR LOWER(c.phone) LIKE :q3 OR LOWER(COALESCE(c.address, \'\')) LIKE :q4 OR LOWER(COALESCE(c.area, \'\')) LIKE :q5 OR LOWER(c.customer_code) LIKE :q6)';
+            $like = '%' . $q . '%';
+            $params[':q'] = $like;
+            $params[':q2'] = $like;
+            $params[':q3'] = $like;
+            $params[':q4'] = $like;
+            $params[':q5'] = $like;
+            $params[':q6'] = $like;
+        }
+
+        $allRows = $this->db->query(
+            "SELECT i.*,
+                    c.full_name, c.customer_code, c.phone, c.address, c.area, c.pop_id, c.status AS customer_status,
+                    p.name AS package_name,
+                    pop.code AS pop_code, pop.name AS pop_name, pop.city AS pop_city,
+                    (SELECT pp.id FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_id,
+                    (SELECT pp.promised_date FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_date,
+                    (SELECT pp.status FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_status,
+                    (SELECT pp.reason FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_reason,
+                    (SELECT pay.received_by FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY pay.id DESC LIMIT 1) AS last_received_by,
+                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount
+             FROM invoices i
+             JOIN customers c ON c.id = i.customer_id
+             LEFT JOIN packages p ON p.id = i.package_id
+             LEFT JOIN pops pop ON pop.id = c.pop_id
+             WHERE " . implode(' AND ', $where) . "
+             ORDER BY CASE WHEN i.status = 'overdue' THEN 0 WHEN i.status = 'partial' THEN 1 WHEN i.status = 'unpaid' THEN 2 ELSE 3 END, i.due_date ASC, i.id DESC",
+            $params
+        );
+
+        $summary = [
+            'total_unpaid'           => 0.0,
+            'cnt_unpaid_open'        => 0,
+            'total_partial'          => 0.0,
+            'cnt_partial'            => 0,
+            'total_promise'          => 0.0,
+            'cnt_promise'            => 0,
+            'total_overdue'          => 0.0,
+            'cnt_overdue'            => 0,
+            'total_paid'             => 0.0,
+            'cnt_paid'               => 0,
+            'today_collected_amount' => 0.0,
+            'today_collected_count'  => 0,
+        ];
+        $tabCounts = ['unpaid' => 0, 'partial' => 0, 'promise' => 0, 'overdue' => 0, 'paid' => 0];
+        $promiseCustIds = [];
+        $items = [];
+
+        foreach ($allRows as $r) {
+            $st = (string) ($r['status'] ?? 'unpaid');
+            $tot = round((float) ($r['total_amount'] ?? 0), 2);
+            $paid = round((float) ($r['paid_amount'] ?? 0), 2);
+            $rem = max(0.0, round($tot - $paid, 2));
+            $dueTs = !empty($r['due_date']) ? (strtotime((string) $r['due_date']) ?: $todayTs) : $todayTs;
+            $daysDiff = (int) round(($dueTs - $todayTs) / 86400);
+
+            $isPaid = $st === 'paid' || $rem <= 0.01;
+            $isOpen = !$isPaid;
+            $isPartial = $st === 'partial' && $rem > 0.01;
+            $isOverdue = $st === 'overdue' && $rem > 0.01;
+            $hasPromise = $isOpen && !empty($r['active_promise_id']);
+
+            // Period filter semantics:
+            // - 'all': keep everything
+            // - 'current': open arrears from ANY month remain collectible, while Paid counts current month!
+            // - specific 'YYYY-MM': filter strictly to that billing_period
+            if ($targetPeriod !== 'all') {
+                if ($isCurrentPeriodMode) {
+                    if ($isPaid && (string) ($r['billing_period'] ?? '') !== $targetPeriod && substr((string) ($r['paid_at'] ?? ''), 0, 7) !== $targetPeriod) {
+                        continue;
+                    }
+                } else {
+                    if ((string) ($r['billing_period'] ?? '') !== $targetPeriod) {
+                        continue;
+                    }
+                }
+            }
+
+            // "Setoran Saya" scope filters Paid items by collector ($actorName) while keeping collectible bills visible
+            $collectedByMe = strcasecmp(trim((string) ($r['last_received_by'] ?? '')), $actorName) === 0;
+            if ($isPaid && $scope === 'mine' && !$collectedByMe) {
+                continue;
+            }
+
+            $pendingAmt = round((float) ($r['pending_amount'] ?? 0), 2);
+            $r['remaining_amount'] = $rem;
+            $r['pending_amount'] = $pendingAmt;
+            $r['claimable_remaining'] = max(0.0, round($rem - $pendingAmt, 2));
+            $r['paid_pct'] = $tot > 0 ? min(100, (int) round(($paid / $tot) * 100)) : 0;
+            $r['days_diff'] = $daysDiff;
+            $r['overdue_days'] = ($isOpen && $daysDiff < 0) ? abs($daysDiff) : 0;
+
+            if ($isOpen) {
+                $summary['total_unpaid'] += $rem;
+                $summary['cnt_unpaid_open']++;
+                $tabCounts['unpaid']++;
+                if ($isPartial) {
+                    $summary['total_partial'] += $rem;
+                    $summary['cnt_partial']++;
+                    $tabCounts['partial']++;
+                }
+                if ($isOverdue) {
+                    $summary['total_overdue'] += $rem;
+                    $summary['cnt_overdue']++;
+                    $tabCounts['overdue']++;
+                }
+                if ($hasPromise) {
+                    $summary['total_promise'] += $rem;
+                    $promiseCustIds[(int) $r['customer_id']] = true;
+                    $tabCounts['promise']++;
+                }
+            } else {
+                $summary['total_paid'] += $tot;
+                $summary['cnt_paid']++;
+                $tabCounts['paid']++;
+            }
+
+            $matchTab = match ($tab) {
+                'unpaid'         => $isOpen,
+                'partial'        => $isPartial,
+                'promise'        => $hasPromise,
+                'overdue'        => $isOverdue,
+                'paid'           => $isPaid,
+                'unpaid_overdue' => $isOpen,
+                default          => true,
+            };
+            if ($matchTab) {
+                $items[] = $r;
+            }
+        }
+        $summary['cnt_promise'] = count($promiseCustIds);
+
+        // Today's collection KPI directly from validated payments table (respecting POP & global/mine scope)
+        $payWhere = [
+            "COALESCE(pay.validation_status, 'validated') = 'validated'",
+            'SUBSTR(COALESCE(pay.validated_at, pay.paid_at), 1, 10) = :today',
+        ];
+        $payParams = [':today' => $today];
+        if ($effPop) {
+            $payWhere[] = 'c.pop_id = :ppid';
+            $payParams[':ppid'] = $effPop;
+        }
+        if ($scope === 'mine') {
+            $payWhere[] = 'LOWER(TRIM(COALESCE(pay.received_by, \'\'))) = LOWER(:actor)';
+            $payParams[':actor'] = $actorName;
+        }
+        $todayRow = $this->db->queryOne(
+            'SELECT COALESCE(SUM(pay.amount), 0) AS amt, COUNT(*) AS cnt
+             FROM payments pay
+             JOIN customers c ON c.id = pay.customer_id
+             WHERE ' . implode(' AND ', $payWhere),
+            $payParams
+        );
+        $summary['today_collected_amount'] = round((float) ($todayRow['amt'] ?? 0), 2);
+        $summary['today_collected_count'] = (int) ($todayRow['cnt'] ?? 0);
+
+        $pendQueueWhere = ["COALESCE(pay.validation_status, 'validated') = 'pending'"];
+        $pendQueueParams = [];
+        if ($effPop) {
+            $pendQueueWhere[] = 'c.pop_id = :pqpid';
+            $pendQueueParams[':pqpid'] = $effPop;
+        }
+        $pendQueueRow = $this->db->queryOne(
+            'SELECT COALESCE(SUM(pay.amount), 0) AS amt, COUNT(*) AS cnt
+             FROM payments pay
+             JOIN customers c ON c.id = pay.customer_id
+             WHERE ' . implode(' AND ', $pendQueueWhere),
+            $pendQueueParams
+        );
+        $summary['pending_settlement_amount'] = round((float) ($pendQueueRow['amt'] ?? 0), 2);
+        $summary['pending_settlement_count'] = (int) ($pendQueueRow['cnt'] ?? 0);
+
+        $custAreas = array_column(
+            $this->db->query(
+                "SELECT DISTINCT area FROM customers WHERE COALESCE(area, '') != ''" . ($popScope ? ' AND pop_id = :pid' : '') . ' ORDER BY area ASC',
+                $popScope ? [':pid' => $popScope] : []
+            ),
+            'area'
+        );
+        $masterAreas = array_column(
+            $this->db->query(
+                'SELECT name FROM areas WHERE is_active = 1' . ($popScope ? ' AND (pop_id = :pid OR pop_id IS NULL)' : '') . ' ORDER BY name ASC',
+                $popScope ? [':pid' => $popScope] : []
+            ),
+            'name'
+        );
+        $areaSet = [];
+        foreach (array_merge($masterAreas, $custAreas) as $an) {
+            $trim = trim((string) $an);
+            if ($trim !== '') {
+                $areaSet[$trim] = true;
+            }
+        }
+        $areas = array_keys($areaSet);
+        sort($areas);
+        $pops = $this->db->query(
+            'SELECT id, code, name, city FROM pops' . ($popScope ? ' WHERE id = :pid' : '') . ' ORDER BY id ASC',
+            $popScope ? [':pid' => $popScope] : []
+        );
+        $periods = array_column($this->db->query('SELECT DISTINCT billing_period FROM invoices ORDER BY billing_period DESC'), 'billing_period');
+        if (!in_array($curMonth, $periods, true)) {
+            array_unshift($periods, $curMonth);
+        }
+
+        return [
+            'scope'        => $scope,
+            'actor_name'   => $actorName,
+            'items'        => array_slice($items, 0, 250),
+            'total_items'  => count($items),
+            'summary'      => $summary,
+            'tab_counts'   => $tabCounts,
+            'areas'        => $areas,
+            'pops'         => $pops,
+            'periods'      => $periods,
+            'current_period' => $curMonth,
+            'today'        => $today,
+        ];
+    }
+
+    public function customerBilling(?int $popScope = null, array $actor = []): never
+    {
+        $data = $this->getCustomerBillingData($popScope, $actor, [
+            'scope'      => $_GET['scope'] ?? 'global',
+            'tab'        => $_GET['tab'] ?? 'unpaid',
+            'period'     => $_GET['period'] ?? 'current',
+            'area'       => $_GET['area'] ?? 'all',
+            'pop_filter' => $_GET['pop_filter'] ?? 'all',
+            'due_from'   => $_GET['due_from'] ?? '',
+            'due_to'     => $_GET['due_to'] ?? '',
+            'q'          => $_GET['q'] ?? '',
+        ]);
+        Response::ok($data);
+    }
+
+    /**
+     * Build Pelunasan Pelanggan verification queue & ledger data (shared by API & Print Engine).
+     */
+    public function getCustomerSettlementsData(?int $popScope = null, array $opts = []): array
+    {
+        $today = date('Y-m-d');
+        $curMonth = date('Y-m');
+
+        $tab = trim((string) ($opts['tab'] ?? 'pending'));
+        if (!in_array($tab, ['pending', 'validated', 'cancelled'], true)) {
+            $tab = 'pending';
+        }
+        $q = strtolower(trim((string) ($opts['q'] ?? '')));
+        $collector = trim((string) ($opts['collector'] ?? 'all'));
+        $method = trim((string) ($opts['method'] ?? 'all'));
+        $hasProof = trim((string) ($opts['has_proof'] ?? 'all'));
+        if (!in_array($hasProof, ['all', 'with_proof', 'without_proof'], true)) {
+            $hasProof = 'all';
+        }
+        $dateFrom = $this->sanitizeDate((string) ($opts['date_from'] ?? ''));
+        $dateTo = $this->sanitizeDate((string) ($opts['date_to'] ?? ''));
+        $popFilterRaw = trim((string) ($opts['pop_filter'] ?? 'all'));
+        $effPop = $popScope ?: ($popFilterRaw !== '' && $popFilterRaw !== 'all' ? (int) $popFilterRaw : null);
+
+        $where = ['1=1'];
+        $params = [];
+        if ($effPop) {
+            $where[] = 'c.pop_id = :pid';
+            $params[':pid'] = $effPop;
+        }
+
+        $rows = $this->db->query(
+            "SELECT pay.*,
+                    COALESCE(pay.validation_status, 'validated') AS validation_status,
+                    COALESCE(pay.source_type, 'collector') AS source_type,
+                    i.invoice_no, i.billing_period, i.total_amount AS invoice_total, i.paid_amount AS invoice_paid,
+                    i.status AS invoice_status, i.due_date,
+                    c.customer_code, c.full_name, c.phone, c.area, c.address, c.pop_id, c.status AS customer_status,
+                    p.name AS package_name,
+                    pop.code AS pop_code, pop.name AS pop_name
+             FROM payments pay
+             JOIN invoices i ON i.id = pay.invoice_id
+             JOIN customers c ON c.id = pay.customer_id
+             LEFT JOIN packages p ON p.id = i.package_id
+             LEFT JOIN pops pop ON pop.id = c.pop_id
+             WHERE " . implode(' AND ', $where) . "
+             ORDER BY CASE WHEN COALESCE(pay.validation_status, 'validated') = 'pending' THEN 0 ELSE 1 END,
+                      COALESCE(pay.validated_at, pay.paid_at) DESC,
+                      pay.id DESC
+             LIMIT 3500",
+            $params
+        );
+
+        $summary = [
+            'pending_amount'            => 0.0,
+            'pending_count'             => 0,
+            'pending_collector_count'   => 0,
+            'pending_client_count'      => 0,
+            'validated_today_amount'    => 0.0,
+            'validated_today_count'     => 0,
+            'validated_month_amount'    => 0.0,
+            'validated_month_count'     => 0,
+            'validated_total_amount'    => 0.0,
+            'validated_total_count'     => 0,
+            'validated_collector_count' => 0,
+            'validated_client_count'    => 0,
+            'validated_gateway_count'   => 0,
+            'cancelled_count'           => 0,
+        ];
+        $tabCounts = ['pending' => 0, 'validated' => 0, 'cancelled' => 0];
+        $collectorSet = [];
+        $methodSet = [];
+        $items = [];
+
+        foreach ($rows as $r) {
+            $vSt = (string) ($r['validation_status'] ?? 'validated');
+            $src = (string) ($r['source_type'] ?? 'collector');
+            $amt = round((float) ($r['amount'] ?? 0), 2);
+            $invTot = round((float) ($r['invoice_total'] ?? 0), 2);
+            $invPaid = round((float) ($r['invoice_paid'] ?? 0), 2);
+            $invRem = max(0.0, round($invTot - $invPaid, 2));
+            $r['invoice_remaining'] = $invRem;
+
+            $effDate = (string) ($vSt === 'validated' ? ($r['validated_at'] ?: $r['paid_at']) : $r['paid_at']);
+            $effDay = substr($effDate, 0, 10);
+            $effMon = substr($effDate, 0, 7);
+
+            if ($vSt === 'pending') {
+                $summary['pending_amount'] += $amt;
+                $summary['pending_count']++;
+                if ($src === 'client_area') {
+                    $summary['pending_client_count']++;
+                } else {
+                    $summary['pending_collector_count']++;
+                }
+            } elseif ($vSt === 'validated') {
+                $summary['validated_total_amount'] += $amt;
+                $summary['validated_total_count']++;
+                if ($effDay === $today) {
+                    $summary['validated_today_amount'] += $amt;
+                    $summary['validated_today_count']++;
+                }
+                if ($effMon === $curMonth) {
+                    $summary['validated_month_amount'] += $amt;
+                    $summary['validated_month_count']++;
+                }
+                if ($src === 'client_area') {
+                    $summary['validated_client_count']++;
+                } elseif ($src === 'gateway') {
+                    $summary['validated_gateway_count']++;
+                } else {
+                    $summary['validated_collector_count']++;
+                }
+            } elseif ($vSt === 'cancelled') {
+                $summary['cancelled_count']++;
+            }
+
+            $recBy = trim((string) ($r['received_by'] ?? ''));
+            if ($recBy !== '') {
+                $collectorSet[$recBy] = true;
+            }
+            $mth = trim((string) ($r['method'] ?? ''));
+            if ($mth !== '') {
+                $methodSet[$mth] = true;
+            }
+
+            // Apply user-selected filters for table & tab counts
+            if ($collector !== '' && $collector !== 'all') {
+                if ($collector === '__client_area__') {
+                    if ($src !== 'client_area') {
+                        continue;
+                    }
+                } elseif ($collector === '__gateway__') {
+                    if ($src !== 'gateway') {
+                        continue;
+                    }
+                } elseif (strcasecmp($recBy, $collector) !== 0) {
+                    continue;
+                }
+            }
+            if ($method !== '' && $method !== 'all' && strcasecmp($mth, $method) !== 0) {
+                continue;
+            }
+            $hasProofFile = trim((string) ($r['proof_url'] ?? '')) !== '';
+            if ($hasProof === 'with_proof' && !$hasProofFile) {
+                continue;
+            }
+            if ($hasProof === 'without_proof' && $hasProofFile) {
+                continue;
+            }
+            $rcvDay = substr((string) ($r['paid_at'] ?? ''), 0, 10);
+            if ($dateFrom !== '' && $rcvDay < $dateFrom) {
+                continue;
+            }
+            if ($dateTo !== '' && $rcvDay > $dateTo) {
+                continue;
+            }
+            if ($q !== '') {
+                $hay = strtolower(implode(' ', [
+                    $r['receipt_no'] ?? '',
+                    $r['invoice_no'] ?? '',
+                    $r['full_name'] ?? '',
+                    $r['customer_code'] ?? '',
+                    $r['phone'] ?? '',
+                    $r['received_by'] ?? '',
+                    $r['sender_name'] ?? '',
+                    $r['transfer_bank'] ?? '',
+                    $r['reference_no'] ?? '',
+                    $r['notes'] ?? '',
+                    $r['area'] ?? '',
+                ]));
+                if (!str_contains($hay, $q)) {
+                    continue;
+                }
+            }
+
+            if (isset($tabCounts[$vSt])) {
+                $tabCounts[$vSt]++;
+            }
+            if ($vSt === $tab) {
+                $items[] = $r;
+            }
+        }
+
+        // Open invoices with claimable balance for "+ Input Setoran" manual submission
+        $invWhere = ["i.status IN ('unpaid', 'overdue', 'partial')"];
+        $invParams = [];
+        if ($effPop) {
+            $invWhere[] = 'c.pop_id = :ipid';
+            $invParams[':ipid'] = $effPop;
+        }
+        $openRows = $this->db->query(
+            "SELECT i.id, i.invoice_no, i.billing_period, i.total_amount, i.paid_amount, i.due_date, i.status,
+                    c.full_name, c.customer_code, c.phone, c.area,
+                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount
+             FROM invoices i
+             JOIN customers c ON c.id = i.customer_id
+             WHERE " . implode(' AND ', $invWhere) . "
+             ORDER BY i.due_date ASC, i.id DESC
+             LIMIT 160",
+            $invParams
+        );
+        $openInvoices = [];
+        foreach ($openRows as $or) {
+            $rem = max(0.0, round((float) $or['total_amount'] - (float) ($or['paid_amount'] ?? 0), 2));
+            $pend = round((float) ($or['pending_amount'] ?? 0), 2);
+            $claimable = max(0.0, round($rem - $pend, 2));
+            if ($claimable <= 0.01) {
+                continue;
+            }
+            $or['remaining_amount'] = $rem;
+            $or['pending_amount'] = $pend;
+            $or['claimable_remaining'] = $claimable;
+            $openInvoices[] = $or;
+        }
+
+        $collectors = array_keys($collectorSet);
+        sort($collectors);
+        $methods = array_keys($methodSet);
+        sort($methods);
+
+        return [
+            'items'         => $items,
+            'total_items'   => count($items),
+            'summary'       => $summary,
+            'tab_counts'    => $tabCounts,
+            'collectors'    => $collectors,
+            'methods'       => $methods,
+            'open_invoices' => $openInvoices,
+            'today'         => $today,
+            'current_month' => $curMonth,
+        ];
+    }
+
+    public function customerSettlements(?int $popScope = null, array $actor = []): never
+    {
+        $data = $this->getCustomerSettlementsData($popScope, [
+            'tab'        => $_GET['tab'] ?? 'pending',
+            'q'          => $_GET['q'] ?? '',
+            'collector'  => $_GET['collector'] ?? 'all',
+            'method'     => $_GET['method'] ?? 'all',
+            'has_proof'  => $_GET['has_proof'] ?? 'all',
+            'date_from'  => $_GET['date_from'] ?? '',
+            'date_to'    => $_GET['date_to'] ?? '',
+            'pop_filter' => $_GET['pop_filter'] ?? 'all',
+        ]);
+        Response::ok($data);
+    }
+
+    public function validateCustomerSettlement(array $actor): never
+    {
+        $this->auth->requireRole($actor, ['superadmin', 'admin']);
+        try {
+            $in = Response::input();
+            $id = (int) ($in['payment_id'] ?? ($in['id'] ?? 0));
+            $res = $this->billing->validateCustomerPayment($id, $actor);
+            $msg = "Pelunasan {$res['receipt_no']} ({$res['customer_name']}) Rp " . number_format((float) $res['amount'], 0, ',', '.') . ' tervalidasi & masuk Buku Kas Umum!';
+            if (!empty($res['auto_reactivated'])) {
+                $msg .= ' Layanan pelanggan otomatis aktif kembali (Auto Un-Isolir)!';
+            }
+            Response::ok($res, $msg);
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function validateBatchCustomerSettlements(array $actor): never
+    {
+        $this->auth->requireRole($actor, ['superadmin', 'admin']);
+        try {
+            $in = Response::input();
+            $ids = is_array($in['ids'] ?? null) ? $in['ids'] : [];
+            $res = $this->billing->validateBatchCustomerPayments($ids, $actor);
+            $msg = "{$res['validated_count']} pelunasan tervalidasi (Rp " . number_format((float) $res['total_amount'], 0, ',', '.') . ') & masuk Buku Kas Umum!';
+            if ((int) ($res['reactivated_count'] ?? 0) > 0) {
+                $msg .= " ({$res['reactivated_count']} pelanggan Auto Un-Isolir)";
+            }
+            Response::ok($res, $msg);
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function cancelCustomerSettlement(array $actor): never
+    {
+        $this->auth->requireRole($actor, ['superadmin', 'admin']);
+        try {
+            $in = Response::input();
+            $id = (int) ($in['payment_id'] ?? ($in['id'] ?? 0));
+            $reason = (string) ($in['reason'] ?? ($in['cancel_reason'] ?? ''));
+            $res = $this->billing->cancelCustomerPayment($id, $reason, $actor);
+            Response::ok($res, "Setoran {$res['receipt_no']} ({$res['customer_name']}) berhasil dibatalkan.");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function getGlobalCashbookData(?int $popScope = null, array $opts = []): array
+    {
+        return $this->cashbook->getOverview($popScope, $opts);
+    }
+
+    public function globalCashbook(?int $popScope = null): never
+    {
+        $data = $this->cashbook->getOverview($popScope, [
+            'period'     => $_GET['period'] ?? date('Y-m'),
+            'date_from'  => $_GET['date_from'] ?? '',
+            'date_to'    => $_GET['date_to'] ?? '',
+            'pop_filter' => $_GET['pop_filter'] ?? 'all',
+            'account_id' => $_GET['account_id'] ?? 'all',
+            'direction'  => $_GET['direction'] ?? 'all',
+            'source'     => $_GET['source'] ?? 'all',
+            'q'          => $_GET['q'] ?? '',
+        ]);
+        Response::ok($data);
+    }
+
+    public function saveCashAccount(array $actor): never
+    {
+        $this->auth->requireRole($actor, ['superadmin', 'admin']);
+        try {
+            $res = $this->cashbook->saveAccount(Response::input(), $actor);
+            Response::ok($res, "Akun kas {$res['name']} ({$res['code']}) berhasil disimpan!");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function createCashbookEntry(array $actor, ?int $popScope = null): never
+    {
+        try {
+            $res = $this->cashbook->createEntry(Response::input(), $actor, $popScope);
+            Response::ok($res, "Transaksi Buku Kas {$res['entry_no']} (Rp " . number_format((float) $res['amount'], 0, ',', '.') . ') berhasil dicatat!');
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function voidCashbookEntry(array $actor): never
+    {
+        $this->auth->requireRole($actor, ['superadmin', 'admin']);
+        try {
+            $in = Response::input();
+            $id = (int) ($in['id'] ?? ($in['entry_id'] ?? 0));
+            $res = $this->cashbook->voidEntry($id, $actor);
+            Response::ok($res, "Entri {$res['entry_no']} berhasil dibatalkan.");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function exportGlobalCashbookCsv(?int $popScope = null): never
+    {
+        $data = $this->cashbook->getOverview($popScope, [
+            'period'     => $_GET['period'] ?? date('Y-m'),
+            'date_from'  => $_GET['date_from'] ?? '',
+            'date_to'    => $_GET['date_to'] ?? '',
+            'pop_filter' => $_GET['pop_filter'] ?? 'all',
+            'account_id' => $_GET['account_id'] ?? 'all',
+            'direction'  => $_GET['direction'] ?? 'all',
+            'source'     => $_GET['source'] ?? 'all',
+            'q'          => $_GET['q'] ?? '',
+        ]);
+        $rows = array_map(static function (array $r): array {
+            $d = (float) ($r['delta'] ?? 0);
+            return [
+                $r['tx_date'] ?? '',
+                $r['ref_no'] ?? '',
+                $r['source_label'] ?? '',
+                $r['category'] ?? '',
+                $r['title'] ?? '',
+                $r['account_name'] ?? '',
+                $r['method'] ?? '',
+                $r['actor'] ?? '',
+                $d > 0 ? $d : 0,
+                $d < 0 ? abs($d) : 0,
+                (float) ($r['running_balance'] ?? 0),
+            ];
+        }, $data['ledger'] ?? []);
+        Response::csv(
+            'vizbill_buku_kas_global_' . date('Ymd') . '.csv',
+            ['Waktu', 'No Referensi', 'Sumber', 'Kategori', 'Uraian Transaksi', 'Akun Kas', 'Metode', 'Petugas', 'Debet (Masuk)', 'Kredit (Keluar)', 'Saldo Berjalan'],
+            $rows
+        );
+    }
+
+    public function getTaxReportData(?int $popScope = null, array $opts = []): array
+    {
+        return $this->tax->getOverview($popScope, $opts);
+    }
+
+    private function extractTaxFilters(): array
+    {
+        return [
+            'scope'      => $_GET['scope'] ?? 'month',
+            'period'     => $_GET['period'] ?? date('Y-m'),
+            'year'       => $_GET['year'] ?? date('Y'),
+            'quarter'    => $_GET['quarter'] ?? '',
+            'date_from'  => $_GET['date_from'] ?? '',
+            'date_to'    => $_GET['date_to'] ?? '',
+            'basis'      => $_GET['basis'] ?? '',
+            'pop_filter' => $_GET['pop_filter'] ?? 'all',
+            'q'          => $_GET['q'] ?? '',
+        ];
+    }
+
+    public function taxReport(?int $popScope = null): never
+    {
+        Response::ok($this->tax->getOverview($popScope, $this->extractTaxFilters()));
+    }
+
+    public function taxConfigSave(array $actor): never
+    {
+        try {
+            $res = $this->tax->saveConfig(Response::input(), $actor);
+            Response::ok($res, 'Tarif & aturan pajak PPN, BHP, dan USO berhasil disimpan.');
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function taxEntryAdd(array $actor, ?int $popScope = null): never
+    {
+        try {
+            $res = $this->tax->addEntry(Response::input(), $actor, $popScope);
+            Response::ok($res, 'Catatan pajak / setoran berhasil disimpan.');
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function taxEntryDelete(array $actor): never
+    {
+        try {
+            $in = Response::input();
+            $id = (int) ($in['id'] ?? ($_GET['id'] ?? 0));
+            $this->tax->deleteEntry($id, $actor);
+            Response::ok(null, 'Catatan pajak berhasil dihapus.');
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function exportTaxReportCsv(?int $popScope = null): never
+    {
+        $d = $this->tax->getOverview($popScope, $this->extractTaxFilters());
+        $s = $d['summary'] ?? [];
+        $cfg = $d['config'] ?? [];
+        $win = $d['window'] ?? [];
+        $rows = [
+            ['RINGKASAN KEWAJIBAN', $win['label'] ?? '', 'Basis: ' . strtoupper((string) ($d['basis'] ?? 'cash')), '', '', ''],
+            ['DPP Pelanggan Internet', $s['cust_dpp'] ?? 0, 'PPN Pelanggan', $s['cust_ppn'] ?? 0, '', ''],
+            ['DPP Voucher Hotspot', $s['voucher_dpp'] ?? 0, 'PPN Voucher', $s['voucher_ppn'] ?? 0, '', ''],
+            ['Total PPN Keluaran', $s['ppn_keluaran'] ?? 0, 'Total PPN Masukan', $s['ppn_masukan'] ?? 0, 'PPN Kurang/(Lebih) Bayar', $s['ppn_net_due'] ?? 0],
+            ['Pendapatan Telekomunikasi (DPP)', $s['telekom_gross_dpp'] ?? 0, 'Pengurang BHP/USO', $s['bhp_deductions'] ?? 0, 'Dasar Pengenaan BHP/USO', $s['bhp_uso_base'] ?? 0],
+            ['BHP Telekomunikasi (' . ($cfg['bhp_rate'] ?? 0.5) . '%)', $s['bhp_due'] ?? 0, 'Sudah Disetor', $s['bhp_paid'] ?? 0, 'Sisa BHP', $s['bhp_unpaid'] ?? 0],
+            ['Kontribusi USO/KPU (' . ($cfg['uso_rate'] ?? 1.25) . '%)', $s['uso_due'] ?? 0, 'Sudah Disetor', $s['uso_paid'] ?? 0, 'Sisa USO', $s['uso_unpaid'] ?? 0],
+            ['', '', '', '', '', ''],
+            ['REKAP BULANAN ' . ($win['year'] ?? ''), 'Dasar BHP/USO (DPP)', 'PPN Keluaran', 'PPN Masukan', 'BHP', 'USO'],
+        ];
+        foreach ($d['monthly_series'] ?? [] as $m) {
+            $rows[] = [$m['ym'], $m['bhp_base'], $m['ppn_keluaran'], $m['ppn_masukan'], $m['bhp_due'], $m['uso_due']];
+        }
+        Response::csv(
+            'vizbill_laporan_ppn_bhp_uso_' . date('Ymd') . '.csv',
+            ['Pos / Periode', 'Nilai / Dasar (Rp)', 'Keterangan 1', 'Nilai 1 (Rp)', 'Keterangan 2', 'Nilai 2 (Rp)'],
+            $rows
+        );
+    }
+}

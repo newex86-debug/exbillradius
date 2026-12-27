@@ -1,0 +1,8 @@
+Options -Indexes
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Protect internal folders
+    RewriteRule ^(app|config|storage)/ - [F,L]
+    # Friendly route for Portal Beli Voucher (/hotspot/beli)
+    RewriteRule ^hotspot/beli/?$ hotspot_beli.php [L,QSA]
+</IfModule>

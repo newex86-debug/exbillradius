@@ -1,0 +1,178 @@
+<?php
+namespace App\Controllers;
+
+use App\Core\Database;
+use App\Core\Response;
+use App\Services\MikroTikService;
+use App\Services\SmartIntelligenceService;
+
+class DashboardController
+{
+    private Database $db;
+    private MikroTikService $mikrotik;
+    private SmartIntelligenceService $ai;
+
+    public function __construct(Database $db, MikroTikService $mikrotik, SmartIntelligenceService $ai)
+    {
+        $this->db = $db;
+        $this->mikrotik = $mikrotik;
+        $this->ai = $ai;
+    }
+
+    public function overview(?int $popId = null): never
+    {
+        $period = date('Y-m');
+        $cWhere = $popId ? ' WHERE pop_id = :pid' : '';
+        $cAnd = $popId ? ' AND c.pop_id = :pid' : '';
+        $pArg = $popId ? [':pid' => $popId] : [];
+
+        $custStats = $this->db->queryOne(
+            "SELECT
+                COUNT(*) AS total,
+                SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_cnt,
+                SUM(CASE WHEN status = 'isolated' THEN 1 ELSE 0 END) AS isolated_cnt,
+                SUM(CASE WHEN status = 'suspended' THEN 1 ELSE 0 END) AS suspended_cnt,
+                SUM(CASE WHEN COALESCE(is_free, 0) = 1 AND status != 'terminated' THEN 1 ELSE 0 END) AS free_cnt,
+                SUM(CASE WHEN is_online = 1 THEN 1 ELSE 0 END) AS online_cnt
+             FROM customers{$cWhere}",
+            $pArg
+        );
+
+        $mrrRow = $this->db->queryOne(
+            "SELECT COALESCE(SUM(p.price - c.monthly_discount), 0) AS mrr
+             FROM customers c JOIN packages p ON p.id = c.package_id
+             WHERE c.status IN ('active', 'isolated') AND COALESCE(c.is_free, 0) = 0{$cAnd}",
+            $pArg
+        );
+
+        $invPeriod = $this->db->queryOne(
+            "SELECT
+                COALESCE(SUM(i.total_amount), 0) AS billed,
+                COALESCE(SUM(CASE WHEN i.status = 'paid' THEN i.total_amount ELSE 0 END), 0) AS collected,
+                COALESCE(SUM(CASE WHEN i.status IN ('unpaid','overdue') THEN i.total_amount ELSE 0 END), 0) AS outstanding,
+                SUM(CASE WHEN i.status = 'paid' THEN 1 ELSE 0 END) AS paid_cnt,
+                SUM(CASE WHEN i.status = 'unpaid' THEN 1 ELSE 0 END) AS unpaid_cnt,
+                SUM(CASE WHEN i.status = 'overdue' THEN 1 ELSE 0 END) AS overdue_cnt
+             FROM invoices i JOIN customers c ON c.id = i.customer_id
+             WHERE i.billing_period = :p{$cAnd}",
+            array_merge([':p' => $period], $pArg)
+        );
+
+        $totalOverdueAll = $this->db->queryOne(
+            "SELECT COUNT(*) AS cnt, COALESCE(SUM(i.total_amount), 0) AS amt
+             FROM invoices i JOIN customers c ON c.id = i.customer_id
+             WHERE i.status = 'overdue'{$cAnd}",
+            $pArg
+        );
+
+        $expMonth = (float) ($this->db->queryOne(
+            "SELECT COALESCE(SUM(amount), 0) AS s FROM expenses WHERE expense_date LIKE :p" . ($popId ? ' AND pop_id = :pid' : ''),
+            array_merge([':p' => $period . '%'], $pArg)
+        )['s'] ?? 0);
+
+        $openTickets = (int) ($this->db->queryOne(
+            "SELECT COUNT(*) AS c FROM tickets t JOIN customers c ON c.id = t.customer_id
+             WHERE t.status IN ('open', 'in_progress'){$cAnd}",
+            $pArg
+        )['c'] ?? 0);
+
+        $bkRow = $this->db->queryOne(
+            "SELECT COUNT(*) AS total,
+                    SUM(CASE WHEN status = 'booked' THEN 1 ELSE 0 END) AS booked_cnt,
+                    SUM(CASE WHEN status = 'survey_scheduled' THEN 1 ELSE 0 END) AS scheduled_cnt,
+                    SUM(CASE WHEN status = 'installing' THEN 1 ELSE 0 END) AS installing_cnt,
+                    SUM(CASE WHEN status = 'installed_pending_activation' THEN 1 ELSE 0 END) AS ready_cnt,
+                    SUM(CASE WHEN status = 'activated' THEN 1 ELSE 0 END) AS activated_cnt,
+                    SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled_cnt,
+                    SUM(CASE WHEN status IN ('booked','survey_scheduled','installing','installed_pending_activation') THEN 1 ELSE 0 END) AS open_pipeline_cnt
+             FROM installation_bookings" . ($popId ? ' WHERE pop_id = :pid' : ''),
+            $pArg
+        );
+        $bookingStats = [
+            'total' => (int) ($bkRow['total'] ?? 0),
+            'booked' => (int) ($bkRow['booked_cnt'] ?? 0),
+            'survey_scheduled' => (int) ($bkRow['scheduled_cnt'] ?? 0),
+            'installing' => (int) ($bkRow['installing_cnt'] ?? 0),
+            'installed_pending_activation' => (int) ($bkRow['ready_cnt'] ?? 0),
+            'activated' => (int) ($bkRow['activated_cnt'] ?? 0),
+            'cancelled' => (int) ($bkRow['cancelled_cnt'] ?? 0),
+            'open_pipeline' => (int) ($bkRow['open_pipeline_cnt'] ?? 0),
+        ];
+        $openBookings = $bookingStats['open_pipeline'];
+
+        $packageDist = $this->db->query(
+            "SELECT p.name, p.code, p.category, COUNT(c.id) AS total_customers,
+                    COALESCE(SUM(p.price), 0) AS mrr_contribution
+             FROM packages p
+             LEFT JOIN customers c ON c.package_id = p.id AND c.status != 'terminated'{$cAnd}
+             WHERE p.category != 'hotspot'
+             GROUP BY p.id, p.name, p.code, p.category
+             ORDER BY total_customers DESC",
+            $pArg
+        );
+
+        $recentPayments = $this->db->query(
+            "SELECT pay.*, c.full_name, c.customer_code, i.invoice_no
+             FROM payments pay
+             JOIN customers c ON c.id = pay.customer_id
+             JOIN invoices i ON i.id = pay.invoice_id
+             WHERE COALESCE(pay.validation_status, 'validated') = 'validated'{$cAnd}
+             ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC LIMIT 8",
+            $pArg
+        );
+
+        $telemetry = $this->mikrotik->getLiveTelemetry();
+        if ($popId && !empty($telemetry['routers'])) {
+            $telemetry['routers'] = array_values(array_filter($telemetry['routers'], fn($r) => (int) ($r['pop_id'] ?? 0) === $popId));
+            $telemetry['total_rx_mbps'] = round(array_sum(array_column($telemetry['routers'], 'rx_mbps')), 2);
+            $telemetry['total_tx_mbps'] = round(array_sum(array_column($telemetry['routers'], 'tx_mbps')), 2);
+        }
+        $aiData = $this->ai->getFullIntelligence();
+
+        $billed = (float) ($invPeriod['billed'] ?? 0);
+        $collected = (float) ($invPeriod['collected'] ?? 0);
+        $collectionRate = $billed > 0 ? round(($collected / $billed) * 100, 1) : 100.0;
+
+        Response::ok([
+            'period' => $period,
+            'db_driver' => $this->db->driver(),
+            'kpis' => [
+                'mrr' => round((float) ($mrrRow['mrr'] ?? 0)),
+                'arr' => round((float) ($mrrRow['mrr'] ?? 0) * 12),
+                'collected_month' => round($collected),
+                'billed_month' => round($billed),
+                'outstanding_month' => round((float) ($invPeriod['outstanding'] ?? 0)),
+                'collection_rate' => $collectionRate,
+                'expense_month' => round($expMonth),
+                'net_profit_month' => round($collected - $expMonth),
+                'customers_total' => (int) ($custStats['total'] ?? 0),
+                'customers_active' => (int) ($custStats['active_cnt'] ?? 0),
+                'customers_isolated' => (int) ($custStats['isolated_cnt'] ?? 0),
+                'customers_suspended' => (int) ($custStats['suspended_cnt'] ?? 0),
+                'customers_free' => (int) ($custStats['free_cnt'] ?? 0),
+                'sessions_online' => (int) ($custStats['online_cnt'] ?? 0),
+                'overdue_count' => (int) ($totalOverdueAll['cnt'] ?? 0),
+                'overdue_amount' => round((float) ($totalOverdueAll['amt'] ?? 0)),
+                'open_tickets' => $openTickets,
+                'open_bookings' => $openBookings,
+                'booking_stats' => $bookingStats,
+                'health_index' => $aiData['summary']['health_index'],
+            ],
+            'revenue_chart' => $aiData['forecast']['history'],
+            'forecast_chart' => $aiData['forecast']['projections'],
+            'package_distribution' => $packageDist,
+            'recent_payments' => $recentPayments,
+            'telemetry' => $telemetry,
+            'ai_highlights' => [
+                'summary' => $aiData['summary'],
+                'top_churn' => array_slice($aiData['churn_radar'], 0, 5),
+                'anomalies' => array_slice($aiData['anomalies'], 0, 5),
+            ],
+        ]);
+    }
+
+    public function intelligence(): never
+    {
+        Response::ok($this->ai->getFullIntelligence());
+    }
+}

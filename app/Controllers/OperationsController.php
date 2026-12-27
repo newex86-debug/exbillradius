@@ -1,0 +1,1676 @@
+<?php
+namespace App\Controllers;
+
+use App\Core\Auth;
+use App\Core\Database;
+use App\Core\Response;
+use App\Services\BillingService;
+use App\Services\BrandingService;
+use App\Services\NotificationService;
+use App\Services\RadiusService;
+use App\Services\VoucherFinanceService;
+use App\Services\VoucherMonitorService;
+use App\Services\VoucherSalesService;
+
+class OperationsController
+{
+    private Database $db;
+    private Auth $auth;
+    private NotificationService $notifier;
+    private BillingService $billing;
+    private ?RadiusService $radius;
+    private BrandingService $branding;
+    private VoucherFinanceService $voucherFinance;
+    private VoucherMonitorService $voucherMonitor;
+    private VoucherSalesService $voucherSales;
+
+    public function __construct(
+        Database $db,
+        Auth $auth,
+        NotificationService $notifier,
+        BillingService $billing,
+        ?RadiusService $radius = null,
+        ?BrandingService $branding = null,
+        ?VoucherFinanceService $voucherFinance = null,
+        ?VoucherMonitorService $voucherMonitor = null,
+        ?VoucherSalesService $voucherSales = null
+    ) {
+        $this->db = $db;
+        $this->auth = $auth;
+        $this->notifier = $notifier;
+        $this->billing = $billing;
+        $this->radius = $radius;
+        $this->branding = $branding ?? new BrandingService($db);
+        $this->voucherFinance = $voucherFinance ?? new VoucherFinanceService($db, $auth);
+        $this->voucherMonitor = $voucherMonitor ?? new VoucherMonitorService($db, $auth, $radius);
+        $this->voucherSales = $voucherSales ?? new VoucherSalesService($db, $auth, $notifier, $radius);
+    }
+
+    // --- HOTSPOT VOUCHERS (SMART ENGINE) ---
+    public function listVouchers(?int $popId = null): never
+    {
+        $batch = trim((string) ($_GET['batch'] ?? ''));
+        $status = trim((string) ($_GET['status'] ?? ''));
+        $reseller = trim((string) ($_GET['reseller'] ?? ''));
+        $q = trim((string) ($_GET['q'] ?? ''));
+
+        $where = ['1=1'];
+        $params = [];
+        if ($popId) {
+            $where[] = '(r.pop_id = :pid OR v.router_id IS NULL)';
+            $params[':pid'] = $popId;
+        }
+        if ($batch !== '' && $batch !== 'all') {
+            $where[] = 'v.batch_code = :batch';
+            $params[':batch'] = $batch;
+        }
+        if ($status !== '' && $status !== 'all') {
+            $where[] = 'v.status = :st';
+            $params[':st'] = $status;
+        }
+        if ($reseller !== '' && $reseller !== 'all') {
+            $where[] = 'v.reseller_name = :res';
+            $params[':res'] = $reseller;
+        }
+        if ($q !== '') {
+            $where[] = '(v.code LIKE :q OR v.batch_code LIKE :q2 OR v.reseller_name LIKE :q3 OR v.comment LIKE :q4)';
+            $like = '%' . $q . '%';
+            $params[':q'] = $like;
+            $params[':q2'] = $like;
+            $params[':q3'] = $like;
+            $params[':q4'] = $like;
+        }
+
+        $rows = $this->db->query(
+            "SELECT v.*, p.name AS package_name, p.speed_down_mbps, p.speed_up_mbps, r.name AS router_name
+             FROM vouchers v
+             LEFT JOIN packages p ON p.id = v.package_id
+             LEFT JOIN routers r ON r.id = v.router_id
+             WHERE " . implode(' AND ', $where) . "
+             ORDER BY v.id DESC LIMIT 300",
+            $params
+        );
+
+        $popWhere = $popId ? ' WHERE (r.pop_id = :pid OR v.router_id IS NULL)' : '';
+        $popArg = $popId ? [':pid' => $popId] : [];
+        $stats = $this->db->queryOne(
+            "SELECT COUNT(*) AS total,
+                    SUM(CASE WHEN v.status = 'unused' THEN 1 ELSE 0 END) AS unused_cnt,
+                    SUM(CASE WHEN v.status = 'active' THEN 1 ELSE 0 END) AS active_cnt,
+                    SUM(CASE WHEN v.status = 'used' THEN 1 ELSE 0 END) AS used_cnt,
+                    COALESCE(SUM(CASE WHEN v.status IN ('active','used') THEN v.price ELSE 0 END), 0) AS sold_revenue,
+                    COALESCE(SUM(CASE WHEN v.status = 'unused' THEN v.price ELSE 0 END), 0) AS potential_revenue,
+                    COALESCE(SUM(CASE WHEN v.status IN ('active','used') THEN (v.price * COALESCE(v.reseller_commission_pct, 0) / 100) ELSE 0 END), 0) AS commission_total
+             FROM vouchers v LEFT JOIN routers r ON r.id = v.router_id{$popWhere}",
+            $popArg
+        );
+
+        $batches = $this->db->query(
+            "SELECT v.batch_code,
+                    MAX(p.name) AS package_name,
+                    MAX(r.name) AS router_name,
+                    MAX(v.profile_name) AS profile_name,
+                    MAX(v.reseller_name) AS reseller_name,
+                    MAX(v.reseller_commission_pct) AS reseller_commission_pct,
+                    MAX(v.user_mode) AS user_mode,
+                    MAX(v.validity_hours) AS validity_hours,
+                    MAX(v.price) AS unit_price,
+                    MAX(v.created_at) AS created_at,
+                    COUNT(*) AS total_cnt,
+                    SUM(CASE WHEN v.status = 'unused' THEN 1 ELSE 0 END) AS unused_cnt,
+                    SUM(CASE WHEN v.status = 'active' THEN 1 ELSE 0 END) AS active_cnt,
+                    SUM(CASE WHEN v.status = 'used' THEN 1 ELSE 0 END) AS used_cnt,
+                    COALESCE(SUM(v.price), 0) AS total_value
+             FROM vouchers v
+             LEFT JOIN packages p ON p.id = v.package_id
+             LEFT JOIN routers r ON r.id = v.router_id{$popWhere}
+             GROUP BY v.batch_code
+             ORDER BY MAX(v.id) DESC LIMIT 40",
+            $popArg
+        );
+        foreach ($batches as &$b) {
+            $totVal = (float) ($b['total_value'] ?? 0);
+            $commPct = (float) ($b['reseller_commission_pct'] ?? 0);
+            $b['commission_value'] = round($totVal * ($commPct / 100));
+            $b['net_deposit'] = round($totVal - $b['commission_value']);
+        }
+
+        $resellers = array_column(
+            $this->db->query("SELECT DISTINCT reseller_name FROM vouchers WHERE reseller_name IS NOT NULL AND reseller_name != '' ORDER BY reseller_name ASC"),
+            'reseller_name'
+        );
+
+        $profiles = $this->db->query(
+            "SELECT p.*,
+                    (SELECT COUNT(*) FROM vouchers v WHERE v.package_id = p.id) AS total_vouchers,
+                    (SELECT COUNT(*) FROM vouchers v WHERE v.package_id = p.id AND v.status = 'unused') AS ready_vouchers
+             FROM packages p
+             WHERE p.category = 'hotspot'
+             ORDER BY p.is_active DESC, COALESCE(p.is_unlimited_free, 0) ASC, COALESCE(p.is_free_customer_profile, 0) ASC, p.price ASC"
+        );
+        foreach ($profiles as &$pf) {
+            $pf['reseller_margin'] = round((float) ($pf['reseller_margin'] ?? 0), 2);
+            $pf['reseller_modal'] = max(0.0, round((float) $pf['price'] - $pf['reseller_margin'], 2));
+            $pf['mikrotik_rate_limit'] = RadiusService::buildRateLimitString($pf);
+        }
+
+        $kasbonBatches = $this->db->query(
+            "SELECT v.batch_code,
+                    MAX(p.name) AS package_name,
+                    MAX(v.profile_name) AS profile_name,
+                    MAX(v.reseller_name) AS reseller_name,
+                    MAX(v.reseller_pay_method) AS reseller_pay_method,
+                    MAX(v.reseller_commission_pct) AS reseller_commission_pct,
+                    MAX(v.price) AS unit_price,
+                    MAX(v.comment) AS comment,
+                    MAX(v.kasbon_status) AS kasbon_status,
+                    MAX(v.kasbon_paid_at) AS kasbon_paid_at,
+                    MAX(v.created_at) AS created_at,
+                    COUNT(*) AS total_cnt,
+                    SUM(CASE WHEN v.status IN ('active','used') THEN 1 ELSE 0 END) AS used_cnt,
+                    SUM(CASE WHEN v.status = 'unused' THEN 1 ELSE 0 END) AS unused_cnt,
+                    COALESCE(SUM(v.price), 0) AS total_amount
+             FROM vouchers v
+             LEFT JOIN packages p ON p.id = v.package_id
+             WHERE COALESCE(v.is_kasbon, 0) = 1
+             GROUP BY v.batch_code
+             ORDER BY CASE WHEN MAX(v.kasbon_status) = 'unpaid' THEN 0 ELSE 1 END, MAX(v.id) DESC
+             LIMIT 60"
+        );
+        foreach ($kasbonBatches as &$kb) {
+            $totAmt = (float) ($kb['total_amount'] ?? 0);
+            $cp = (float) ($kb['reseller_commission_pct'] ?? 0);
+            $kb['net_billable'] = ($kb['reseller_name'] ?? '') !== '' && $cp > 0
+                ? round($totAmt * (1 - ($cp / 100)))
+                : $totAmt;
+        }
+
+        $resellerAgents = $this->db->query(
+            "SELECT id, code, name, voucher_discount_pct, balance, credit_limit, status
+             FROM resellers
+             WHERE agent_type IN ('both', 'voucher') AND status = 'active'
+             ORDER BY name ASC"
+        );
+
+        Response::ok([
+            'items'           => $rows,
+            'stats'           => $stats,
+            'batches'         => $batches,
+            'resellers'       => $resellers,
+            'reseller_agents' => $resellerAgents,
+            'profiles'        => $profiles,
+            'kasbon_batches'  => $kasbonBatches,
+        ]);
+    }
+
+    public function generateVouchers(array $actor): never
+    {
+        $in = Response::input();
+        $genMode = ((string) ($in['gen_mode'] ?? 'batch')) === 'single' ? 'single' : 'batch';
+        $qty = $genMode === 'single' ? 1 : max(1, min(500, (int) ($in['qty'] ?? 12)));
+        try {
+            \App\Core\TenantContext::checkQuota($this->db, 'vouchers', $qty);
+        } catch (\RuntimeException $e) {
+            Response::error($e->getMessage(), 402);
+        }
+        $prefix = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', trim((string) ($in['prefix'] ?? ''))));
+        $prefix = substr($prefix, 0, 6);
+
+        $rawUserMode = (string) ($in['user_mode'] ?? 'same');
+        $userMode = in_array($rawUserMode, ['same', 'separate'], true) ? $rawUserMode : 'same';
+
+        $rawCharMode = (string) ($in['char_mode'] ?? 'alnum_upper');
+        $charMode = in_array($rawCharMode, ['alnum_upper', 'digits_only', 'alpha_lower', 'alnum_lower'], true) ? $rawCharMode : 'alnum_upper';
+        $codeLen = max(4, min(10, (int) ($in['code_length'] ?? 6)));
+
+        $pkgId = (int) ($in['package_id'] ?? 0);
+        $routerId = !empty($in['router_id']) ? (int) $in['router_id'] : null;
+
+        $pkg = $pkgId > 0 ? $this->db->queryOne('SELECT * FROM packages WHERE id = :id', [':id' => $pkgId]) : null;
+        if (!$pkg && $genMode === 'single') {
+            Response::error('Pilih Profil Paket Hotspot terlebih dahulu.', 400);
+        }
+        if (!$pkg) {
+            $pkg = $this->db->queryOne("SELECT * FROM packages WHERE category = 'hotspot' LIMIT 1");
+        }
+        if (!$pkg) {
+            Response::error('Profil paket Hotspot belum tersedia.', 404);
+        }
+
+        $isUnlimitedFree = !empty($pkg['is_unlimited_free']) || !empty($in['is_unlimited']);
+        $isFreeCustProf = !empty($pkg['is_free_customer_profile']);
+        $tariffFree = ((string) ($in['tariff_mode'] ?? 'paid')) === 'free';
+
+        $resellerId = !empty($in['reseller_id']) ? (int) $in['reseller_id'] : null;
+        $resellerRow = $resellerId ? $this->db->queryOne('SELECT * FROM resellers WHERE id = :id', [':id' => $resellerId]) : null;
+        $resellerName = $resellerRow ? (string) $resellerRow['name'] : mb_substr(trim((string) ($in['reseller_name'] ?? '')), 0, 100);
+
+        if ($isUnlimitedFree || $isFreeCustProf || $tariffFree) {
+            $price = 0.0;
+            $commPct = 0.0;
+            if ($isUnlimitedFree || $isFreeCustProf) {
+                $resellerId = null;
+                $resellerName = '';
+            }
+        } else {
+            $price = isset($in['price']) && $in['price'] !== '' ? max(0, (float) $in['price']) : (float) ($pkg['price'] ?? 10000);
+            if ($resellerName !== '' && !isset($in['reseller_commission_pct'])) {
+                if ((float) ($pkg['reseller_margin'] ?? 0) > 0 && $price > 0) {
+                    $commPct = min(60.0, round(min($price, (float) $pkg['reseller_margin']) / $price * 100, 2));
+                } elseif ($resellerRow) {
+                    $commPct = max(0.0, min(60.0, (float) ($resellerRow['voucher_discount_pct'] ?? 0)));
+                } else {
+                    $commPct = 0.0;
+                }
+            } else {
+                $commPct = max(0.0, min(60.0, (float) ($in['reseller_commission_pct'] ?? 0)));
+            }
+        }
+
+        $valNum = max(1, (int) ($pkg['validity_days'] ?? 1));
+        $defaultHours = (($pkg['validity_unit'] ?? 'days') === 'hours') ? $valNum : ($valNum * 24);
+        $sessDurStr = (string) ($pkg['session_duration'] ?? '');
+        if ($isUnlimitedFree) {
+            $hours = 87600;
+            $validitySeconds = 0;
+            $sessDurStr = 'unlimited';
+        } elseif (isset($in['validity_hours']) && (int) $in['validity_hours'] > 0) {
+            $hours = max(1, min(8760, (int) $in['validity_hours']));
+            $validitySeconds = $hours * 3600;
+        } else {
+            $parsedSec = $sessDurStr !== '' ? RadiusService::parseMikrotikDurationToSeconds($sessDurStr) : null;
+            $validitySeconds = ($parsedSec !== null && $parsedSec > 0) ? $parsedSec : ($defaultHours * 3600);
+            $hours = max(1, (int) ceil($validitySeconds / 3600));
+        }
+
+        $rawOfficePay = (string) ($in['office_payment_status'] ?? '');
+        $rawResPayMethod = strtolower(trim((string) ($in['reseller_pay_method'] ?? 'saldo')));
+        $resellerPayMethod = '';
+        if (!$isUnlimitedFree && !$isFreeCustProf && $price > 0) {
+            if ($resellerName !== '') {
+                if (!in_array($rawResPayMethod, ['saldo', 'tunai', 'kasbon', 'konsinyasi'], true)) {
+                    Response::error("Metode pembayaran reseller harus 'saldo', 'tunai', 'kasbon', atau 'konsinyasi'.", 400);
+                }
+                $resellerPayMethod = $rawResPayMethod;
+                $isKasbon = in_array($resellerPayMethod, ['kasbon', 'konsinyasi'], true) ? 1 : 0;
+            } elseif ($rawOfficePay === 'kasbon') {
+                $isKasbon = 1;
+            } elseif ($rawOfficePay === 'paid') {
+                $isKasbon = 0;
+            } else {
+                $isKasbon = !empty($pkg['require_kasbon']) ? 1 : 0;
+            }
+        } else {
+            $isKasbon = 0;
+        }
+        $kasbonStatus = $isKasbon ? 'unpaid' : 'none';
+
+        $grossOrderTotal = round($price * $qty, 2);
+        $commOrderTotal = round($grossOrderTotal * ($commPct / 100), 2);
+        $netOrderModal = max(0.0, round($grossOrderTotal - $commOrderTotal, 2));
+
+        // Strict balance check if Reseller chooses 'saldo' method on paid voucher
+        if ($resellerName !== '' && $resellerPayMethod === 'saldo' && $netOrderModal > 0) {
+            if (!$resellerRow) {
+                Response::error("Reseller '{$resellerName}' belum terdaftar di dompet saldo mitra. Pilih metode Tunai, Kasbon, atau Konsinyasi.", 400);
+            }
+            $balNow = (float) ($resellerRow['balance'] ?? 0);
+            $credNow = (float) ($resellerRow['credit_limit'] ?? 0);
+            $availNow = round($balNow + $credNow, 2);
+            if ($netOrderModal > $availNow + 0.01) {
+                $shortfall = round($netOrderModal - $availNow);
+                Response::error(
+                    "Saldo {$resellerRow['name']} (Rp " . number_format($balNow, 0, ',', '.')
+                    . ") tidak mencukupi untuk modal Rp " . number_format($netOrderModal, 0, ',', '.')
+                    . " (kurang Rp " . number_format($shortfall, 0, ',', '.')
+                    . "). Pilih metode Tunai / Kasbon / Konsinyasi atau Top-up Saldo terlebih dahulu.",
+                    400
+                );
+            }
+        }
+
+        $customCode = trim((string) ($in['custom_code'] ?? ''));
+        $customPassword = trim((string) ($in['custom_password'] ?? ''));
+        if ($genMode === 'single' && $customCode !== '') {
+            if (!preg_match('/^[a-zA-Z0-9._@-]{3,40}$/', $customCode)) {
+                Response::error('Username / Kode Login harus 3–40 karakter (huruf, angka, ., _, @, - tanpa spasi).', 400);
+            }
+            if ($this->db->queryOne('SELECT id FROM vouchers WHERE LOWER(code) = LOWER(:c)', [':c' => $customCode])) {
+                Response::error("Kode voucher '{$customCode}' sudah digunakan. Klik Acak atau pilih kode lain.", 400);
+            }
+            if ($this->db->queryOne('SELECT id FROM customers WHERE LOWER(pppoe_username) = LOWER(:c)', [':c' => $customCode])) {
+                Response::error("Username '{$customCode}' bentrok dengan akun pelanggan aktif.", 400);
+            }
+            if ($userMode === 'separate' && $customPassword !== '' && strlen($customPassword) < 3) {
+                Response::error('Password voucher minimal 3 karakter.', 400);
+            }
+        }
+
+        $buyerName = mb_substr(trim((string) ($in['buyer_name'] ?? '')), 0, 80);
+        $buyerPhone = preg_replace('/\D+/', '', trim((string) ($in['buyer_phone'] ?? '')));
+        if (str_starts_with($buyerPhone, '0')) {
+            $buyerPhone = '62' . substr($buyerPhone, 1);
+        }
+
+        $rateLimitStr = (string) ($pkg['rate_limit_str'] ?? '');
+        $quotaMb = max(0, (int) ($in['quota_mb'] ?? 0));
+        $sharedUsers = max(1, min(50, (int) ($in['shared_users'] ?? ($pkg['shared_users'] ?? 1))));
+        $profile = trim((string) ($pkg['mikrotik_profile'] ?? 'PROF-HS-24H')) ?: 'PROF-HS-24H';
+        $ispRow = $this->db->queryOne("SELECT setting_value FROM settings WHERE setting_key = 'isp_name'");
+        $ispSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', (string) ($ispRow['setting_value'] ?? 'vizbill'))) ?: 'vizbill';
+        $dnsDefault = "wifi.{$ispSlug}.net";
+        $dnsName = mb_substr(trim((string) ($in['dns_name'] ?? $dnsDefault)), 0, 120) ?: $dnsDefault;
+        $comment = mb_substr(trim((string) ($in['comment'] ?? '')), 0, 160);
+        if ($comment === '' && ($buyerName !== '' || $buyerPhone !== '')) {
+            $comment = trim("Pembeli: " . ($buyerName ?: '-') . ($buyerPhone ? " ({$buyerPhone})" : ''));
+        }
+
+        $batchCode = ($genMode === 'single' ? 'SINGLE-' : 'BATCH-') . date('Ymd-His') . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 3));
+        $charset = match ($charMode) {
+            'digits_only' => '0123456789',
+            'alpha_lower' => 'abcdefghjkmnpqrstuvwxyz',
+            'alnum_lower' => 'abcdefghjkmnpqrstuvwxyz23456789',
+            default       => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789',
+        };
+        $passCharset = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $now = date('Y-m-d H:i:s');
+
+        $genRand = static function (string $set, int $len): string {
+            $out = '';
+            $max = strlen($set) - 1;
+            for ($k = 0; $k < $len; $k++) {
+                $out .= $set[random_int(0, $max)];
+            }
+            return $out;
+        };
+
+        $created = [];
+        $createdDetails = [];
+        $usedCodes = [];
+        $pdo = $this->db->pdo();
+        $pdo->beginTransaction();
+        try {
+            for ($i = 0; $i < $qty; $i++) {
+                if ($genMode === 'single' && $customCode !== '' && $i === 0) {
+                    $code = $customCode;
+                } else {
+                    $code = '';
+                    for ($try = 0; $try < 15; $try++) {
+                        $cand = $prefix . $genRand($charset, $codeLen);
+                        if (isset($usedCodes[$cand])) {
+                            continue;
+                        }
+                        $exists = $this->db->queryOne('SELECT id FROM vouchers WHERE code = :c', [':c' => $cand]);
+                        if (!$exists) {
+                            $code = $cand;
+                            break;
+                        }
+                    }
+                    if ($code === '') {
+                        $code = $prefix . strtoupper(bin2hex(random_bytes(4)));
+                    }
+                }
+                $usedCodes[$code] = true;
+                if ($userMode === 'separate') {
+                    $password = ($genMode === 'single' && $customPassword !== '')
+                        ? $customPassword
+                        : $genRand($passCharset, max(4, min(8, $codeLen)));
+                } else {
+                    $password = $code;
+                }
+
+                $voucherData = [
+                    'batch_code'              => $batchCode,
+                    'code'                    => $code,
+                    'password'                => $password,
+                    'package_id'              => $pkg['id'] ?? null,
+                    'router_id'               => $routerId,
+                    'profile_name'            => $profile,
+                    'price'                   => $price,
+                    'validity_hours'          => $hours,
+                    'validity_seconds'        => $validitySeconds,
+                    'session_duration'        => $sessDurStr,
+                    'rate_limit_str'          => $rateLimitStr,
+                    'is_unlimited'            => $isUnlimitedFree ? 1 : 0,
+                    'is_kasbon'               => $isKasbon,
+                    'kasbon_status'           => $kasbonStatus,
+                    'quota_mb'                => $quotaMb,
+                    'shared_users'            => $sharedUsers,
+                    'user_mode'               => $userMode,
+                    'reseller_id'             => $resellerId,
+                    'reseller_name'           => $resellerName,
+                    'reseller_pay_method'     => $resellerPayMethod,
+                    'reseller_commission_pct' => $commPct,
+                    'dns_name'                => $dnsName,
+                    'comment'                 => $comment,
+                    'status'                  => 'unused',
+                    'created_at'              => $now,
+                ];
+                $this->db->insert('vouchers', $voucherData);
+                if ($this->radius) {
+                    $this->radius->syncVoucher($voucherData);
+                }
+                $created[] = $code;
+                $createdDetails[] = ['code' => $code, 'password' => $password];
+            }
+
+            // Record Reseller balance/ledger update when issued for registered Reseller agent
+            if ($resellerRow && $price > 0) {
+                $balBefore = (float) ($resellerRow['balance'] ?? 0);
+                $balAfter = $resellerPayMethod === 'saldo' ? round($balBefore - $netOrderModal, 2) : $balBefore;
+                $commBalAfter = round(((float) ($resellerRow['commission_balance'] ?? 0)) + $commOrderTotal, 2);
+                $this->db->update('resellers', [
+                    'balance'            => $balAfter,
+                    'commission_balance' => $commBalAfter,
+                    'last_tx_at'         => $now,
+                    'updated_at'         => $now,
+                ], 'id = :id', [':id' => $resellerId]);
+
+                $payLblMap = [
+                    'saldo'      => 'Saldo Deposit Mitra',
+                    'tunai'      => 'Tunai Kasir',
+                    'kasbon'     => 'Kasbon Reseller',
+                    'konsinyasi' => 'Konsinyasi Titip Jual',
+                ];
+                $txNo = 'RTX-' . date('YmdHis') . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
+                $this->db->insert('reseller_transactions', [
+                    'tx_no'             => $txNo,
+                    'reseller_id'       => $resellerId,
+                    'pop_id'            => $resellerRow['pop_id'] ?? 1,
+                    'tx_type'           => 'voucher_purchase',
+                    'direction'         => $resellerPayMethod === 'saldo' ? 'debit' : 'credit_note',
+                    'gross_amount'      => $grossOrderTotal,
+                    'commission_amount' => $commOrderTotal,
+                    'net_amount'        => $netOrderModal,
+                    'balance_before'    => $balBefore,
+                    'balance_after'     => $balAfter,
+                    'reference_type'    => 'voucher_batch',
+                    'reference_code'    => $batchCode,
+                    'payment_method'    => $payLblMap[$resellerPayMethod] ?? 'Saldo Deposit Mitra',
+                    'status'            => in_array($resellerPayMethod, ['kasbon', 'konsinyasi'], true) ? 'unpaid' : 'completed',
+                    'notes'             => "Generate {$qty}x {$pkg['name']} (" . ($payLblMap[$resellerPayMethod] ?? $resellerPayMethod) . ')',
+                    'created_by'        => $actor['full_name'] ?? 'Admin',
+                    'created_at'        => $now,
+                ]);
+            }
+
+            // Auto-create Penagihan Reseller bill when issued as Kasbon or Konsinyasi
+            if ($isKasbon === 1 && $resellerName !== '' && $netOrderModal > 0) {
+                $ym = date('Ym');
+                $billNo = 'INV-' . $ym . '-' . random_int(1000, 9999);
+                for ($bnTry = 0; $bnTry < 10; $bnTry++) {
+                    if (!$this->db->queryOne('SELECT id FROM reseller_bills WHERE bill_no = :n', [':n' => $billNo])) {
+                        break;
+                    }
+                    $billNo = 'INV-' . $ym . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
+                }
+                $dueDateStr = date('Y-m-d', strtotime('+2 days'));
+                if (!empty($in['due_date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $in['due_date'])) {
+                    $dueDateStr = (string) $in['due_date'];
+                }
+                $this->db->insert('reseller_bills', [
+                    'bill_no'        => $billNo,
+                    'reseller_id'    => $resellerId,
+                    'reseller_name'  => $resellerName,
+                    'reseller_phone' => (string) ($resellerRow['phone'] ?? ''),
+                    'collector_name' => $actor['full_name'] ?? 'Admin',
+                    'area'           => (string) ($resellerRow['area'] ?? ''),
+                    'pop_id'         => (int) ($resellerRow['pop_id'] ?? ($pkg['pop_id'] ?? 1)),
+                    'bill_type'      => $resellerPayMethod === 'konsinyasi' ? 'konsinyasi' : 'kasbon',
+                    'batch_code'     => $batchCode,
+                    'voucher_count'  => count($created),
+                    'package_name'   => (string) ($pkg['name'] ?? 'Hotspot Voucher'),
+                    'total_amount'   => $netOrderModal,
+                    'paid_amount'    => 0,
+                    'due_date'       => $dueDateStr,
+                    'order_date'     => substr($now, 0, 10),
+                    'status'         => 'unpaid',
+                    'notes'          => $comment !== '' ? $comment : "Order {$qty}x {$pkg['name']} ({$resellerPayMethod})",
+                    'created_by'     => $actor['full_name'] ?? 'Admin',
+                    'created_at'     => $now,
+                    'updated_at'     => $now,
+                ]);
+            }
+
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            Response::error('Gagal membuat batch voucher: ' . $e->getMessage(), 500);
+        }
+
+        $buyerWaSent = false;
+        if ($buyerPhone !== '' && !empty($createdDetails)) {
+            $durTxt = $isUnlimitedFree ? 'Unlimited / Selamanya' : ($sessDurStr ?: "{$hours} Jam");
+            $greet = $buyerName !== '' ? "Halo *{$buyerName}*,\n\n" : "Halo,\n\n";
+            $priceTxt = $price > 0 ? 'Rp ' . number_format($price, 0, ',', '.') : 'GRATIS';
+            if ($genMode === 'single') {
+                $sv = $createdDetails[0];
+                $credTxt = $userMode === 'separate'
+                    ? "Username: *{$sv['code']}*\nPassword: *{$sv['password']}*"
+                    : "Kode Voucher: *{$sv['code']}*";
+                $msg = "{$greet}Berikut voucher WiFi *{$pkg['name']}* ({$priceTxt} • {$durTxt}):\n\n{$credTxt}\nLogin Hotspot: http://{$dnsName}\n\nSelamat menikmati koneksi internet cepat!";
+                $this->notifier->sendWhatsApp(null, $buyerName ?: 'Pembeli Hotspot', $buyerPhone, $msg, 'VOUCHER_SINGLE_SEND');
+            } else {
+                $previewLines = [];
+                foreach (array_slice($createdDetails, 0, 15) as $idx => $item) {
+                    $num = $idx + 1;
+                    $previewLines[] = $userMode === 'separate'
+                        ? "{$num}. User: `{$item['code']}` | Pass: `{$item['password']}`"
+                        : "{$num}. Kode: *{$item['code']}*";
+                }
+                $extraNote = count($createdDetails) > 15 ? ("\n...dan " . (count($createdDetails) - 15) . ' voucher lainnya.') : '';
+                $msg = "{$greet}Batch Voucher WiFi *{$batchCode}* (" . count($createdDetails) . " lbr • *{$pkg['name']}* • {$priceTxt}/lbr • {$durTxt}):\n\n"
+                    . implode("\n", $previewLines) . "{$extraNote}\n\nLogin Hotspot: http://{$dnsName}";
+                $this->notifier->sendWhatsApp(null, $buyerName ?: 'Pemesan Batch Voucher', $buyerPhone, $msg, 'VOUCHER_BATCH_SEND');
+            }
+            $buyerWaSent = true;
+        }
+
+        $totalGross = round($price * count($created));
+        $commTotal = round($totalGross * ($commPct / 100));
+        $netDeposit = round($totalGross - $commTotal);
+        $resInfo = $resellerName !== '' ? " untuk Reseller {$resellerName} (Komisi {$commPct}%)" : ($isKasbon ? ' [KASBON SYSTEM]' : '');
+
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'VOUCHER_GENERATE', "Generate {$qty} voucher Hotspot ({$genMode}) {$batchCode} ({$profile}){$resInfo}");
+        Response::ok([
+            'gen_mode'         => $genMode,
+            'batch_code'       => $batchCode,
+            'count'            => count($created),
+            'codes'            => array_slice($created, 0, 20),
+            'wa_sent'          => $buyerWaSent,
+            'single_voucher'   => $genMode === 'single' ? [
+                'code' => $createdDetails[0]['code'] ?? '',
+                'password' => $createdDetails[0]['password'] ?? '',
+                'user_mode' => $userMode,
+                'package_name' => $pkg['name'] ?? $profile,
+                'price' => $price,
+                'duration' => $isUnlimitedFree ? '∞ Unlimited' : ($sessDurStr ?: "{$hours} Jam"),
+                'dns_name' => $dnsName,
+                'buyer_name' => $buyerName,
+                'buyer_phone' => $buyerPhone,
+                'wa_sent' => $buyerWaSent,
+            ] : null,
+            'total_gross'      => $totalGross,
+            'commission_total' => $commTotal,
+            'net_deposit'      => $netDeposit,
+            'is_kasbon'        => $isKasbon === 1,
+            'kasbon_status'    => $kasbonStatus,
+            'is_unlimited'     => $isUnlimitedFree,
+            'print_url'        => 'print.php?type=vouchers&batch=' . urlencode($batchCode),
+        ], $genMode === 'single'
+            ? ("Voucher {$created[0]} berhasil dibuat & disinkronkan ke FreeRADIUS!" . ($buyerWaSent ? ' (Terkirim ke WA pembeli)' : ''))
+            : ("{$qty} voucher Hotspot berhasil dibuat (Batch {$batchCode})" . ($isKasbon ? ' & dicatat ke Penagihan Kasbon!' : ' & disinkronkan ke FreeRADIUS!')));
+    }
+
+    public function markVoucherSold(array $actor): never
+    {
+        $in = Response::input();
+        $id = (int) ($in['id'] ?? 0);
+        $v = $this->db->queryOne('SELECT * FROM vouchers WHERE id = :id', [':id' => $id]);
+        if (!$v) {
+            Response::error('Voucher tidak ditemukan.', 404);
+        }
+        if ($v['status'] !== 'unused') {
+            Response::error('Voucher ini sudah berstatus ' . $v['status'] . '.', 400);
+        }
+        $now = date('Y-m-d H:i:s');
+        $isUnl = !empty($v['is_unlimited']) || strtolower((string) ($v['session_duration'] ?? '')) === 'unlimited';
+        $sec = !empty($v['validity_seconds']) ? (int) $v['validity_seconds'] : (max(1, (int) ($v['validity_hours'] ?? 24)) * 3600);
+        $exp = $isUnl ? null : date('Y-m-d H:i:s', time() + $sec);
+        $this->db->update('vouchers', [
+            'status'     => 'active',
+            'used_at'    => $now,
+            'expires_at' => $exp,
+        ], 'id = :id', [':id' => $id]);
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'VOUCHER_SOLD', "Menandai voucher {$v['code']} terjual/aktif (Rp " . number_format((float) $v['price'], 0, ',', '.') . ')', 'voucher', $id);
+        Response::ok(['id' => $id], "Voucher {$v['code']} ditandai terjual & aktif!");
+    }
+
+    public function deleteVoucherBatch(array $actor): never
+    {
+        $in = Response::input();
+        $batch = trim((string) ($in['batch_code'] ?? ''));
+        if ($batch === '') {
+            Response::error('Kode batch wajib diisi.', 400);
+        }
+        $unused = $this->db->query("SELECT id, code FROM vouchers WHERE batch_code = :b AND status = 'unused'", [':b' => $batch]);
+        if (empty($unused)) {
+            Response::error("Tidak ada voucher 'Siap Jual' (unused) yang dapat dihapus pada batch {$batch}.", 400);
+        }
+        foreach ($unused as $u) {
+            if ($this->radius) {
+                $this->radius->deleteVoucherRadius((string) $u['code']);
+            }
+        }
+        $this->db->execute("DELETE FROM vouchers WHERE batch_code = :b AND status = 'unused'", [':b' => $batch]);
+        $cnt = count($unused);
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'VOUCHER_BATCH_DELETE', "Menghapus {$cnt} voucher unused pada batch {$batch} + cleanup RADIUS");
+        Response::ok(['deleted' => $cnt], "{$cnt} voucher belum terpakai di batch {$batch} berhasil dihapus beserta data RADIUS-nya.");
+    }
+
+    public function payKasbonBatch(array $actor): never
+    {
+        $in = Response::input();
+        $batch = trim((string) ($in['batch_code'] ?? ''));
+        if ($batch === '') {
+            Response::error('Kode batch kasbon wajib diisi.', 400);
+        }
+        $rows = $this->db->query(
+            "SELECT id, price FROM vouchers WHERE batch_code = :b AND COALESCE(is_kasbon, 0) = 1 AND kasbon_status = 'unpaid'",
+            [':b' => $batch]
+        );
+        if (empty($rows)) {
+            Response::error("Tidak ada tagihan kasbon belum lunas untuk batch {$batch}.", 404);
+        }
+        $total = 0.0;
+        foreach ($rows as $r) {
+            $total += (float) $r['price'];
+        }
+        $now = date('Y-m-d H:i:s');
+        $this->db->execute(
+            "UPDATE vouchers SET kasbon_status = 'paid', kasbon_paid_at = :at WHERE batch_code = :b AND COALESCE(is_kasbon, 0) = 1 AND kasbon_status = 'unpaid'",
+            [':at' => $now, ':b' => $batch]
+        );
+        $this->db->execute(
+            "UPDATE reseller_transactions SET status = 'completed' WHERE reference_code = :b AND status = 'unpaid'",
+            [':b' => $batch]
+        );
+        $this->db->execute(
+            "UPDATE reseller_bills SET paid_amount = total_amount, status = 'paid', paid_at = :at, promised_date = NULL, updated_at = :at WHERE batch_code = :b AND status != 'paid'",
+            [':at' => $now, ':b' => $batch]
+        );
+        $this->auth->audit(
+            (int) $actor['id'],
+            $actor['full_name'],
+            'VOUCHER_KASBON_PAY',
+            "Melunasi Kasbon Batch {$batch} (" . count($rows) . ' voucher • Rp ' . number_format($total, 0, ',', '.') . ')'
+        );
+        Response::ok([
+            'batch_code' => $batch,
+            'count' => count($rows),
+            'total_paid' => $total,
+            'paid_at' => $now,
+        ], "Kasbon Batch {$batch} (Rp " . number_format($total, 0, ',', '.') . ") berhasil dilunasi!");
+    }
+
+    public function hotspotPortalCatalog(): never
+    {
+        $profiles = $this->db->query(
+            "SELECT id, code, name, price, session_duration, validity_days, validity_unit, rate_limit_str,
+                    speed_down_mbps, speed_up_mbps, shared_users, description, mikrotik_profile
+             FROM packages
+             WHERE category = 'hotspot'
+               AND is_active = 1
+               AND COALESCE(show_in_portal, 1) = 1
+               AND COALESCE(is_unlimited_free, 0) = 0
+               AND COALESCE(is_free_customer_profile, 0) = 0
+               AND price > 0
+             ORDER BY price ASC"
+        );
+        foreach ($profiles as &$p) {
+            $p['mikrotik_rate_limit'] = RadiusService::buildRateLimitString($p);
+        }
+        $settings = $this->notifier->getSettings();
+        Response::ok([
+            'profiles' => $profiles,
+            'branding' => $this->branding->getConfig(),
+            'isp_name' => (string) ($settings['isp_name'] ?? 'VizBill'),
+        ]);
+    }
+
+    public function hotspotPortalBuy(): never
+    {
+        $in = Response::input();
+        $pkgId = (int) ($in['package_id'] ?? 0);
+        $phone = preg_replace('/\D+/', '', trim((string) ($in['phone'] ?? '')));
+        if ($pkgId <= 0) {
+            Response::error('Pilih paket voucher terlebih dahulu.', 400);
+        }
+        $pkg = $this->db->queryOne(
+            "SELECT * FROM packages
+             WHERE id = :id AND category = 'hotspot' AND is_active = 1
+               AND COALESCE(show_in_portal, 1) = 1
+               AND COALESCE(is_unlimited_free, 0) = 0
+               AND COALESCE(is_free_customer_profile, 0) = 0
+               AND price > 0",
+            [':id' => $pkgId]
+        );
+        if (!$pkg) {
+            Response::error('Paket voucher tidak tersedia di portal beli mandiri.', 404);
+        }
+        try {
+            \App\Core\TenantContext::checkQuota($this->db, 'vouchers', 1);
+        } catch (\RuntimeException $e) {
+            Response::error($e->getMessage(), 402);
+        }
+
+        $settings = $this->notifier->getSettings();
+        $ispSlug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', (string) ($settings['isp_name'] ?? 'vizbill'))) ?: 'vizbill';
+        $dnsName = "wifi.{$ispSlug}.net";
+        $sessDur = (string) ($pkg['session_duration'] ?? '');
+        $valNum = max(1, (int) ($pkg['validity_days'] ?? 1));
+        $defHrs = (($pkg['validity_unit'] ?? 'days') === 'hours') ? $valNum : ($valNum * 24);
+        $valSec = $sessDur !== '' ? (RadiusService::parseMikrotikDurationToSeconds($sessDur) ?: ($defHrs * 3600)) : ($defHrs * 3600);
+        $hours = max(1, (int) ceil($valSec / 3600));
+        $batchCode = 'PORTAL-' . date('Ymd');
+        $charset = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $code = '';
+        for ($t = 0; $t < 15; $t++) {
+            $c = 'HS';
+            for ($k = 0; $k < 6; $k++) {
+                $c .= $charset[random_int(0, strlen($charset) - 1)];
+            }
+            if (!$this->db->queryOne('SELECT id FROM vouchers WHERE code = :c', [':c' => $c])) {
+                $code = $c;
+                break;
+            }
+        }
+        if ($code === '') {
+            $code = 'HS' . strtoupper(bin2hex(random_bytes(3)));
+        }
+        $now = date('Y-m-d H:i:s');
+        $vData = [
+            'batch_code' => $batchCode,
+            'code' => $code,
+            'password' => $code,
+            'package_id' => $pkg['id'],
+            'router_id' => null,
+            'profile_name' => $pkg['mikrotik_profile'] ?: ('PROF-' . $pkg['code']),
+            'price' => (float) $pkg['price'],
+            'validity_hours' => $hours,
+            'validity_seconds' => $valSec,
+            'session_duration' => $sessDur,
+            'rate_limit_str' => (string) ($pkg['rate_limit_str'] ?? ''),
+            'is_unlimited' => 0,
+            'is_kasbon' => 0,
+            'kasbon_status' => 'none',
+            'quota_mb' => 0,
+            'shared_users' => max(1, (int) ($pkg['shared_users'] ?? 1)),
+            'user_mode' => 'same',
+            'reseller_name' => 'Portal Mandiri (/hotspot/beli)',
+            'reseller_commission_pct' => 0,
+            'dns_name' => $dnsName,
+            'comment' => $phone ? "Pembelian mandiri WA {$phone}" : 'Pembelian mandiri /hotspot/beli',
+            'status' => 'active',
+            'used_at' => $now,
+            'expires_at' => date('Y-m-d H:i:s', time() + $valSec),
+            'created_at' => $now,
+        ];
+        $this->db->insert('vouchers', $vData);
+        if ($this->radius) {
+            $this->radius->syncVoucher($vData);
+        }
+        if ($phone !== '') {
+            $msg = "Terima kasih telah membeli Voucher WiFi *{$pkg['name']}* (Rp " . number_format((float) $pkg['price'], 0, ',', '.') . ").\n\nKode Login Anda: *{$code}*\nLogin: http://{$dnsName}";
+            $this->notifier->sendWhatsApp(null, 'Pembeli Hotspot', $phone, $msg, 'HOTSPOT_PORTAL_BUY');
+        }
+        Response::ok([
+            'code' => $code,
+            'package_name' => $pkg['name'],
+            'price' => (float) $pkg['price'],
+            'duration_label' => $sessDur ?: "{$hours} Jam",
+            'dns_name' => $dnsName,
+        ], "Voucher {$code} berhasil diterbitkan & aktif!");
+    }
+
+    // --- SUPPORT TICKETS ---
+    public function listTickets(?int $popId = null): never
+    {
+        $rows = $this->db->query(
+            "SELECT t.*, c.full_name, c.customer_code, c.phone, c.area, c.rx_power_dbm, p.code AS pop_code
+             FROM tickets t
+             JOIN customers c ON c.id = t.customer_id
+             LEFT JOIN pops p ON p.id = c.pop_id"
+             . ($popId ? ' WHERE c.pop_id = :pid' : '') . "
+             ORDER BY CASE WHEN t.status = 'open' THEN 0 WHEN t.status = 'in_progress' THEN 1 ELSE 2 END, t.id DESC",
+            $popId ? [':pid' => $popId] : []
+        );
+        Response::ok($rows);
+    }
+
+    public function createTicket(array $actor): never
+    {
+        $in = Response::input();
+        $cid = (int) ($in['customer_id'] ?? 0);
+        $subject = trim((string) ($in['subject'] ?? ''));
+        if ($cid <= 0 || $subject === '') {
+            Response::error('Pelanggan dan judul gangguan wajib diisi.');
+        }
+
+        $seq = ((int) ($this->db->queryOne('SELECT COUNT(*) AS c FROM tickets')['c'] ?? 0)) + 1;
+        $tktNo = 'TKT-' . date('Ymd') . '-' . str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
+        $rawPrio = (string) ($in['priority'] ?? 'normal');
+        $priority = in_array($rawPrio, ['low', 'normal', 'high', 'urgent'], true) ? $rawPrio : 'normal';
+        $slaHours = match ($priority) {
+            'urgent' => 4,
+            'high' => 8,
+            'normal' => 24,
+            default => 48,
+        };
+
+        $id = $this->db->insert('tickets', [
+            'ticket_no' => $tktNo,
+            'customer_id' => $cid,
+            'category' => trim((string) ($in['category'] ?? 'Gangguan Koneksi')),
+            'subject' => $subject,
+            'description' => trim((string) ($in['description'] ?? '')),
+            'priority' => $priority,
+            'status' => 'open',
+            'assigned_to' => trim((string) ($in['assigned_to'] ?? 'Budi Santoso')),
+            'sla_deadline' => date('Y-m-d H:i:s', strtotime("+{$slaHours} hours")),
+            'created_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'TICKET_CREATE', "Tiket baru {$tktNo}: {$subject}", 'ticket', $id);
+        Response::ok(['id' => $id, 'ticket_no' => $tktNo], "Tiket {$tktNo} berhasil dibuat dengan target SLA {$slaHours} jam.");
+    }
+
+    public function updateTicket(array $actor): never
+    {
+        $in = Response::input();
+        $id = (int) ($in['id'] ?? 0);
+        if ($id <= 0) {
+            Response::error('ID Tiket tidak valid.');
+        }
+        $rawSt = (string) ($in['status'] ?? 'open');
+        $status = in_array($rawSt, ['open', 'in_progress', 'resolved', 'closed'], true) ? $rawSt : 'open';
+        $data = [
+            'status' => $status,
+            'assigned_to' => trim((string) ($in['assigned_to'] ?? 'Budi Santoso')),
+            'resolution_notes' => trim((string) ($in['resolution_notes'] ?? '')),
+        ];
+        if ($status === 'resolved' || $status === 'closed') {
+            $data['resolved_at'] = date('Y-m-d H:i:s');
+        }
+        $this->db->update('tickets', $data, 'id = :id', [':id' => $id]);
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'TICKET_UPDATE', "Update status tiket #{$id} → {$status}", 'ticket', $id);
+        Response::ok(['id' => $id], 'Status tiket berhasil diperbarui.');
+    }
+
+    // --- WHATSAPP GATEWAY & BROADCAST ---
+    public function whatsappOverview(): never
+    {
+        $templates = $this->db->query('SELECT * FROM wa_templates ORDER BY id ASC');
+        $logs = $this->db->query('SELECT * FROM wa_logs ORDER BY id DESC LIMIT 50');
+        $settings = $this->notifier->getSettings();
+        Response::ok([
+            'templates' => $templates,
+            'logs' => $logs,
+            'config' => [
+                'provider' => $settings['wa_gateway_provider'] ?? 'Fonnte Cloud',
+                'url' => $settings['wa_gateway_url'] ?? '',
+                'token' => $settings['wa_gateway_token'] ?? '',
+                'auto_reminder' => $settings['wa_auto_reminder'] ?? '1',
+            ],
+        ]);
+    }
+
+    public function sendWhatsapp(array $actor, ?int $popScope = null): never
+    {
+        $in = Response::input();
+        $mode = $in['mode'] ?? 'single';
+
+        if ($mode === 'broadcast_unpaid' || $mode === 'broadcast_overdue') {
+            $area = trim((string) ($in['area'] ?? ''));
+            $where = $mode === 'broadcast_overdue'
+                ? ["i.status = 'overdue'"]
+                : ["i.status IN ('unpaid', 'overdue')"];
+            $params = [];
+            if ($popScope) {
+                $where[] = 'c.pop_id = :pid';
+                $params[':pid'] = $popScope;
+            }
+            if ($area !== '' && $area !== 'all') {
+                $where[] = 'c.area = :area';
+                $params[':area'] = $area;
+            }
+
+            $targets = $this->db->query(
+                "SELECT i.invoice_no, i.billing_period, i.due_date, i.total_amount, i.paid_amount,
+                        c.id AS customer_id, c.full_name, c.phone, c.area, p.name AS package_name
+                 FROM invoices i
+                 JOIN customers c ON c.id = i.customer_id
+                 LEFT JOIN packages p ON p.id = i.package_id
+                 WHERE " . implode(' AND ', $where),
+                $params
+            );
+            $sent = 0;
+            $todayTs = strtotime(date('Y-m-d'));
+            foreach ($targets as $t) {
+                $rem = max(0, (float) $t['total_amount'] - (float) ($t['paid_amount'] ?? 0));
+                $daysLate = max(0, (int) floor(($todayTs - strtotime((string) $t['due_date'])) / 86400));
+                if ($mode === 'broadcast_overdue') {
+                    $msg = "Halo {$t['full_name']}, PERINGATAN TUNGGAKAN tagihan internet {$t['invoice_no']} (Periode {$t['billing_period']}) telah melewati jatuh tempo {$t['due_date']} (Telat {$daysLate} hari). Sisa tagihan: Rp " . number_format($rem, 0, ',', '.') . ". Mohon segera lunasi agar layanan tidak diisolir otomatis. Terima kasih.";
+                    $tplCode = 'OVERDUE_WARNING';
+                } else {
+                    $msg = $this->notifier->renderTemplate('REMINDER_DUE', [
+                        'nama' => $t['full_name'],
+                        'invoice_no' => $t['invoice_no'],
+                        'periode' => $t['billing_period'],
+                        'paket' => $t['package_name'] ?? 'Internet Fiber',
+                        'total' => number_format($rem, 0, ',', '.'),
+                        'jatuh_tempo' => $t['due_date'],
+                    ]);
+                    $tplCode = 'REMINDER_DUE';
+                }
+                $this->notifier->sendWhatsApp((int) $t['customer_id'], $t['full_name'], $t['phone'], $msg, $tplCode);
+                $sent++;
+            }
+            $scopeLbl = ($area !== '' && $area !== 'all') ? " (Area {$area})" : '';
+            $typeLbl = $mode === 'broadcast_overdue' ? 'menunggak' : 'belum bayar';
+            $this->auth->audit((int) $actor['id'], $actor['full_name'], 'WA_BROADCAST', "Broadcast pengingat tagihan ke {$sent} pelanggan {$typeLbl}{$scopeLbl}");
+            Response::ok(['sent' => $sent], "Broadcast peringatan berhasil dikirim ke {$sent} pelanggan {$typeLbl}{$scopeLbl}.");
+        }
+
+        $phone = trim((string) ($in['phone'] ?? ''));
+        $message = trim((string) ($in['message'] ?? ''));
+        $recipient = trim((string) ($in['recipient_name'] ?? 'Pelanggan'));
+        $customerId = !empty($in['customer_id']) ? (int) $in['customer_id'] : null;
+
+        if ($phone === '' || $message === '') {
+            Response::error('Nomor WhatsApp dan isi pesan wajib diisi.');
+        }
+
+        $res = $this->notifier->sendWhatsApp($customerId, $recipient, $phone, $message, $in['template_code'] ?? 'CUSTOM');
+        Response::ok($res, "Pesan WhatsApp berhasil dikirim ke {$res['phone']}.");
+    }
+
+    public function saveWaTemplate(array $actor): never
+    {
+        $in = Response::input();
+        $id = (int) ($in['id'] ?? 0);
+        $body = trim((string) ($in['body'] ?? ''));
+        if ($id <= 0 || $body === '') {
+            Response::error('Template tidak valid.');
+        }
+        $this->db->update('wa_templates', ['body' => $body, 'updated_at' => date('Y-m-d H:i:s')], 'id = :id', [':id' => $id]);
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'WA_TEMPLATE_UPDATE', "Memperbarui template WhatsApp #{$id}");
+        Response::ok(null, 'Template WhatsApp berhasil disimpan.');
+    }
+
+    // --- SETTINGS, BRANDING, STAFF & AUDIT ---
+    public function getSettings(): never
+    {
+        $settings = $this->notifier->getSettings();
+        $branding = $this->branding->getConfig();
+        $sampleInv = $this->db->queryOne('SELECT id, invoice_no FROM invoices ORDER BY id DESC LIMIT 1');
+        $samplePromise = $this->db->queryOne('SELECT id, letter_no FROM payment_promises ORDER BY id DESC LIMIT 1');
+        $users = $this->db->query(
+            'SELECT u.id, u.username, u.full_name, u.email, u.role, u.phone, u.avatar_color, u.pop_id, u.is_active, u.last_login, u.created_at,
+                    p.code AS pop_code, p.name AS pop_name
+             FROM users u LEFT JOIN pops p ON p.id = u.pop_id ORDER BY u.id ASC'
+        );
+        $audits = $this->db->query('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 60');
+        Response::ok([
+            'settings' => $settings,
+            'branding' => $branding,
+            'sample_invoice_id' => (int) ($sampleInv['id'] ?? 0),
+            'sample_invoice_no' => $sampleInv['invoice_no'] ?? '',
+            'sample_promise_id' => (int) ($samplePromise['id'] ?? 0),
+            'users' => $users,
+            'audits' => $audits,
+            'system' => [
+                'php_version' => PHP_VERSION,
+                'db_driver' => strtoupper($this->db->driver()),
+                'server_time' => date('Y-m-d H:i:s'),
+            ],
+        ]);
+    }
+
+    public function getBranding(): never
+    {
+        Response::ok($this->branding->getConfig());
+    }
+
+    public function saveBranding(array $actor): never
+    {
+        $in = Response::input();
+        $payload = is_array($in['branding'] ?? null) ? $in['branding'] : $in;
+        $cfg = $this->branding->saveStyleSettings($payload);
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'BRANDING_UPDATE', 'Memperbarui pengaturan gaya Logo Aplikasi & Logo Invoice');
+        Response::ok($cfg, 'Pengaturan Logo Aplikasi & Logo Invoice berhasil disimpan!');
+    }
+
+    public function uploadBrandingLogo(array $actor): never
+    {
+        $slot = trim((string) ($_POST['slot'] ?? $_GET['slot'] ?? ''));
+        $dataUri = null;
+        $fileName = null;
+        $file = null;
+
+        if (!empty($_FILES['logo'])) {
+            $file = $_FILES['logo'];
+            $fileName = (string) ($file['name'] ?? '');
+        } else {
+            $in = Response::input();
+            if ($slot === '') {
+                $slot = trim((string) ($in['slot'] ?? ''));
+            }
+            $dataUri = isset($in['data_uri']) ? (string) $in['data_uri'] : null;
+            $fileName = isset($in['filename']) ? (string) $in['filename'] : null;
+        }
+
+        try {
+            $res = $this->branding->uploadLogo($slot, $file, $dataUri, $fileName);
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 400);
+        }
+
+        $label = match ($slot) {
+            'app_logo'     => 'Logo Aplikasi',
+            'invoice_logo' => 'Logo Invoice & Dokumen Cetak',
+            'app_favicon'  => 'Favicon Browser',
+            default        => $slot,
+        };
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'BRANDING_LOGO_UPLOAD', "Mengunggah {$label} ({$res['url']})");
+        Response::ok($res, "{$label} berhasil diunggah dan langsung aktif!");
+    }
+
+    public function deleteBrandingLogo(array $actor): never
+    {
+        $in = Response::input();
+        $slot = trim((string) ($in['slot'] ?? $_GET['slot'] ?? ''));
+        try {
+            $res = $this->branding->deleteLogo($slot);
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 400);
+        }
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'BRANDING_LOGO_RESET', "Mereset logo slot {$slot} ke default");
+        Response::ok($res, 'Logo berhasil direset ke tampilan default.');
+    }
+
+    public function copyAppLogoToInvoice(array $actor): never
+    {
+        try {
+            $res = $this->branding->copyAppLogoToInvoice();
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 400);
+        }
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'BRANDING_LOGO_COPY', 'Menyalin Logo Aplikasi ke slot Logo Invoice');
+        Response::ok($res, 'Logo Aplikasi berhasil disalin ke Logo Invoice!');
+    }
+
+    public function saveSettings(array $actor): never
+    {
+        $in = Response::input();
+        $items = $in['settings'] ?? $in;
+        if (!is_array($items)) {
+            Response::error('Format pengaturan tidak valid.');
+        }
+
+        $now = date('Y-m-d H:i:s');
+        foreach ($items as $k => $v) {
+            if (!is_string($k) || is_array($v)) {
+                continue;
+            }
+            $exists = $this->db->queryOne('SELECT setting_key FROM settings WHERE setting_key = :k', [':k' => $k]);
+            if ($exists) {
+                $this->db->update('settings', ['setting_value' => (string) $v, 'updated_at' => $now], 'setting_key = :k', [':k' => $k]);
+            } else {
+                $this->db->insert('settings', ['setting_key' => $k, 'setting_value' => (string) $v, 'setting_group' => 'general', 'updated_at' => $now]);
+            }
+        }
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'SETTINGS_UPDATE', 'Memperbarui konfigurasi sistem & billing ISP');
+        Response::ok(null, 'Pengaturan sistem berhasil disimpan.');
+    }
+
+    public function createUser(array $actor): never
+    {
+        $in = Response::input();
+        $username = trim((string) ($in['username'] ?? ''));
+        $fullName = trim((string) ($in['full_name'] ?? ''));
+        $email = trim((string) ($in['email'] ?? ''));
+        $password = (string) ($in['password'] ?? '');
+        if ($username === '' || $fullName === '' || $email === '' || strlen($password) < 6) {
+            Response::error('Username, nama, email, dan password minimal 6 karakter wajib diisi.', 400);
+        }
+        $dupUser = $this->db->queryOne('SELECT id FROM users WHERE LOWER(username) = LOWER(:u) OR LOWER(email) = LOWER(:e)', [':u' => $username, ':e' => $email]);
+        if ($dupUser) {
+            Response::error("Username '{$username}' atau email '{$email}' sudah terdaftar.", 400);
+        }
+        try {
+            \App\Core\TenantContext::checkQuota($this->db, 'users');
+        } catch (\RuntimeException $e) {
+            Response::error($e->getMessage(), 402);
+        }
+        $rawRole = (string) ($in['role'] ?? 'admin');
+        $role = in_array($rawRole, ['superadmin', 'admin', 'noc', 'finance', 'technician'], true) ? $rawRole : 'admin';
+
+        $id = $this->db->insert('users', [
+            'username' => $username,
+            'full_name' => $fullName,
+            'email' => $email,
+            'password_hash' => password_hash($password, PASSWORD_BCRYPT),
+            'role' => $role,
+            'phone' => trim((string) ($in['phone'] ?? '')),
+            'pop_id' => !empty($in['pop_id']) ? (int) $in['pop_id'] : null,
+            'avatar_color' => '#00d4ff',
+            'is_active' => 1,
+            'created_at' => date('Y-m-d H:i:s'),
+        ]);
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'USER_CREATE', "Menambah akun staff {$username} ({$fullName})", 'user', $id);
+        Response::ok(['id' => $id], 'Akun staff baru berhasil dibuat.');
+    }
+
+    // --- CUSTOMER SELF-SERVICE PORTAL API ---
+    public function portalLogin(): never
+    {
+        $in = Response::input();
+        $identifier = trim((string) ($in['identifier'] ?? ''));
+        $pin = trim((string) ($in['pin'] ?? ''));
+        if ($identifier === '' || $pin === '') {
+            Response::error('Masukkan ID Pelanggan / No HP dan PIN Portal Anda.');
+        }
+
+        $cleanPhone = preg_replace('/[^0-9]/', '', $identifier);
+        if (str_starts_with($cleanPhone, '0')) {
+            $cleanPhone = '62' . substr($cleanPhone, 1);
+        }
+
+        $cust = $this->db->queryOne(
+            'SELECT * FROM customers WHERE (customer_code = :id OR phone = :ph OR email = :em) AND portal_pin = :pin LIMIT 1',
+            [':id' => $identifier, ':ph' => $cleanPhone ?: $identifier, ':em' => $identifier, ':pin' => $pin]
+        );
+        if (!$cust) {
+            Response::error('ID Pelanggan / Nomor HP atau PIN tidak cocok. (Demo: NXB-2026-0007 / PIN: 123456)', 401);
+        }
+
+        $_SESSION['portal_customer_id'] = (int) $cust['id'];
+        Response::ok(['customer_id' => (int) $cust['id'], 'full_name' => $cust['full_name']], 'Selamat datang di Portal Pelanggan!');
+    }
+
+    public function portalDashboard(): never
+    {
+        $cid = (int) ($_SESSION['portal_customer_id'] ?? 0);
+        if ($cid <= 0) {
+            Response::error('Silakan login ke Portal Pelanggan terlebih dahulu.', 401);
+        }
+
+        $customer = $this->db->queryOne(
+            "SELECT c.*, p.name AS package_name, p.speed_down_mbps, p.speed_up_mbps, p.price AS package_price,
+                    o.code AS odp_code, o.area AS odp_area
+             FROM customers c
+             LEFT JOIN packages p ON p.id = c.package_id
+             LEFT JOIN odp_nodes o ON o.id = c.odp_id
+             WHERE c.id = :id",
+            [':id' => $cid]
+        );
+        $invoices = $this->db->query(
+            "SELECT i.*,
+                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount
+             FROM invoices i
+             WHERE i.customer_id = :id
+             ORDER BY i.billing_period DESC, i.id DESC LIMIT 12",
+            [':id' => $cid]
+        );
+        foreach ($invoices as &$invRow) {
+            $tot = (float) ($invRow['total_amount'] ?? 0);
+            $paid = (float) ($invRow['paid_amount'] ?? 0);
+            $pend = round((float) ($invRow['pending_amount'] ?? 0), 2);
+            $rem = max(0.0, round($tot - $paid, 2));
+            $invRow['remaining_amount'] = $rem;
+            $invRow['pending_amount'] = $pend;
+            $invRow['claimable_remaining'] = max(0.0, round($rem - $pend, 2));
+        }
+        unset($invRow);
+        $paymentSubmissions = $this->db->query(
+            "SELECT pay.id, pay.receipt_no, pay.invoice_id, pay.amount, pay.method, pay.proof_url, pay.sender_name, pay.transfer_bank,
+                    COALESCE(pay.validation_status, 'validated') AS validation_status,
+                    COALESCE(pay.source_type, 'collector') AS source_type,
+                    pay.cancel_reason, pay.paid_at, pay.validated_at, i.invoice_no
+             FROM payments pay
+             JOIN invoices i ON i.id = pay.invoice_id
+             WHERE pay.customer_id = :id
+             ORDER BY pay.id DESC LIMIT 15",
+            [':id' => $cid]
+        );
+        $tickets = $this->db->query('SELECT * FROM tickets WHERE customer_id = :id ORDER BY id DESC LIMIT 10', [':id' => $cid]);
+        $settings = $this->notifier->getSettings();
+
+        Response::ok([
+            'customer' => $customer,
+            'invoices' => $invoices,
+            'payment_submissions' => $paymentSubmissions,
+            'tickets' => $tickets,
+            'isp' => [
+                'name' => $settings['isp_name'] ?? 'VizBill',
+                'phone' => $settings['isp_phone'] ?? '',
+                'whatsapp' => $settings['isp_whatsapp'] ?? '',
+                'bank_primary' => $settings['bank_primary'] ?? '',
+                'bank_secondary' => $settings['bank_secondary'] ?? '',
+            ],
+            'branding' => $this->branding->getConfig(),
+        ]);
+    }
+
+    public function portalPay(): never
+    {
+        $cid = (int) ($_SESSION['portal_customer_id'] ?? 0);
+        if ($cid <= 0) {
+            Response::error('Unauthorized', 401);
+        }
+        $in = Response::input();
+        $invId = (int) ($in['invoice_id'] ?? 0);
+        $inv = $this->db->queryOne('SELECT * FROM invoices WHERE id = :id AND customer_id = :cid', [':id' => $invId, ':cid' => $cid]);
+        if (!$inv) {
+            Response::error('Tagihan tidak ditemukan.', 404);
+        }
+        $method = trim((string) ($in['method'] ?? 'QRIS Otomatis'));
+        $res = $this->billing->payInvoice($invId, $method, 'Portal Pelanggan Self-Service', 'Auto Payment Gateway', 'Dibayar mandiri via Portal Pelanggan', null, null, 'validated', ['source_type' => 'gateway']);
+        Response::ok($res, 'Pembayaran berhasil diverifikasi otomatis! ' . ($res['auto_reactivated'] ? 'Layanan internet Anda telah aktif kembali!' : 'Terima kasih.'));
+    }
+
+    public function portalUploadProof(): never
+    {
+        $cid = (int) ($_SESSION['portal_customer_id'] ?? 0);
+        if ($cid <= 0) {
+            Response::error('Sesi Portal Pelanggan berakhir. Silakan login kembali.', 401);
+        }
+
+        $isMultipart = !empty($_FILES['proof']);
+        $in = $isMultipart ? $_POST : Response::input();
+        $invId = (int) ($in['invoice_id'] ?? 0);
+        if ($invId <= 0) {
+            Response::error('Pilih invoice yang ingin dikonfirmasi.', 422);
+        }
+        $inv = $this->db->queryOne(
+            'SELECT i.*, c.full_name FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.id = :id AND i.customer_id = :cid',
+            [':id' => $invId, ':cid' => $cid]
+        );
+        if (!$inv) {
+            Response::error('Tagihan tidak ditemukan pada akun Anda.', 404);
+        }
+        if (($inv['status'] ?? '') === 'paid') {
+            Response::error('Tagihan ini sudah berstatus LUNAS.', 422);
+        }
+
+        $amount = isset($in['amount']) && (float) $in['amount'] > 0 ? (float) $in['amount'] : null;
+        $method = trim((string) ($in['method'] ?? 'Transfer Bank')) ?: 'Transfer Bank';
+        $senderName = trim((string) ($in['sender_name'] ?? ($inv['full_name'] ?? 'Pelanggan')));
+        $transferBank = trim((string) ($in['transfer_bank'] ?? ''));
+        $notes = trim((string) ($in['notes'] ?? ''));
+
+        $binary = '';
+        $maxBytes = 5 * 1024 * 1024; // 5 MB
+        if ($isMultipart && isset($_FILES['proof']['tmp_name']) && is_uploaded_file($_FILES['proof']['tmp_name'])) {
+            if ((int) ($_FILES['proof']['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
+                Response::error('Gagal mengunggah file bukti transfer.', 400);
+            }
+            if ((int) ($_FILES['proof']['size'] ?? 0) > $maxBytes) {
+                Response::error('Ukuran foto bukti transfer melebihi batas maksimal 5 MB.', 400);
+            }
+            $binary = (string) file_get_contents($_FILES['proof']['tmp_name']);
+        } elseif (!empty($in['data_uri'])) {
+            $rawUri = trim((string) $in['data_uri']);
+            if (!preg_match('#^data:image/([a-zA-Z0-9.+-]+);base64,(.+)$#s', $rawUri, $m)) {
+                Response::error('Format gambar bukti transfer tidak valid.', 400);
+            }
+            $decoded = base64_decode($m[2], true);
+            if ($decoded === false) {
+                Response::error('Dekode gambar bukti transfer gagal.', 400);
+            }
+            if (strlen($decoded) > $maxBytes) {
+                Response::error('Ukuran foto bukti transfer melebihi batas maksimal 5 MB.', 400);
+            }
+            $binary = $decoded;
+        } else {
+            Response::error('Lampirkan foto / screenshot bukti transfer terlebih dahulu.', 422);
+        }
+
+        if (strlen($binary) < 64) {
+            Response::error('File bukti transfer kosong atau rusak.', 400);
+        }
+        $imgInfo = @getimagesizefromstring($binary);
+        $mime = is_array($imgInfo) ? (string) ($imgInfo['mime'] ?? '') : '';
+        $ext = match ($mime) {
+            'image/jpeg' => 'jpg',
+            'image/png'  => 'png',
+            'image/webp' => 'webp',
+            default      => '',
+        };
+        if ($ext === '') {
+            Response::error('Format file harus berupa foto JPG, PNG, atau WEBP.', 400);
+        }
+
+        $relDir = 'uploads/payment_proofs';
+        $absDir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relDir);
+        if (!is_dir($absDir) && !@mkdir($absDir, 0755, true) && !is_dir($absDir)) {
+            Response::error('Gagal menyiapkan direktori penyimpanan bukti transfer.', 500);
+        }
+        $fileName = 'proof_' . $cid . '_' . $invId . '_' . date('YmdHis') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+        $absPath = $absDir . DIRECTORY_SEPARATOR . $fileName;
+        $relPath = $relDir . '/' . $fileName;
+        if (file_put_contents($absPath, $binary) === false) {
+            Response::error('Gagal menyimpan file bukti transfer.', 500);
+        }
+
+        $fullNotes = $notes ?: ("Upload bukti transfer {$transferBank}" . ($senderName ? " a.n {$senderName}" : ''));
+        try {
+            $res = $this->billing->payInvoice(
+                $invId,
+                $method,
+                'Client Area (Upload Bukti)',
+                'Client Area',
+                $fullNotes,
+                null,
+                $amount,
+                'pending',
+                [
+                    'source_type'   => 'client_area',
+                    'proof_url'     => $relPath,
+                    'sender_name'   => $senderName,
+                    'transfer_bank' => $transferBank,
+                ]
+            );
+        } catch (\Throwable $e) {
+            @unlink($absPath);
+            Response::error($e->getMessage(), 422);
+        }
+
+        Response::ok($res, "Bukti transfer {$res['receipt_no']} sebesar Rp " . number_format((float) $res['amount'], 0, ',', '.') . ' berhasil dikirim dan menunggu validasi Admin!');
+    }
+
+    public function portalCreateTicket(): never
+    {
+        $cid = (int) ($_SESSION['portal_customer_id'] ?? 0);
+        if ($cid <= 0) {
+            Response::error('Unauthorized', 401);
+        }
+        $in = Response::input();
+        $subject = trim((string) ($in['subject'] ?? ''));
+        if ($subject === '') {
+            Response::error('Judul keluhan wajib diisi.');
+        }
+        $seq = ((int) ($this->db->queryOne('SELECT COUNT(*) AS c FROM tickets')['c'] ?? 0)) + 1;
+        $tktNo = 'TKT-' . date('Ymd') . '-' . str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
+        $id = $this->db->insert('tickets', [
+            'ticket_no' => $tktNo,
+            'customer_id' => $cid,
+            'category' => trim((string) ($in['category'] ?? 'Gangguan Koneksi')),
+            'subject' => $subject,
+            'description' => trim((string) ($in['description'] ?? '')),
+            'priority' => 'high',
+            'status' => 'open',
+            'assigned_to' => 'NOC Helpdesk',
+            'sla_deadline' => date('Y-m-d H:i:s', strtotime('+6 hours')),
+            'created_at' => date('Y-m-d H:i:s'),
+        ]);
+        Response::ok(['id' => $id, 'ticket_no' => $tktNo], "Laporan gangguan {$tktNo} telah diterima tim NOC kami.");
+    }
+
+    public function getVoucherFinanceData(?int $popScope = null, array $opts = []): array
+    {
+        return $this->voucherFinance->getOverview($popScope, $opts);
+    }
+
+    public function voucherFinance(?int $popScope = null): never
+    {
+        $data = $this->voucherFinance->getOverview($popScope, [
+            'period'     => $_GET['period'] ?? date('Y-m'),
+            'date_from'  => $_GET['date_from'] ?? '',
+            'date_to'    => $_GET['date_to'] ?? '',
+            'pop_filter' => $_GET['pop_filter'] ?? 'all',
+            'channel'    => $_GET['channel'] ?? 'all',
+            'reseller'   => $_GET['reseller'] ?? 'all',
+            'package_id' => $_GET['package_id'] ?? 'all',
+            'q'          => $_GET['q'] ?? '',
+        ]);
+        Response::ok($data);
+    }
+
+    public function addVoucherExpense(array $actor, ?int $popScope = null): never
+    {
+        try {
+            $res = $this->voucherFinance->addVoucherExpense(Response::input(), $actor, $popScope);
+            Response::ok($res, "Pengeluaran voucher {$res['expense_no']} (Rp " . number_format((float) $res['amount'], 0, ',', '.') . ') berhasil dicatat.');
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function exportVoucherFinanceCsv(?int $popScope = null): never
+    {
+        $data = $this->voucherFinance->getOverview($popScope, [
+            'period'     => $_GET['period'] ?? date('Y-m'),
+            'date_from'  => $_GET['date_from'] ?? '',
+            'date_to'    => $_GET['date_to'] ?? '',
+            'pop_filter' => $_GET['pop_filter'] ?? 'all',
+            'channel'    => $_GET['channel'] ?? 'all',
+            'reseller'   => $_GET['reseller'] ?? 'all',
+            'package_id' => $_GET['package_id'] ?? 'all',
+            'q'          => $_GET['q'] ?? '',
+        ]);
+        $rows = array_map(static fn (array $r): array => [
+            $r['tx_date'] ?? '',
+            $r['ref_no'] ?? '',
+            $r['title'] ?? '',
+            $r['partner'] ?? '',
+            $r['channel_label'] ?? '',
+            (int) ($r['qty'] ?? 0),
+            (float) ($r['gross'] ?? 0),
+            (float) ($r['commission'] ?? 0),
+            (float) ($r['net_amount'] ?? 0),
+            $r['status_label'] ?? '',
+        ], $data['ledger'] ?? []);
+        Response::csv(
+            'vizbill_keuangan_voucher_' . date('Ymd') . '.csv',
+            ['Tanggal', 'Referensi', 'Keterangan', 'Mitra / Kanal', 'Metode', 'Qty Voucher', 'Bruto', 'Komisi Mitra', 'Net Kas ISP', 'Status'],
+            $rows
+        );
+    }
+
+    public function voucherMonitor(?int $popScope = null): never
+    {
+        $data = $this->voucherMonitor->getMonitorData($popScope, [
+            'tab'        => $_GET['tab'] ?? 'online',
+            'router_id'  => $_GET['router_id'] ?? 'all',
+            'batch'      => $_GET['batch'] ?? 'all',
+            'package_id' => $_GET['package_id'] ?? 'all',
+            'reseller'   => $_GET['reseller'] ?? 'all',
+            'q'          => $_GET['q'] ?? '',
+        ]);
+        Response::ok($data);
+    }
+
+    public function voucherDetail(): never
+    {
+        $id = (int) ($_GET['id'] ?? 0);
+        try {
+            Response::ok($this->voucherMonitor->getVoucherDetail($id));
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 404);
+        }
+    }
+
+    public function voucherKick(array $actor): never
+    {
+        $in = Response::input();
+        $id = (int) ($in['id'] ?? ($in['voucher_id'] ?? 0));
+        $reason = trim((string) ($in['reason'] ?? 'Admin-Kick')) ?: 'Admin-Kick';
+        try {
+            $res = $this->voucherMonitor->kickVoucher($id, $actor, $reason);
+            Response::ok($res, "Sesi voucher {$res['code']} berhasil diputus (CoA Disconnect)!");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function voucherConnect(array $actor): never
+    {
+        $in = Response::input();
+        $id = (int) ($in['id'] ?? ($in['voucher_id'] ?? 0));
+        try {
+            $res = $this->voucherMonitor->simulateConnectVoucher($id, $actor);
+            Response::ok($res, "Voucher {$res['code']} aktif & online (IP {$res['ip']})!");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function voucherBlock(array $actor): never
+    {
+        $in = Response::input();
+        $id = (int) ($in['id'] ?? ($in['voucher_id'] ?? 0));
+        $reason = trim((string) ($in['reason'] ?? 'Diblokir Admin'));
+        try {
+            $res = $this->voucherMonitor->blockVoucher($id, $reason, $actor);
+            Response::ok($res, "Voucher {$res['code']} telah diblokir & diputus dari jaringan.");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function voucherUnblock(array $actor): never
+    {
+        $in = Response::input();
+        $id = (int) ($in['id'] ?? ($in['voucher_id'] ?? 0));
+        try {
+            $res = $this->voucherMonitor->unblockVoucher($id, $actor);
+            Response::ok($res, "Blokir voucher {$res['code']} dibuka!");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function voucherResetMac(array $actor): never
+    {
+        $in = Response::input();
+        $id = (int) ($in['id'] ?? ($in['voucher_id'] ?? 0));
+        try {
+            $res = $this->voucherMonitor->resetMacBinding($id, $actor);
+            Response::ok($res, "MAC binding voucher {$res['code']} direset.");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function voucherExtend(array $actor): never
+    {
+        $in = Response::input();
+        $id = (int) ($in['id'] ?? ($in['voucher_id'] ?? 0));
+        try {
+            $res = $this->voucherMonitor->extendVoucher($id, $in, $actor);
+            Response::ok($res, "Voucher {$res['code']} berhasil diperbarui & disinkronkan ke RADIUS!");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function voucherDelete(array $actor): never
+    {
+        $in = Response::input();
+        $id = (int) ($in['id'] ?? ($in['voucher_id'] ?? 0));
+        try {
+            $res = $this->voucherMonitor->deleteVoucher($id, $actor);
+            Response::ok($res, "Voucher {$res['code']} berhasil dihapus.");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function voucherCleanupExpired(array $actor): never
+    {
+        $res = $this->voucherMonitor->cleanupExpiredSessions($actor);
+        Response::ok($res, "Berhasil membersihkan & memutus {$res['cleaned_count']} sesi voucher kadaluarsa.");
+    }
+
+    public function voucherBatchAction(array $actor): never
+    {
+        $in = Response::input();
+        $ids = is_array($in['ids'] ?? null) ? $in['ids'] : [];
+        $action = (string) ($in['action'] ?? '');
+        $reason = (string) ($in['reason'] ?? '');
+        try {
+            $res = $this->voucherMonitor->batchAction($ids, $action, $actor, $reason);
+            Response::ok($res, "Aksi massal ({$res['action']}) berhasil pada {$res['processed']} voucher!");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    // ================= PENJUALAN VOUCHER (RESELLER & KANTOR / SYSTEM) =================
+
+    public function voucherSalesOverview(?int $popScope = null): never
+    {
+        Response::ok($this->voucherSales->getOverview($popScope, $_GET));
+    }
+
+    public function voucherSalesOfficeSell(array $actor, ?int $popScope = null): never
+    {
+        $in = Response::input();
+        try {
+            $res = $this->voucherSales->sellOfficeVoucher($in, $actor, $popScope);
+            Response::ok($res, "Berhasil menjual {$res['count']} voucher Kantor/System (Total Rp " . number_format((float) $res['total_amount'], 0, ',', '.') . ').');
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function voucherSalesResellerSell(array $actor, ?int $popScope = null): never
+    {
+        $in = Response::input();
+        try {
+            $res = $this->voucherSales->sellToReseller($in, $actor, $popScope);
+            Response::ok($res, "Penjualan ke Reseller {$res['reseller_name']} ({$res['batch_code']} • {$res['count']} voucher) berhasil dicatat!");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function voucherSalesConfirm(array $actor): never
+    {
+        $in = Response::input();
+        $id = (int) ($in['id'] ?? $_GET['id'] ?? 0);
+        try {
+            $res = $this->voucherSales->markVoucherSoldOrPaid($id, $in, $actor);
+            Response::ok($res, "Voucher {$res['code']} berhasil dikonfirmasi Terjual & Lunas!");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function voucherSalesVoid(array $actor): never
+    {
+        $in = Response::input();
+        $id = (int) ($in['id'] ?? $_GET['id'] ?? 0);
+        try {
+            $res = $this->voucherSales->voidOfficeSale($id, (string) ($in['reason'] ?? ''), $actor);
+            Response::ok($res, "Penjualan voucher {$res['code']} dibatalkan & dikembalikan ke stok Siap Jual.");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function voucherSalesSendWa(array $actor): never
+    {
+        $in = Response::input();
+        $id = (int) ($in['id'] ?? $_GET['id'] ?? 0);
+        try {
+            $res = $this->voucherSales->sendVoucherWhatsapp($id, (string) ($in['phone'] ?? ''), $actor);
+            Response::ok($res, "Kredensial voucher {$res['code']} terkirim ke WA {$res['phone']}.");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function voucherSalesBatchDetail(): never
+    {
+        $bc = trim((string) ($_GET['batch_code'] ?? ''));
+        try {
+            Response::ok($this->voucherSales->getBatchDetail($bc));
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 404);
+        }
+    }
+
+    public function voucherSalesCsv(?int $popScope = null): never
+    {
+        $csv = $this->voucherSales->exportCsv($popScope, $_GET);
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="penjualan-voucher-' . date('Y-m-d') . '.csv"');
+        echo $csv;
+        exit;
+    }
+}

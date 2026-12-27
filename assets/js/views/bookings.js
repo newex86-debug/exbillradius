@@ -1,0 +1,2392 @@
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.65';
+
+// =========================================================================
+// 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
+// =========================================================================
+let _bookingViewMode = 'table';
+let _bookingStageFilter = 'all';
+let _bookingTechFilter = '';
+let _bookingQuery = '';
+let _bookingSlaOnly = false;
+let _bookingCache = { items: [], stats: {}, technicians: [] };
+
+const PSB_SLOTS = {
+  pagi: 'Pagi (08:00–11:00)',
+  siang: 'Siang (11:00–14:00)',
+  sore: 'Sore (14:00–17:00)',
+  fleksibel: 'Fleksibel',
+};
+
+function _fmtShortDate(iso) {
+  const s = String(iso || '').trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return s || '-';
+  const [y, m, d] = s.split('-');
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  return `${Number(d)} ${months[Number(m) - 1] || m} ${y}`;
+}
+
+function _initials(name) {
+  return String(name || 'P').trim().split(/\s+/).slice(0, 2).map(w => (w[0] || '').toUpperCase()).join('') || 'P';
+}
+
+function psbSourceLabel(src) {
+  return ({ admin: 'Admin', portal_web: 'Portal Web', whatsapp: 'WhatsApp', sales: 'Sales', reseller: 'Mitra/Agen' })[src] || src || 'Admin';
+}
+
+
+
+const BOOKING_STAGE_LABELS = {
+  all: 'Semua Antrean PSB',
+  booked: '1. Booking Masuk',
+  survey_scheduled: '2. Terjadwal Survey & ODP',
+  installing: '3. Proses Instalasi',
+  installed_pending_activation: '4. Siap Aktivasi',
+  activated: '5. Aktif & Online',
+  cancelled: 'Dibatalkan',
+};
+
+async function bookings(el, forcedStage = null) {
+  if (forcedStage !== null) {
+    _bookingStageFilter = forcedStage;
+  }
+  if (!state.cache.packages.length || !state.cache.pops.length) {
+    await App.prefetchReferenceData();
+  }
+  const res = await api('bookings', {
+    params: {
+      status: _bookingStageFilter !== 'all' ? _bookingStageFilter : '',
+      technician_id: _bookingTechFilter,
+      q: _bookingQuery,
+    },
+  });
+  _bookingCache = res.data || { items: [], stats: {}, technicians: [] };
+  const rawItems = _bookingCache.items || [];
+  const st = _bookingCache.stats || {};
+  const techs = _bookingCache.technicians || [];
+  updateBookingBadge(st);
+
+  const nowTs = Date.now();
+  const items = _bookingSlaOnly
+    ? rawItems.filter(b => !['activated', 'cancelled'].includes(b.status) && b.sla_deadline && Date.parse(b.sla_deadline.replace(' ', 'T')) < nowTs)
+    : rawItems;
+
+  const publicBookingUrl = new URL('portal.php?mode=booking', window.location.href).toString();
+  const isAllStage = _bookingStageFilter === 'all';
+  const hasFilters = Boolean(_bookingQuery || _bookingTechFilter || _bookingSlaOnly);
+
+  el.innerHTML = `
+    <div class="psb-hero-card">
+      <div style="min-width:0;flex:1;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:7px;">
+          <span class="badge badge-info">✦ SMART PSB INTAKE</span>
+          <span class="badge badge-success">Zero Port Collision &bull; Auto FreeRADIUS + Pro-Rata</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span style="font-size:13px;font-weight:700;color:var(--text-primary);">Portal Pendaftaran &amp; Lacak Mandiri:</span>
+          <div class="psb-link-chip">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:290px;" title="${esc(publicBookingUrl)}">${esc(publicBookingUrl)}</span>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:10.5px;" onclick="Views.copyBookingPortalLink('${escJs(publicBookingUrl)}')">📋 Salin</button>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <a class="btn btn-ghost btn-sm" href="portal.php?mode=booking" target="_blank">Buka Portal ↗</a>
+        <button class="btn btn-primary btn-sm" onclick="Views.openBookingModal()">+ Booking PSB Baru</button>
+      </div>
+    </div>
+
+    <div class="psb-kpi-grid">
+      <div class="psb-kpi-card" style="--kpi-bar-color:#0ea5a4;">
+        <div class="kpi-top"><span class="kpi-label">Antrean Aktif</span><div class="kpi-icon" style="width:28px;height:28px;font-size:13px;">📋</div></div>
+        <div class="kpi-value" style="font-size:25px;">${st.open_pipeline || 0}</div>
+        <div class="kpi-meta">Booking baru: <b>${st.booked || 0}</b></div>
+      </div>
+      <div class="psb-kpi-card" style="--kpi-bar-color:#3b82f6;">
+        <div class="kpi-top"><span class="kpi-label">Jadwal Hari Ini</span><div class="kpi-icon" style="width:28px;height:28px;font-size:13px;background:var(--accent-soft);color:var(--accent);">📅</div></div>
+        <div class="kpi-value" style="font-size:25px;color:var(--accent);">${st.today_schedule || 0}</div>
+        <div class="kpi-meta">Terjadwal: <b>${st.survey_scheduled || 0}</b></div>
+      </div>
+      <div class="psb-kpi-card" style="--kpi-bar-color:#a855f7;">
+        <div class="kpi-top"><span class="kpi-label">On-Site Teknisi</span><div class="kpi-icon" style="width:28px;height:28px;font-size:13px;background:var(--purple-soft);color:var(--purple);">🔧</div></div>
+        <div class="kpi-value" style="font-size:25px;color:var(--purple);">${st.installing || 0}</div>
+        <div class="kpi-meta">Penarikan &amp; splicing</div>
+      </div>
+      <div class="psb-kpi-card" style="--kpi-bar-color:#eab308;">
+        <div class="kpi-top"><span class="kpi-label">Siap Aktivasi</span><div class="kpi-icon" style="width:28px;height:28px;font-size:13px;background:var(--gold-soft);color:var(--gold);">⚡</div></div>
+        <div class="kpi-value" style="font-size:25px;color:var(--gold);">${st.installed_pending_activation || 0}</div>
+        <div class="kpi-meta">Menunggu aktivasi</div>
+      </div>
+      <div class="psb-kpi-card" style="--kpi-bar-color:#10b981;">
+        <div class="kpi-top"><span class="kpi-label">Aktif Bulan Ini</span><div class="kpi-icon" style="width:28px;height:28px;font-size:13px;background:var(--emerald-soft);color:var(--emerald);">✓</div></div>
+        <div class="kpi-value" style="font-size:25px;color:var(--emerald);">${st.activated_month || 0}</div>
+        <div class="kpi-meta">Total aktif: <b>${st.activated || 0}</b></div>
+      </div>
+      <div class="psb-kpi-card clickable" onclick="Views.toggleBookingSlaFilter()" title="Klik untuk filter antrean SLA terlambat" style="--kpi-bar-color:${Number(st.sla_overdue || 0) > 0 ? 'var(--rose)' : 'var(--emerald)'};${_bookingSlaOnly ? 'box-shadow:0 0 0 2px var(--rose);' : ''}">
+        <div class="kpi-top"><span class="kpi-label">SLA Terlambat</span><div class="kpi-icon" style="width:28px;height:28px;font-size:13px;background:var(--rose-soft);color:var(--rose);">!</div></div>
+        <div class="kpi-value" style="font-size:25px;color:${Number(st.sla_overdue || 0) > 0 ? 'var(--rose)' : 'var(--emerald)'};">${st.sla_overdue || 0}</div>
+        <div class="kpi-meta">${_bookingSlaOnly ? '<b style="color:var(--rose);">Filter SLA Aktif</b>' : 'Target SLA 24 jam'}</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:14px;padding:12px 15px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <div style="position:relative;">
+            <input id="bookingSearchInput" class="input" style="width:255px;padding:7.5px 11px 7.5px 30px;font-size:12.5px;" placeholder="Cari kode PSB, nama, WA, area..." value="${esc(_bookingQuery)}" onkeydown="if(event.key==='Enter')Views.applyBookingFilters()">
+            <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:12px;opacity:.6;pointer-events:none;">🔍</span>
+          </div>
+          <select id="bookingTechFilterSel" class="input" style="width:195px;padding:7.5px 11px;font-size:12.5px;" onchange="Views.applyBookingFilters()">
+            <option value="">👷 Semua Teknisi</option>
+            ${techs.map(t => `<option value="${t.id}" ${String(_bookingTechFilter) === String(t.id) ? 'selected' : ''}>${esc(t.full_name)} (${t.date_load_total || 0} job)</option>`).join('')}
+          </select>
+          <button class="btn ${_bookingSlaOnly ? 'btn-danger' : 'btn-ghost'} btn-sm" onclick="Views.toggleBookingSlaFilter()">${_bookingSlaOnly ? '🔥 Filter SLA Aktif' : '⏱ SLA Terlambat'}</button>
+          <button class="btn btn-ghost btn-sm" onclick="Views.applyBookingFilters()">Terapkan</button>
+          ${hasFilters ? `<button class="btn btn-ghost btn-sm" onclick="Views.resetBookingFilters()" title="Reset Filter">↺ Reset</button>` : ''}
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <span class="badge badge-info">${esc(BOOKING_STAGE_LABELS[_bookingStageFilter] || _bookingStageFilter)} (${items.length})</span>
+          ${!isAllStage ? `<button class="btn btn-ghost btn-sm" onclick="Views.setBookingStageFilter('all')">← Semua Antrean</button>` : ''}
+        </div>
+      </div>
+    </div>
+
+    ${renderBookingTable(items)}
+  `;
+}
+
+const bookings_all = (el) => bookings(el, 'all');
+const bookings_booked = (el) => bookings(el, 'booked');
+const bookings_scheduled = (el) => bookings(el, 'survey_scheduled');
+const bookings_installing = (el) => bookings(el, 'installing');
+const bookings_ready = (el) => bookings(el, 'installed_pending_activation');
+const bookings_activated = (el) => bookings(el, 'activated');
+const bookings_cancelled = (el) => bookings(el, 'cancelled');
+
+function renderBookingCardAction(b) {
+  switch (b.status) {
+    case 'booked':
+      return `<button class="btn btn-primary btn-sm" style="flex:1;" onclick="Views.openBookingScheduleModal(${b.id})">📅 Jadwalkan</button>`;
+    case 'survey_scheduled':
+      return `<button class="btn btn-primary btn-sm" style="flex:1;" onclick="Views.startBookingInstall(${b.id})">🔧 Mulai Pasang</button>
+              <a class="btn btn-ghost btn-sm" href="print.php?type=spk&booking_id=${b.id}" target="_blank" title="Cetak SPK">🖨 SPK</a>`;
+    case 'installing':
+      return `<button class="btn btn-emerald btn-sm" style="flex:1;" onclick="Views.openBookingCompleteModal(${b.id})">✓ Selesai &amp; QA</button>
+              <a class="btn btn-ghost btn-sm" href="print.php?type=spk&booking_id=${b.id}" target="_blank" title="Cetak SPK">🖨</a>`;
+    case 'installed_pending_activation':
+      return `<button class="btn btn-gold btn-sm" style="flex:1;" onclick="Views.openBookingActivateModal(${b.id})">⚡ Aktivasi 1-Klik</button>
+              <a class="btn btn-ghost btn-sm" href="print.php?type=bast&booking_id=${b.id}" target="_blank" title="Cetak BAST">🖨</a>`;
+    case 'activated':
+      return `<button class="btn btn-ghost btn-sm" style="flex:1;" onclick="Views.openCustomerDrawer(${b.customer_id})">👤 Profil Pelanggan</button>
+              <a class="btn btn-ghost btn-sm" href="print.php?type=bast&booking_id=${b.id}" target="_blank" title="Cetak BAST">🖨 BAST</a>`;
+    default:
+      return `<button class="btn btn-ghost btn-sm" style="flex:1;" onclick="Views.reopenBookingAction(${b.id})">↺ Buka Kembali</button>`;
+  }
+}
+
+function renderBookingKanban(items) {
+  const cols = [
+    { key: 'booked', title: '1. Booking Masuk', color: 'var(--amber)' },
+    { key: 'survey_scheduled', title: '2. Terjadwal & ODP', color: 'var(--accent)' },
+    { key: 'installing', title: '3. Proses Instalasi', color: 'var(--purple)' },
+    { key: 'installed_pending_activation', title: '4. Siap Aktivasi', color: 'var(--gold)' },
+    { key: 'activated', title: '5. Aktif & Online', color: 'var(--emerald)' },
+  ];
+  const nowTs = Date.now();
+  return `
+    <div class="pipeline-board">
+      ${cols.map(col => {
+        const list = items.filter(x => x.status === col.key);
+        return `
+          <div class="pipeline-col">
+            <div class="pipeline-col-head">
+              <span style="color:${col.color};">${esc(col.title)}</span>
+              <span class="badge badge-muted">${list.length}</span>
+            </div>
+            ${list.length === 0 ? `<div class="text-muted" style="font-size:12px;text-align:center;padding:24px 8px;">Tidak ada antrean</div>` : list.map(b => {
+              const isSlaLate = !['activated', 'cancelled'].includes(b.status) && b.sla_deadline && Date.parse(b.sla_deadline.replace(' ', 'T')) < nowTs;
+              return `
+                <div class="pipeline-card">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                    <span class="mono" style="font-size:11px;font-weight:800;color:var(--accent);">${esc(b.booking_code)}</span>
+                    <div style="display:flex;gap:4px;">
+                      ${isSlaLate ? '<span class="badge badge-danger" style="font-size:9.5px;padding:2px 5px;">SLA!</span>' : ''}
+                      <span class="badge badge-muted" style="font-size:9.5px;padding:2px 5px;">${esc(psbSourceLabel(b.source_channel))}</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div style="font-weight:700;font-size:13.5px;line-height:1.25;">${esc(b.full_name)}</div>
+                    <div class="text-muted mono" style="font-size:11px;">${esc(b.phone)} • ${esc(b.area || b.pop_city || '-')}</div>
+                  </div>
+                  <div style="font-size:11.5px;padding:6px 8px;border-radius:8px;background:var(--bg-elevated);display:flex;justify-content:space-between;gap:6px;">
+                    <span><b>${esc(b.package_name || '-')}</b></span>
+                    <span class="mono" style="color:${Number(b.installation_fee) > 0 ? 'var(--gold)' : 'var(--emerald)'};">${Number(b.installation_fee) > 0 ? fmtRp(b.installation_fee) : 'Free PSB'}</span>
+                  </div>
+                  ${b.technician_name ? `<div style="font-size:11px;color:var(--text-secondary);">👷 ${esc(b.technician_name)} • ${esc(b.scheduled_date || b.preferred_date || '-')}</div>` : `<div style="font-size:11px;color:var(--text-muted);">📅 Minat: ${esc(b.preferred_date || '-')} (${esc(b.preferred_slot || 'pagi')})</div>`}
+                  ${b.odp_code ? `<div style="font-size:11px;display:flex;justify-content:space-between;align-items:center;"><span class="mono">🔌 ${esc(b.odp_code)} #${b.odp_port || '-'}</span>${b.installed_at && (b.odp_code || Number(b.rx_power_dbm || 0) < 0) ? opticalBadge(b.rx_power_dbm) : ''}</div>` : ''}
+                  ${b.customer_code ? `<div class="mono" style="font-size:11px;color:var(--emerald);font-weight:700;">✓ ${esc(b.customer_code)} (${esc(b.pppoe_username || '-')})</div>` : ''}
+                  <div style="display:flex;gap:6px;margin-top:4px;">
+                    ${renderBookingCardAction(b)}
+                    <button class="btn btn-ghost btn-sm" onclick="Views.openBookingDrawer(${b.id})" title="Detail & Log">🔍</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderBookingTable(items) {
+  const nowTs = Date.now();
+  const modePill = (m) => ({
+    pppoe: '<span class="badge badge-info" style="font-size:10px;padding:1.5px 6px;">PPPoE</span>',
+    dedicated: '<span class="badge badge-purple" style="font-size:10px;padding:1.5px 6px;">Dedicated</span>',
+    hotspot: '<span class="badge badge-gold" style="font-size:10px;padding:1.5px 6px;">Member / Hotspot</span>',
+  }[String(m || 'pppoe').toLowerCase()] || '<span class="badge badge-muted" style="font-size:10px;padding:1.5px 6px;">PPPoE</span>');
+
+  return `
+    <div class="card" style="padding:16px 18px;">
+      <div class="card-header" style="margin-bottom:12px;">
+        <div>
+          <div class="card-title" style="display:flex;align-items:center;gap:8px;">
+            <span>📋 Daftar Antrean Booking PSB</span>
+            <span class="badge badge-info mono">${items.length} Data</span>
+          </div>
+          <div class="card-subtitle">Monitor progres booking masuk, penjadwalan teknisi, pemasangan FO, hingga aktivasi pelanggan</div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Kode &amp; Mode</th>
+              <th>Calon Pelanggan</th>
+              <th>Paket &amp; Biaya PSB</th>
+              <th>Teknisi &amp; Jadwal</th>
+              <th>ODP / Optik / User</th>
+              <th>Status</th>
+              <th class="text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${items.length === 0 ? `<tr><td colspan="7" class="text-muted" style="text-align:center;padding:40px;">Belum ada data booking yang cocok dengan filter saat ini.</td></tr>` : items.map(b => {
+              const isSlaLate = !['activated', 'cancelled'].includes(b.status) && b.sla_deadline && Date.parse(b.sla_deadline.replace(' ', 'T')) < nowTs;
+              const slotKey = b.scheduled_slot || b.preferred_slot || '';
+              const slotTxt = PSB_SLOTS[slotKey] || slotKey || '-';
+              const dateTxt = _fmtShortDate(b.scheduled_date || b.preferred_date);
+              return `
+              <tr>
+                <td style="white-space:nowrap;">
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span class="mono" style="font-weight:800;color:var(--accent);font-size:12.5px;">${esc(b.booking_code)}</span>
+                    ${modePill(b.service_type)}
+                    ${isSlaLate ? '<span class="badge badge-danger" style="font-size:10px;padding:1.5px 6px;">SLA!</span>' : ''}
+                  </div>
+                  <div style="display:flex;align-items:center;gap:6px;margin-top:5px;">
+                    <span class="psb-slot-pill">${esc(b.tracking_token)}</span>
+                    <span class="text-muted" style="font-size:11px;">${esc(psbSourceLabel(b.source_channel))}</span>
+                  </div>
+                </td>
+                <td>
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    <span class="psb-avatar">${esc(_initials(b.full_name))}</span>
+                    <div style="min-width:0;">
+                      <div style="font-weight:700;font-size:13px;">${esc(b.full_name)}</div>
+                      <div class="text-muted mono" style="font-size:11px;margin-top:1px;">${esc(b.phone)} &bull; ${esc(b.area || b.pop_city || '-')}</div>
+                      <div class="text-muted" style="font-size:11px;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(b.address || '')}">${esc(b.address || '-')}</div>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <div style="font-weight:700;font-size:12.5px;">${esc(b.package_name || '-')}</div>
+                  <div style="margin-top:5px;">
+                    ${Number(b.installation_fee) > 0
+                      ? `<span class="badge badge-gold mono" style="font-size:10.5px;">PSB: ${fmtRp(b.installation_fee)}</span>`
+                      : `<span class="badge badge-success" style="font-size:10.5px;">PSB: Gratis</span>`}
+                  </div>
+                </td>
+                <td style="max-width:230px;">
+                  <div style="display:flex;align-items:flex-start;gap:5px;flex-wrap:wrap;line-height:1.35;">${b.technician_name
+                    ? `<span style="font-weight:700;">👷 ${esc(b.technician_name)}</span>${Array.isArray(b.technician_ids) && b.technician_ids.length > 1 ? `<span class="badge badge-info" style="font-size:9.5px;padding:1px 6px;">Tim ${b.technician_ids.length}</span>` : ''}`
+                    : '<span class="badge badge-muted" style="font-size:10.5px;">Menunggu Penjadwalan</span>'}</div>
+                  <div style="display:flex;align-items:center;gap:6px;margin-top:5px;">
+                    <span class="mono text-secondary" style="font-size:11px;">${esc(dateTxt)}</span>
+                    <span class="psb-slot-pill">${esc(slotTxt)}</span>
+                  </div>
+                </td>
+                <td>
+                  <div class="mono" style="font-size:11.5px;font-weight:600;">${b.odp_code ? `🔌 ${esc(b.odp_code)} #${b.odp_port || '-'}` : '<span class="text-muted">Belum alokasi ODP</span>'}</div>
+                  <div style="display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap;">
+                    ${b.installed_at && (b.odp_code || Number(b.rx_power_dbm || 0) < 0) ? opticalBadge(b.rx_power_dbm) : ''}
+                    ${b.ont_name ? `<span class="badge badge-muted" style="font-size:10px;padding:1.5px 6px;">📡 ${esc(b.ont_name)}</span>` : ''}
+                    ${b.pppoe_username ? `<span class="mono text-muted" style="font-size:11px;">${esc(b.pppoe_username)}</span>` : ''}
+                  </div>
+                </td>
+                <td>${statusBadge(b.status)}</td>
+                <td class="text-right">
+                  <div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:nowrap;">
+                    ${renderBookingCardAction(b)}
+                    <button class="btn btn-ghost btn-sm" onclick="Views.openBookingDrawer(${b.id})">Detail</button>
+                  </div>
+                </td>
+              </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function copyBookingPortalLink(url) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(() => toast('Link Booking Mandiri disalin ke clipboard!', 'success')).catch(() => toast(url, 'info'));
+  } else {
+    toast(url, 'info');
+  }
+}
+
+function setBookingViewMode(mode) {
+  _bookingViewMode = mode;
+  navigate('bookings');
+}
+
+function setBookingStageFilter(st) {
+  const routeMap = {
+    all: 'bookings_all',
+    booked: 'bookings_booked',
+    survey_scheduled: 'bookings_scheduled',
+    installing: 'bookings_installing',
+    installed_pending_activation: 'bookings_ready',
+    activated: 'bookings_activated',
+    cancelled: 'bookings_cancelled',
+  };
+  navigate(routeMap[st] || 'bookings_all');
+}
+
+function applyBookingFilters() {
+  const qEl = document.getElementById('bookingSearchInput');
+  const tEl = document.getElementById('bookingTechFilterSel');
+  _bookingQuery = qEl ? qEl.value.trim() : '';
+  _bookingTechFilter = tEl ? tEl.value : '';
+  navigate('bookings');
+}
+
+function toggleBookingSlaFilter() {
+  _bookingSlaOnly = !_bookingSlaOnly;
+  navigate('bookings');
+}
+
+function resetBookingFilters() {
+  _bookingQuery = '';
+  _bookingTechFilter = '';
+  _bookingSlaOnly = false;
+  navigate('bookings');
+}
+
+async function openBookingDrawer(id) {
+  try {
+    const res = await api('booking_detail', { params: { id } });
+    const { booking: b, logs, checklist, billing_preview: bp } = res.data;
+    const steps = [
+      ['booked', '1. Booking'],
+      ['survey_scheduled', '2. Terjadwal'],
+      ['installing', '3. Instalasi'],
+      ['installed_pending_activation', '4. Siap Aktif'],
+      ['activated', '5. Aktif'],
+    ];
+    const curIdx = steps.findIndex(s => s[0] === b.status);
+
+    openDrawer(`Detail PSB — ${b.booking_code}`, `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+        <div>
+          ${statusBadge(b.status)}
+          <span class="badge badge-muted mono" style="margin-left:6px;">Token: ${esc(b.tracking_token)}</span>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <a class="btn btn-ghost btn-sm" href="print.php?type=spk&booking_id=${b.id}" target="_blank">🖨 SPK</a>
+          <a class="btn btn-ghost btn-sm" href="print.php?type=bast&booking_id=${b.id}" target="_blank">🖨 BAST</a>
+        </div>
+      </div>
+
+      <div class="psb-stepper">
+        ${steps.map(([k, lbl], idx) => `
+          <div class="psb-step ${b.status === 'activated' || (curIdx >= 0 && idx < curIdx) ? 'done' : (idx === curIdx ? 'current' : '')}">
+            ${esc(lbl)}
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="card" style="margin-bottom:14px;padding:14px;">
+        <div style="font-weight:800;font-size:15px;margin-bottom:6px;">${esc(b.full_name)}</div>
+        <div class="text-secondary" style="font-size:12.5px;line-height:1.6;">
+          <div>📱 WhatsApp: <b class="mono">${esc(b.phone)}</b> &nbsp;•&nbsp; POP: <b>${esc(b.pop_name || '-')}</b></div>
+          <div>📍 Alamat: ${esc(b.address || '-')} (${esc(b.area || '-')})</div>
+          <div>⚡ Paket: <b>${esc(b.package_name)}</b> (${b.speed_down_mbps}/${b.speed_up_mbps} Mbps) • Biaya PSB: <b>${Number(b.installation_fee) > 0 ? fmtRp(b.installation_fee) : 'Gratis'}</b></div>
+          <div>👷 Teknisi: <b>${esc(b.technician_name || 'Belum Ditugaskan')}</b>${Array.isArray(b.technician_ids) && b.technician_ids.length > 1 ? ` <span class="badge badge-info" style="font-size:9.5px;padding:1px 6px;">Tim ${b.technician_ids.length} Orang</span>` : ''} • Jadwal: <b class="mono">${esc(b.scheduled_date || b.preferred_date || '-')} (${esc(PSB_SLOTS[b.scheduled_slot || b.preferred_slot] || '-')})</b></div>
+          <div>🔌 ODP: <b class="mono">${b.odp_code ? `${esc(b.odp_code)} Port #${b.odp_port || '-'}` : 'Belum Ditetapkan'}</b> &nbsp;•&nbsp; Redaman: ${b.installed_at && (b.odp_code || Number(b.rx_power_dbm || 0) < 0) ? opticalBadge(b.rx_power_dbm) : '<span class="text-muted">Belum diukur</span>'}</div>
+          ${(b.ont_name || b.ont_serial) ? `<div>📡 Perangkat ONT/AP: <b>${esc(b.ont_name || '-')}</b> ${b.ont_serial ? `(<code class="mono">${esc(b.ont_serial)}</code>)` : ''}</div>` : ''}
+          <div>🔑 Kredensial Akses: ${b.pppoe_username ? `<code class="mono">${esc(b.pppoe_username)}</code> / <code class="mono">${esc(b.pppoe_password || '-')}</code>` : '<span class="text-muted">Akan dibuat &amp; diprovisioning saat Aktivasi</span>'}</div>
+          ${Number(b.bonus_hotspot_enabled || 0) === 1 && b.bonus_hotspot_username ? `<div>🎁 Bonus 1 User Hotspot: <code class="mono">${esc(b.bonus_hotspot_username)}</code> / <code class="mono">${esc(b.bonus_hotspot_password || '-')}</code> <span class="badge badge-info" style="font-size:9.5px;padding:1px 6px;">Isolir Ikut Paket Utama</span></div>` : ''}
+          ${b.customer_code ? `<div style="margin-top:6px;color:var(--emerald);font-weight:700;">✓ Pelanggan Terbentuk: ${esc(b.customer_code)} ${b.first_invoice_no ? `• Invoice Awal: ${esc(b.first_invoice_no)} (${esc(b.first_invoice_status)})` : ''}</div>` : ''}
+          ${b.status === 'activated' && (Number(b.booking_fee || 0) > 0 || Number(b.tech_install_fee || 0) > 0) ? `
+            <div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);font-size:12px;">
+              💼 <b>Fee Karyawan:</b>
+              ${Number(b.booking_fee || 0) > 0 ? `<span style="margin-right:10px;">Fee Booking ${fmtRp(b.booking_fee)} (${esc(b.booking_fee_employee_name || '-')} • <b>${b.booking_fee_payout_mode === 'instant' ? `💸 Cair Aktif ${esc(b.booking_fee_expense_no || '')}` : '🗓 Gabung Gaji'}</b>)</span>` : ''}
+              ${Number(b.tech_install_fee || 0) > 0 ? `<span>Fee Instalasi ${fmtRp(b.tech_install_fee)} (${esc(b.tech_install_fee_employee_name || '-')} • <b>${b.tech_install_fee_payout_mode === 'instant' ? `💸 Cair Aktif ${esc(b.tech_install_fee_expense_no || '')}` : '🗓 Gabung Gaji'}</b>)</span>` : ''}
+            </div>
+          ` : ''}
+        </div>
+      </div>
+
+      ${b.status !== 'activated' && b.status !== 'cancelled' && bp && !bp.is_free ? `
+        <div class="card" style="margin-bottom:14px;padding:12px 14px;border-color:rgba(0,212,255,0.28);">
+          <div style="font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;margin-bottom:6px;">Estimasi Tagihan Pelanggan Awal (${esc(bp.prorata_note || 'Pro-Rata')})</div>
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;"><span>Paket (${esc(bp.prorata_mode)})</span><b class="mono">${fmtRp(bp.package_subtotal)}</b></div>
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;"><span>Biaya PSB (Pasang Baru)</span><b class="mono">${fmtRp(bp.psb_fee ?? bp.installation_fee ?? 0)}</b></div>
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;"><span>PPN (${bp.ppn_rate || 0}%)</span><b class="mono">${fmtRp(bp.tax_amount)}</b></div>
+          <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:800;margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);"><span>Total Estimasi Tagihan Pelanggan</span><span class="mono" style="color:var(--gold);">${fmtRp(bp.total_amount)}</span></div>
+          ${(Number(bp.booking_fee || 0) > 0 || Number(bp.tech_install_fee || 0) > 0) ? `<div style="margin-top:6px;font-size:11.5px;color:var(--text-secondary);">💼 Fee Karyawan (${Number(bp.employee_fee_instant_total || 0) > 0 ? 'Cair Aktif' : 'Gabung Gaji'}): <b>${fmtRp(Number(bp.booking_fee || 0) + Number(bp.tech_install_fee || 0))}</b> (tidak ditagihkan)</div>` : ''}
+        </div>
+      ` : ''}
+
+      ${b.installed_at ? `
+        <div class="card" style="margin-bottom:14px;padding:12px 14px;">
+          <div style="font-size:11px;font-weight:800;color:var(--emerald);text-transform:uppercase;margin-bottom:6px;">Checklist Quality Assurance Lapangan</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${[
+              ['survey_ok', 'Survey OK'],
+              ['odp_port_ok', 'Port ODP OK'],
+              ['dropcore_ok', 'Dropcore Rapi'],
+              ['ont_registered', 'ONT Terdaftar'],
+              ['optical_power_ok', 'Optik Sehat'],
+              ['speedtest_ok', 'Speedtest OK'],
+              ['bast_signed', 'BAST TTD'],
+            ].map(([k, lbl]) => `<span class="badge ${checklist[k] ? 'badge-success' : 'badge-muted'}">${checklist[k] ? '✓' : '○'} ${lbl}</span>`).join('')}
+          </div>
+          ${(checklist.speedtest_down_mbps || checklist.speedtest_up_mbps) ? `<div class="mono text-secondary" style="font-size:11.5px;margin-top:8px;">Speedtest: ↓ ${checklist.speedtest_down_mbps} Mbps / ↑ ${checklist.speedtest_up_mbps} Mbps • Kabel: ${b.cable_used_meter || 0}m</div>` : ''}
+        </div>
+      ` : ''}
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+        ${b.status === 'booked' ? `<button class="btn btn-primary btn-sm" onclick="App.closeDrawer();Views.openBookingScheduleModal(${b.id})">📅 Jadwalkan Teknisi &amp; ODP</button>` : ''}
+        ${b.status === 'survey_scheduled' ? `<button class="btn btn-ghost btn-sm" onclick="App.closeDrawer();Views.openBookingScheduleModal(${b.id})">✎ Ubah Jadwal / ODP</button><button class="btn btn-primary btn-sm" onclick="Views.startBookingInstall(${b.id})">🔧 Mulai Instalasi</button>` : ''}
+        ${b.status === 'installing' ? `<button class="btn btn-ghost btn-sm" onclick="App.closeDrawer();Views.openBookingScheduleModal(${b.id})">✎ Ubah ODP</button><button class="btn btn-emerald btn-sm" onclick="App.closeDrawer();Views.openBookingCompleteModal(${b.id})">✓ Selesaikan Instalasi &amp; QA</button>` : ''}
+        ${b.status === 'installed_pending_activation' ? `<button class="btn btn-ghost btn-sm" onclick="App.closeDrawer();Views.openBookingCompleteModal(${b.id})">✎ Edit Teknis/QA</button><button class="btn btn-gold btn-sm" onclick="App.closeDrawer();Views.openBookingActivateModal(${b.id})">⚡ Aktivasi &amp; Provisioning</button>` : ''}
+        ${b.status === 'activated' && b.customer_id ? `<button class="btn btn-primary btn-sm" onclick="App.closeDrawer();Views.openCustomerDrawer(${b.customer_id})">👤 Buka Profil Pelanggan</button>` : ''}
+        ${b.status === 'activated' && b.first_invoice_id ? `<a class="btn btn-ghost btn-sm" href="print.php?type=invoice&invoice_id=${b.first_invoice_id}" target="_blank">🧾 Cetak Invoice Awal</a>` : ''}
+        ${!['activated', 'cancelled'].includes(b.status) ? `<button class="btn btn-danger btn-sm" onclick="Views.cancelBookingPrompt(${b.id}, '${escJs(b.booking_code)}')">✕ Batalkan</button>` : ''}
+        ${b.status === 'cancelled' ? `<button class="btn btn-primary btn-sm" onclick="Views.reopenBookingAction(${b.id})">↺ Buka Kembali</button>` : ''}
+      </div>
+
+      <div style="font-size:11px;font-weight:800;color:var(--text-secondary);text-transform:uppercase;margin-bottom:8px;">Riwayat Progres Instalasi</div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${(logs || []).map(l => `
+          <div style="padding:9px 11px;border-radius:10px;background:var(--bg-elevated);border-left:3px solid var(--accent);font-size:12px;">
+            <div style="display:flex;justify-content:space-between;gap:8px;">
+              <b>${esc(l.action_title)}</b>
+              <span class="mono text-muted" style="font-size:10.5px;">${esc(l.created_at)}</span>
+            </div>
+            <div class="text-secondary" style="margin-top:2px;">${esc(l.notes || '')}</div>
+            <div class="text-muted" style="font-size:10.5px;margin-top:2px;">Oleh: ${esc(l.actor_name || 'System')}</div>
+          </div>
+        `).join('')}
+      </div>
+    `);
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+async function renderOdpPortPickerHtml(odpId, bookingId = null, preselectedPort = 0, selectEl = null) {
+  if (!odpId) return '<div class="text-muted" style="font-size:11.5px;margin-top:6px;">Pilih Node ODP untuk melihat matriks ketersediaan port real-time.</div>';
+  try {
+    const res = await api('booking_odp_ports', { params: { odp_id: odpId, booking_id: bookingId || '' } });
+    const d = res.data;
+    const canPre = preselectedPort > 0 && d.ports.some(pt => Number(pt.port) === Number(preselectedPort) && (pt.status === 'free' || pt.status === 'self'));
+    const chosen = canPre ? Number(preselectedPort) : Number(d.first_free_port || 0);
+    const usedNow = Number(d.used_count ?? (Number(d.total_ports || 0) - Number(d.free_count || 0)));
+
+    if (selectEl && selectEl.options && selectEl.selectedIndex >= 0) {
+      const opt = selectEl.options[selectEl.selectedIndex];
+      if (opt && String(opt.value) === String(odpId)) {
+        opt.textContent = `${d.odp.code} — ${d.odp.name} (${usedNow}/${d.total_ports} Terpakai • Tersedia ${d.free_count})`;
+      }
+    }
+
+    return `
+      <div style="margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;flex-wrap:wrap;gap:6px;">
+          <span>Matriks Port <b>${esc(d.odp.code)}</b> (Terpakai: <b>${usedNow}</b> / ${d.total_ports} &bull; Tersedia: <b style="color:var(--emerald);">${d.free_count}</b>)</span>
+          <span class="text-muted" style="font-size:10.5px;">Hijau=Kosong • Merah=Terpakai • Kuning=Reservasi</span>
+        </div>
+        <div class="odp-port-grid">
+          ${d.ports.map(pt => {
+            const canPick = pt.status === 'free' || pt.status === 'self';
+            const isSel = Number(pt.port) === chosen && canPick;
+            const cls = isSel ? 'free selected' : (pt.status === 'self' ? 'free' : pt.status);
+            const title = pt.status === 'free' ? `Port ${pt.port} Tersedia` : (pt.status === 'self' ? `Port ${pt.port} (Reservasi Booking Ini)` : `Port ${pt.port} dipakai ${pt.owner_name} (${pt.owner_code})`);
+            return `<button type="button" class="odp-port-btn ${cls}" ${canPick ? `onclick="Views.selectOdpPortBtn(this, ${pt.port})"` : 'disabled'} title="${esc(title)}">#${pt.port}</button>`;
+          }).join('')}
+        </div>
+        ${!chosen ? `<div style="margin-top:6px;font-size:11.5px;color:var(--rose);font-weight:600;">⚠ Semua port pada ODP ini sudah terpakai/direservasi. Pilih ODP lain.</div>` : ''}
+        <input type="hidden" id="selectedOdpPortInput" name="odp_port" value="${chosen || ''}">
+      </div>
+    `;
+  } catch (err) {
+    return `<div style="color:var(--rose);font-size:12px;margin-top:6px;">${esc(err.message)}</div>`;
+  }
+}
+
+function selectOdpPortBtn(btn, port) {
+  const grid = btn.closest('.odp-port-grid');
+  if (grid) {
+    grid.querySelectorAll('.odp-port-btn').forEach(b => b.classList.remove('selected'));
+  }
+  btn.classList.add('selected');
+  const hid = document.getElementById('selectedOdpPortInput');
+  if (hid) hid.value = String(port);
+}
+
+async function openBookingModal() {
+  if (!state.cache.pops.length) {
+    await App.prefetchReferenceData();
+  }
+  try {
+    const pkgRes = await api('packages');
+    if (pkgRes && Array.isArray(pkgRes.data)) state.cache.packages = pkgRes.data;
+  } catch (_) {}
+  const pops = state.cache.pops || [];
+  const pkgs = (state.cache.packages || []).filter(p => Number(p.is_active ?? 1) === 1);
+  const initPopId = Number(state.selectedPopId || (pops[0] && pops[0].id) || 1);
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+
+  const fmtPkgPeriod = (p) => {
+    const u = String(p.validity_unit || 'days').toLowerCase();
+    const ul = { months: 'bln', days: 'hr', hours: 'jam', weeks: 'mgg', years: 'thn' }[u] || 'hr';
+    const val = Number(p.validity_value || 0) > 0
+      ? Number(p.validity_value)
+      : (u === 'months' ? Math.max(1, Math.round(Number(p.validity_days || 30) / 30)) : Math.max(1, Number(p.validity_days || 30)));
+    return val === 1 && u === 'months' ? '1 bln' : `${val} ${ul}`;
+  };
+
+  openModal('📝 Booking Pasang Baru (PSB) — Smart Intake', `
+    <form id="bookingCreateForm">
+      <input type="hidden" id="bkServiceType" name="service_type" value="pppoe">
+
+      <div class="mode-selector-grid" id="bkModeGrid">
+        <button type="button" class="mode-card-btn active" data-mode="pppoe">
+          <b style="font-size:13px;">🔌 FTTH PPPoE</b>
+          <span class="text-muted" style="font-size:11px;">Rumah / Kantor via ODP &amp; ONT</span>
+        </button>
+        <button type="button" class="mode-card-btn" data-mode="dedicated">
+          <b style="font-size:13px;">🏢 Dedicated / Static</b>
+          <span class="text-muted" style="font-size:11px;">Korporat SLA &amp; IP Static</span>
+        </button>
+        <button type="button" class="mode-card-btn" data-mode="hotspot">
+          <b style="font-size:13px;">📶 Member / Hotspot</b>
+          <span class="text-muted" style="font-size:11px;">Member WiFi pakai kabel (ODP &amp; ONT/AP)</span>
+        </button>
+      </div>
+
+      <div id="bkModeBanner" class="form-info-banner">
+        <span style="font-size:16px;flex-shrink:0;">📥</span>
+        <span>Booking baru masuk ke antrean <b>1. Booking Masuk</b> terlebih dahulu. Penjadwalan teknisi &amp; alokasi port ODP dilakukan pada tahap berikutnya.</span>
+      </div>
+
+      <div class="form-section-box">
+        <div class="form-section-head">
+          <span class="form-section-title"><span>👤</span> Identitas Calon Pelanggan</span>
+          <span class="form-section-sub">Data kontak &amp; verifikasi</span>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Nama Calon Pelanggan *</label>
+            <input class="input" name="full_name" required placeholder="Nama lengkap / PT / CV" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nomor WhatsApp *</label>
+            <input class="input mono" name="phone" required placeholder="0812... / 62812..." autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email <span class="text-muted" style="font-weight:500;">Opsional</span></label>
+            <input class="input" type="email" name="email" placeholder="opsional@email.com">
+          </div>
+          <div class="form-group">
+            <label class="form-label">NIK / KTP <span class="text-muted" style="font-weight:500;">Opsional</span></label>
+            <input class="input mono" name="identity_no" maxlength="32" placeholder="16 digit NIK">
+          </div>
+        </div>
+      </div>
+
+      <div class="form-section-box">
+        <div class="form-section-head">
+          <span class="form-section-title"><span>📍</span> Lokasi &amp; Alamat Pemasangan</span>
+          <span class="form-section-sub">Cabang POP &amp; titik instalasi</span>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">POP / Cabang *</label>
+            <select class="input" name="pop_id" id="bkPopSel">
+              ${pops.map(p => `<option value="${p.id}" ${Number(p.id) === initPopId ? 'selected' : ''}>${esc(p.code)} — ${esc(p.city)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Area / Cluster</label>
+            <input class="input" name="area" list="bkMasterAreaList" placeholder="Contoh: Kemang / Dago / BSD">
+            <datalist id="bkMasterAreaList">
+              ${(state.cache.areas || []).map(a => `<option value="${esc(a.name)}">`).join('')}
+            </datalist>
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Alamat Pemasangan Lengkap *</label>
+            <textarea class="input" name="address" rows="2" required placeholder="Jl. Nama Jalan, No. Rumah, RT/RW, Patokan..."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-section-box">
+        <div class="form-section-head">
+          <span class="form-section-title"><span>📦</span> Paket Layanan, Biaya PSB &amp; Jadwal Minat</span>
+          <span id="bkPkgSummary" class="badge badge-info" style="font-size:10.5px;">-</span>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">
+              <span>Paket Internet *</span>
+              <span id="bkPkgModeHint" class="badge badge-info" style="font-size:9.5px;padding:1.5px 6px;">PPPoE</span>
+            </label>
+            <select class="input" name="package_id" id="bkPkgSel"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Sumber Lead / Channel</label>
+            <select class="input" name="source_channel">
+              <option value="admin">Input Admin / CS</option>
+              <option value="whatsapp">WhatsApp Sales</option>
+              <option value="sales">Tim Sales Lapangan</option>
+              <option value="reseller">Mitra / Reseller</option>
+              <option value="portal_web">Portal Web</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Mode Biaya Pasang (PSB)</label>
+            <select class="input" name="installation_fee_mode" id="bkPsbMode">
+              <option value="normal">Normal (Ikut Tarif Paket)</option>
+              <option value="free_promo">Promo Gratis Biaya Pasang (Rp 0)</option>
+              <option value="custom">Nominal Custom</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">
+              <span>Nominal PSB (Rp)</span>
+              <span id="bkPsbBadge" class="badge badge-muted" style="font-size:10px;padding:1.5px 7px;">Otomatis</span>
+            </label>
+            <input class="input mono" type="number" min="0" name="installation_fee" id="bkPsbFee" value="250000" readonly>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Preferensi Tanggal Pasang</label>
+            <input class="input mono" type="date" name="preferred_date" value="${tomorrow}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Slot Waktu Minat</label>
+            <select class="input" name="preferred_slot">
+              ${Object.entries(PSB_SLOTS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Catatan Survey / Permintaan Khusus</label>
+            <input class="input" id="bkNotesInput" name="notes" placeholder="Contoh: Rumah cat putih pagar hitam, hubungi 30 menit sebelum datang">
+          </div>
+        </div>
+      </div>
+
+      <label class="form-switch-card">
+        <span>
+          <strong style="display:block;font-size:12.5px;">📲 Kirim Notifikasi WhatsApp Otomatis</strong>
+          <span class="text-muted" style="font-size:11px;">Kirim konfirmasi booking + Token Lacak ke WhatsApp calon pelanggan</span>
+        </span>
+        <input type="checkbox" name="notify_wa" value="1" checked style="width:17px;height:17px;accent-color:var(--accent);cursor:pointer;">
+      </label>
+
+      <div class="modal-footer-bar">
+        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
+        <button type="submit" id="bkSubmitBtn" class="btn btn-primary">✓ Simpan Booking PSB</button>
+      </div>
+    </form>
+  `, 760);
+
+  const syncFee = () => {
+    const sel = document.getElementById('bkPkgSel');
+    const opt = sel && sel.options[sel.selectedIndex];
+    const modeEl = document.getElementById('bkPsbMode');
+    if (modeEl) modeEl.disabled = false;
+    const mode = modeEl ? modeEl.value : 'normal';
+    const feeEl = document.getElementById('bkPsbFee');
+    const badgeEl = document.getElementById('bkPsbBadge');
+    const pkgSummaryEl = document.getElementById('bkPkgSummary');
+
+    if (pkgSummaryEl && opt && opt.value) {
+      const price = Number(opt.getAttribute('data-price') || 0);
+      const spd = Number(opt.getAttribute('data-speed') || 0);
+      const period = opt.getAttribute('data-period') || 'bln';
+      pkgSummaryEl.textContent = `${spd} Mbps • ${fmtRp(price)}/${period}`;
+    } else if (pkgSummaryEl) {
+      pkgSummaryEl.textContent = 'Belum ada paket';
+    }
+
+    if (!feeEl) return;
+    if (mode === 'free_promo') {
+      feeEl.value = 0;
+      feeEl.readOnly = true;
+      if (badgeEl) {
+        badgeEl.className = 'badge badge-success';
+        badgeEl.textContent = 'Promo Rp 0';
+      }
+    } else if (mode === 'custom') {
+      feeEl.readOnly = false;
+      if (badgeEl) {
+        badgeEl.className = 'badge badge-gold';
+        badgeEl.textContent = 'Custom';
+      }
+    } else {
+      const isFreePkg = opt && opt.value && Number(opt.getAttribute('data-free')) === 1;
+      const val = isFreePkg ? 0 : (opt && opt.value ? Number(opt.getAttribute('data-psb') || 0) : 250000);
+      feeEl.value = val;
+      feeEl.readOnly = true;
+      if (badgeEl) {
+        badgeEl.className = val > 0 ? 'badge badge-info' : 'badge badge-success';
+        badgeEl.textContent = val > 0 ? 'Tarif Paket' : 'Gratis Paket';
+      }
+    }
+  };
+
+  const _resolveIntakeAt = (p) => {
+    const raw = String(p.access_type || '').toLowerCase().trim();
+    if (raw) return raw;
+    const cat = String(p.category || 'pppoe').toLowerCase();
+    if (cat === 'dedicated') return 'static_ip';
+    if (cat === 'hotspot') return Number(p.reseller_margin || 0) > 0 || /^VCR/i.test(String(p.code || '')) ? 'voucher' : 'hotspot';
+    return 'pppoe';
+  };
+
+  const populatePackagesForMode = (targetMode) => {
+    const sel = document.getElementById('bkPkgSel');
+    const hint = document.getElementById('bkPkgModeHint');
+    const banner = document.getElementById('bkModeBanner');
+    const notesInp = document.getElementById('bkNotesInput');
+    const psbModeEl = document.getElementById('bkPsbMode');
+    if (!sel) return;
+
+    const billablePkgs = pkgs.filter(p => Number(p.is_free_customer_profile || 0) !== 1 && Number(p.is_unlimited_free || 0) !== 1);
+    let matched = [];
+    if (targetMode === 'dedicated') {
+      matched = billablePkgs.filter(p => _resolveIntakeAt(p) === 'static_ip' || String(p.category || '') === 'dedicated');
+    } else if (targetMode === 'hotspot') {
+      matched = billablePkgs.filter(p => _resolveIntakeAt(p) === 'hotspot' || String(p.category || '') === 'hotspot');
+      matched.sort((a, b) => {
+        const aIsMember = _resolveIntakeAt(a) === 'hotspot' && !/^VCR/i.test(String(a.code || '')) ? 0 : 1;
+        const bIsMember = _resolveIntakeAt(b) === 'hotspot' && !/^VCR/i.test(String(b.code || '')) ? 0 : 1;
+        if (aIsMember !== bIsMember) return aIsMember - bIsMember;
+        return Number(a.price || 0) - Number(b.price || 0);
+      });
+    } else {
+      matched = billablePkgs.filter(p => ['pppoe', 'other'].includes(_resolveIntakeAt(p)) && String(p.category || 'pppoe') !== 'dedicated' && String(p.category || '') !== 'hotspot');
+    }
+
+    const modeMeta = {
+      pppoe:     { label: 'FTTH PPPoE', cls: 'badge-info' },
+      dedicated: { label: 'Dedicated / Static', cls: 'badge-warning' },
+      hotspot:   { label: 'Member / Hotspot', cls: 'badge-purple' },
+    }[targetMode] || { label: 'PPPoE', cls: 'badge-info' };
+
+    const nonVoucherFallback = billablePkgs.filter(p => _resolveIntakeAt(p) !== 'voucher');
+    const usingFallback = matched.length === 0;
+    const list = usingFallback ? (nonVoucherFallback.length ? nonVoucherFallback : billablePkgs) : matched;
+
+    if (hint) {
+      hint.className = `badge ${usingFallback ? 'badge-muted' : modeMeta.cls}`;
+      hint.textContent = usingFallback ? 'Semua Paket (Kosong)' : `${modeMeta.label} (${list.length})`;
+    }
+
+    sel.innerHTML = list.length
+      ? list.map((p, idx) => {
+          const per = fmtPkgPeriod(p);
+          return `<option value="${p.id}" data-cat="${esc(p.category)}" data-price="${p.price}" data-speed="${p.speed_down_mbps || 0}" data-period="${esc(per)}" data-psb="${p.installation_fee || 0}" data-free="${p.free_installation || 0}" ${idx === 0 ? 'selected' : ''}>${esc(p.name)} — ${fmtRp(p.price)}/${esc(per)} (${p.speed_down_mbps}M)</option>`;
+        }).join('')
+      : '<option value="">-- Belum ada paket aktif --</option>';
+
+    if (banner) {
+      banner.innerHTML = targetMode === 'hotspot'
+        ? `<span style="font-size:16px;flex-shrink:0;">📶</span><span>Mode <b>Member / Hotspot (Kabel)</b>: Pilihan paket diambil dari <b>Paket Internet (Hotspot Member / WiFi)</b>. Menggunakan penarikan kabel ke ODP &amp; ONT/AP serta mengikuti tarif Biaya PSB paket.</span>`
+        : `<span style="font-size:16px;flex-shrink:0;">📥</span><span>Booking baru masuk ke antrean <b>1. Booking Masuk</b> terlebih dahulu. Penjadwalan teknisi &amp; alokasi port ODP dilakukan pada tahap berikutnya.</span>`;
+    }
+    if (notesInp) {
+      notesInp.placeholder = targetMode === 'hotspot'
+        ? 'Contoh: Member WiFi kabel ke ONT/AP ruang tamu, tarikan dropcore ±75m'
+        : 'Contoh: Rumah cat putih pagar hitam, hubungi 30 menit sebelum datang';
+    }
+    if (psbModeEl && psbModeEl.disabled) {
+      psbModeEl.disabled = false;
+      psbModeEl.value = 'normal';
+    }
+    syncFee();
+  };
+
+  document.querySelectorAll('#bkModeGrid .mode-card-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetMode = btn.getAttribute('data-mode');
+      document.querySelectorAll('#bkModeGrid .mode-card-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('bkServiceType').value = targetMode;
+      populatePackagesForMode(targetMode);
+    });
+  });
+
+  document.getElementById('bkPkgSel').addEventListener('change', syncFee);
+  document.getElementById('bkPsbMode').addEventListener('change', syncFee);
+  populatePackagesForMode('pppoe');
+
+  document.getElementById('bookingCreateForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const submitBtn = document.getElementById('bkSubmitBtn');
+    const fd = new FormData(e.target);
+    const body = Object.fromEntries(fd.entries());
+    const psbModeEl = document.getElementById('bkPsbMode');
+    if (psbModeEl) body.installation_fee_mode = psbModeEl.value;
+    delete body.technician_id;
+    body.notify_wa = fd.get('notify_wa') ? 1 : 0;
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Menyimpan...';
+    }
+    try {
+      const res = await api('booking_create', { method: 'POST', body });
+      closeModal();
+      toast(res.message, 'success');
+      navigate(state.route === 'bookings_all' ? 'bookings_all' : 'bookings_booked');
+    } catch (err) {
+      toast(err.message, 'error');
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '✓ Simpan Booking PSB';
+      }
+    }
+  });
+}
+
+async function openBookingScheduleModal(id) {
+  if (!state.cache.routers.length || !state.cache.odps.length) {
+    await App.prefetchReferenceData();
+  }
+  try {
+    const odpRes = await api('odps');
+    if (odpRes && Array.isArray(odpRes.data)) state.cache.odps = odpRes.data;
+  } catch (_) {}
+  const detail = (await api('booking_detail', { params: { id } })).data;
+  const b = detail.booking;
+  const schedDate = b.scheduled_date || b.preferred_date || new Date().toISOString().slice(0, 10);
+  let techs = (await api('booking_technicians', { params: { pop_id: b.pop_id, date: schedDate } })).data || [];
+  const odps = (state.cache.odps || []).filter(o => !b.pop_id || Number(o.pop_id) === Number(b.pop_id));
+  const allOdps = odps.length ? odps : (state.cache.odps || []);
+  let selectedTechIds = Array.isArray(b.technician_ids) && b.technician_ids.length
+    ? b.technician_ids.map(x => Number(x)).filter(x => x > 0)
+    : (Number(b.technician_id || 0) > 0 ? [Number(b.technician_id)] : []);
+
+  openModal(`📅 Penjadwalan & Reservasi ODP — ${b.booking_code}`, `
+    <form id="bookingScheduleForm">
+      <input type="hidden" name="id" value="${b.id}">
+      <div class="card" style="padding:10px 14px;margin-bottom:14px;background:var(--bg-elevated);">
+        <b>${esc(b.full_name)}</b> • <span class="mono">${esc(b.phone)}</span> • ${esc(b.package_name)}<br>
+        <span class="text-secondary" style="font-size:12px;">📍 ${esc(b.address)} (${esc(b.area)})</span>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Tanggal Survey / Pasang *</label>
+          <input class="input mono" type="date" id="schedDateInput" name="scheduled_date" value="${esc(schedDate)}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Slot Kunjungan *</label>
+          <select class="input" name="scheduled_slot">
+            ${Object.entries(PSB_SLOTS).map(([k, v]) => `<option value="${k}" ${(b.scheduled_slot || b.preferred_slot || 'pagi') === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group full" id="schedTechWrap">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <label class="form-label" style="margin:0;">Teknisi Lapangan * <span class="text-muted" style="font-weight:500;text-transform:none;">(Bisa pilih lebih dari 1)</span></label>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span id="schedTechSummaryBadge" class="badge badge-info" style="font-size:10.5px;">0 Teknisi</span>
+              <button type="button" id="schedTechClearBtn" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:10.5px;display:none;">Reset</button>
+            </div>
+          </div>
+          ${techs.length > 6 ? `<input type="text" id="schedTechSearch" class="input" style="margin-bottom:8px;font-size:12px;padding:6px 10px;" placeholder="🔍 Cari nama atau posisi teknisi...">` : ''}
+          <div id="schedTechGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:8px;max-height:210px;overflow-y:auto;padding:8px;border-radius:11px;border:1px solid var(--border-strong);background:var(--bg-elevated);"></div>
+          <div class="text-muted" style="font-size:11px;margin-top:5px;">Klik kartu untuk memilih/membatalkan teknisi. Teknisi pertama yang dipilih otomatis menjadi <b>Ketua / Lead</b>.</div>
+        </div>
+
+          <div class="form-group">
+            <label class="form-label">Reservasi Node ODP FTTH / Kabel</label>
+            <select class="input" id="schedOdpSel" name="odp_id">
+              <option value="">-- Tentukan Saat Survey Lapangan --</option>
+              ${allOdps.map(o => `<option value="${o.id}" ${Number(b.odp_id) === Number(o.id) ? 'selected' : ''}>${esc(o.code)} — ${esc(o.name)} (${o.used_ports}/${o.total_ports} Terpakai • Tersedia ${Math.max(0, Number(o.total_ports || 8) - Number(o.used_ports || 0))})</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Estimasi Panjang Kabel Dropcore (Meter)</label>
+            <input class="input mono" type="number" min="0" name="distance_meter" value="${b.distance_meter || 75}">
+          </div>
+          <div class="form-group full" id="schedPortMatrixWrap"></div>
+
+        <div class="form-group full">
+          <label class="form-label">Status Kelayakan Survey</label>
+          <select class="input" name="survey_result">
+            <option value="feasible" ${b.survey_result === 'feasible' ? 'selected' : ''}>✓ Layak Pasang (Feasible)</option>
+            <option value="need_expansion" ${b.survey_result === 'need_expansion' ? 'selected' : ''}>⚠ Butuh Tarik Jalur / Ekspansi ODP</option>
+            <option value="pending" ${b.survey_result === 'pending' ? 'selected' : ''}>◷ Menunggu Survey On-Site</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Catatan Survey / Jalur Tiang</label>
+          <textarea class="input" name="survey_notes" rows="2" placeholder="Keterangan akses tiang / jalur kabel / jarak ODP">${esc(b.survey_notes || '')}</textarea>
+        </div>
+        <div class="form-group full">
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;">
+            <input type="checkbox" name="notify_wa" value="1" checked>
+            <span>Kirim WhatsApp info teknisi &amp; jadwal kunjungan ke pelanggan</span>
+          </label>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
+        <button type="submit" id="btnSchedSubmit" class="btn btn-primary">Simpan Jadwal &amp; Reservasi Port</button>
+      </div>
+    </form>
+  `, 740);
+
+  const refreshMatrix = async () => {
+    const wrap = document.getElementById('schedPortMatrixWrap');
+    const sel = document.getElementById('schedOdpSel');
+    if (!wrap || !sel) return;
+    wrap.innerHTML = await renderOdpPortPickerHtml(sel.value, b.id, Number(b.odp_port || 0), sel);
+  };
+  const odpSel = document.getElementById('schedOdpSel');
+  if (odpSel) {
+    odpSel.addEventListener('change', refreshMatrix);
+    refreshMatrix();
+  }
+
+  const schedTechGrid = document.getElementById('schedTechGrid');
+  const schedTechBadge = document.getElementById('schedTechSummaryBadge');
+  const schedTechClear = document.getElementById('schedTechClearBtn');
+  const schedTechSearch = document.getElementById('schedTechSearch');
+
+  const renderTechPicker = () => {
+    if (!schedTechGrid) return;
+    const q = (schedTechSearch ? schedTechSearch.value : '').trim().toLowerCase();
+    const selSet = new Set(selectedTechIds);
+    const filtered = q
+      ? techs.filter(t => `${t.full_name || ''} ${t.position || ''} ${t.department || ''}`.toLowerCase().includes(q))
+      : techs;
+
+    if (!filtered.length) {
+      schedTechGrid.innerHTML = `<div class="text-muted" style="grid-column:1/-1;text-align:center;padding:16px;font-size:12px;">Tidak ada teknisi yang cocok dengan pencarian.</div>`;
+    } else {
+      schedTechGrid.innerHTML = filtered.map(t => {
+        const tid = Number(t.id);
+        const isSel = selSet.has(tid);
+        const isLead = isSel && selectedTechIds[0] === tid;
+        const jobs = Number(t.date_load_total || 0);
+        return `
+          <button type="button" class="psb-tech-card" data-tid="${tid}"
+                  style="text-align:left;padding:8px 10px;border-radius:9px;cursor:pointer;display:flex;align-items:center;gap:9px;transition:all .15s;border:1.5px solid ${isSel ? 'var(--accent)' : 'var(--border)'};background:${isSel ? 'rgba(99,102,241,0.1)' : 'var(--bg-card)'};color:var(--text-primary);width:100%;">
+            <span style="width:18px;height:18px;border-radius:5px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:1.5px solid ${isSel ? 'var(--accent)' : 'var(--border-strong)'};background:${isSel ? 'var(--accent)' : 'transparent'};color:${isSel ? '#fff' : 'transparent'};">✓</span>
+            <span style="min-width:0;flex:1;display:block;">
+              <span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                <b style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:145px;">${esc(t.full_name)}</b>
+                ${isLead ? '<span class="badge badge-info" style="font-size:9px;padding:1px 5px;">Lead</span>' : ''}
+              </span>
+              <span class="text-muted" style="font-size:10.5px;display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;">
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.position || t.department || 'Teknisi')}</span>
+                <span class="mono" style="font-weight:700;color:${jobs > 0 ? 'var(--gold)' : 'var(--emerald)'};flex-shrink:0;">${jobs} job</span>
+              </span>
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    schedTechGrid.querySelectorAll('.psb-tech-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const tid = Number(card.getAttribute('data-tid') || 0);
+        if (!tid) return;
+        const idx = selectedTechIds.indexOf(tid);
+        if (idx >= 0) {
+          selectedTechIds.splice(idx, 1);
+        } else {
+          selectedTechIds.push(tid);
+        }
+        renderTechPicker();
+      });
+    });
+
+    if (schedTechBadge) {
+      if (selectedTechIds.length === 0) {
+        schedTechBadge.className = 'badge badge-warning';
+        schedTechBadge.textContent = '⚠ Belum dipilih (min. 1)';
+      } else {
+        const leadEmp = techs.find(t => Number(t.id) === selectedTechIds[0]);
+        const leadTxt = leadEmp ? leadEmp.full_name.split(' ')[0] : `#${selectedTechIds[0]}`;
+        schedTechBadge.className = 'badge badge-success';
+        schedTechBadge.textContent = selectedTechIds.length === 1
+          ? `✓ 1 Teknisi • ${leadTxt}`
+          : `✓ ${selectedTechIds.length} Teknisi • Lead: ${leadTxt}`;
+      }
+    }
+    if (schedTechClear) {
+      schedTechClear.style.display = selectedTechIds.length > 0 ? 'inline-flex' : 'none';
+    }
+    if (schedTechGrid && selectedTechIds.length > 0) {
+      schedTechGrid.style.borderColor = 'var(--border-strong)';
+    }
+  };
+
+  if (schedTechSearch) {
+    schedTechSearch.addEventListener('input', renderTechPicker);
+  }
+  if (schedTechClear) {
+    schedTechClear.addEventListener('click', () => {
+      selectedTechIds = [];
+      renderTechPicker();
+    });
+  }
+  renderTechPicker();
+
+  document.getElementById('schedDateInput').addEventListener('change', async (e) => {
+    try {
+      techs = (await api('booking_technicians', { params: { pop_id: b.pop_id, date: e.target.value || new Date().toISOString().slice(0, 10) } })).data || [];
+      renderTechPicker();
+    } catch (_) {}
+  });
+
+  let _schedSubmitting = false;
+  document.getElementById('bookingScheduleForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (_schedSubmitting) return;
+    if (!selectedTechIds.length) {
+      toast('Pilih minimal 1 teknisi lapangan terlebih dahulu.', 'error');
+      if (schedTechGrid) schedTechGrid.style.borderColor = 'var(--rose)';
+      return;
+    }
+    const btn = document.getElementById('btnSchedSubmit');
+    const fd = new FormData(e.target);
+    const body = Object.fromEntries(fd.entries());
+    body.technician_ids = selectedTechIds.slice();
+    body.technician_id = selectedTechIds[0];
+    body.notify_wa = fd.get('notify_wa') ? 1 : 0;
+    _schedSubmitting = true;
+    if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
+    try {
+      const res = await api('booking_schedule', { method: 'POST', body });
+      closeModal();
+      await App.prefetchReferenceData();
+      const hasWarn = Array.isArray(res.data?.warnings) && res.data.warnings.length > 0;
+      toast(res.message, hasWarn ? 'warning' : 'success');
+      navigate('bookings');
+    } catch (err) {
+      toast(err.message, 'error');
+      _schedSubmitting = false;
+      if (btn) { btn.disabled = false; btn.textContent = 'Simpan Jadwal & Reservasi Port'; }
+    }
+  });
+}
+
+async function startBookingInstall(id) {
+  try {
+    const res = await api('booking_install_start', { method: 'POST', body: { id } });
+    toast(res.message, 'success');
+    closeDrawer();
+    navigate('bookings');
+  } catch (err) {
+    toast(err.message, 'error');
+    if (String(err.message).toLowerCase().includes('teknisi')) {
+      openBookingScheduleModal(id);
+    }
+  }
+}
+
+async function openBookingCompleteModal(id) {
+  if (!state.cache.routers.length || !state.cache.odps.length) {
+    await App.prefetchReferenceData();
+  }
+  try {
+    const odpRes = await api('odps');
+    if (odpRes && Array.isArray(odpRes.data)) state.cache.odps = odpRes.data;
+  } catch (_) {}
+  const detail = (await api('booking_detail', { params: { id } })).data;
+  const b = detail.booking;
+  const chk = detail.checklist || {};
+  const isHotspot = b.service_type === 'hotspot';
+  const odps = (state.cache.odps || []).filter(o => !b.pop_id || Number(o.pop_id) === Number(b.pop_id));
+  const allOdps = odps.length ? odps : (state.cache.odps || []);
+  const initSnOn = (b.ont_serial_enabled !== undefined && b.ont_serial_enabled !== null)
+    ? Number(b.ont_serial_enabled) === 1
+    : !(b.installed_at && !b.ont_serial);
+  const initMacOn = (b.mac_address_enabled !== undefined && b.mac_address_enabled !== null)
+    ? Number(b.mac_address_enabled) === 1
+    : (!b.installed_at || Boolean(b.mac_address));
+
+  openModal(`🔧 Penyelesaian Instalasi & QA Optik — ${b.booking_code}`, `
+    <form id="bookingCompleteForm">
+      <input type="hidden" name="id" value="${b.id}">
+      <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Node ODP Terpasang ${isHotspot ? '(Kabel/FO)' : '*'}</label>
+            <select class="input" id="cmpOdpSel" name="odp_id" ${!isHotspot ? 'required' : ''}>
+              <option value="">-- ${isHotspot ? 'Opsional (Kabel LAN Langsung) / Pilih ODP' : 'Pilih Node ODP'} --</option>
+              ${allOdps.map(o => `<option value="${o.id}" ${Number(b.odp_id) === Number(o.id) ? 'selected' : ''}>${esc(o.code)} — ${esc(o.name)} (${o.used_ports}/${o.total_ports} Terpakai • Tersedia ${Math.max(0, Number(o.total_ports || 8) - Number(o.used_ports || 0))})</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Redaman Optik RX (dBm) ${!isHotspot ? '*' : ''} <span id="cmpOptBadge">${opticalBadge(b.rx_power_dbm || -19.2)}</span></label>
+            <input class="input mono" type="number" step="0.1" min="-40" max="-6" id="cmpRxPower" name="rx_power_dbm" value="${b.rx_power_dbm || -19.2}" ${!isHotspot ? 'required' : ''}>
+          </div>
+          <div class="form-group full" id="cmpPortMatrixWrap"></div>
+          <div class="form-group">
+            <label class="form-label" style="display:flex;justify-content:space-between;align-items:center;">
+              <span>Nama / Tipe ONT / AP</span>
+              <span id="cmpOntVendorBadge" class="badge badge-muted" style="font-size:9.5px;padding:1px 6px;">Ketik / Pilih</span>
+            </label>
+            <input id="cmpOntName" class="input" name="ont_name" list="cmpOntModelList" maxlength="120" value="${esc(b.ont_name || '')}" placeholder="Contoh: ZTE F609 v3 / Huawei HG8245H5" autocomplete="off">
+            <datalist id="cmpOntModelList">
+              ${(() => {
+                const mList = (state.cache.ontModels && state.cache.ontModels.length)
+                  ? state.cache.ontModels.map(m => m.model_name)
+                  : ['ZTE F609 v3', 'ZTE F670L Dual-Band', 'ZTE F663N v3a', 'Huawei EchoLife HG8245H5', 'Huawei OptiXstar EG8145V5', 'FiberHome HG6145D2', 'FiberHome AN5506-04-FA', 'TP-Link XX230v', 'CDAT FD512XW', 'MikroTik hAP ac2 / AP', 'Ruijie Reyee RG-EW1200G'];
+                return mList.map(m => `<option value="${esc(m)}">`).join('');
+              })()}
+            </datalist>
+            <div id="cmpOntQuickChips" style="display:flex;gap:4px;flex-wrap:wrap;margin-top:5px;">
+              ${(() => {
+                const chips = (state.cache.ontModels && state.cache.ontModels.length)
+                  ? state.cache.ontModels.slice(0, 6).map(m => m.model_name)
+                  : ['ZTE F609 v3', 'ZTE F670L', 'Huawei HG8245H5', 'FiberHome HG6145D2', 'TP-Link XX230v', 'MikroTik AP'];
+                return chips.map(m => `<button type="button" class="btn btn-ghost btn-sm cmp-ont-chip" data-ont="${esc(m)}" style="padding:1.5px 7px;font-size:10px;border-radius:99px;">${esc(m)}</button>`).join('');
+              })()}
+            </div>
+          </div>
+          <div class="form-group">
+            <div class="form-label" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <span>Serial Number ONT / ONU / AP</span>
+              <span style="display:inline-flex;align-items:center;gap:6px;">
+                <span id="cmpOntSnBadge" class="badge ${initSnOn ? 'badge-success' : 'badge-muted'}" style="font-size:9.5px;padding:1.5px 6px;">${initSnOn ? 'ON' : 'OFF'}</span>
+                <label class="inv-switch inv-switch-sm" title="Aktif/Nonaktifkan input Serial Number ONT">
+                  <input type="checkbox" id="cmpOntSnToggle" name="ont_serial_enabled" value="1" ${initSnOn ? 'checked' : ''}>
+                  <span class="inv-switch-slider"></span>
+                </label>
+              </span>
+            </div>
+            <input id="cmpOntSerial" class="input mono" name="ont_serial" value="${esc(initSnOn ? (b.ont_serial || '') : '')}" placeholder="${initSnOn ? 'Otomatis jika kosong (ZTEGC...)' : 'Dinonaktifkan (Tanpa SN)'}" autocomplete="off" ${initSnOn ? '' : 'disabled'} style="${initSnOn ? '' : 'opacity:0.52;'}">
+            <div id="cmpOntSnHint" class="text-muted" style="font-size:10.5px;margin-top:5px;">${initSnOn ? 'Scan / ketik SN otomatis mendeteksi merk ONT (ZTEG, HWTC, FHTT)' : 'Mode OFF: Serial Number ONT tidak wajib / dikosongkan.'}</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Panjang Kabel Terpakai (m)</label>
+            <input class="input mono" type="number" min="0" name="cable_used_meter" value="${b.installed_at ? Number(b.cable_used_meter || 0) : (Number(b.cable_used_meter || 0) || Number(b.distance_meter || 0) || 75)}">
+          </div>
+
+        <div class="form-group">
+          <div class="form-label" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span>MAC Address ONT / CPE</span>
+            <span style="display:inline-flex;align-items:center;gap:6px;">
+              <span id="cmpMacBadge" class="badge ${initMacOn ? 'badge-success' : 'badge-muted'}" style="font-size:9.5px;padding:1.5px 6px;">${initMacOn ? 'ON' : 'OFF'}</span>
+              <label class="inv-switch inv-switch-sm" title="Aktif/Nonaktifkan input MAC Address">
+                <input type="checkbox" id="cmpMacToggle" name="mac_address_enabled" value="1" ${initMacOn ? 'checked' : ''}>
+                <span class="inv-switch-slider"></span>
+              </label>
+            </span>
+          </div>
+          <input id="cmpMacInput" class="input mono" name="mac_address" value="${esc(initMacOn ? (b.mac_address || '') : '')}" placeholder="${initMacOn ? 'AA:BB:CC:11:22:33' : 'Dinonaktifkan (Tanpa MAC)'}" autocomplete="off" ${initMacOn ? '' : 'disabled'} style="${initMacOn ? '' : 'opacity:0.52;'}">
+          <div id="cmpMacHint" class="text-muted" style="font-size:10.5px;margin-top:5px;">${initMacOn ? 'Opsional: isi jika memakai MAC Binding / inventaris CPE' : 'Mode OFF: Bebas MAC Address (tanpa MAC binding RADIUS).'}</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Hasil Speedtest Download (Mbps)</label>
+          <input class="input mono" type="number" step="0.1" min="0" name="speedtest_down_mbps" value="${chk.speedtest_down_mbps || b.speed_down_mbps || 50}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Hasil Speedtest Upload (Mbps)</label>
+          <input class="input mono" type="number" step="0.1" min="0" name="speedtest_up_mbps" value="${chk.speedtest_up_mbps || b.speed_up_mbps || 20}">
+        </div>
+        <div class="form-group full">
+          <div style="padding:9px 12px;border-radius:9px;background:var(--bg-elevated);border:1px dashed var(--border);font-size:11.5px;color:var(--text-secondary);">
+            🔐 <b>Info Provisioning:</b> Username &amp; Password akses dibuat dan disinkronkan ke FreeRADIUS pada tahap <b>Aktivasi 1-Klik</b>.
+          </div>
+        </div>
+
+        <div class="form-group full">
+          <label class="form-label">Checklist Verifikasi Mutu Lapangan (QA)</label>
+          <div class="qa-check-grid">
+            <label class="qa-check-item"><input type="checkbox" name="chk_survey_ok" ${chk.survey_ok !== false ? 'checked' : ''}><span>✓ Survey Lokasi &amp; Jalur Aman</span></label>
+            <label class="qa-check-item"><input type="checkbox" name="chk_odp_port_ok" ${chk.odp_port_ok !== false ? 'checked' : ''}><span>✓ Terminasi Port ODP Rapi</span></label>
+            <label class="qa-check-item"><input type="checkbox" name="chk_dropcore_ok" ${chk.dropcore_ok !== false ? 'checked' : ''}><span>✓ Tarikan Dropcore &amp; Clamp Rapi</span></label>
+            <label class="qa-check-item"><input type="checkbox" name="chk_ont_registered" ${chk.ont_registered !== false ? 'checked' : ''}><span>✓ ONT Terdaftar &amp; WiFi Dites</span></label>
+            <label class="qa-check-item"><input type="checkbox" name="chk_speedtest_ok" ${chk.speedtest_ok !== false ? 'checked' : ''}><span>✓ Speedtest Sesuai Paket</span></label>
+            <label class="qa-check-item"><input type="checkbox" name="chk_bast_signed" ${chk.bast_signed !== false ? 'checked' : ''}><span>✓ BAST Disetujui Pelanggan</span></label>
+          </div>
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Catatan Teknisi</label>
+          <input class="input" name="technician_notes" value="${esc(chk.technician_notes || '')}" placeholder="Contoh: ONT di ruang tengah, WiFi 5GHz aktif & signal OK">
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
+        <button type="submit" id="btnCompleteSubmit" class="btn btn-emerald">Simpan QA &amp; Tandai Siap Aktivasi</button>
+      </div>
+    </form>
+  `, 760);
+
+  const cmpOntName = document.getElementById('cmpOntName');
+  const cmpOntSerial = document.getElementById('cmpOntSerial');
+  const cmpOntBadge = document.getElementById('cmpOntVendorBadge');
+  const detectOntVendor = (sn) => {
+    const u = String(sn || '').trim().toUpperCase();
+    if (u.startsWith('ZTEG')) return { vendor: 'ZTE', suggest: 'ZTE F609 v3' };
+    if (u.startsWith('HWTC') || u.startsWith('485754')) return { vendor: 'Huawei', suggest: 'Huawei EchoLife HG8245H5' };
+    if (u.startsWith('FHTT')) return { vendor: 'FiberHome', suggest: 'FiberHome HG6145D2' };
+    if (u.startsWith('CDAT')) return { vendor: 'CDAT', suggest: 'CDAT FD512XW' };
+    if (u.startsWith('ALCL')) return { vendor: 'Nokia', suggest: 'Nokia G-2425G-A' };
+    if (u.startsWith('TPLK')) return { vendor: 'TP-Link', suggest: 'TP-Link XX230v' };
+    return null;
+  };
+  document.querySelectorAll('#cmpOntQuickChips .cmp-ont-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (cmpOntName) {
+        cmpOntName.value = btn.getAttribute('data-ont') || '';
+        cmpOntName.focus();
+      }
+      if (cmpOntBadge) {
+        cmpOntBadge.className = 'badge badge-success';
+        cmpOntBadge.textContent = 'Terpilih';
+      }
+    });
+  });
+  const cmpSnTog = document.getElementById('cmpOntSnToggle');
+  const cmpSnBadge = document.getElementById('cmpOntSnBadge');
+  const cmpSnHint = document.getElementById('cmpOntSnHint');
+  const cmpMacTog = document.getElementById('cmpMacToggle');
+  const cmpMacInp = document.getElementById('cmpMacInput');
+  const cmpMacBadge = document.getElementById('cmpMacBadge');
+  const cmpMacHint = document.getElementById('cmpMacHint');
+  let _savedSnVal = b.ont_serial || '';
+  let _savedMacVal = b.mac_address || '';
+
+  const syncOntDetect = () => {
+    const snOn = !cmpSnTog || cmpSnTog.checked;
+    const hit = snOn && cmpOntSerial ? detectOntVendor(cmpOntSerial.value) : null;
+    if (cmpOntBadge) {
+      if (!snOn) {
+        cmpOntBadge.className = 'badge badge-muted';
+        cmpOntBadge.textContent = cmpOntName && cmpOntName.value.trim() ? 'Terisi' : 'SN OFF';
+      } else if (hit) {
+        cmpOntBadge.className = 'badge badge-info';
+        cmpOntBadge.textContent = `Terdeteksi: ${hit.vendor}`;
+      } else if (cmpOntName && cmpOntName.value.trim()) {
+        cmpOntBadge.className = 'badge badge-success';
+        cmpOntBadge.textContent = 'Terisi';
+      } else {
+        cmpOntBadge.className = 'badge badge-muted';
+        cmpOntBadge.textContent = 'Ketik / Pilih';
+      }
+    }
+    if (hit && cmpOntName && !cmpOntName.value.trim()) {
+      cmpOntName.value = hit.suggest;
+    }
+  };
+  if (cmpOntSerial) {
+    cmpOntSerial.addEventListener('input', () => {
+      _savedSnVal = cmpOntSerial.value;
+      syncOntDetect();
+    });
+  }
+  if (cmpSnTog && cmpOntSerial) {
+    cmpSnTog.addEventListener('change', () => {
+      const on = cmpSnTog.checked;
+      if (!on) {
+        if (cmpOntSerial.value.trim()) _savedSnVal = cmpOntSerial.value;
+        cmpOntSerial.value = '';
+      } else if (!cmpOntSerial.value.trim() && _savedSnVal) {
+        cmpOntSerial.value = _savedSnVal;
+      }
+      cmpOntSerial.disabled = !on;
+      cmpOntSerial.style.opacity = on ? '1' : '0.52';
+      cmpOntSerial.placeholder = on ? 'Otomatis jika kosong (ZTEGC...)' : 'Dinonaktifkan (Tanpa SN)';
+      if (cmpSnBadge) {
+        cmpSnBadge.className = `badge ${on ? 'badge-success' : 'badge-muted'}`;
+        cmpSnBadge.textContent = on ? 'ON' : 'OFF';
+      }
+      if (cmpSnHint) {
+        cmpSnHint.textContent = on
+          ? 'Scan / ketik SN otomatis mendeteksi merk ONT (ZTEG, HWTC, FHTT)'
+          : 'Mode OFF: Serial Number ONT tidak wajib / dikosongkan.';
+      }
+      syncOntDetect();
+    });
+  }
+  if (cmpMacInp) {
+    cmpMacInp.addEventListener('input', () => { _savedMacVal = cmpMacInp.value; });
+  }
+  if (cmpMacTog && cmpMacInp) {
+    cmpMacTog.addEventListener('change', () => {
+      const on = cmpMacTog.checked;
+      if (!on) {
+        if (cmpMacInp.value.trim()) _savedMacVal = cmpMacInp.value;
+        cmpMacInp.value = '';
+      } else if (!cmpMacInp.value.trim() && _savedMacVal) {
+        cmpMacInp.value = _savedMacVal;
+      }
+      cmpMacInp.disabled = !on;
+      cmpMacInp.style.opacity = on ? '1' : '0.52';
+      cmpMacInp.placeholder = on ? 'AA:BB:CC:11:22:33' : 'Dinonaktifkan (Tanpa MAC)';
+      if (cmpMacBadge) {
+        cmpMacBadge.className = `badge ${on ? 'badge-success' : 'badge-muted'}`;
+        cmpMacBadge.textContent = on ? 'ON' : 'OFF';
+      }
+      if (cmpMacHint) {
+        cmpMacHint.textContent = on
+          ? 'Opsional: isi jika memakai MAC Binding / inventaris CPE'
+          : 'Mode OFF: Bebas MAC Address (tanpa MAC binding RADIUS).';
+      }
+    });
+  }
+  syncOntDetect();
+  const rxInput = document.getElementById('cmpRxPower');
+  if (rxInput) {
+    rxInput.addEventListener('input', () => {
+      const bEl = document.getElementById('cmpOptBadge');
+      if (bEl) bEl.innerHTML = opticalBadge(rxInput.value || -19.2);
+    });
+  }
+  const refreshCmpMatrix = async () => {
+    const wrap = document.getElementById('cmpPortMatrixWrap');
+    const sel = document.getElementById('cmpOdpSel');
+    if (!wrap || !sel) return;
+    wrap.innerHTML = await renderOdpPortPickerHtml(sel.value, b.id, Number(b.odp_port || 0), sel);
+  };
+  const cmpOdpSel = document.getElementById('cmpOdpSel');
+  if (cmpOdpSel) {
+    cmpOdpSel.addEventListener('change', refreshCmpMatrix);
+    refreshCmpMatrix();
+  }
+
+  let _cmpSubmitting = false;
+  document.getElementById('bookingCompleteForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (_cmpSubmitting) return;
+    const btn = document.getElementById('btnCompleteSubmit');
+    const fd = new FormData(e.target);
+    const body = Object.fromEntries(fd.entries());
+    const snOn = !cmpSnTog || cmpSnTog.checked;
+    const macOn = !cmpMacTog || cmpMacTog.checked;
+    body.ont_serial_enabled = snOn ? 1 : 0;
+    body.mac_address_enabled = macOn ? 1 : 0;
+    if (!snOn) body.ont_serial = '';
+    if (!macOn) body.mac_address = '';
+    body.checklist = {
+      survey_ok: !!fd.get('chk_survey_ok'),
+      odp_port_ok: !!fd.get('chk_odp_port_ok'),
+      dropcore_ok: !!fd.get('chk_dropcore_ok'),
+      ont_registered: !!fd.get('chk_ont_registered'),
+      speedtest_ok: !!fd.get('chk_speedtest_ok'),
+      bast_signed: !!fd.get('chk_bast_signed'),
+      speedtest_down_mbps: Number(fd.get('speedtest_down_mbps') || 0),
+      speedtest_up_mbps: Number(fd.get('speedtest_up_mbps') || 0),
+      technician_notes: String(fd.get('technician_notes') || ''),
+    };
+    _cmpSubmitting = true;
+    if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan QA...'; }
+    try {
+      const res = await api('booking_install_complete', { method: 'POST', body });
+      closeModal();
+      await App.prefetchReferenceData();
+      const hasWarn = Array.isArray(res.data?.warnings) && res.data.warnings.length > 0;
+      toast(res.message, hasWarn ? 'warning' : 'success');
+      navigate('bookings');
+    } catch (err) {
+      toast(err.message, 'error');
+      _cmpSubmitting = false;
+      if (btn) { btn.disabled = false; btn.textContent = 'Simpan QA & Tandai Siap Aktivasi'; }
+    }
+  });
+}
+
+async function openBookingActivateModal(id) {
+  if (!state.cache.routers.length || !state.cache.packages.length) {
+    await App.prefetchReferenceData();
+  }
+  try {
+    const pkgRes = await api('packages');
+    if (pkgRes && Array.isArray(pkgRes.data)) state.cache.packages = pkgRes.data;
+  } catch (_) {}
+  const detail = (await api('booking_detail', { params: { id } })).data;
+  const b = detail.booking;
+  const bp = detail.billing_preview || {};
+  const gr = detail.global_rules || {};
+  const emps = detail.employees || [];
+  const assignedTechSet = new Set((Array.isArray(b.technician_ids) ? b.technician_ids : (b.technician_id ? [b.technician_id] : [])).map(x => Number(x)));
+  const empOpts = (selId) => '<option value="">-- Pilih Karyawan Penerima --</option>' +
+    emps.map(e => `<option value="${e.id}" ${Number(selId) === Number(e.id) ? 'selected' : ''}>${assignedTechSet.has(Number(e.id)) ? '★ ' : ''}${esc(e.full_name)} (${esc(e.position || e.department || 'Karyawan')})</option>`).join('');
+  const defBookEmpId = bp.booking_fee_employee_id || b.booking_fee_employee_id || b.sales_employee_id || '';
+  const defTechEmpId = bp.tech_install_fee_employee_id || b.tech_install_fee_employee_id || b.technician_id || '';
+  const initBookPayoutMode = bp.booking_fee_payout_mode === 'instant' ? 'instant' : 'payroll';
+  const initTechPayoutMode = bp.tech_install_fee_payout_mode === 'instant' ? 'instant' : 'payroll';
+  const initGlobalPayoutMode = (initBookPayoutMode === 'instant' && initTechPayoutMode === 'instant') ? 'instant' : 'payroll';
+  const initPayoutMethod = bp.fee_payout_method || 'Transfer Bank';
+  const isFree = Number(b.is_free) === 1;
+  const isHotspot = b.service_type === 'hotspot' || b.package_access_type === 'hotspot' || b.package_category === 'hotspot';
+  const hsSharedUsers = Math.max(1, Number(b.package_shared_users || 1));
+  const popRouters = (state.cache.routers || []).filter(r => !b.pop_id || Number(r.pop_id) === Number(b.pop_id));
+  const allRouters = popRouters.length ? popRouters : (state.cache.routers || []);
+
+  const gCycleLbl = gr.cycle_default_type === 'anniversary' ? 'Sesuai Tanggal Aktivasi' : 'Tanggal Serentak (Kalender)';
+  const gPayLbl = gr.cycle_default_payment_mode === 'postpaid' ? 'Pasca Bayar' : 'Prabayar';
+  const gProrataLbl = gr.cycle_default_type === 'anniversary'
+    ? 'Tanpa Prorata (Anniversary)'
+    : (gr.cycle_prorata_enabled ? `Prorata (${gr.cycle_prorata_mode === 'daily_30' ? '30 Hari' : (gr.cycle_prorata_mode === 'half_month' ? 'Paruh Bulan' : 'Sangat Akurat')})` : 'Tanpa Prorata');
+  const gDueLbl = gr.cycle_due_mode === 'relative_days'
+    ? `H+${gr.cycle_due_days_after || 7} Hari • ${gr.cycle_isolir_time || '23:59'} WIB`
+    : `Tgl ${gr.cycle_due_day || 12} Tiap Bulan • ${gr.cycle_isolir_time || '23:59'} WIB`;
+
+  const initCustom = (b.billing_cycle_type && b.billing_cycle_type !== 'inherit') || (b.payment_mode && b.payment_mode !== 'inherit') || (b.due_mode && b.due_mode !== 'inherit');
+  const initScope = initCustom ? 'custom' : 'inherit';
+  const initCycleType = (b.billing_cycle_type && b.billing_cycle_type !== 'inherit') ? b.billing_cycle_type : (gr.cycle_default_type === 'anniversary' ? 'anniversary' : 'fixed_date');
+  const initPayMode = (b.payment_mode && b.payment_mode !== 'inherit') ? b.payment_mode : (gr.cycle_default_payment_mode === 'postpaid' ? 'postpaid' : 'prepaid');
+  const initProrataOn = initCycleType === 'anniversary'
+    ? (b.prorata_mode && !['inherit', 'full_no_prorata'].includes(b.prorata_mode))
+    : (b.prorata_mode && b.prorata_mode !== 'inherit' ? b.prorata_mode !== 'full_no_prorata' : !!gr.cycle_prorata_enabled);
+  const initProrataMode = ['daily_exact', 'daily_30', 'half_month'].includes(b.prorata_mode)
+    ? b.prorata_mode
+    : (['daily_exact', 'daily_30', 'half_month'].includes(gr.cycle_prorata_mode) ? gr.cycle_prorata_mode : 'daily_exact');
+  const initDueMode = (b.due_mode && b.due_mode !== 'inherit') ? b.due_mode : (gr.cycle_due_mode === 'relative_days' ? 'relative_days' : 'fixed_day');
+  const initDueDay = Number(b.billing_day || gr.cycle_due_day || 12);
+  const initDueDaysAfter = Number(b.due_days_after || gr.cycle_due_days_after || 7);
+  const initIsolirTime = b.isolir_time || gr.cycle_isolir_time || '23:59';
+
+  let initUser = b.pppoe_username || '';
+  let initPass = b.pppoe_password || '';
+  let initPin = String(Math.floor(100000 + Math.random() * 900000));
+  let initBonusUser = b.bonus_hotspot_username || '';
+  let initBonusPass = b.bonus_hotspot_password || '';
+  if (!initUser || !initPass || !initBonusUser || !initBonusPass) {
+    try {
+      const sug = (await api('booking_suggest_creds', { params: { id: b.id } })).data;
+      if (!initUser) initUser = sug.pppoe_username || '';
+      if (!initPass) initPass = sug.pppoe_password || '';
+      if (sug.portal_pin) initPin = sug.portal_pin;
+      if (!initBonusUser) initBonusUser = sug.bonus_hotspot_username || '';
+      if (!initBonusPass) initBonusPass = sug.bonus_hotspot_password || '';
+    } catch (_) {}
+  }
+  const initBonusOn = Number(b.bonus_hotspot_enabled || 0) === 1;
+  const activePkgs = (state.cache.packages || []).filter(p => Number(p.is_active ?? 1) === 1);
+  let hotspotBonusPkgs = activePkgs.filter(p =>
+    (String(p.access_type || '') === 'hotspot' || Number(p.is_free_customer_profile || 0) === 1 || (p.category === 'hotspot' && String(p.access_type || '') !== 'voucher'))
+  );
+  if (!hotspotBonusPkgs.length) {
+    hotspotBonusPkgs = activePkgs.filter(p => p.category === 'hotspot');
+  }
+  hotspotBonusPkgs.sort((a, bPkg) => Number(bPkg.is_free_customer_profile || 0) - Number(a.is_free_customer_profile || 0));
+  const defBonusPkgId = Number(b.bonus_hotspot_package_id || (hotspotBonusPkgs[0] && Number(hotspotBonusPkgs[0].is_free_customer_profile) === 1 ? hotspotBonusPkgs[0].id : 0) || 0);
+
+  openModal(`⚡ Aktivasi & Provisioning 1-Klik — ${b.booking_code}`, `
+    <form id="bookingActivateForm">
+      <input type="hidden" name="id" value="${b.id}">
+      <input type="hidden" id="actModelScope" name="invoice_model_scope" value="${initScope}">
+      <input type="hidden" id="actCycleTypeHid" name="billing_cycle_type" value="${esc(initCycleType)}">
+      <input type="hidden" id="actPayModeHid" name="payment_mode" value="${esc(initPayMode)}">
+      <input type="hidden" id="actProrataModeHid" name="prorata_mode" value="${esc(initProrataMode)}">
+      <input type="hidden" id="actDueModeHid" name="due_mode" value="${esc(initDueMode)}">
+
+      <div class="card" style="padding:12px 14px;margin-bottom:14px;background:var(--bg-elevated);border-color:rgba(16,185,129,0.35);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div>
+            <div style="font-weight:800;font-size:15px;">${esc(b.full_name)}</div>
+            <div class="text-secondary" style="font-size:12px;">${esc(b.package_name)} (${b.speed_down_mbps}/${b.speed_up_mbps} Mbps) • ${b.odp_code ? `${esc(b.odp_code)} #${b.odp_port}` : (isHotspot ? 'Hotspot Kabel / LAN' : '-')}</div>
+          </div>
+          ${(b.odp_code || Number(b.rx_power_dbm || 0) < 0) ? opticalBadge(b.rx_power_dbm) : (isHotspot ? '<span class="badge badge-purple">Member / Hotspot</span>' : '')}
+        </div>
+        ${(b.ont_name || b.ont_serial || b.mac_address || Number(b.cable_used_meter || 0) > 0) ? `<div class="mono text-muted" style="font-size:11.5px;margin-top:6px;">${b.ont_name ? `ONT/AP: <b>${esc(b.ont_name)}</b> • ` : ''}SN: <b>${esc(b.ont_serial || '-')}</b> • MAC: <b>${esc(b.mac_address || '-')}</b> • Kabel: ${b.cable_used_meter || 0}m</div>` : ''}
+      </div>
+
+      <div style="font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">1. Provisioning Kredensial Akses &amp; Jaringan (FreeRADIUS / MikroTik)</div>
+      ${isHotspot ? `
+        <div class="form-info-banner" style="margin-bottom:10px;">
+          <span style="font-size:16px;flex-shrink:0;">📶</span>
+          <span>Mode <b>Member / Hotspot (WiFi)</b>: Kredensial dibuat sebagai <b>Hotspot User</b> di FreeRADIUS (tanpa PPP Secret), memakai profil <b>${esc(b.mikrotik_profile || 'PROF-HS')}</b> &amp; batas <b>${hsSharedUsers} Perangkat Simultan</b>${b.odp_code ? ` via kabel <b>${esc(b.odp_code)} #${b.odp_port || '-'}</b>` : ''}.</span>
+        </div>
+      ` : ''}
+      <div class="form-grid" style="margin-bottom:14px;">
+        <div class="form-group">
+          <div class="form-label" style="display:flex;justify-content:space-between;align-items:center;">
+            <span>${isHotspot ? 'Username Hotspot (Auto-Unik jika kosong)' : 'Username PPPoE (Auto-Unik jika kosong)'}</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnActGenCred" style="padding:1px 7px;font-size:10px;color:var(--accent);">✨ Auto-Generate</button>
+          </div>
+          <input id="actUsernameInput" class="input mono" name="pppoe_username" value="${esc(initUser)}" placeholder="${isHotspot ? 'Kosongkan untuk auto-generate (hs_...)' : 'Kosongkan untuk auto-generate'}" autocomplete="off">
+          <div id="actUserStatus" style="font-size:11px;margin-top:4px;color:var(--emerald);">✓ Siap dicek</div>
+        </div>
+        <div class="form-group">
+          <div class="form-label" style="display:flex;justify-content:space-between;align-items:center;">
+            <span>${isHotspot ? 'Password Hotspot / WiFi (Auto jika kosong)' : 'Password Akses (Auto jika kosong)'}</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnActGenPass" style="padding:1px 7px;font-size:10px;color:var(--gold);">🎲 Acak</button>
+          </div>
+          <input id="actPasswordInput" class="input mono" name="pppoe_password" value="${esc(initPass)}" placeholder="${isHotspot ? 'Kosongkan untuk auto (HS#xxxx)' : 'Kosongkan untuk auto-generate'}" autocomplete="off">
+          <div style="font-size:11px;margin-top:4px;" class="text-muted">Min. 4 karakter (dikirim ke FreeRADIUS &amp; WA)</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Router / NAS Provisioning</label>
+          <select class="input" name="router_id">
+            ${allRouters.map(r => `<option value="${r.id}" ${Number(b.router_id) === Number(r.id) ? 'selected' : ''}>${esc(r.name)} (${esc(r.host)})</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">${isHotspot ? 'IP Static Hotspot (Opsional)' : 'IP Static (Opsional — Framed-IP-Address)'}</label>
+          <input id="actStaticIpInput" class="input mono" name="static_ip" value="${esc(b.static_ip || '')}" placeholder="${isHotspot ? 'Kosong = Pool Hotspot DHCP (POOL-HOTSPOT)' : 'Kosong = Dynamic Pool (103.x.x.x)'}" autocomplete="off">
+          <div id="actIpStatus" style="font-size:11px;margin-top:4px;" class="text-muted">${isHotspot ? 'Pool Hotspot DHCP (otomatis)' : 'Dynamic IP Pool (otomatis)'}</div>
+        </div>
+        <div class="form-group full">
+          <label class="form-label">PIN Portal Pelanggan (6 Digit)</label>
+          <input id="actPortalPinInput" class="input mono" name="portal_pin" maxlength="6" pattern="\\d{6}" value="${esc(initPin)}" placeholder="6 digit angka" style="max-width:220px;">
+        </div>
+
+        <div class="form-group full" style="margin-bottom:0;">
+          <div style="padding:12px 14px;border-radius:12px;border:1.5px solid ${initBonusOn ? 'rgba(16,185,129,0.5)' : 'var(--border-strong)'};background:var(--bg-elevated);" id="actBonusHsCard">
+            <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;">
+              <span style="display:flex;align-items:center;gap:10px;">
+                <input type="checkbox" id="chkActBonusHs" name="bonus_hotspot_enabled" value="1" ${initBonusOn ? 'checked' : ''} style="width:17px;height:17px;accent-color:var(--emerald);flex-shrink:0;">
+                <span>
+                  <strong style="display:block;font-size:12.5px;">${isHotspot ? '🎁 Bonus Tambahan +1 User Hotspot (User &amp; Pass)' : '🎁 Gratis 1 User Hotspot (User &amp; Pass)'} <span class="badge badge-info" style="font-size:9.5px;padding:1.5px 6px;margin-left:4px;">Opsional</span></strong>
+                  <span class="text-muted" style="font-size:11px;">${isHotspot ? 'Opsional akun WiFi ekstra 1 perangkat terpisah' : 'Bisa dipakai atau tidak'} &bull; 1 Perangkat Simultan &bull; <b>Isolir otomatis mengikuti status paket utama (${esc(b.package_name)})</b></span>
+                </span>
+              </span>
+              <span id="actBonusHsBadge" class="badge ${initBonusOn ? 'badge-success' : 'badge-muted'}" style="font-size:10px;flex-shrink:0;">${initBonusOn ? 'Aktif (Sync Paket)' : 'Tidak Dipakai'}</span>
+            </label>
+
+            <div id="actBonusHsBox" style="display:${initBonusOn ? 'block' : 'none'};margin-top:12px;padding-top:12px;border-top:1px dashed var(--border);">
+              <div class="form-grid" style="gap:10px;">
+                <div class="form-group" style="margin-bottom:0;">
+                  <div class="form-label" style="display:flex;justify-content:space-between;align-items:center;">
+                    <span>Username Hotspot Bonus</span>
+                    <button type="button" class="btn btn-ghost btn-sm" id="btnActBonusHsGen" style="padding:1px 7px;font-size:10px;color:var(--accent);">✨ Auto</button>
+                  </div>
+                  <input id="actBonusHsUser" class="input mono" name="bonus_hotspot_username" value="${esc(initBonusUser)}" placeholder="Contoh: hs_budi123" autocomplete="off">
+                  <div id="actBonusHsUserStatus" style="font-size:11px;margin-top:4px;color:var(--emerald);">✓ Siap digunakan</div>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <div class="form-label" style="display:flex;justify-content:space-between;align-items:center;">
+                    <span>Password Hotspot Bonus</span>
+                    <button type="button" class="btn btn-ghost btn-sm" id="btnActBonusHsPassGen" style="padding:1px 7px;font-size:10px;color:var(--gold);">🎲 Acak</button>
+                  </div>
+                  <input id="actBonusHsPass" class="input mono" name="bonus_hotspot_password" value="${esc(initBonusPass)}" placeholder="Min. 4 karakter" autocomplete="off">
+                  <div class="text-muted" style="font-size:11px;margin-top:4px;">Simultaneous-Use: 1 Perangkat</div>
+                </div>
+                <div class="form-group full" style="margin-bottom:0;">
+                  <label class="form-label">Profil Bandwidth Hotspot Bonus</label>
+                  <select id="actBonusHsPkg" class="input" name="bonus_hotspot_package_id">
+                    <option value="" ${!defBonusPkgId ? 'selected' : ''}>✨ Default Otomatis (PROF-HS-BONUS • 3M/5M • 1 User)</option>
+                    ${hotspotBonusPkgs.map(hp => `<option value="${hp.id}" ${Number(hp.id) === defBonusPkgId ? 'selected' : ''}>${esc(hp.name)}${Number(hp.is_free_customer_profile) === 1 ? ' ★ Khusus Gratis Pelanggan' : ''} (${hp.speed_down_mbps}/${hp.speed_up_mbps} Mbps • ${esc(hp.mikrotik_profile)})</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <div style="margin-top:9px;padding:7px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--nav-active-border);font-size:11px;color:var(--text-secondary);">
+                🔒 <b>Sinkronisasi Auto-Isolir:</b> Bila pelanggan menunggak/terisolir, cuti, atau berhenti pada paket utama, user Hotspot bonus ini <b>otomatis ikut terisolir &amp; diputus seketika</b> oleh FreeRADIUS + CoA.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="font-size:11px;font-weight:800;color:var(--gold);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;padding-top:10px;border-top:1px solid var(--border);">2. Pilih Model Invoice Pelanggan (Siklus, Metode Bayar, Prorata &amp; Jatuh Tempo)</div>
+      <div class="inv-radio-grid-2" id="actModelScopeCards" style="margin-bottom:12px;">
+        <button type="button" class="inv-radio-card ${initScope === 'inherit' ? 'active' : ''}" data-val="inherit">
+          <div>
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
+              <b style="font-size:12.5px;">🌐 Ikut Default Sistem</b>
+              <span class="badge badge-success" style="font-size:9.5px;padding:2px 6px;">Otomatis</span>
+            </div>
+            <div class="text-secondary" style="font-size:11px;line-height:1.4;">${esc(gCycleLbl)} • <b>${esc(gPayLbl)}</b><br>${esc(gProrataLbl)} • ${esc(gDueLbl)}</div>
+          </div>
+          <span class="inv-radio-dot">✓</span>
+        </button>
+        <button type="button" class="inv-radio-card ${initScope === 'custom' ? 'active' : ''}" data-val="custom">
+          <div>
+            <div style="font-weight:700;font-size:12.5px;margin-bottom:3px;">🎛 Sesuaikan Khusus Pelanggan Ini</div>
+            <div class="text-secondary" style="font-size:11px;line-height:1.4;">Pilih sendiri siklus Anniversary/Kalender, Prabayar/Pasca Bayar, rumus Prorata, &amp; jatuh tempo pelanggan.</div>
+          </div>
+          <span class="inv-radio-dot">✓</span>
+        </button>
+      </div>
+
+      <div id="actCustomModelWrap" style="display:${initScope === 'custom' ? 'block' : 'none'};padding:12px 14px;border-radius:12px;background:var(--bg-surface);border:1px solid var(--border-strong);margin-bottom:14px;">
+        <div style="font-weight:700;font-size:12px;margin-bottom:6px;">A. Mode Penentuan Tanggal Tagihan:</div>
+        <div class="inv-radio-grid-2" id="actCycleCards" style="margin-bottom:10px;">
+          <button type="button" class="inv-radio-card ${initCycleType === 'anniversary' ? 'active' : ''}" data-val="anniversary" style="padding:9px 11px;">
+            <div><b style="font-size:12px;">Sesuai Tanggal Aktivasi</b><div class="text-muted" style="font-size:10.5px;">Anniversary tiap bulan (tanpa prorata)</div></div>
+            <span class="inv-radio-dot">✓</span>
+          </button>
+          <button type="button" class="inv-radio-card ${initCycleType === 'fixed_date' ? 'active' : ''}" data-val="fixed_date" style="padding:9px 11px;">
+            <div><b style="font-size:12px;">Tanggal Serentak (Kalender)</b><div class="text-muted" style="font-size:10.5px;">Terbit serentak tgl kalender + opsi prorata</div></div>
+            <span class="inv-radio-dot">✓</span>
+          </button>
+        </div>
+
+        <div style="font-weight:700;font-size:12px;margin-bottom:6px;">B. Metode Pembayaran Tagihan:</div>
+        <div class="inv-radio-grid-2" id="actPayModeCards" style="margin-bottom:10px;">
+          <button type="button" class="inv-radio-card ${initPayMode === 'prepaid' ? 'active' : ''}" data-val="prepaid" style="padding:9px 11px;">
+            <div><b style="font-size:12px;">Prabayar</b><div class="text-muted" style="font-size:10.5px;">Bayar dulu baru pakai (Prepaid)</div></div>
+            <span class="inv-radio-dot">✓</span>
+          </button>
+          <button type="button" class="inv-radio-card ${initPayMode === 'postpaid' ? 'active' : ''}" data-val="postpaid" style="padding:9px 11px;">
+            <div><b style="font-size:12px;">Pasca Bayar</b><div class="text-muted" style="font-size:10.5px;">Pakai dulu baru bayar (Postpaid)</div></div>
+            <span class="inv-radio-dot">✓</span>
+          </button>
+        </div>
+
+        <div class="inv-prorata-box" id="actProrataBox" style="margin-bottom:10px;padding:10px 12px;${initCycleType === 'anniversary' ? 'opacity:0.55;' : ''}">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <div>
+              <div style="font-weight:700;font-size:12px;color:var(--accent);">C. Prorata Tagihan Pertama</div>
+              <div id="actProrataHint" class="text-muted" style="font-size:11px;">${initCycleType === 'anniversary' ? 'Otomatis nonaktif untuk siklus Anniversary (tarif penuh).' : 'Berlaku 1x di bulan aktivasi (bulan berikutnya tarif normal).'}</div>
+            </div>
+            <label class="inv-switch">
+              <input type="checkbox" id="actProrataToggle" ${initProrataOn && initCycleType !== 'anniversary' ? 'checked' : ''} ${initCycleType === 'anniversary' ? 'disabled' : ''}>
+              <span class="inv-switch-slider"></span>
+            </label>
+          </div>
+          <div id="actProrataCardsWrap" style="display:${initProrataOn && initCycleType !== 'anniversary' ? 'block' : 'none'};margin-top:8px;">
+            <div class="inv-radio-list" id="actProrataCards" style="gap:6px;">
+              <button type="button" class="inv-radio-card ${initProrataMode === 'daily_exact' ? 'active' : ''}" data-val="daily_exact" style="padding:8px 11px;">
+                <div><b style="font-size:12px;">Sangat Akurat (Bulan Berjalan)</b> <span class="badge badge-success" style="font-size:9.5px;padding:1px 6px;">Disarankan</span><div class="text-muted" style="font-size:10.5px;">Harga ÷ Total Hari Bulan Ini × Hari Pemakaian</div></div>
+                <span class="inv-radio-dot">✓</span>
+              </button>
+              <button type="button" class="inv-radio-card ${initProrataMode === 'daily_30' ? 'active' : ''}" data-val="daily_30" style="padding:8px 11px;">
+                <div><b style="font-size:12px;">Konstan 30 Hari</b><div class="text-muted" style="font-size:10.5px;">Harga ÷ 30 × Hari Pemakaian</div></div>
+                <span class="inv-radio-dot">✓</span>
+              </button>
+              <button type="button" class="inv-radio-card ${initProrataMode === 'half_month' ? 'active' : ''}" data-val="half_month" style="padding:8px 11px;">
+                <div><b style="font-size:12px;">Paruh Bulan (Cut-Off Tengah)</b><div class="text-muted" style="font-size:10.5px;">Tgl 1–15: Penuh • Tgl 16–31: Diskon 50%</div></div>
+                <span class="inv-radio-dot">✓</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div style="font-weight:700;font-size:12px;margin-bottom:6px;">D. Mode Jatuh Tempo &amp; Jam Isolir WIB:</div>
+        <div class="inv-radio-grid-2" id="actDueModeCards" style="margin-bottom:8px;">
+          <button type="button" class="inv-radio-card danger ${initDueMode === 'relative_days' ? 'active' : ''}" data-val="relative_days" style="padding:9px 11px;">
+            <div><b style="font-size:12px;">H+Hari dari Terbit / Aktivasi</b><div class="text-muted" style="font-size:10.5px;">Dihitung X hari setelah terbit/aktivasi</div></div>
+            <span class="inv-radio-dot">✓</span>
+          </button>
+          <button type="button" class="inv-radio-card danger ${initDueMode === 'fixed_day' ? 'active' : ''}" data-val="fixed_day" style="padding:9px 11px;">
+            <div><b style="font-size:12px;">Tanggal Tetap Setiap Bulan</b><div class="text-muted" style="font-size:10.5px;">Jatuh tempo di 1 tanggal tetap (1–31)</div></div>
+            <span class="inv-radio-dot">✓</span>
+          </button>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div id="actDueRelWrap" class="inv-addon-group" style="display:${initDueMode === 'relative_days' ? 'inline-flex' : 'none'};">
+            <span class="inv-addon-unit" style="border-left:none;border-right:1px solid var(--border);">H+</span>
+            <input id="actDueDaysAfterInput" name="due_days_after" type="number" min="1" max="60" value="${initDueDaysAfter}" style="width:62px;">
+            <span class="inv-addon-unit">Hari</span>
+          </div>
+          <div id="actDueFixWrap" class="inv-addon-group" style="display:${initDueMode === 'fixed_day' ? 'inline-flex' : 'none'};">
+            <input id="actDueDayInput" name="billing_day" type="number" min="1" max="31" value="${initDueDay}" style="width:66px;">
+            <span class="inv-addon-unit">Tanggal</span>
+          </div>
+          <span class="text-muted" style="font-size:11px;font-weight:800;">PUKUL</span>
+          <input id="actIsolirTimeInput" class="input mono" type="time" name="isolir_time" value="${esc(initIsolirTime)}" style="width:120px;">
+          <span class="text-muted" style="font-size:11.5px;font-weight:700;">WIB</span>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <!-- 3. BIAYA PSB PELANGGAN (DITAGIHKAN KE PELANGGAN) -->
+        <div class="form-group full" id="actPsbFeeCard" style="margin-bottom:4px;">
+          <div style="font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">3. Biaya Tagihan Awal ke Pelanggan (Biaya PSB)</div>
+          <div style="padding:11px 13px;border-radius:11px;background:var(--bg-elevated);border:1px solid rgba(0,212,255,0.35);">
+            <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;margin-bottom:8px;">
+              <span style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;">
+                <input type="checkbox" id="actPsbFeeChk" ${!isFree && (bp.psb_fee_enabled ?? bp.installation_fee_enabled) ? 'checked' : ''} ${isFree ? 'disabled' : ''}>
+                <span>🧾 Biaya PSB (Pasang Baru Pelanggan)</span>
+              </span>
+              <span id="actPsbFeeBadge" class="badge ${!isFree && (bp.psb_fee_enabled ?? bp.installation_fee_enabled) ? 'badge-info' : 'badge-success'}" style="font-size:10px;">
+                ${!isFree && (bp.psb_fee_enabled ?? bp.installation_fee_enabled) ? 'Ditagihkan ke Pelanggan' : 'Gratis / Promo PSB'}
+              </span>
+            </label>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="mono text-muted" style="font-size:12px;font-weight:700;">Rp</span>
+              <input id="actPsbFeeAmt" class="input mono" type="number" min="0" step="1000" style="max-width:240px;${(!isFree && (bp.psb_fee_enabled ?? bp.installation_fee_enabled)) ? '' : 'opacity:0.55;'}"
+                     value="${Math.round(Number((bp.psb_fee_input ?? bp.installation_fee_input) > 0 ? (bp.psb_fee_input ?? bp.installation_fee_input) : (bp.suggested_psb_fee ?? bp.suggested_installation_fee ?? 250000)))}"
+                     data-suggested="${Math.round(Number(bp.suggested_psb_fee ?? bp.suggested_installation_fee ?? 250000))}"
+                     ${(!isFree && (bp.psb_fee_enabled ?? bp.installation_fee_enabled)) ? '' : 'readonly'}>
+              <span class="text-muted" style="font-size:11px;">Masuk ke Invoice Awal pelanggan (+ PPN jika berlaku).</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. FEE KARYAWAN (PILIH CAIR SAAT AKTIF ATAU GABUNG GAJI, BUKAN DITAGIHKAN KE PELANGGAN) -->
+        <div class="form-group full" style="margin-bottom:4px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <div style="font-size:11px;font-weight:800;color:var(--emerald);text-transform:uppercase;letter-spacing:0.06em;">4. Fee Karyawan &amp; Mekanisme Pencairan</div>
+            <span class="badge badge-muted" style="font-size:10px;">💼 Tidak Ditagihkan ke Pelanggan</span>
+          </div>
+          <input type="hidden" id="actFeePayoutModeHid" value="${initGlobalPayoutMode}">
+          <div class="inv-radio-grid-2" id="actFeePayoutCards" style="margin-bottom:6px;">
+            <button type="button" class="inv-radio-card ${initGlobalPayoutMode === 'instant' ? 'active' : ''}" data-val="instant" style="padding:9px 11px;">
+              <div>
+                <b style="font-size:12px;">💸 Dicairkan Ketika Sudah Aktif</b>
+                <div class="text-muted" style="font-size:10.5px;line-height:1.35;">Langsung cair saat aktivasi sukses &amp; otomatis tercatat ke Buku Kas/Expense POP (tidak masuk gaji).</div>
+              </div>
+              <span class="inv-radio-dot">✓</span>
+            </button>
+            <button type="button" class="inv-radio-card ${initGlobalPayoutMode === 'payroll' ? 'active' : ''}" data-val="payroll" style="padding:9px 11px;">
+              <div>
+                <b style="font-size:12px;">🗓 Digabung dengan Gaji (Payroll)</b>
+                <div class="text-muted" style="font-size:10.5px;line-height:1.35;">Masuk komponen insentif Payroll bulanan karyawan &amp; dibayar bersama slip gaji.</div>
+              </div>
+              <span class="inv-radio-dot">✓</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group" id="actBookingFeeCard">
+          <div style="padding:10px 12px;border-radius:11px;background:var(--bg-elevated);border:1px solid var(--border-strong);">
+            <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;margin-bottom:8px;">
+              <span style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;">
+                <input type="checkbox" id="actBookingFeeChk" ${bp.booking_fee_enabled ? 'checked' : ''}>
+                <span>🎫 Fee Booking (Sales/Admin)</span>
+              </span>
+              <span id="actBookingFeeBadge" class="badge ${bp.booking_fee_enabled ? (initBookPayoutMode === 'instant' ? 'badge-warning' : 'badge-success') : 'badge-muted'}" style="font-size:10px;">
+                ${bp.booking_fee_enabled ? (initBookPayoutMode === 'instant' ? 'Cair Aktif' : 'Gabung Gaji') : 'Tidak Ada'}
+              </span>
+            </label>
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
+              <span class="mono text-muted" style="font-size:12px;font-weight:700;">Rp</span>
+              <input id="actBookingFeeAmt" class="input mono" type="number" min="0" step="1000"
+                     value="${Math.round(Number(bp.booking_fee_input > 0 ? bp.booking_fee_input : (bp.suggested_booking_fee || 100000)))}"
+                     data-suggested="${Math.round(Number(bp.suggested_booking_fee || 100000))}"
+                     ${bp.booking_fee_enabled ? '' : 'readonly'}
+                     style="${bp.booking_fee_enabled ? '' : 'opacity:0.55;'}">
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <select id="actBookingFeeEmpSel" class="input" style="font-size:11.5px;${bp.booking_fee_enabled ? '' : 'opacity:0.55;'}" ${bp.booking_fee_enabled ? '' : 'disabled'}>
+                ${empOpts(defBookEmpId)}
+              </select>
+              <select id="actBookingFeePayoutSel" class="input" style="font-size:11.5px;font-weight:700;${bp.booking_fee_enabled ? '' : 'opacity:0.55;'}" ${bp.booking_fee_enabled ? '' : 'disabled'}>
+                <option value="payroll" ${initBookPayoutMode === 'payroll' ? 'selected' : ''}>🗓 Gabung dengan Gaji (Payroll)</option>
+                <option value="instant" ${initBookPayoutMode === 'instant' ? 'selected' : ''}>💸 Cairkan Saat Sudah Aktif</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group" id="actTechInstallFeeCard">
+          <div style="padding:10px 12px;border-radius:11px;background:var(--bg-elevated);border:1px solid var(--border-strong);">
+            <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;margin-bottom:8px;">
+              <span style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;">
+                <input type="checkbox" id="actTechInstallFeeChk" ${bp.tech_install_fee_enabled ? 'checked' : ''}>
+                <span>🔧 Fee Instalasi (Teknisi)</span>
+              </span>
+              <span id="actTechInstallFeeBadge" class="badge ${bp.tech_install_fee_enabled ? (initTechPayoutMode === 'instant' ? 'badge-warning' : 'badge-success') : 'badge-muted'}" style="font-size:10px;">
+                ${bp.tech_install_fee_enabled ? (initTechPayoutMode === 'instant' ? 'Cair Aktif' : 'Gabung Gaji') : 'Tidak Ada'}
+              </span>
+            </label>
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
+              <span class="mono text-muted" style="font-size:12px;font-weight:700;">Rp</span>
+              <input id="actTechInstallFeeAmt" class="input mono" type="number" min="0" step="1000"
+                     value="${Math.round(Number(bp.tech_install_fee_input > 0 ? bp.tech_install_fee_input : (bp.suggested_tech_install_fee || 100000)))}"
+                     data-suggested="${Math.round(Number(bp.suggested_tech_install_fee || 100000))}"
+                     ${bp.tech_install_fee_enabled ? '' : 'readonly'}
+                     style="${bp.tech_install_fee_enabled ? '' : 'opacity:0.55;'}">
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <select id="actTechInstallFeeEmpSel" class="input" style="font-size:11.5px;${bp.tech_install_fee_enabled ? '' : 'opacity:0.55;'}" ${bp.tech_install_fee_enabled ? '' : 'disabled'}>
+                ${empOpts(defTechEmpId)}
+              </select>
+              ${assignedTechSet.size > 1 ? `<div class="text-muted" style="font-size:10.5px;">👷 Tim PSB: ${esc(b.technician_name || '-')}</div>` : ''}
+              <select id="actTechInstallFeePayoutSel" class="input" style="font-size:11.5px;font-weight:700;${bp.tech_install_fee_enabled ? '' : 'opacity:0.55;'}" ${bp.tech_install_fee_enabled ? '' : 'disabled'}>
+                <option value="payroll" ${initTechPayoutMode === 'payroll' ? 'selected' : ''}>🗓 Gabung dengan Gaji (Payroll)</option>
+                <option value="instant" ${initTechPayoutMode === 'instant' ? 'selected' : ''}>💸 Cairkan Saat Sudah Aktif</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group full" id="actInstantPayoutWrap" style="display:none;">
+          <div style="padding:10px 13px;border-radius:11px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.32);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:12px;font-weight:700;color:var(--gold);">💸 Pengaturan Pencairan Langsung Saat Aktif</div>
+              <div class="text-muted" style="font-size:11px;">Otomatis mencatat Pengeluaran Kas Operasional POP &amp; notifikasi WA penerima.</div>
+            </div>
+            <select id="actFeePayoutMethodSel" name="fee_payout_method" class="input" style="max-width:250px;">
+              <option value="Transfer Bank" ${initPayoutMethod === 'Transfer Bank' ? 'selected' : ''}>Transfer Bank (Rekening Karyawan)</option>
+              <option value="Tunai Kasir / POP" ${initPayoutMethod === 'Tunai Kasir / POP' ? 'selected' : ''}>Tunai Kasir / POP</option>
+              <option value="E-Wallet" ${initPayoutMethod === 'E-Wallet' ? 'selected' : ''}>E-Wallet (DANA / OVO / GoPay)</option>
+              <option value="Kas Lapangan" ${initPayoutMethod === 'Kas Lapangan' ? 'selected' : ''}>Kas Lapangan / Petty Cash</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group full" id="actBillingPreviewBox">
+          <div class="card" style="padding:12px 14px;border-color:rgba(0,212,255,0.3);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+              <div style="font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;" id="bpProrataTitle">Kalkulasi Tagihan Awal Pelanggan (${esc(bp.prorata_note || '-')})</div>
+              <span class="badge badge-info mono" id="bpModelSummary" style="font-size:10px;">JT: ${esc(bp.computed_first_due_date || '-')}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;"><span>Tagihan Paket</span><b class="mono" id="bpPkgSub">${fmtRp(bp.package_subtotal || 0)}</b></div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;"><span>Biaya PSB (Pasang Baru)</span><b class="mono" id="bpPsb">${fmtRp(bp.psb_fee ?? bp.installation_fee ?? 0)}</b></div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;"><span>PPN (${bp.ppn_rate || 0}%)</span><b class="mono" id="bpTax">${fmtRp(bp.tax_amount || 0)}</b></div>
+            <div style="display:flex;justify-content:space-between;font-size:14.5px;font-weight:800;margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);"><span>Estimasi Total Invoice Pelanggan</span><span class="mono" style="color:var(--gold);" id="bpTot">${fmtRp(bp.total_amount || 0)}</span></div>
+            <div id="bpEmpFeeNote" style="margin-top:6px;font-size:11.5px;color:var(--emerald);display:${(Number(bp.booking_fee || 0) + Number(bp.tech_install_fee || 0)) > 0 ? 'flex' : 'none'};justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span id="bpEmpFeeLabel">💼 Fee Karyawan (TIDAK ditagihkan ke pelanggan)</span>
+              <b class="mono" id="bpEmpFeeTot">${fmtRp(Number(bp.booking_fee || 0) + Number(bp.tech_install_fee || 0))}</b>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group full">
+          <label class="form-label">Kebijakan Aktivasi &amp; Pembayaran Awal</label>
+          <select class="input" id="actModeSel" name="activation_mode" ${isFree ? 'disabled' : ''}>
+            <option value="post_bill">1. Aktifkan Sekarang + Terbitkan Invoice Awal (Sesuai Model &amp; JT)</option>
+            <option value="paid_now">2. Terima Pelunasan Awal Sekarang (Tunai/Transfer) &amp; Aktifkan</option>
+            <option value="wait_payment">3. Walled-Garden (Terisolir hingga Tagihan Awal Lunas → Auto Un-Isolir)</option>
+            <option value="no_invoice" ${isFree ? 'selected' : ''}>4. Aktifkan Tanpa Invoice Awal (Gratis / Promo)</option>
+          </select>
+        </div>
+
+        <div id="actPaidNowFields" class="form-group full" style="display:none;">
+          <div class="form-grid" style="gap:10px;">
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Metode Pembayaran Diterima</label>
+              <select class="input" name="payment_method">
+                <option value="Tunai Teknisi">Tunai ke Teknisi</option>
+                <option value="Transfer Bank">Transfer Bank</option>
+                <option value="QRIS">QRIS</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Kanal / Catatan Terima</label>
+              <input class="input" name="payment_channel" value="PSB Lapangan / Loket">
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group full">
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;">
+            <input type="checkbox" name="notify_wa" value="1" checked>
+            <span>Kirim WhatsApp kredensial PPPoE/Portal &amp; link pembayaran otomatis</span>
+          </label>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
+        <button type="submit" id="btnActSubmit" class="btn btn-emerald">⚡ Eksekusi Aktivasi &amp; Sync FreeRADIUS</button>
+      </div>
+    </form>
+  `, 790);
+
+  let _credTimer = null;
+  let _credsValid = true;
+  const chkBonusHs = document.getElementById('chkActBonusHs');
+  const boxBonusHs = document.getElementById('actBonusHsBox');
+  const cardBonusHs = document.getElementById('actBonusHsCard');
+  const bdgBonusHs = document.getElementById('actBonusHsBadge');
+  const inpBonusUser = document.getElementById('actBonusHsUser');
+  const inpBonusPass = document.getElementById('actBonusHsPass');
+  const selBonusPkg = document.getElementById('actBonusHsPkg');
+
+  const checkCredsLive = async () => {
+    const u = document.getElementById('actUsernameInput').value.trim();
+    const ip = document.getElementById('actStaticIpInput').value.trim();
+    const bu = (chkBonusHs && chkBonusHs.checked && inpBonusUser) ? inpBonusUser.value.trim() : '';
+    const uSt = document.getElementById('actUserStatus');
+    const ipSt = document.getElementById('actIpStatus');
+    const bSt = document.getElementById('actBonusHsUserStatus');
+    try {
+      const chkRes = await api('booking_check_creds', { params: { id: b.id, username: u, static_ip: ip, bonus_username: bu } });
+      const c = chkRes.data;
+      const bonusOk = !(chkBonusHs && chkBonusHs.checked) || c.bonus_username_available !== false;
+      _credsValid = !!(c.username_available && c.static_ip_available && bonusOk);
+      if (uSt) {
+        uSt.textContent = (c.username_available ? '✓ ' : '✕ ') + c.username_message;
+        uSt.style.color = c.username_available ? 'var(--emerald)' : 'var(--rose)';
+      }
+      if (ipSt) {
+        ipSt.textContent = (c.static_ip_available ? (ip ? '✓ ' : '') : '✕ ') + c.static_ip_message;
+        ipSt.style.color = !c.static_ip_available ? 'var(--rose)' : (ip ? 'var(--emerald)' : 'var(--text-muted)');
+      }
+      if (bSt && chkBonusHs && chkBonusHs.checked) {
+        const bOk = c.bonus_username_available !== false;
+        bSt.textContent = (bOk ? '✓ ' : '✕ ') + (c.bonus_username_message || 'Siap digunakan');
+        bSt.style.color = bOk ? 'var(--emerald)' : 'var(--rose)';
+      }
+    } catch (_) {}
+  };
+  const scheduleCredCheck = () => {
+    if (_credTimer) clearTimeout(_credTimer);
+    _credTimer = setTimeout(checkCredsLive, 260);
+  };
+  document.getElementById('actUsernameInput').addEventListener('input', scheduleCredCheck);
+  document.getElementById('actStaticIpInput').addEventListener('input', scheduleCredCheck);
+  if (inpBonusUser) inpBonusUser.addEventListener('input', scheduleCredCheck);
+  if (chkBonusHs) {
+    chkBonusHs.addEventListener('change', () => {
+      const on = chkBonusHs.checked;
+      if (boxBonusHs) boxBonusHs.style.display = on ? 'block' : 'none';
+      if (cardBonusHs) cardBonusHs.style.borderColor = on ? 'rgba(16,185,129,0.5)' : 'var(--border-strong)';
+      if (bdgBonusHs) {
+        bdgBonusHs.className = `badge ${on ? 'badge-success' : 'badge-muted'}`;
+        bdgBonusHs.textContent = on ? 'Aktif (Sync Paket)' : 'Tidak Dipakai';
+      }
+      if (on && inpBonusUser && !inpBonusUser.value.trim()) {
+        inpBonusUser.value = initBonusUser || '';
+      }
+      if (on && inpBonusPass && !inpBonusPass.value.trim()) {
+        inpBonusPass.value = initBonusPass || ('HS#' + Math.floor(1000 + Math.random() * 9000));
+      }
+      checkCredsLive();
+    });
+  }
+  const btnBonusGen = document.getElementById('btnActBonusHsGen');
+  if (btnBonusGen) {
+    btnBonusGen.addEventListener('click', async () => {
+      try {
+        const sug = (await api('booking_suggest_creds', { params: { id: b.id } })).data;
+        if (inpBonusUser) inpBonusUser.value = sug.bonus_hotspot_username || '';
+        if (inpBonusPass && !inpBonusPass.value.trim()) inpBonusPass.value = sug.bonus_hotspot_password || '';
+        checkCredsLive();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+  }
+  const btnBonusPass = document.getElementById('btnActBonusHsPassGen');
+  if (btnBonusPass) {
+    btnBonusPass.addEventListener('click', () => {
+      if (inpBonusPass) inpBonusPass.value = 'HS#' + Math.floor(1000 + Math.random() * 9000);
+    });
+  }
+  checkCredsLive();
+
+  document.getElementById('btnActGenCred').addEventListener('click', async () => {
+    try {
+      const sug = (await api('booking_suggest_creds', { params: { id: b.id } })).data;
+      document.getElementById('actUsernameInput').value = sug.pppoe_username || '';
+      if (!document.getElementById('actPasswordInput').value.trim()) {
+        document.getElementById('actPasswordInput').value = sug.pppoe_password || '';
+      }
+      checkCredsLive();
+    } catch (err) { toast(err.message, 'error'); }
+  });
+  document.getElementById('btnActGenPass').addEventListener('click', () => {
+    const pfx = isHotspot ? 'HS#' : 'VB#';
+    document.getElementById('actPasswordInput').value = pfx + Math.floor(1000 + Math.random() * 9000);
+  });
+
+  const scopeHid = document.getElementById('actModelScope');
+  const customWrap = document.getElementById('actCustomModelWrap');
+  const cycleHid = document.getElementById('actCycleTypeHid');
+  const payModeHid = document.getElementById('actPayModeHid');
+  const prorataTog = document.getElementById('actProrataToggle');
+  const prorataCardsWrap = document.getElementById('actProrataCardsWrap');
+  const prorataModeHid = document.getElementById('actProrataModeHid');
+  const dueModeHid = document.getElementById('actDueModeHid');
+  const dueRelWrap = document.getElementById('actDueRelWrap');
+  const dueFixWrap = document.getElementById('actDueFixWrap');
+  const dueDayEl = document.getElementById('actDueDayInput');
+  const dueAfterEl = document.getElementById('actDueDaysAfterInput');
+  const isolirTimeEl = document.getElementById('actIsolirTimeInput');
+
+  const feePayoutHid = document.getElementById('actFeePayoutModeHid');
+  const feePayoutMethodSel = document.getElementById('actFeePayoutMethodSel');
+  const instantPayoutWrap = document.getElementById('actInstantPayoutWrap');
+  const chkPsb = document.getElementById('actPsbFeeChk');
+  const amtPsb = document.getElementById('actPsbFeeAmt');
+  const bdgPsb = document.getElementById('actPsbFeeBadge');
+  const chkBook = document.getElementById('actBookingFeeChk');
+  const amtBook = document.getElementById('actBookingFeeAmt');
+  const bdgBook = document.getElementById('actBookingFeeBadge');
+  const empBookSel = document.getElementById('actBookingFeeEmpSel');
+  const payBookSel = document.getElementById('actBookingFeePayoutSel');
+  const chkTech = document.getElementById('actTechInstallFeeChk');
+  const amtTech = document.getElementById('actTechInstallFeeAmt');
+  const bdgTech = document.getElementById('actTechInstallFeeBadge');
+  const empTechSel = document.getElementById('actTechInstallFeeEmpSel');
+  const payTechSel = document.getElementById('actTechInstallFeePayoutSel');
+  const actModeSel = document.getElementById('actModeSel');
+
+  let _feeTimer = null;
+  const prorataBox = document.getElementById('actProrataBox');
+  const prorataHint = document.getElementById('actProrataHint');
+  const syncModelAndFeeVisuals = () => {
+    const isCustom = scopeHid && scopeHid.value === 'custom';
+    const isAnniv = cycleHid && cycleHid.value === 'anniversary';
+    if (customWrap) customWrap.style.display = isCustom ? 'block' : 'none';
+    if (prorataTog) {
+      if (isAnniv) {
+        prorataTog.checked = false;
+        prorataTog.disabled = true;
+      } else {
+        prorataTog.disabled = false;
+      }
+    }
+    if (prorataBox) prorataBox.style.opacity = isAnniv ? '0.55' : '1';
+    if (prorataHint) {
+      prorataHint.textContent = isAnniv
+        ? 'Otomatis nonaktif untuk siklus Anniversary (tarif penuh).'
+        : 'Berlaku 1x di bulan aktivasi (bulan berikutnya tarif normal).';
+    }
+    if (prorataCardsWrap && prorataTog) prorataCardsWrap.style.display = (!isAnniv && prorataTog.checked) ? 'block' : 'none';
+    if (dueRelWrap && dueModeHid) dueRelWrap.style.display = dueModeHid.value === 'relative_days' ? 'inline-flex' : 'none';
+    if (dueFixWrap && dueModeHid) dueFixWrap.style.display = dueModeHid.value === 'fixed_day' ? 'inline-flex' : 'none';
+
+    const noInv = isFree || (actModeSel && actModeSel.value === 'no_invoice');
+    if (chkPsb && amtPsb && bdgPsb) {
+      chkPsb.disabled = noInv;
+      const on = !noInv && chkPsb.checked;
+      amtPsb.readOnly = !on;
+      amtPsb.style.opacity = on ? '1' : '0.55';
+      bdgPsb.textContent = noInv ? 'Nonaktif (Tanpa Inv)' : (on ? 'Ditagihkan ke Pelanggan' : 'Gratis / Promo PSB');
+      bdgPsb.className = 'badge ' + (on ? 'badge-info' : 'badge-success');
+    }
+    const bookMode = payBookSel ? payBookSel.value : 'payroll';
+    const techMode = payTechSel ? payTechSel.value : 'payroll';
+    if (chkBook && amtBook && bdgBook && empBookSel && payBookSel) {
+      const on = chkBook.checked;
+      amtBook.readOnly = !on;
+      amtBook.style.opacity = on ? '1' : '0.55';
+      empBookSel.disabled = !on;
+      empBookSel.style.opacity = on ? '1' : '0.55';
+      payBookSel.disabled = !on;
+      payBookSel.style.opacity = on ? '1' : '0.55';
+      bdgBook.textContent = on ? (bookMode === 'instant' ? 'Cair Aktif' : 'Gabung Gaji') : 'Tidak Ada';
+      bdgBook.className = 'badge ' + (on ? (bookMode === 'instant' ? 'badge-warning' : 'badge-success') : 'badge-muted');
+    }
+    if (chkTech && amtTech && bdgTech && empTechSel && payTechSel) {
+      const on = chkTech.checked;
+      amtTech.readOnly = !on;
+      amtTech.style.opacity = on ? '1' : '0.55';
+      empTechSel.disabled = !on;
+      empTechSel.style.opacity = on ? '1' : '0.55';
+      payTechSel.disabled = !on;
+      payTechSel.style.opacity = on ? '1' : '0.55';
+      bdgTech.textContent = on ? (techMode === 'instant' ? 'Cair Aktif' : 'Gabung Gaji') : 'Tidak Ada';
+      bdgTech.className = 'badge ' + (on ? (techMode === 'instant' ? 'badge-warning' : 'badge-success') : 'badge-muted');
+    }
+    const bookVal = chkBook && chkBook.checked && amtBook ? Math.max(0, Number(amtBook.value || 0)) : 0;
+    const techVal = chkTech && chkTech.checked && amtTech ? Math.max(0, Number(amtTech.value || 0)) : 0;
+    const instantVal = (bookMode === 'instant' ? bookVal : 0) + (techMode === 'instant' ? techVal : 0);
+    const payrollVal = (bookMode === 'payroll' ? bookVal : 0) + (techMode === 'payroll' ? techVal : 0);
+    const anyInstant = (chkBook && chkBook.checked && bookMode === 'instant') || (chkTech && chkTech.checked && techMode === 'instant');
+    if (instantPayoutWrap) instantPayoutWrap.style.display = anyInstant ? 'block' : 'none';
+
+    const empTot = bookVal + techVal;
+    const empNote = document.getElementById('bpEmpFeeNote');
+    const empLbl = document.getElementById('bpEmpFeeLabel');
+    const empTotEl = document.getElementById('bpEmpFeeTot');
+    if (empNote && empTotEl && empLbl) {
+      empNote.style.display = empTot > 0 ? 'flex' : 'none';
+      const parts = [];
+      if (instantVal > 0) parts.push(`💸 Cair Aktif ${fmtRp(instantVal)}`);
+      if (payrollVal > 0) parts.push(`🗓 Gabung Gaji ${fmtRp(payrollVal)}`);
+      empLbl.textContent = `💼 Fee Karyawan (TIDAK ditagihkan) • ${parts.join(' + ')}`;
+      empTotEl.textContent = fmtRp(empTot);
+    }
+    if (actModeSel) {
+      document.getElementById('actPaidNowFields').style.display = actModeSel.value === 'paid_now' ? 'block' : 'none';
+    }
+  };
+
+  const refreshBillingPreview = async () => {
+    syncModelAndFeeVisuals();
+    const noInv = isFree || (actModeSel && actModeSel.value === 'no_invoice');
+    if (noInv) {
+      document.getElementById('bpProrataTitle').textContent = 'Kalkulasi Tagihan Awal Pelanggan (Tanpa Invoice Awal)';
+      document.getElementById('bpModelSummary').textContent = 'Gratis / Tanpa Invoice';
+      document.getElementById('bpPkgSub').textContent = fmtRp(0);
+      document.getElementById('bpPsb').textContent = fmtRp(0);
+      document.getElementById('bpTax').textContent = fmtRp(0);
+      document.getElementById('bpTot').textContent = fmtRp(0);
+      return;
+    }
+    const isCustom = scopeHid && scopeHid.value === 'custom';
+    try {
+      const params = {
+        id: b.id,
+        invoice_model_scope: isCustom ? 'custom' : 'inherit',
+        psb_fee_enabled: chkPsb && chkPsb.checked ? '1' : '0',
+        psb_fee: amtPsb ? Math.max(0, Number(amtPsb.value || 0)) : 0,
+        booking_fee_enabled: chkBook && chkBook.checked ? '1' : '0',
+        booking_fee: amtBook ? Math.max(0, Number(amtBook.value || 0)) : 0,
+        booking_fee_employee_id: empBookSel ? empBookSel.value : '',
+        booking_fee_payout_mode: payBookSel ? payBookSel.value : 'payroll',
+        tech_install_fee_enabled: chkTech && chkTech.checked ? '1' : '0',
+        tech_install_fee: amtTech ? Math.max(0, Number(amtTech.value || 0)) : 0,
+        tech_install_fee_employee_id: empTechSel ? empTechSel.value : '',
+        tech_install_fee_payout_mode: payTechSel ? payTechSel.value : 'payroll',
+        fee_payout_method: feePayoutMethodSel ? feePayoutMethodSel.value : 'Transfer Bank',
+      };
+      if (isCustom) {
+        params.billing_cycle_type = cycleHid ? cycleHid.value : 'fixed_date';
+        params.payment_mode = payModeHid ? payModeHid.value : 'prepaid';
+        params.prorata_enabled = prorataTog && prorataTog.checked ? '1' : '0';
+        params.prorata_mode = prorataTog && prorataTog.checked ? (prorataModeHid ? prorataModeHid.value : 'daily_exact') : 'full_no_prorata';
+        params.due_mode = dueModeHid ? dueModeHid.value : 'fixed_day';
+        params.billing_day = dueDayEl ? Math.max(1, Math.min(31, Number(dueDayEl.value || 12))) : 12;
+        params.due_days_after = dueAfterEl ? Math.max(1, Math.min(60, Number(dueAfterEl.value || 7))) : 7;
+        params.isolir_time = isolirTimeEl ? (isolirTimeEl.value || '23:59') : '23:59';
+      }
+      const pRes = await api('booking_billing_preview', { params });
+      const d = pRes.data;
+      const mLbl = `${d.effective_cycle_type === 'anniversary' ? 'Anniversary' : 'Kalender'} • ${d.effective_payment_mode === 'postpaid' ? 'Pasca Bayar' : 'Prabayar'} • JT: ${d.computed_first_due_date || '-'} (${d.effective_isolir_time || '23:59'} WIB)`;
+      document.getElementById('bpProrataTitle').textContent = `Kalkulasi Tagihan Awal Pelanggan (${d.prorata_note || '-'})`;
+      document.getElementById('bpModelSummary').textContent = mLbl;
+      document.getElementById('bpPkgSub').textContent = fmtRp(d.package_subtotal || 0);
+      document.getElementById('bpPsb').textContent = fmtRp(d.psb_fee ?? d.installation_fee ?? 0);
+      document.getElementById('bpTax').textContent = fmtRp(d.tax_amount || 0);
+      document.getElementById('bpTot').textContent = fmtRp(d.total_amount || 0);
+    } catch (err) { toast(err.message, 'error'); }
+  };
+
+  const schedulePreviewRefresh = () => {
+    if (_feeTimer) clearTimeout(_feeTimer);
+    _feeTimer = setTimeout(refreshBillingPreview, 180);
+  };
+
+  const bindActCards = (boxId, hidEl, onPick = null) => {
+    const box = document.getElementById(boxId);
+    if (!box || !hidEl) return;
+    box.querySelectorAll('.inv-radio-card[data-val]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        box.querySelectorAll('.inv-radio-card').forEach(x => x.classList.remove('active'));
+        btn.classList.add('active');
+        hidEl.value = btn.getAttribute('data-val') || '';
+        if (onPick) onPick(hidEl.value);
+        refreshBillingPreview();
+      });
+    });
+  };
+
+  bindActCards('actModelScopeCards', scopeHid);
+  bindActCards('actCycleCards', cycleHid, (val) => {
+    if (prorataTog) {
+      prorataTog.checked = val !== 'anniversary' && !!gr.cycle_prorata_enabled;
+    }
+  });
+  bindActCards('actPayModeCards', payModeHid);
+  bindActCards('actProrataCards', prorataModeHid);
+  bindActCards('actDueModeCards', dueModeHid);
+  bindActCards('actFeePayoutCards', feePayoutHid, (val) => {
+    if (payBookSel) payBookSel.value = val;
+    if (payTechSel) payTechSel.value = val;
+  });
+  const syncTopPayoutCards = () => {
+    const box = document.getElementById('actFeePayoutCards');
+    if (!box) return;
+    const bm = payBookSel ? payBookSel.value : 'payroll';
+    const tm = payTechSel ? payTechSel.value : 'payroll';
+    const activeMode = (bm === tm) ? bm : '';
+    box.querySelectorAll('.inv-radio-card[data-val]').forEach(btn => {
+      btn.classList.toggle('active', activeMode !== '' && btn.getAttribute('data-val') === activeMode);
+    });
+    syncModelAndFeeVisuals();
+  };
+  if (payBookSel) payBookSel.addEventListener('change', syncTopPayoutCards);
+  if (payTechSel) payTechSel.addEventListener('change', syncTopPayoutCards);
+
+  if (prorataTog) prorataTog.addEventListener('change', refreshBillingPreview);
+  [dueDayEl, dueAfterEl, isolirTimeEl].forEach(el => { if (el) el.addEventListener('input', schedulePreviewRefresh); });
+
+  if (chkPsb) {
+    chkPsb.addEventListener('change', () => {
+      if (chkPsb.checked && amtPsb && Number(amtPsb.value || 0) <= 0) {
+        amtPsb.value = amtPsb.getAttribute('data-suggested') || '250000';
+      }
+      refreshBillingPreview();
+    });
+  }
+  if (chkBook) {
+    chkBook.addEventListener('change', () => {
+      if (chkBook.checked && amtBook && Number(amtBook.value || 0) <= 0) {
+        amtBook.value = amtBook.getAttribute('data-suggested') || '100000';
+      }
+      syncModelAndFeeVisuals();
+    });
+  }
+  if (chkTech) {
+    chkTech.addEventListener('change', () => {
+      if (chkTech.checked && amtTech && Number(amtTech.value || 0) <= 0) {
+        amtTech.value = amtTech.getAttribute('data-suggested') || '100000';
+      }
+      syncModelAndFeeVisuals();
+    });
+  }
+  if (amtPsb) amtPsb.addEventListener('input', schedulePreviewRefresh);
+  if (amtBook) amtBook.addEventListener('input', syncModelAndFeeVisuals);
+  if (amtTech) amtTech.addEventListener('input', syncModelAndFeeVisuals);
+  if (actModeSel) actModeSel.addEventListener('change', refreshBillingPreview);
+  refreshBillingPreview();
+
+  let _submitting = false;
+  document.getElementById('bookingActivateForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (_submitting) return;
+    await checkCredsLive();
+    if (!_credsValid) {
+      toast('Perbaiki Username atau IP Static yang bertabrakan/tidak valid sebelum aktivasi.', 'error');
+      return;
+    }
+    if (chkPsb && chkPsb.checked && amtPsb && Number(amtPsb.value) < 0) {
+      toast('Nominal Biaya PSB tidak boleh negatif.', 'error');
+      return;
+    }
+    if (chkBook && chkBook.checked) {
+      if (amtBook && Number(amtBook.value) < 0) {
+        toast('Nominal Fee Booking karyawan tidak boleh negatif.', 'error');
+        return;
+      }
+      if (Number(amtBook ? amtBook.value : 0) > 0 && (!empBookSel || !empBookSel.value)) {
+        toast('Pilih karyawan penerima Fee Booking terlebih dahulu.', 'error');
+        return;
+      }
+    }
+    if (chkTech && chkTech.checked) {
+      if (amtTech && Number(amtTech.value) < 0) {
+        toast('Nominal Fee Instalasi teknisi tidak boleh negatif.', 'error');
+        return;
+      }
+      if (Number(amtTech ? amtTech.value : 0) > 0 && (!empTechSel || !empTechSel.value)) {
+        toast('Pilih teknisi/karyawan penerima Fee Instalasi terlebih dahulu.', 'error');
+        return;
+      }
+    }
+    const fd = new FormData(e.target);
+    const body = Object.fromEntries(fd.entries());
+    const snOn = !cmpSnTog || cmpSnTog.checked;
+    const macOn = !cmpMacTog || cmpMacTog.checked;
+    body.ont_serial_enabled = snOn ? 1 : 0;
+    body.mac_address_enabled = macOn ? 1 : 0;
+    if (!snOn) body.ont_serial = '';
+    if (!macOn) body.mac_address = '';
+    body.notify_wa = fd.get('notify_wa') ? 1 : 0;
+    body.bonus_hotspot_enabled = chkBonusHs && chkBonusHs.checked ? 1 : 0;
+    body.bonus_hotspot_username = (chkBonusHs && chkBonusHs.checked && inpBonusUser) ? inpBonusUser.value.trim() : '';
+    body.bonus_hotspot_password = (chkBonusHs && chkBonusHs.checked && inpBonusPass) ? inpBonusPass.value.trim() : '';
+    body.bonus_hotspot_package_id = (chkBonusHs && chkBonusHs.checked && selBonusPkg && selBonusPkg.value) ? Number(selBonusPkg.value) : null;
+    body.psb_fee_enabled = chkPsb && chkPsb.checked ? 1 : 0;
+    body.psb_fee = amtPsb ? Math.max(0, Number(amtPsb.value || 0)) : 0;
+    body.booking_fee_enabled = chkBook && chkBook.checked ? 1 : 0;
+    body.booking_fee = amtBook ? Math.max(0, Number(amtBook.value || 0)) : 0;
+    body.booking_fee_employee_id = empBookSel && empBookSel.value ? Number(empBookSel.value) : null;
+    body.booking_fee_payout_mode = payBookSel ? payBookSel.value : 'payroll';
+    body.tech_install_fee_enabled = chkTech && chkTech.checked ? 1 : 0;
+    body.tech_install_fee = amtTech ? Math.max(0, Number(amtTech.value || 0)) : 0;
+    body.tech_install_fee_employee_id = empTechSel && empTechSel.value ? Number(empTechSel.value) : null;
+    body.tech_install_fee_payout_mode = payTechSel ? payTechSel.value : 'payroll';
+    body.fee_payout_method = feePayoutMethodSel ? feePayoutMethodSel.value : 'Transfer Bank';
+    body.invoice_model_scope = scopeHid ? scopeHid.value : 'inherit';
+    if (body.invoice_model_scope === 'custom') {
+      body.prorata_enabled = prorataTog && prorataTog.checked ? 1 : 0;
+      body.prorata_mode = prorataTog && prorataTog.checked ? (prorataModeHid ? prorataModeHid.value : 'daily_exact') : 'full_no_prorata';
+    } else {
+      body.prorata_mode = 'inherit';
+    }
+    if (isFree) body.activation_mode = 'no_invoice';
+    const btn = document.getElementById('btnActSubmit');
+    _submitting = true;
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Memproses Provisioning...'; }
+    try {
+      const res = await api('booking_activate', { method: 'POST', body });
+      const d = res.data;
+      await App.prefetchReferenceData();
+      toast(res.message, 'success');
+      const im = d.invoice_model || {};
+      const empIncs = d.employee_incentives || [];
+      openModal('🎉 Aktivasi Layanan Berhasil!', `
+        <div style="text-align:center;padding:8px 0 14px;">
+          <div style="font-size:36px;margin-bottom:6px;">✅</div>
+          <div style="font-size:17px;font-weight:800;">Pelanggan <span class="mono" style="color:var(--accent);">${esc(d.customer_code)}</span> Telah Teraktivasi!</div>
+          <div class="text-secondary" style="font-size:13px;margin-top:4px;">Status: <b>${esc(d.customer_status)}</b> • FreeRADIUS &amp; MikroTik tersinkronisasi</div>
+        </div>
+        <div class="card" style="padding:12px 14px;background:var(--bg-elevated);margin-bottom:14px;font-size:12.5px;">
+          <div>${(d.service_type === 'hotspot' || isHotspot) ? 'Username Hotspot' : 'Username PPPoE'}: <code class="mono">${esc(d.pppoe_username)}</code> &nbsp;•&nbsp; Password: <code class="mono">${esc(d.pppoe_password)}</code></div>
+          <div>PIN Portal Pelanggan: <code class="mono">${esc(d.portal_pin)}</code></div>
+          ${Number(d.bonus_hotspot_enabled) === 1 && d.bonus_hotspot_username ? `<div style="margin-top:4px;color:var(--emerald);">🎁 Bonus 1 User Hotspot: <code class="mono">${esc(d.bonus_hotspot_username)}</code> / <code class="mono">${esc(d.bonus_hotspot_password)}</code> <span class="badge badge-info" style="font-size:9.5px;padding:1px 6px;">Isolir Ikut Paket Utama</span></div>` : ''}
+          ${im.cycle_type ? `<div style="margin-top:4px;">Model Invoice: <b>${esc(im.cycle_type === 'anniversary' ? 'Sesuai Tanggal Aktivasi' : 'Tanggal Serentak (Kalender)')} • ${esc(im.payment_mode === 'postpaid' ? 'Pasca Bayar' : 'Prabayar')}</b></div>` : ''}
+          ${Number(d.psb_fee || d.installation_fee || 0) > 0 ? `<div style="margin-top:4px;">Biaya PSB Pelanggan: <b class="mono">${fmtRp(d.psb_fee || d.installation_fee || 0)}</b></div>` : '<div style="margin-top:4px;">Biaya PSB Pelanggan: <b style="color:var(--emerald);">Gratis / Promo (Rp 0)</b></div>'}
+          ${d.first_invoice_no ? `<div style="margin-top:6px;">Invoice Awal: <b class="mono">${esc(d.first_invoice_no)}</b> (${fmtRp(d.first_invoice_total)} • JT ${esc(d.first_invoice_due_date || '-')})</div>` : ''}
+          ${empIncs.length ? `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:3px;">
+            ${empIncs.map(x => x.payout_mode === 'instant'
+              ? `<div style="color:var(--gold);">💸 <b>Cair Saat Aktif</b> (${esc(x.payout_method || 'Kas')} • ${esc(x.expense_no || '')}): <b>${esc(x.category)}</b> — ${esc(x.employee_name)} (${fmtRp(x.amount)})</div>`
+              : `<div style="color:var(--emerald);">🗓 <b>Gabung Gaji (Payroll)</b>: <b>${esc(x.category)}</b> — ${esc(x.employee_name)} (${fmtRp(x.amount)})</div>`
+            ).join('')}
+          </div>` : ''}
+        </div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+          <a class="btn btn-primary btn-sm" href="print.php?type=bast&booking_id=${b.id}" target="_blank">🖨 Cetak BAST Aktivasi</a>
+          ${d.first_invoice_id ? `<a class="btn btn-ghost btn-sm" href="print.php?type=invoice&invoice_id=${d.first_invoice_id}" target="_blank">🧾 Cetak Invoice Awal</a>` : ''}
+          <button class="btn btn-ghost btn-sm" onclick="App.closeModal();Views.openCustomerDrawer(${d.customer_id})">👤 Profil Pelanggan</button>
+          <button class="btn btn-emerald btn-sm" onclick="App.closeModal();App.navigate('bookings')">Selesai</button>
+        </div>
+      `, 560);
+    } catch (err) {
+      toast(err.message, 'error');
+      _submitting = false;
+      if (btn) { btn.disabled = false; btn.textContent = '⚡ Eksekusi Aktivasi & Sync FreeRADIUS'; }
+    }
+  });
+}
+
+async function cancelBookingPrompt(id, code) {
+  const reason = prompt(`Masukkan alasan pembatalan booking ${code} (reservasi port ODP akan dilepas otomatis):`, 'Pelanggan membatalkan pemasangan');
+  if (reason === null) return;
+  try {
+    const res = await api('booking_cancel', { method: 'POST', body: { id, reason } });
+    closeDrawer();
+    await App.prefetchReferenceData();
+    toast(res.message, 'warning');
+    navigate('bookings');
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+async function reopenBookingAction(id) {
+  try {
+    const res = await api('booking_reopen', { method: 'POST', body: { id } });
+    closeDrawer();
+    toast(res.message, 'success');
+    navigate('bookings');
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+export const exportsMap = {
+  bookings,
+  bookings_all,
+  bookings_booked,
+  bookings_scheduled,
+  bookings_installing,
+  bookings_ready,
+  bookings_activated,
+  bookings_cancelled,
+  copyBookingPortalLink,
+  setBookingViewMode,
+  setBookingStageFilter,
+  applyBookingFilters,
+  toggleBookingSlaFilter,
+  resetBookingFilters,
+  openBookingDrawer,
+  selectOdpPortBtn,
+  openBookingModal,
+  openBookingScheduleModal,
+  startBookingInstall,
+  openBookingCompleteModal,
+  openBookingActivateModal,
+  cancelBookingPrompt,
+  reopenBookingAction,
+};

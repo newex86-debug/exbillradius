@@ -1,0 +1,888 @@
+/**
+ * NexaBill ISP Pro — Core SPA Engine, API Client, Modals, Drawers & Live Telemetry
+ */
+
+window.App = (() => {
+  const state = {
+    user: null,
+    route: 'dashboard',
+    ispName: 'VizBill',
+    branding: {},
+    dbDriver: 'SQLITE',
+    selectedPopId: '',
+    telemetryPopKey: '__init__',
+    nocBaseRx: 0,
+    nocBaseTx: 0,
+    nocHasSim: true,
+    rxSeries: [1840, 1920, 2050, 1980, 2190, 2240, 2110, 2280, 2340, 2260, 2390, 2410],
+    txSeries: [620, 650, 710, 680, 740, 790, 730, 810, 845, 805, 860, 880],
+    cache: {
+      pops: [],
+      packages: [],
+      routers: [],
+      odps: [],
+      areas: [],
+      ontModels: [],
+    },
+    telemetryTimer: null,
+    lastBookingRoute: 'bookings_all',
+  };
+
+  const ROUTE_META = {
+    dashboard:    ['Executive Command Center', 'Ringkasan Bisnis ISP, Billing & Kesehatan Jaringan Real-Time'],
+    network_hub:  ['Jaringan, RADIUS & NOC', 'FreeRADIUS 3.x / NAS, MikroTik Live Monitor, Peta FTTH & Remote ONT via IP'],
+    master_hub:   ['Master Data & Pengaturan Inti', 'Wilayah/ONT, Paket Internet, POP/Cabang, Karyawan & Payroll, Pengaturan Invoice & Payment Gateway'],
+    system_hub:   ['Komunikasi & Sistem', 'Smart AI Insights, WhatsApp Gateway & Pengaturan Aplikasi, Branding & Audit Log'],
+    intelligence: ['Smart AI Intelligence Hub', 'Prediksi Churn Pelanggan, Proyeksi Pendapatan 3 Bulan & Radar Anomali Optik'],
+    pops:         ['Manajemen Multi-POP & Cabang', 'Perbandingan Omzet, Laba Rugi, Bandwidth, Pelanggan & ODP Antar-POP'],
+    master_data:  ['Hub Master Data Referensi', 'Pusat manajemen Wilayah/Area, Tipe ONT/CPE, POP, Paket, Karyawan, Perangkat & Hak Akses'],
+    customers:      ['Manajemen Pelanggan & CRM', 'Database Pelanggan FTTH/Hotspot/Dedicated & Pelanggan Gratis, Kredensial, Redaman & Kontrol Layanan'],
+    customer_monitor: ['Monitor Pelanggan Online & Offline', 'Pemantauan Sesi Aktif PPPoE, Hotspot/Member & Bonus Hotspot, Kick CoA PoD, Isolir, Cuti, Reset MAC & Edit Speed Live'],
+    bookings:           ['Booking, Instalasi & Aktivasi (PSB Pipeline)', 'Alur Terpadu Booking Masuk, Survey & Reservasi Port ODP, Instalasi Lapangan, QA Optik & Aktivasi 1-Klik'],
+    bookings_all:       ['Booking & Instalasi PSB — Semua Antrean', 'Kanban Pipeline 5 Tahap & Manajemen Antrean Pasang Baru'],
+    bookings_booked:    ['PSB • 1. Booking Masuk', 'Verifikasi Permintaan Pasang Baru & Penjadwalan Teknisi'],
+    bookings_scheduled: ['PSB • 2. Terjadwal Survey & ODP', 'Penugasan Teknisi Lapangan, Cetak SPK & Reservasi Port ODP'],
+    bookings_installing:['PSB • 3. Proses Instalasi Lapangan', 'Pemantauan Teknisi On-Site, Penarikan Dropcore & Input QA Optik'],
+    bookings_ready:     ['PSB • 4. Siap Aktivasi & Provisioning', 'Provisioning Kredensial PPPoE, Fee Booking/Instalasi, Pro-Rata & Aktivasi 1-Klik'],
+    bookings_activated: ['PSB • 5. Aktif & Terpasang', 'Arsip Pelanggan Baru Teraktivasi, Cetak BAST & Invoice Awal'],
+    bookings_cancelled: ['PSB • Booking Dibatalkan', 'Riwayat Pembatalan & Pemulihan Antrean Booking'],
+    free_customers: ['Pelanggan Gratis (Bebas Invoice)', 'Manajemen Akun Gratis, Barter Lahan/ODP, Karyawan, CSR & VIP — Bebas Tagihan & Bebas Isolir'],
+    packages:      ['Paket Internet & Layanan', 'Konfigurasi Kecepatan Bandwidth, Burst Limit & Mapping Profile MikroTik'],
+    customer_billing: ['Penagihan Pelanggan', 'Menu untuk Penagih menerima pembayaran tagihan internet pelanggan'],
+    customer_settlements: ['Pelunasan Pelanggan', 'Verifikasi penerimaan setoran penagih & bukti transfer pelanggan'],
+    invoices:      ['Billing, Tagihan & Auto-Isolir', 'Generate Tagihan Bulanan, Pembayaran QRIS/VA, Struk Thermal & Auto-Isolir'],
+    billing_cycle: ['Pengaturan Invoice & Siklus Penagihan', 'Siklus Penagihan Default, Prorata Tagihan Pertama, Timeline Terbit & Jadwal Isolir (WIB)'],
+    gateway:       ['Payment Gateway Hub (Tripay, Midtrans, Xendit, Duitku)', 'QRIS Dinamis, Virtual Account Otomatis, Biaya Admin Channel & Live Webhook Callback'],
+    resellers:     ['Reseller Voucher & Loket Biller Hub', 'Manajemen Mitra Agen, Deposit Saldo & Kasbon, POS Loket Pembayaran Tagihan, Order Voucher & Buku Besar'],
+    reseller_billing:     ['Penagihan Reseller', 'Menu untuk Penagih menerima pembayaran kasbon & konsinyasi deposit voucher reseller'],
+    reseller_settlements: ['Pelunasan Reseller', 'Verifikasi penerimaan setoran Kasbon & Konsinyasi dari Reseller'],
+    finance:      ['Keuangan & Buku Kas Global', 'Saldo Multi-Akun Kas & Bank, Mutasi Keluar-Masuk, Transfer Internal & Laporan Laba Rugi'],
+    global_cashbook: ['Keuangan & Buku Kas Global', 'Saldo Multi-Akun Kas & Bank, Mutasi Keluar-Masuk, Transfer Internal & Laporan Laba Rugi'],
+    tax_report:   ['Laporan PPN, BHP & USO ISP', 'Rekonsiliasi PPN Keluaran/Masukan, Perhitungan BHP Telekomunikasi 0,5% & Kontribusi USO 1,25% Komdigi'],
+    radius:       ['FreeRADIUS 3.x & NAS Server (AAA)', 'Manajemen Router NAS, radacct Accounting, CoA/PoD 3799, Auth Logs & Script MikroTik'],
+    routers:      ['Data Router Mikrotik', 'Kelola data router Mikrotik, coverage area, port akses API/Winbox, Backup Secret & integrasi NAS'],
+    noc:          ['MikroTik & NOC Live Monitor', 'Integrasi RouterOS API, Live Traffic Oscilloscope & Manajemen Sesi PPPoE'],
+    ftth:         ['Data Jaringan ODP (FTTH)', 'Kapasitas Socket Port Fisik, VLAN OLT, Alokasi Pelanggan & Peta Topologi Serat Optik'],
+    remote_ont:   ['Remote ONT via IP', 'Akses WebUI ONT/Router Pelanggan via IP, Server Reverse Proxy, MikroTik Ping & DST-NAT Tunnel'],
+    vouchers:      ['Hotspot & Voucher Generator', 'Cetak Batch Voucher WiFi Hotspot, Manajemen Profil & Laporan Penjualan'],
+    voucher_finance: ['Keuangan & Profitabilitas Voucher', 'Analisis Arus Kas Masuk, Komisi Mitra, Piutang Kasbon/Konsinyasi, Profit per Profil & Biaya Voucher'],
+    voucher_monitor: ['Monitor Voucher Online & Offline', 'Pemantauan Sesi Aktif RADIUS/Hotspot Real-Time, Kick CoA PoD, Blokir, Perpanjang Waktu/Kuota & Reset MAC'],
+    voucher_sales: ['Penjualan Voucher (Kantor/System & Reseller)', 'Kasir POS Penjualan Kantor/Portal System, Distribusi Batch Reseller, Struk & Integrasi Kas Global'],
+    payroll:       ['Data Karyawan, Insentif, Potongan & Smart Payroll', 'Penggajian Otomatis BPJS, PPh 21 TER, Insentif SLA ISP, Slip Gaji A4 & Sync Buku Kas'],
+    incentives_deductions: ['Insentif & Potongan (Manual & Auto)', 'Kelola Bonus, Komisi Kolektor, PSB/SLA, Cicilan Kasbon & Aturan Otomatis Payroll'],
+    tickets:       ['Tiket Gangguan & Teknisi SLA', 'Helpdesk Gangguan LOS/Redaman, Target SLA & Penugasan Teknisi Lapangan'],
+    whatsapp:     ['WhatsApp Gateway & Broadcast', 'Automasi Pengingat Tagihan, Template Dinamis & Log Pengiriman'],
+    settings:     ['Pengaturan Logo, Sistem, Role & Audit', 'Studio Logo Aplikasi & Invoice, Identitas ISP, Gateway, Staff & Audit Keamanan'],
+    saas_manager: ['Manajemen Sewa Billing SaaS & Tenant', 'Kelola ISP Penyewa, Kuota Paket, Masa Aktif & Tagihan Langganan Cloud'],
+    saas_calculator: ['Kalkulator Modal & Margin Sewa SaaS', 'Simulasi Biaya Server VPS, Variabel, BEP & Proyeksi Laba Penyewaan Aplikasi'],
+    migration:    ['Migrasi Billing Sebelah & FreeRADIUS', 'Impor Pelanggan, Paket, Voucher & ODP dari RLRadius, MixRadius, Mikhmon, .rsc & SQL'],
+  };
+
+  async function api(action, { method = 'GET', body = null, params = {} } = {}) {
+    const url = new URL('api.php', window.location.href);
+    url.searchParams.set('action', action);
+    if (state.selectedPopId && !('pop_id' in params) && !action.startsWith('auth_')) {
+      url.searchParams.set('pop_id', state.selectedPopId);
+    }
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v);
+    });
+
+    const opts = { method, headers: {} };
+    if (body !== null) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(body);
+    }
+
+    const res = await fetch(url.toString(), opts);
+    const json = await res.json().catch(() => ({ success: false, message: 'Respons server tidak valid.' }));
+    if (!res.ok || !json.success) {
+      if (res.status === 401 && action !== 'auth_login') {
+        showAuthOverlay();
+      }
+      throw new Error(json.message || 'Terjadi kesalahan pada server.');
+    }
+    return json;
+  }
+
+  async function uploadFile(action, formData) {
+    const url = new URL('api.php', window.location.href);
+    url.searchParams.set('action', action);
+    const res = await fetch(url.toString(), { method: 'POST', body: formData });
+    const json = await res.json().catch(() => ({ success: false, message: 'Respons server tidak valid.' }));
+    if (!res.ok || !json.success) {
+      throw new Error(json.message || 'Gagal mengunggah file.');
+    }
+    return json;
+  }
+
+  function adaptLogoContrast(img) {
+    if (!img || !img.complete || !img.naturalWidth) return;
+    try {
+      const c = document.createElement('canvas');
+      const w = 48;
+      const h = Math.max(12, Math.min(48, Math.round((img.naturalHeight / img.naturalWidth) * w)));
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return;
+      ctx.drawImage(img, 0, 0, w, h);
+      const data = ctx.getImageData(0, 0, w, h).data;
+      let lumSum = 0;
+      let samples = 0;
+      let lightPx = 0;
+      let darkPx = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] < 45) continue;
+        const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        lumSum += lum;
+        samples++;
+        if (lum >= 190) lightPx++;
+        else if (lum <= 75) darkPx++;
+      }
+      if (samples === 0) return;
+      const avgLum = lumSum / samples;
+      const whiteRatio = lightPx / samples;
+      const darkRatio = darkPx / samples;
+      let tone = 'balanced';
+      if (avgLum >= 190 || (whiteRatio >= 0.52 && darkRatio <= 0.15)) tone = 'light';
+      else if (avgLum <= 75 || (darkRatio >= 0.58 && whiteRatio <= 0.15)) tone = 'dark';
+      img.dataset.logoTone = tone;
+      const wrap = img.closest('.brand-logo-wrap');
+      if (wrap) wrap.dataset.logoTone = tone;
+    } catch (_) {}
+  }
+
+  function renderBrandMarkHtml(b, context = 'sidebar') {
+    const cfg = b || {};
+    const name = cfg.isp_name || state.ispName || 'VizBill';
+    const sub = cfg.isp_tagline || 'Enterprise RADIUS Billing & AI NOC';
+    const logoUrl = (cfg.app_logo_url || '').trim();
+    const ver = cfg.app_logo_version ? `?t=${encodeURIComponent(cfg.app_logo_version)}` : '';
+    const mode = cfg.app_logo_mode || 'icon_and_text';
+    const baseH = Math.max(24, Math.min(64, Number(cfg.app_logo_height || 36)));
+    const height = context === 'auth' ? Math.min(60, Math.round(baseH * 1.25)) : baseH;
+    const radius = Math.max(0, Math.min(99, Number(cfg.app_logo_radius ?? 10)));
+    const bg = cfg.app_logo_bg || 'transparent';
+    const tone = ['light', 'dark', 'balanced'].includes(cfg.app_logo_tone) ? cfg.app_logo_tone : 'balanced';
+
+    const bgStyle = bg === 'white'
+      ? 'background:#ffffff;padding:4px 7px;box-shadow:0 2px 10px rgba(15,23,42,0.12);'
+      : bg === 'dark'
+        ? 'background:#0f172a;padding:4px 7px;border:1px solid rgba(148,163,184,0.22);'
+        : bg === 'glass'
+          ? 'padding:4px 7px;'
+          : 'background:transparent;padding:0;';
+
+    const titleStyle = context === 'sidebar' ? 'font-size:15px;' : '';
+    const subStyle = context === 'sidebar' ? 'font-size:9.5px;' : '';
+
+    if (logoUrl) {
+      const maxW = mode === 'logo_only' ? (context === 'auth' ? 240 : 185) : (context === 'auth' ? 140 : 110);
+      const imgHtml = `<div class="brand-logo-wrap" data-logo-bg="${esc(bg)}" data-logo-tone="${esc(tone)}" style="display:inline-flex;align-items:center;justify-content:center;border-radius:${radius}px;${bgStyle}flex-shrink:0;">
+        <img class="brand-logo-img" data-logo-tone="${esc(tone)}" onload="App.adaptLogoContrast(this)" src="${esc(logoUrl + ver)}" alt="${esc(name)}" style="height:${height}px;max-width:${maxW}px;width:auto;object-fit:contain;display:block;border-radius:${Math.max(0, radius - 2)}px;">
+      </div>`;
+      if (mode === 'logo_only') return imgHtml;
+      return `${imgHtml}<div style="min-width:0;"><div class="brand-title" style="${titleStyle}">${esc(name)}</div><div class="brand-sub" style="${subStyle}">${esc(sub)}</div></div>`;
+    }
+
+    const initial = (name.trim()[0] || 'V').toUpperCase();
+    const iconStyle = context === 'sidebar' ? 'width:36px;height:36px;font-size:15px;' : '';
+    return `<div class="brand-icon" style="${iconStyle}border-radius:${radius}px;">${esc(initial)}</div>
+      <div style="min-width:0;"><div class="brand-title" style="${titleStyle}">${esc(name)}</div><div class="brand-sub" style="${subStyle}">${esc(sub)}</div></div>`;
+  }
+
+  function applyBranding(branding) {
+    if (!branding || typeof branding !== 'object') return;
+    state.branding = { ...state.branding, ...branding };
+    if (state.branding.isp_name) state.ispName = state.branding.isp_name;
+
+    const sb = document.getElementById('sidebarBrandMark');
+    if (sb) sb.innerHTML = renderBrandMarkHtml(state.branding, 'sidebar');
+    const ab = document.getElementById('authBrandMark');
+    if (ab) ab.innerHTML = renderBrandMarkHtml(state.branding, 'auth');
+
+    const titleName = state.branding.isp_name || 'VizBill';
+    const titleTag = state.branding.isp_tagline || 'Smart Enterprise Multi-POP RADIUS Billing & NOC';
+    document.title = `${titleName} — ${titleTag}`;
+
+    const fav = document.getElementById('appFavicon');
+    const favUrl = (state.branding.effective_favicon || state.branding.app_favicon_url || state.branding.app_logo_url || '').trim();
+    if (fav && favUrl) {
+      fav.href = favUrl + (state.branding.app_logo_version ? `?t=${encodeURIComponent(state.branding.app_logo_version)}` : `?t=${Date.now()}`);
+    }
+  }
+
+  function fmtRp(val) {
+    const n = Math.round(Number(val || 0));
+    return 'Rp ' + n.toLocaleString('id-ID');
+  }
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function escJs(str) {
+    return String(str ?? '')
+      .replace(/\\/g, '\\\\')
+      .replace(/'/g, "\\'")
+      .replace(/\r?\n/g, ' ')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function statusBadge(st) {
+    const map = {
+      active:      ['badge-success', '● Aktif'],
+      paid:        ['badge-success', '✓ Lunas'],
+      healthy:     ['badge-success', '● Sehat'],
+      online:      ['badge-success', '● Online'],
+      delivered:   ['badge-success', '✓ Terkirim'],
+      resolved:    ['badge-success', '✓ Selesai'],
+      unused:      ['badge-info',    '● Siap Pakai'],
+      pending:     ['badge-warning', '◷ Pending'],
+      unpaid:      ['badge-warning', '◷ Belum Bayar'],
+      in_progress: ['badge-info',    '⚙ Diproses'],
+      warning:     ['badge-warning', '▲ Waspada'],
+      open:        ['badge-warning', '● Terbuka'],
+      isolated:    ['badge-danger',  '✕ Terisolir'],
+      overdue:     ['badge-danger',  '! Jatuh Tempo'],
+      critical:    ['badge-danger',  '! Kritis'],
+      offline:     ['badge-danger',  '✕ Offline'],
+      suspended:   ['badge-warning', '⏸ Cuti / Suspend'],
+      terminated:  ['badge-danger',  '⛔ Berhenti'],
+      used:        ['badge-muted',   'Terpakai'],
+      expired:     ['badge-muted',   'Kedaluwarsa'],
+      urgent:      ['badge-danger',  'URGENT'],
+      high:        ['badge-warning', 'HIGH'],
+      normal:      ['badge-info',    'NORMAL'],
+      low:         ['badge-muted',   'LOW'],
+      'access-accept':  ['badge-success', '✓ Access-Accept'],
+      'access-reject':  ['badge-danger',  '✕ Access-Reject'],
+      'disconnect-ack': ['badge-warning', '⚡ Disconnect-ACK'],
+      'coa-ack':        ['badge-info',    '⚡ CoA-ACK'],
+      draft:            ['badge-muted',   '✎ Draft'],
+      approved:         ['badge-info',    '✓ Approved'],
+      inactive:         ['badge-muted',   'Nonaktif'],
+      partial:          ['badge-purple',  '◐ Bayar Sebagian'],
+      fulfilled:        ['badge-success', '✓ Ditepati'],
+      breached:         ['badge-danger',  '! Wanprestasi'],
+      cancelled:        ['badge-muted',   'Dibatalkan'],
+      booked:                       ['badge-warning', '1. Booking Masuk'],
+      survey_scheduled:             ['badge-info',    '2. Terjadwal Survey'],
+      installing:                   ['badge-purple',  '3. Proses Instalasi'],
+      installed_pending_activation: ['badge-gold',    '4. Siap Aktivasi'],
+      activated:                    ['badge-success', '5. Aktif & Online'],
+    };
+    const [cls, lbl] = map[String(st || '').toLowerCase()] || ['badge-muted', st || '-'];
+    return `<span class="badge ${cls}">${esc(lbl)}</span>`;
+  }
+
+  function opticalBadge(dbm) {
+    const v = Number(dbm || -20);
+    if (v <= -26) return `<span class="badge badge-danger mono">${v.toFixed(1)} dBm</span>`;
+    if (v <= -24) return `<span class="badge badge-warning mono">${v.toFixed(1)} dBm</span>`;
+    return `<span class="badge badge-success mono">${v.toFixed(1)} dBm</span>`;
+  }
+
+  function toast(message, type = 'info') {
+    const stack = document.getElementById('toastStack');
+    const el = document.createElement('div');
+    el.className = `toast ${type}`;
+    const icon = type === 'success' ? '✓' : (type === 'error' ? '✕' : (type === 'warning' ? '!' : '✦'));
+    el.innerHTML = `<span style="font-weight:800;">${icon}</span><span>${esc(message)}</span>`;
+    stack.appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transform = 'translateX(20px)';
+      el.style.transition = 'all 0.25s ease';
+      setTimeout(() => el.remove(), 260);
+    }, 3800);
+  }
+
+  function openModal(title, bodyHtml, widthPx = 640) {
+    const root = document.getElementById('modalRoot');
+    root.innerHTML = `
+      <div class="modal-backdrop" id="activeModalBackdrop">
+        <div class="modal-box" style="max-width:${widthPx}px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--border);">
+            <h3 style="margin:0;font-size:17px;font-weight:700;">${esc(title)}</h3>
+            <button class="btn btn-ghost btn-icon" onclick="App.closeModal()">✕</button>
+          </div>
+          ${bodyHtml}
+        </div>
+      </div>`;
+    document.getElementById('activeModalBackdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'activeModalBackdrop') closeModal();
+    });
+  }
+
+  function closeModal() {
+    document.getElementById('modalRoot').innerHTML = '';
+  }
+
+  function openDrawer(title, bodyHtml) {
+    const root = document.getElementById('drawerRoot');
+    root.innerHTML = `
+      <div class="drawer-backdrop" id="activeDrawerBackdrop">
+        <div class="drawer-panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--border);">
+            <h3 style="margin:0;font-size:17px;font-weight:700;">${esc(title)}</h3>
+            <button class="btn btn-ghost btn-icon" onclick="App.closeDrawer()">✕</button>
+          </div>
+          ${bodyHtml}
+        </div>
+      </div>`;
+    document.getElementById('activeDrawerBackdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'activeDrawerBackdrop') closeDrawer();
+    });
+  }
+
+  function closeDrawer() {
+    document.getElementById('drawerRoot').innerHTML = '';
+  }
+
+  function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('open');
+  }
+
+  const THEMES = [
+    { id: 'light', name: 'Clean Professional', mode: 'Terang', desc: 'Putih bersih korporat & indigo modern', bg: '#f4f7fb', card: '#ffffff', accent: '#4f46e5', swatch: '#4f46e5', accent2: '#059669' },
+  ];
+
+  function getThemeMeta() {
+    return THEMES[0];
+  }
+
+  function updateThemeButtonLabel() {}
+
+  function setTheme(_themeId = 'light', { persist = true } = {}) {
+    const meta = THEMES[0];
+    document.documentElement.setAttribute('data-theme', 'light');
+    if (persist) {
+      try { localStorage.setItem('nexabill_theme', 'light'); } catch (_) {}
+    }
+    return meta;
+  }
+
+  function toggleTheme() {
+    setTheme('light', { persist: true });
+  }
+
+  async function saveThemeAsCompanyDefault() {
+    setTheme('light', { persist: true });
+  }
+
+  function openThemePicker() {
+    setTheme('light', { persist: true });
+  }
+
+  function showAuthOverlay() {
+    document.getElementById('authOverlay').style.display = 'flex';
+    document.getElementById('appShell').style.display = 'none';
+    if (state.telemetryTimer) clearInterval(state.telemetryTimer);
+  }
+
+  function showAppShell() {
+    document.getElementById('authOverlay').style.display = 'none';
+    document.getElementById('appShell').style.display = 'flex';
+    if (state.user) {
+      document.getElementById('userFullName').textContent = state.user.full_name;
+      document.getElementById('userRoleLabel').textContent = state.user.role;
+      const av = document.getElementById('userAvatar');
+      av.textContent = (state.user.full_name || 'A')[0].toUpperCase();
+      av.style.background = state.user.avatar_color || '#00d4ff';
+    }
+    applyBranding(state.branding);
+    document.getElementById('dbDriverBadge').textContent = state.dbDriver;
+    startLiveTicker();
+  }
+
+  async function prefetchReferenceData() {
+    try {
+      const [popsRes, pkgs, noc, odps, mRef] = await Promise.all([
+        api('pops'),
+        api('packages'),
+        api('noc'),
+        api('odps'),
+        api('master_references').catch(() => null),
+      ]);
+      state.cache.pops = (popsRes.data && popsRes.data.items) || [];
+      state.cache.packages = pkgs.data || [];
+      state.cache.routers = (noc.data && noc.data.telemetry && noc.data.telemetry.routers) || [];
+      if (noc.data && noc.data.telemetry) {
+        syncTelemetrySnapshot(noc.data.telemetry);
+      }
+      state.cache.odps = odps.data || [];
+      if (mRef && mRef.data) {
+        state.cache.areas = mRef.data.areas || [];
+        state.cache.ontModels = mRef.data.ont_models || [];
+      }
+      renderPopSwitcher(popsRes.data && popsRes.data.locked_pop_id);
+    } catch (_) {}
+  }
+
+  function renderPopSwitcher(lockedPopId = null) {
+    const sel = document.getElementById('globalPopSelect');
+    if (!sel) return;
+    if (lockedPopId) {
+      state.selectedPopId = String(lockedPopId);
+      const p = state.cache.pops.find(x => String(x.id) === String(lockedPopId));
+      sel.innerHTML = `<option value="${lockedPopId}">🔒 ${esc(p ? p.code + ' — ' + p.city : 'POP Terkunci')}</option>`;
+      sel.disabled = true;
+    } else {
+      sel.disabled = false;
+      sel.innerHTML = `<option value="">🌐 Semua POP (${state.cache.pops.length} Cabang)</option>` +
+        state.cache.pops.map(p => `<option value="${p.id}" ${String(state.selectedPopId) === String(p.id) ? 'selected' : ''}>📍 ${esc(p.code)} — ${esc(p.city)}</option>`).join('');
+    }
+  }
+
+  function setGlobalPop(popId) {
+    state.selectedPopId = String(popId || '');
+    const sel = document.getElementById('globalPopSelect');
+    if (sel && sel.value !== state.selectedPopId) sel.value = state.selectedPopId;
+    const found = state.cache.pops.find(p => String(p.id) === state.selectedPopId);
+    toast(found ? `Tampilan difokuskan ke ${found.code} (${found.name})` : 'Menampilkan seluruh POP (Nasional)', 'info');
+    navigate(state.route);
+  }
+
+  function formatThroughputPill(rxMbps) {
+    const val = Number(rxMbps || 0);
+    return val >= 1000 ? `NOC Live • ${(val / 1000).toFixed(2)} Gbps DL` : `NOC Live • ${Math.round(val)} Mbps DL`;
+  }
+
+  function syncTelemetrySnapshot(tel) {
+    if (!tel) return;
+    const rx = Math.max(0, Number(tel.total_rx_mbps || 0));
+    const tx = Math.max(0, Number(tel.total_tx_mbps || 0));
+    const popKey = String(state.selectedPopId || '');
+    const routers = tel.routers || [];
+
+    state.nocBaseRx = rx;
+    state.nocBaseTx = tx;
+    state.nocHasSim = routers.some(r => (r.mode || 'simulator') === 'simulator' && r.status === 'online');
+    if (routers.length) state.cache.routers = routers;
+
+    const resetSeries = state.telemetryPopKey !== popKey;
+    state.telemetryPopKey = popKey;
+
+    if (resetSeries) {
+      state.rxSeries = [];
+      state.txSeries = [];
+      for (let i = 11; i >= 1; i--) {
+        const factor = state.nocHasSim ? (0.94 + Math.random() * 0.12) : 1;
+        state.rxSeries.push(Math.round(rx * factor));
+        state.txSeries.push(Math.round(tx * factor));
+      }
+      state.rxSeries.push(Math.round(rx));
+      state.txSeries.push(Math.round(tx));
+    } else {
+      state.rxSeries.push(Math.round(rx));
+      state.txSeries.push(Math.round(tx));
+      if (state.rxSeries.length > 20) state.rxSeries.shift();
+      if (state.txSeries.length > 20) state.txSeries.shift();
+    }
+
+    const lbl = document.getElementById('liveThroughputText');
+    if (lbl) lbl.textContent = formatThroughputPill(rx);
+
+    const rxBadge = document.getElementById('nocTotalRxBadge');
+    if (rxBadge) rxBadge.textContent = `Total RX: ${rx.toFixed(2)} Mbps`;
+    const txBadge = document.getElementById('nocTotalTxBadge');
+    if (txBadge) txBadge.textContent = `Total TX: ${tx.toFixed(2)} Mbps`;
+
+    // Live-update router card metrics without re-rendering whole page
+    routers.forEach(r => {
+      const cpuTxt = document.querySelector(`[data-router-cpu-txt="${r.id}"]`);
+      const cpuBar = document.querySelector(`[data-router-cpu-bar="${r.id}"]`);
+      const ramTxt = document.querySelector(`[data-router-ram-txt="${r.id}"]`);
+      const ramBar = document.querySelector(`[data-router-ram-bar="${r.id}"]`);
+      const rxTxt = document.querySelector(`[data-router-rx="${r.id}"]`);
+      const txTxt = document.querySelector(`[data-router-tx="${r.id}"]`);
+      if (cpuTxt) cpuTxt.textContent = `${r.cpu_load}%`;
+      if (cpuBar) {
+        cpuBar.style.width = `${r.cpu_load}%`;
+        cpuBar.style.background = Number(r.cpu_load) > 75 ? 'var(--rose)' : 'var(--accent)';
+      }
+      if (ramTxt) ramTxt.textContent = `${r.ram_usage}%`;
+      if (ramBar) ramBar.style.width = `${r.ram_usage}%`;
+      if (rxTxt) rxTxt.textContent = `↓ ${r.rx_mbps} Mbps`;
+      if (txTxt) txTxt.textContent = `↑ ${r.tx_mbps} Mbps`;
+    });
+
+    const liveCanvas = document.getElementById('liveTrafficCanvas');
+    if (liveCanvas && window.NexaCharts) {
+      window.NexaCharts.renderLiveTrafficChart(liveCanvas, state.rxSeries, state.txSeries, 210);
+    }
+  }
+
+  let _nocPollInFlight = false;
+  function startLiveTicker() {
+    if (state.telemetryTimer) clearInterval(state.telemetryTimer);
+    state.telemetryTimer = setInterval(async () => {
+      if (!state.user || document.hidden) return;
+      if (state.route === 'noc') {
+        if (_nocPollInFlight) return;
+        _nocPollInFlight = true;
+        try {
+          const res = await api('noc');
+          if (res && res.data && res.data.telemetry) {
+            syncTelemetrySnapshot(res.data.telemetry);
+          }
+        } catch (_) {
+        } finally {
+          _nocPollInFlight = false;
+        }
+        return;
+      }
+
+      // On other pages, keep topbar pill anchored to real base telemetry (no runaway random drift)
+      if (!state.nocHasSim || state.nocBaseRx <= 0) {
+        const lbl = document.getElementById('liveThroughputText');
+        if (lbl && state.telemetryPopKey !== '__init__') {
+          lbl.textContent = formatThroughputPill(state.nocBaseRx);
+        }
+        return;
+      }
+      const nextRx = Math.round(Math.max(0, state.nocBaseRx * (0.96 + Math.random() * 0.08)));
+      const nextTx = Math.round(Math.max(0, state.nocBaseTx * (0.96 + Math.random() * 0.08)));
+      state.rxSeries.push(nextRx);
+      state.txSeries.push(nextTx);
+      if (state.rxSeries.length > 20) state.rxSeries.shift();
+      if (state.txSeries.length > 20) state.txSeries.shift();
+
+      const lbl = document.getElementById('liveThroughputText');
+      if (lbl) lbl.textContent = formatThroughputPill(nextRx);
+    }, 3200);
+  }
+
+  const DEFAULT_NAV_GROUPS = { crm: true, billing: true, reseller: false, network: false, master: true, ops: false };
+
+  function loadNavGroupState() {
+    try {
+      const raw = localStorage.getItem('vizbill_nav_groups');
+      if (raw) return { ...DEFAULT_NAV_GROUPS, ...JSON.parse(raw) };
+    } catch (_) {}
+    return { ...DEFAULT_NAV_GROUPS };
+  }
+
+  function saveNavGroupState(map) {
+    try { localStorage.setItem('vizbill_nav_groups', JSON.stringify(map)); } catch (_) {}
+  }
+
+  function applyNavGroupState() {
+    const map = loadNavGroupState();
+    document.querySelectorAll('.nav-group[data-group]').forEach(grp => {
+      const id = grp.getAttribute('data-group');
+      const isOpen = map[id] !== false;
+      grp.classList.toggle('collapsed', !isOpen);
+      const hasActive = !!grp.querySelector('.nav-item.active');
+      grp.classList.toggle('has-active', hasActive);
+    });
+  }
+
+  function toggleNavGroup(groupId) {
+    const map = loadNavGroupState();
+    const grp = document.querySelector(`.nav-group[data-group="${groupId}"]`);
+    if (!grp) return;
+    const willOpen = grp.classList.contains('collapsed');
+    grp.classList.toggle('collapsed', !willOpen);
+    map[groupId] = willOpen;
+    saveNavGroupState(map);
+  }
+
+  function toggleAllNavGroups() {
+    const groups = [...document.querySelectorAll('.nav-group[data-group]')];
+    const anyCollapsed = groups.some(g => g.classList.contains('collapsed'));
+    const map = loadNavGroupState();
+    groups.forEach(g => {
+      g.classList.toggle('collapsed', !anyCollapsed);
+      map[g.getAttribute('data-group')] = anyCollapsed;
+    });
+    saveNavGroupState(map);
+  }
+
+  function applyBookingSubmenuState() {
+    const wrap = document.getElementById('bookingSubmenuWrap');
+    if (!wrap) return;
+    let isOpen = false;
+    try {
+      const saved = localStorage.getItem('vizbill_booking_submenu_open');
+      if (saved !== null) isOpen = saved === '1';
+    } catch (_) {}
+    const isBookingRoute = String(state.route || '').startsWith('bookings');
+    wrap.classList.toggle('open', isOpen || isBookingRoute);
+    wrap.classList.toggle('has-active', isBookingRoute);
+  }
+
+  function toggleBookingSubmenu() {
+    const wrap = document.getElementById('bookingSubmenuWrap');
+    if (!wrap) return;
+    const isBookingRoute = String(state.route || '').startsWith('bookings');
+    if (!isBookingRoute) {
+      wrap.classList.add('open');
+      try { localStorage.setItem('vizbill_booking_submenu_open', '1'); } catch (_) {}
+      navigate(state.lastBookingRoute || 'bookings_all');
+      return;
+    }
+    const willOpen = !wrap.classList.contains('open');
+    wrap.classList.toggle('open', willOpen);
+    try { localStorage.setItem('vizbill_booking_submenu_open', willOpen ? '1' : '0'); } catch (_) {}
+  }
+
+  function filterSidebarMenu(query) {
+    const q = String(query || '').trim().toLowerCase();
+    const items = document.querySelectorAll('#sidebarNav .nav-item[data-route]');
+    const subWrap = document.getElementById('bookingSubmenuWrap');
+    const subTrig = document.getElementById('bookingSubmenuToggle');
+    if (!q) {
+      items.forEach(btn => { btn.style.display = ''; });
+      if (subWrap) subWrap.style.display = '';
+      if (subTrig) subTrig.style.display = '';
+      document.querySelectorAll('#sidebarNav .nav-group').forEach(g => { g.style.display = ''; });
+      applyNavGroupState();
+      applyBookingSubmenuState();
+      return;
+    }
+    const trigMatch = subTrig && ((subTrig.textContent || '').toLowerCase().includes(q) || (subTrig.getAttribute('data-search') || '').toLowerCase().includes(q));
+    items.forEach(btn => {
+      const text = (btn.textContent || '').toLowerCase();
+      const kw = (btn.getAttribute('data-search') || '').toLowerCase();
+      const isSub = btn.classList.contains('nav-subitem');
+      btn.style.display = (text.includes(q) || kw.includes(q) || (isSub && trigMatch)) ? '' : 'none';
+    });
+    if (subWrap) {
+      const anySubVisible = [...subWrap.querySelectorAll('.nav-subitem')].some(b => b.style.display !== 'none');
+      subWrap.style.display = (anySubVisible || trigMatch) ? '' : 'none';
+      if (anySubVisible || trigMatch) subWrap.classList.add('open');
+    }
+    document.querySelectorAll('#sidebarNav .nav-group').forEach(grp => {
+      const visible = [...grp.querySelectorAll('.nav-item[data-route]')].some(b => b.style.display !== 'none');
+      grp.style.display = visible ? '' : 'none';
+      if (visible) grp.classList.remove('collapsed');
+    });
+  }
+
+  const ROUTE_TO_HUB = {
+    radius:       ['network_hub', 'radius'],
+    routers:      ['network_hub', 'routers'],
+    noc:          ['network_hub', 'noc'],
+    ftth:         ['network_hub', 'ftth'],
+    remote_ont:   ['network_hub', 'remote_ont'],
+    master_data:   ['master_hub',  'master_data'],
+    packages:      ['master_hub',  'packages'],
+    pops:          ['master_hub',  'pops'],
+    payroll:       ['master_hub',  'payroll'],
+    billing_cycle: ['master_hub',  'billing_cycle'],
+    gateway:       ['master_hub',  'gateway'],
+    intelligence: ['system_hub',  'intelligence'],
+    whatsapp:     ['system_hub',  'whatsapp'],
+    settings:     ['system_hub',  'settings'],
+    saas_manager: ['system_hub',  'saas_manager'],
+    migration:    ['system_hub',  'migration'],
+  };
+
+  async function navigate(route) {
+    if (route === 'bookings') {
+      route = state.lastBookingRoute || 'bookings_all';
+    }
+    const hubMapping = ROUTE_TO_HUB[route] || null;
+    const isDirectHub = route === 'network_hub' || route === 'master_hub' || route === 'system_hub';
+    const sidebarRoute = hubMapping ? hubMapping[0] : route;
+
+    state.route = route;
+    if (route.startsWith('bookings_')) {
+      state.lastBookingRoute = route;
+    }
+    document.querySelectorAll('.nav-item[data-route]').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-route') === sidebarRoute);
+    });
+    applyBookingSubmenuState();
+    // Auto-expand the group containing the active route & highlight active dot
+    document.querySelectorAll('.nav-group[data-group]').forEach(grp => {
+      const hasActive = !!grp.querySelector('.nav-item.active');
+      grp.classList.toggle('has-active', hasActive);
+      if (hasActive && grp.classList.contains('collapsed')) {
+        grp.classList.remove('collapsed');
+        const map = loadNavGroupState();
+        map[grp.getAttribute('data-group')] = true;
+        saveNavGroupState(map);
+      }
+    });
+    document.getElementById('sidebar').classList.remove('open');
+
+    const [title, sub] = ROUTE_META[route] || ['VizBill', ''];
+    document.getElementById('pageTitle').textContent = title;
+    document.getElementById('pageSubtitle').textContent = sub;
+
+    const container = document.getElementById('viewContainer');
+    const hubKey = hubMapping ? hubMapping[0] : (isDirectHub ? route : null);
+    const keepHubShell = Boolean(hubKey && container.querySelector(`.hub-shell[data-hub="${hubKey}"]`));
+    if (!keepHubShell) {
+      container.innerHTML = `<div class="card" style="text-align:center;padding:48px;color:var(--text-secondary);">Memuat modul ${esc(title)}...</div>`;
+    }
+
+    try {
+      if (hubKey) {
+        if (window.Views && typeof window.Views.ensureRoute === 'function') {
+          await window.Views.ensureRoute(hubKey);
+        }
+        if (window.Views && typeof window.Views[hubKey] === 'function') {
+          const activeSub = hubMapping ? hubMapping[1] : null;
+          if (!hubMapping && typeof window.Views.getActiveHubTab === 'function') {
+            const remembered = window.Views.getActiveHubTab(hubKey);
+            if (remembered) {
+              state.route = remembered;
+              const [subTitle, subDesc] = ROUTE_META[remembered] || [title, sub];
+              document.getElementById('pageTitle').textContent = subTitle;
+              document.getElementById('pageSubtitle').textContent = subDesc;
+            }
+          }
+          await window.Views[hubKey](container, activeSub);
+        } else {
+          container.innerHTML = `<div class="card">Modul tidak ditemukan.</div>`;
+        }
+        return;
+      }
+
+      if (window.Views && typeof window.Views.ensureRoute === 'function') {
+        await window.Views.ensureRoute(route);
+      }
+      if (window.Views && typeof window.Views[route] === 'function') {
+        await window.Views[route](container);
+      } else {
+        container.innerHTML = `<div class="card">Modul tidak ditemukan.</div>`;
+      }
+    } catch (err) {
+      container.innerHTML = `<div class="card" style="border-color:var(--rose);"><b style="color:var(--rose);">Gagal memuat data:</b> ${esc(err.message)}</div>`;
+    }
+  }
+
+  async function logout() {
+    try { await api('auth_logout', { method: 'POST' }); } catch (_) {}
+    state.user = null;
+    showAuthOverlay();
+    toast('Anda telah keluar dari sesi.', 'info');
+  }
+
+  async function boot() {
+    setTheme('light', { persist: true });
+
+    document.querySelectorAll('.nav-item[data-route]').forEach(btn => {
+      btn.addEventListener('click', () => navigate(btn.getAttribute('data-route')));
+    });
+    applyNavGroupState();
+    applyBookingSubmenuState();
+
+    // Global Escape key closes active modal or drawer cleanly
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (document.getElementById('activeModalBackdrop')) closeModal();
+        else if (document.getElementById('activeDrawerBackdrop')) closeDrawer();
+      }
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById('loginError');
+      errBox.style.display = 'none';
+      const fd = new FormData(e.target);
+      try {
+        const res = await api('auth_login', {
+          method: 'POST',
+          body: { username: fd.get('username'), password: fd.get('password') },
+        });
+        state.user = res.data;
+        showAppShell();
+        await prefetchReferenceData();
+        toast(`Selamat datang kembali, ${state.user.full_name}!`, 'success');
+        navigate(state.tenantInfo?.suspended ? 'saas_manager' : 'dashboard');
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.style.display = 'block';
+      }
+    });
+
+    try {
+      const me = await api('auth_me');
+      state.ispName = me.data.isp_name || state.ispName;
+      state.dbDriver = me.data.db_driver || state.dbDriver;
+      if (me.data.branding) applyBranding(me.data.branding);
+      state.tenantInfo = {
+        slug: me.data.tenant_slug || 'default',
+        is_landlord: me.data.is_landlord !== false,
+        suspended: !!me.data.tenant_suspended,
+        suspend_reason: me.data.tenant_suspend_reason || '',
+        subscription: me.data.subscription || null,
+      };
+      const tBadge = document.getElementById('tenantSubBadge');
+      if (tBadge) {
+        if (!state.tenantInfo.is_landlord && state.tenantInfo.slug !== 'default') {
+          const sub = state.tenantInfo.subscription || {};
+          tBadge.style.display = 'inline-flex';
+          tBadge.textContent = `🏢 ${sub.slug || state.tenantInfo.slug} (${sub.plan_name || 'SaaS'} • s/d ${sub.expires_at || '-'})`;
+        } else {
+          tBadge.style.display = 'none';
+        }
+      }
+      if (me.data.authenticated && me.data.user) {
+        state.user = me.data.user;
+        showAppShell();
+        if (state.tenantInfo.suspended) {
+          toast(state.tenantInfo.suspend_reason || 'Masa sewa berakhir. Silakan bayar atau perpanjang paket untuk mengaktifkan kembali.', 'warning');
+          navigate('saas_manager');
+        } else {
+          await prefetchReferenceData();
+          navigate('dashboard');
+        }
+      } else {
+        showAuthOverlay();
+      }
+    } catch (_) {
+      showAuthOverlay();
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', boot);
+
+  return {
+    state,
+    api,
+    uploadFile,
+    applyBranding,
+    adaptLogoContrast,
+    renderBrandMarkHtml,
+    fmtRp,
+    esc,
+    escJs,
+    statusBadge,
+    opticalBadge,
+    toast,
+    openModal,
+    closeModal,
+    openDrawer,
+    closeDrawer,
+    toggleSidebar,
+    toggleNavGroup,
+    toggleAllNavGroups,
+    toggleBookingSubmenu,
+    filterSidebarMenu,
+    THEMES,
+    setTheme,
+    toggleTheme,
+    openThemePicker,
+    saveThemeAsCompanyDefault,
+    navigate,
+    logout,
+    prefetchReferenceData,
+    setGlobalPop,
+    syncTelemetrySnapshot,
+  };
+})();
