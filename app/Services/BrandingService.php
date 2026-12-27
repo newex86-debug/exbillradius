@@ -284,9 +284,13 @@ class BrandingService
         $ext = '';
         $origName = $filenameHint ?: '';
 
-        if ($file !== null && isset($file['tmp_name']) && is_uploaded_file($file['tmp_name'])) {
-            if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
-                throw new \RuntimeException('Gagal mengunggah file gambar (kode error: ' . (int) $file['error'] . ').');
+        if ($file !== null && (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $errCode = (int) ($file['error'] ?? UPLOAD_ERR_OK);
+            if ($errCode !== UPLOAD_ERR_OK) {
+                throw new \RuntimeException('Gagal mengunggah file gambar (kode error: ' . $errCode . ').');
+            }
+            if (empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
+                throw new \RuntimeException('File upload sementara tidak valid atau kedaluwarsa.');
             }
             if ((int) ($file['size'] ?? 0) > self::MAX_BYTES) {
                 throw new \RuntimeException('Ukuran file melebihi batas maksimal 2 MB.');
@@ -460,8 +464,11 @@ class BrandingService
 
     private function ensureUploadDir(): void
     {
-        if (!is_dir($this->uploadAbsDir)) {
-            @mkdir($this->uploadAbsDir, 0775, true);
+        if (!is_dir($this->uploadAbsDir) && !@mkdir($this->uploadAbsDir, 0775, true) && !is_dir($this->uploadAbsDir)) {
+            throw new \RuntimeException('Gagal membuat direktori upload branding (' . $this->uploadRelDir . '). Periksa izin folder server.');
+        }
+        if (!is_writable($this->uploadAbsDir)) {
+            throw new \RuntimeException('Direktori upload (' . $this->uploadRelDir . ') tidak memiliki izin tulis untuk web server.');
         }
         $htaccess = $this->uploadAbsDir . DIRECTORY_SEPARATOR . '.htaccess';
         if (!is_file($htaccess)) {

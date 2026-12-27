@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=10.70';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=10.71';
 
 // =========================================================================
 // 12. PENGATURAN LOGO APLIKASI & INVOICE, SISTEM, ROLE & AUDIT LOG
@@ -545,8 +545,11 @@ function bindLogoDropzone(zoneId, inputId, slot) {
   const zone = document.getElementById(zoneId);
   const input = document.getElementById(inputId);
   if (!zone || !input) return;
+  input.addEventListener('click', (e) => e.stopPropagation());
   input.addEventListener('change', () => {
-    if (input.files && input.files[0]) uploadBrandingFile(slot, input.files[0]);
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (file) uploadBrandingFile(slot, file);
   });
   ['dragenter', 'dragover'].forEach(ev => {
     zone.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); zone.classList.add('dragover'); });
