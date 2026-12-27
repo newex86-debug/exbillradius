@@ -114,6 +114,11 @@ class BookingService
             $where[] = 'b.source_channel = :src';
             $params[':src'] = $source;
         }
+        $serviceType = trim((string) ($filters['service_type'] ?? ''));
+        if ($serviceType !== '' && $serviceType !== 'all' && in_array($serviceType, ['pppoe', 'dedicated', 'hotspot'], true)) {
+            $where[] = 'b.service_type = :stype';
+            $params[':stype'] = $serviceType;
+        }
         $q = trim((string) ($filters['q'] ?? ''));
         if ($q !== '') {
             $where[] = '(b.booking_code LIKE :q OR b.tracking_token LIKE :q2 OR b.full_name LIKE :q3 OR b.phone LIKE :q4 OR b.address LIKE :q5 OR b.area LIKE :q6 OR b.pppoe_username LIKE :q7 OR b.ont_name LIKE :q8 OR b.ont_serial LIKE :q9)';

@@ -104,6 +104,7 @@ class BookingController
             'status' => $_GET['status'] ?? '',
             'technician_id' => $_GET['technician_id'] ?? '',
             'source_channel' => $_GET['source_channel'] ?? '',
+            'service_type' => $_GET['service_type'] ?? '',
             'q' => $_GET['q'] ?? '',
         ];
         Response::ok($this->svc->listBookings($filters, $popScope));

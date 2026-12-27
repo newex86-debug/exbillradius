@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.80';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.81';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
@@ -7,8 +7,11 @@ let _bookingViewMode = 'table';
 let _bookingStageFilter = 'all';
 let _readySubTab = 'pending'; // pending | activated | both
 let _bookingTechFilter = '';
+let _bookingSourceFilter = '';
+let _bookingServiceFilter = '';
 let _bookingQuery = '';
 let _bookingSlaOnly = false;
+let _bookingFilterOpen = localStorage.getItem('vizbill_psb_filters_open') !== '0';
 let _bookingCache = { items: [], stats: {}, technicians: [] };
 
 const PSB_SLOTS = {
@@ -58,6 +61,8 @@ async function bookings(el, forcedStage = null) {
     params: {
       status: _bookingStageFilter !== 'all' ? _bookingStageFilter : '',
       technician_id: _bookingTechFilter,
+      source_channel: _bookingSourceFilter,
+      service_type: _bookingServiceFilter,
       q: _bookingQuery,
     },
   });
@@ -82,7 +87,24 @@ async function bookings(el, forcedStage = null) {
   }
 
   const publicBookingUrl = new URL('portal.php?mode=booking', window.location.href).toString();
-  const hasFilters = Boolean(_bookingQuery || _bookingTechFilter || _bookingSlaOnly);
+  const activeFilterChips = [];
+  if (_bookingQuery) activeFilterChips.push({ key: 'q', label: `Cari: "${_bookingQuery}"` });
+  if (_bookingTechFilter) {
+    const selTech = techs.find(t => String(t.id) === String(_bookingTechFilter));
+    activeFilterChips.push({ key: 'tech', label: `Teknisi: ${selTech ? selTech.full_name : '#' + _bookingTechFilter}` });
+  }
+  if (_bookingServiceFilter) {
+    const svcLbl = ({ pppoe: 'PPPoE', dedicated: 'Dedicated', hotspot: 'Member Hotspot' })[_bookingServiceFilter] || _bookingServiceFilter;
+    activeFilterChips.push({ key: 'service', label: `Layanan: ${svcLbl}` });
+  }
+  if (_bookingSourceFilter) {
+    activeFilterChips.push({ key: 'source', label: `Sumber: ${psbSourceLabel(_bookingSourceFilter)}` });
+  }
+  if (_bookingSlaOnly) {
+    activeFilterChips.push({ key: 'sla', label: 'SLA Terlambat' });
+  }
+  const activeFilterCount = activeFilterChips.length;
+  const hasFilters = activeFilterCount > 0;
   const readyTotalCount = Number(st.installed_pending_activation || 0) + Number(st.activated || 0);
   const stageNav = [
     { key: 'all', label: 'Semua', cnt: st.total || 0 },
@@ -103,24 +125,72 @@ async function bookings(el, forcedStage = null) {
           }).join('')}
         </div>
         <div class="psb-cmd-actions">
-          ${Number(st.sla_overdue || 0) > 0 || _bookingSlaOnly ? `<button type="button" class="btn ${_bookingSlaOnly ? 'btn-danger' : 'btn-ghost'} btn-sm" onclick="Views.toggleBookingSlaFilter()">⏱ SLA (${st.sla_overdue || 0})</button>` : ''}
+          <button id="bookingFilterToggleBtn" type="button" class="btn ${_bookingFilterOpen || hasFilters ? 'btn-soft-accent' : 'btn-ghost'} btn-sm" onclick="Views.toggleBookingFiltersPanel()" aria-expanded="${_bookingFilterOpen ? 'true' : 'false'}" data-active-cnt="${activeFilterCount}" title="Tampilkan atau sembunyikan panel filter">
+            ${_bookingFilterOpen ? `🔍 Sembunyikan Filter${hasFilters ? ` (${activeFilterCount})` : ''} ▴` : `🔍 Tampilkan Filter${hasFilters ? ` (${activeFilterCount} Aktif)` : ''} ▾`}
+          </button>
+          <button id="bookingQuickResetBtn" type="button" class="btn btn-ghost btn-sm psb-quick-reset ${hasFilters && !_bookingFilterOpen ? '' : 'is-hidden'}" onclick="Views.resetBookingFilters()" title="Reset semua filter aktif">↺ Reset</button>
           <button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyBookingPortalLink('${escJs(publicBookingUrl)}')" title="${esc(publicBookingUrl)}">📋 Link Portal</button>
           <a class="btn btn-ghost btn-sm" href="portal.php?mode=booking" target="_blank">Portal ↗</a>
           <button type="button" class="btn btn-primary btn-sm" onclick="Views.openBookingModal()">+ Booking PSB</button>
         </div>
       </div>
+
+      <div id="bookingFilterPanel" class="psb-filter-panel ${_bookingFilterOpen ? '' : 'is-hidden'}">
+        <div class="psb-filter-grid">
+          <div class="psb-filter-search">
+            <input id="bookingSearchInput" class="input" placeholder="Cari kode PSB, token, nama, WA, alamat, SN..." value="${esc(_bookingQuery)}" onkeydown="if(event.key==='Enter')Views.applyBookingFilters()">
+            <span class="psb-filter-search-ico">🔍</span>
+          </div>
+          <select id="bookingTechFilterSel" class="input psb-filter-sel" onchange="Views.applyBookingFilters()">
+            <option value="">👷 Semua Teknisi</option>
+            ${techs.map(t => `<option value="${t.id}" ${String(_bookingTechFilter) === String(t.id) ? 'selected' : ''}>${esc(t.full_name)} (${t.date_load_total || 0})</option>`).join('')}
+          </select>
+          <select id="bookingServiceFilterSel" class="input psb-filter-sel" onchange="Views.applyBookingFilters()">
+            <option value="">🌐 Semua Layanan</option>
+            <option value="pppoe" ${_bookingServiceFilter === 'pppoe' ? 'selected' : ''}>PPPoE</option>
+            <option value="dedicated" ${_bookingServiceFilter === 'dedicated' ? 'selected' : ''}>Dedicated</option>
+            <option value="hotspot" ${_bookingServiceFilter === 'hotspot' ? 'selected' : ''}>Member Hotspot</option>
+          </select>
+          <select id="bookingSourceFilterSel" class="input psb-filter-sel" onchange="Views.applyBookingFilters()">
+            <option value="">📥 Semua Sumber</option>
+            <option value="admin" ${_bookingSourceFilter === 'admin' ? 'selected' : ''}>Admin</option>
+            <option value="portal_web" ${_bookingSourceFilter === 'portal_web' ? 'selected' : ''}>Portal Web</option>
+            <option value="whatsapp" ${_bookingSourceFilter === 'whatsapp' ? 'selected' : ''}>WhatsApp</option>
+            <option value="sales" ${_bookingSourceFilter === 'sales' ? 'selected' : ''}>Sales</option>
+            <option value="reseller" ${_bookingSourceFilter === 'reseller' ? 'selected' : ''}>Mitra/Agen</option>
+          </select>
+          <div class="psb-filter-btns">
+            <button type="button" class="btn ${_bookingSlaOnly ? 'btn-danger' : 'btn-ghost'} btn-sm" onclick="Views.toggleBookingSlaFilter()" title="Filter antrean melewati target SLA 24 jam">
+              ⏱ SLA Terlambat <span class="badge ${Number(st.sla_overdue || 0) > 0 ? 'badge-rose' : 'badge-muted'} mono" style="margin-left:3px;">${st.sla_overdue || 0}</span>
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyBookingFilters()">Terapkan</button>
+            ${hasFilters ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetBookingFilters()" title="Reset semua filter">↺ Reset</button>` : ''}
+          </div>
+        </div>
+        ${hasFilters ? `
+          <div class="psb-active-filters">
+            <span class="psb-active-filters-lbl">Filter Aktif:</span>
+            ${activeFilterChips.map(ch => `
+              <button type="button" class="psb-filter-chip" onclick="Views.clearSingleBookingFilter('${ch.key}')" title="Hapus filter ini">
+                <span>${esc(ch.label)}</span><span class="psb-chip-x">&times;</span>
+              </button>
+            `).join('')}
+          </div>
+        ` : ''}
+      </div>
     </div>
 
     <div class="card" style="padding:16px 18px;">
       <div class="psb-toolbar-row">
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <div>
-            <div class="card-title" style="display:flex;align-items:center;gap:8px;">
-              <span>📋 ${esc(BOOKING_STAGE_LABELS[_bookingStageFilter] || 'Antrean PSB')}</span>
-              <span class="badge badge-info mono">${items.length} Data</span>
-            </div>
-            <div class="card-subtitle">Antrean aktif: <b>${st.open_pipeline || 0}</b> &bull; Jadwal hari ini: <b>${st.today_schedule || 0}</b> &bull; Siap aktivasi: <b>${st.installed_pending_activation || 0}</b></div>
+        <div>
+          <div class="card-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span>📋 ${esc(BOOKING_STAGE_LABELS[_bookingStageFilter] || 'Antrean PSB')}</span>
+            <span class="badge badge-info mono">${items.length} Data</span>
+            ${hasFilters ? `<span class="badge badge-amber mono">${activeFilterCount} Filter Aktif</span>` : ''}
           </div>
+          <div class="card-subtitle">Antrean aktif: <b>${st.open_pipeline || 0}</b> &bull; Jadwal hari ini: <b>${st.today_schedule || 0}</b> &bull; Siap aktivasi: <b>${st.installed_pending_activation || 0}</b></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           ${isReadyGroup ? `
             <div class="psb-ready-tabs">
               <button type="button" class="psb-ready-tab ${_readySubTab === 'pending' ? 'active' : ''}" onclick="Views.setReadySubTab('pending')">⚡ Siap Aktivasi <span class="mono">(${pendingReadyItems.length})</span></button>
@@ -128,18 +198,6 @@ async function bookings(el, forcedStage = null) {
               <button type="button" class="psb-ready-tab ${_readySubTab === 'both' ? 'active' : ''}" onclick="Views.setReadySubTab('both')">Semua <span class="mono">(${rawItems.length})</span></button>
             </div>
           ` : ''}
-        </div>
-        <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
-          <div style="position:relative;">
-            <input id="bookingSearchInput" class="input" style="width:225px;padding:7px 10px 7px 29px;font-size:12px;" placeholder="Cari kode, nama, WA, area..." value="${esc(_bookingQuery)}" onkeydown="if(event.key==='Enter')Views.applyBookingFilters()">
-            <span style="position:absolute;left:9px;top:50%;transform:translateY(-50%);font-size:12px;opacity:.6;pointer-events:none;">🔍</span>
-          </div>
-          <select id="bookingTechFilterSel" class="input" style="width:175px;padding:7px 10px;font-size:12px;" onchange="Views.applyBookingFilters()">
-            <option value="">👷 Semua Teknisi</option>
-            ${techs.map(t => `<option value="${t.id}" ${String(_bookingTechFilter) === String(t.id) ? 'selected' : ''}>${esc(t.full_name)} (${t.date_load_total || 0})</option>`).join('')}
-          </select>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.applyBookingFilters()">Terapkan</button>
-          ${hasFilters ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetBookingFilters()" title="Reset Filter">↺ Reset</button>` : ''}
         </div>
       </div>
 
@@ -362,8 +420,39 @@ function setReadySubTab(tab) {
 function applyBookingFilters() {
   const qEl = document.getElementById('bookingSearchInput');
   const tEl = document.getElementById('bookingTechFilterSel');
+  const sEl = document.getElementById('bookingServiceFilterSel');
+  const srcEl = document.getElementById('bookingSourceFilterSel');
   _bookingQuery = qEl ? qEl.value.trim() : '';
   _bookingTechFilter = tEl ? tEl.value : '';
+  _bookingServiceFilter = sEl ? sEl.value : '';
+  _bookingSourceFilter = srcEl ? srcEl.value : '';
+  navigate('bookings');
+}
+
+function toggleBookingFiltersPanel() {
+  _bookingFilterOpen = !_bookingFilterOpen;
+  try {
+    localStorage.setItem('vizbill_psb_filters_open', _bookingFilterOpen ? '1' : '0');
+  } catch (_) {}
+  const panel = document.getElementById('bookingFilterPanel');
+  const btn = document.getElementById('bookingFilterToggleBtn');
+  const quickReset = document.getElementById('bookingQuickResetBtn');
+  if (panel && btn) {
+    panel.classList.toggle('is-hidden', !_bookingFilterOpen);
+    const activeCnt = Number(btn.dataset.activeCnt || 0);
+    if (quickReset) quickReset.classList.toggle('is-hidden', _bookingFilterOpen || activeCnt === 0);
+    btn.setAttribute('aria-expanded', _bookingFilterOpen ? 'true' : 'false');
+    btn.classList.toggle('btn-soft-accent', _bookingFilterOpen || activeCnt > 0);
+    btn.classList.toggle('btn-ghost', !_bookingFilterOpen && activeCnt === 0);
+    btn.textContent = _bookingFilterOpen
+      ? `🔍 Sembunyikan Filter${activeCnt > 0 ? ` (${activeCnt})` : ''} ▴`
+      : `🔍 Tampilkan Filter${activeCnt > 0 ? ` (${activeCnt} Aktif)` : ''} ▾`;
+    if (_bookingFilterOpen) {
+      const qEl = document.getElementById('bookingSearchInput');
+      if (qEl) qEl.focus();
+    }
+    return;
+  }
   navigate('bookings');
 }
 
@@ -372,9 +461,20 @@ function toggleBookingSlaFilter() {
   navigate('bookings');
 }
 
+function clearSingleBookingFilter(key) {
+  if (key === 'q') _bookingQuery = '';
+  else if (key === 'tech') _bookingTechFilter = '';
+  else if (key === 'service') _bookingServiceFilter = '';
+  else if (key === 'source') _bookingSourceFilter = '';
+  else if (key === 'sla') _bookingSlaOnly = false;
+  navigate('bookings');
+}
+
 function resetBookingFilters() {
   _bookingQuery = '';
   _bookingTechFilter = '';
+  _bookingServiceFilter = '';
+  _bookingSourceFilter = '';
   _bookingSlaOnly = false;
   navigate('bookings');
 }
@@ -2399,7 +2499,9 @@ export const exportsMap = {
   setBookingStageFilter,
   setReadySubTab,
   applyBookingFilters,
+  toggleBookingFiltersPanel,
   toggleBookingSlaFilter,
+  clearSingleBookingFilter,
   resetBookingFilters,
   openBookingDrawer,
   selectOdpPortBtn,

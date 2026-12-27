@@ -2632,6 +2632,100 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   gap: 7px;
   flex-wrap: wrap;
 }
+.btn-soft-accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--nav-active-border);
+  font-weight: 700;
+}
+.btn-soft-accent:hover {
+  background: rgba(249, 115, 22, 0.16);
+  border-color: var(--accent);
+}
+.psb-filter-panel {
+  border-top: 1px solid var(--border);
+  padding-top: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.psb-filter-panel.is-hidden,
+.psb-quick-reset.is-hidden {
+  display: none;
+}
+.psb-filter-grid {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.psb-filter-search {
+  position: relative;
+  flex: 1 1 230px;
+  min-width: 200px;
+}
+.psb-filter-search .input {
+  width: 100%;
+  padding: 7px 10px 7px 30px;
+  font-size: 12px;
+}
+.psb-filter-search-ico {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 12px;
+  opacity: 0.65;
+  pointer-events: none;
+}
+.psb-filter-sel {
+  flex: 0 1 170px;
+  min-width: 145px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+.psb-filter-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.psb-active-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+.psb-active-filters-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.psb-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  border: 1px solid var(--nav-active-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.psb-filter-chip:hover {
+  background: rgba(249, 115, 22, 0.18);
+  border-color: var(--accent);
+}
+.psb-chip-x {
+  font-weight: 800;
+  font-size: 13px;
+  line-height: 1;
+}
 .psb-toolbar-row {
   display: flex;
   align-items: center;
