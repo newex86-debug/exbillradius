@@ -941,7 +941,7 @@ class BookingService
             $ontName = mb_substr(trim((string) ($in['ont_name'] ?? ($b['ont_name'] ?? ''))), 0, 120);
             $rawSnIn = array_key_exists('ont_serial', $in) ? trim((string) $in['ont_serial']) : trim((string) ($b['ont_serial'] ?? ''));
             $ontSerial = $ontSnEnabled
-                ? ($rawSnIn !== '' ? $rawSnIn : ('ZTEGC' . strtoupper(substr(md5($b['full_name'] . microtime(true)), 0, 7))))
+                ? ($rawSnIn !== '' ? $rawSnIn : ($this->resolveOntSnPrefix($ontName) . strtoupper(substr(md5($b['full_name'] . microtime(true)), 0, 7))))
                 : '';
 
             $routerId = array_key_exists('router_id', $in)
@@ -964,7 +964,7 @@ class BookingService
                 'odp_port_ok' => (!$hasOdpBound && $isHotspot) ? true : (!empty($checklistIn['odp_port_ok']) || !isset($in['checklist'])),
                 'dropcore_ok' => !empty($checklistIn['dropcore_ok']) || !isset($in['checklist']),
                 'ont_registered' => !empty($checklistIn['ont_registered']) || !isset($in['checklist']),
-                'optical_power_ok' => ($usesOpticalOdp ? ($rxPower > -27.0) : true),
+                'optical_power_ok' => ($usesOpticalOdp ? ($rxPower >= -25.0) : true),
                 'speedtest_ok' => !empty($checklistIn['speedtest_ok']) || !isset($in['checklist']),
                 'bast_signed' => !empty($checklistIn['bast_signed']),
                 'speedtest_down_mbps' => max(0.0, (float) ($checklistIn['speedtest_down_mbps'] ?? ($in['speedtest_down_mbps'] ?? 0))),
@@ -1445,7 +1445,7 @@ class BookingService
             ? (!empty($in['mac_address_enabled']) && $in['mac_address_enabled'] !== '0' && $in['mac_address_enabled'] !== 'false')
             : ((string) ($b['mac_address_enabled'] ?? '1') !== '0');
         $ontSerial = $ontSnEnabled
-            ? ($b['ont_serial'] ?: ('ZTEGC' . strtoupper(substr(md5($b['full_name'] . microtime(true)), 0, 7))))
+            ? ($b['ont_serial'] ?: ($this->resolveOntSnPrefix($ontName) . strtoupper(substr(md5($b['full_name'] . microtime(true)), 0, 7))))
             : '';
         $macAddr = $macEnabled ? (string) ($b['mac_address'] ?? '') : '';
         $rxPower = (float) ($b['rx_power_dbm'] ?? -19.2);
@@ -2395,6 +2395,27 @@ class BookingService
             }
         }
         return $prefix . $slug . substr((string) time(), -4);
+    }
+
+    private function resolveOntSnPrefix(string $ontName): string
+    {
+        $u = strtoupper($ontName);
+        if (str_contains($u, 'HUAWEI')) {
+            return 'HWTC';
+        }
+        if (str_contains($u, 'FIBERHOME')) {
+            return 'FHTT';
+        }
+        if (str_contains($u, 'TP-LINK') || str_contains($u, 'TPLINK')) {
+            return 'TPLK';
+        }
+        if (str_contains($u, 'CDAT')) {
+            return 'CDAT';
+        }
+        if (str_contains($u, 'NOKIA') || str_contains($u, 'ALCATEL')) {
+            return 'ALCL';
+        }
+        return 'ZTEGC';
     }
 
     private function logStep(int $bookingId, ?string $fromStatus, string $toStatus, string $title, string $notes, string $actorName): void
