@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.77';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.78';
 
 let _dashTxTab = 'all';
 
@@ -20,11 +20,6 @@ async function dashboard(el) {
   const bTkt = document.getElementById('badgeTickets');
   if (bTkt) { bTkt.textContent = k.open_tickets; bTkt.style.display = k.open_tickets > 0 ? 'inline-flex' : 'none'; }
   updateBookingBadge(k.booking_stats || { open_pipeline: k.open_bookings });
-
-  const liveTxt = document.getElementById('liveThroughputText');
-  if (liveTxt && d.telemetry) {
-    liveTxt.textContent = `NOC Live • ${(d.telemetry.total_rx_mbps / 1000).toFixed(2)} Gbps DL`;
-  }
 
   const allPayments = d.recent_payments || [];
   const filteredPayments = allPayments.filter(p => {
