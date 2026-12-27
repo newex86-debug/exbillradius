@@ -112,6 +112,7 @@ class GlobalCashbookService
         // 2. Customer Payments (Validated only)
         $custRows = $this->db->query(
             "SELECT pay.id, pay.receipt_no, pay.amount, pay.method, pay.channel, pay.received_by, pay.notes,
+                    pay.cash_account_id, pay.validated_by, pay.validated_at,
                     COALESCE(pay.source_type, 'collector') AS pay_source,
                     COALESCE(pay.validated_at, pay.paid_at) AS eff_dt,
                     c.full_name, c.customer_code, c.pop_id, i.invoice_no, pop.code AS pop_code
@@ -132,8 +133,16 @@ class GlobalCashbookService
             if ($ym !== '') {
                 $periodSet[$ym] = true;
             }
-            $accId = $this->mapMethodToAccountId((string) ($r['method'] ?? ''), $roleAccounts, $defaultAccId);
+            $explicitAccId = (int) ($r['cash_account_id'] ?? 0);
+            $accId = ($explicitAccId > 0 && isset($accountsById[$explicitAccId]))
+                ? $explicitAccId
+                : $this->mapMethodToAccountId((string) ($r['method'] ?? ''), $roleAccounts, $defaultAccId);
             $popId = (int) ($r['pop_id'] ?: 1);
+            $valBy = trim((string) ($r['validated_by'] ?? ''));
+            $baseNotes = trim((string) ($r['notes'] ?? ''));
+            $noteTxt = $valBy !== ''
+                ? ($baseNotes !== '' ? "{$baseNotes} • Validasi Pelunasan: {$valBy}" : "Validasi Pelunasan oleh {$valBy}")
+                : $baseNotes;
             $allEvents[] = [
                 'uid'           => 'cust-' . $r['id'],
                 'sort_seq'      => 100000 + (int) $r['id'],
@@ -145,7 +154,7 @@ class GlobalCashbookService
                 'source_label'  => 'Tagihan Pelanggan',
                 'category'      => 'Tagihan Internet & PSB',
                 'title'         => ($r['full_name'] ?? '-') . ' (' . ($r['invoice_no'] ?? '-') . ')',
-                'notes'         => (string) ($r['notes'] ?? ''),
+                'notes'         => $noteTxt,
                 'method'        => (string) ($r['method'] ?? 'Tunai'),
                 'actor'         => (string) (($r['pay_source'] ?? '') === 'client_area' ? 'Client Area' : ($r['received_by'] ?: 'Sistem')),
                 'amount'        => $amt,

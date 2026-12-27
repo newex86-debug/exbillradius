@@ -1,9 +1,10 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=10.65';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=10.67';
 
 // =========================================================================
 // 5. TAGIHAN, PEMBAYARAN, SURAT JANJI BAYAR & BAYAR SEBAGIAN
 // =========================================================================
 let _invTab = 'all';
+let _invCashAccountsCache = [];
 let _invFilters = {
   q: '',
   period: 'all',
@@ -137,6 +138,7 @@ async function invoices(el, filters = null) {
   const periods = res.data.periods || [];
   const areas = res.data.areas || [];
   const sum = res.data.summary || {};
+  _invCashAccountsCache = res.data.cash_accounts || [];
 
   const tabBtn = (id, label) =>
     `<button class="btn ${_invTab === id ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchInvoiceTab('${id}')">${label}</button>`;
@@ -298,11 +300,17 @@ async function invoices(el, filters = null) {
                     ${lateDays > 0 ? `<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;"><span class="badge badge-danger mono" style="font-size:10px;padding:2px 7px;">⏱ Telat ${lateDays} hari</span>${lateMonths > 1 ? `<span class="badge badge-warning mono" style="font-size:10px;padding:2px 7px;">${lateMonths} bln nunggak</span>` : ''}</div>` : ''}
                     ${i.active_promise_id ? `<div style="margin-top:4px;"><a class="badge badge-warning mono" href="print.php?type=promise&promise_id=${i.active_promise_id}" target="_blank" style="text-decoration:none;">🤝 ${esc(i.active_promise_letter)} (${esc(i.active_promise_date)})</a></div>` : ''}
                     ${i.payment_method ? `<div class="text-muted" style="font-size:11px;margin-top:2px;">${esc(i.payment_method)}</div>` : ''}
+                    ${(i.status === 'paid' || i.status === 'partial') && i.last_receipt_no ? `
+                      <div style="margin-top:4px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+                        <span class="badge badge-success" style="font-size:9.5px;padding:1px 6px;">✓ Validasi: ${esc(i.last_validated_by || 'Admin')}</span>
+                        ${i.last_cash_account_name ? `<button type="button" class="badge badge-info" style="font-size:9.5px;padding:1px 6px;border:none;cursor:pointer;" title="Buka mutasi ini di Keuangan & Buku Kas Global" onclick="Views.openCashbookFiltered({ period: 'all', source: 'customer_invoice', q: '${escJs(i.last_receipt_no)}' })">🏦 ${esc(i.last_cash_account_name)} ↗</button>` : ''}
+                      </div>
+                    ` : ''}
                   </td>
                   <td class="text-right" style="white-space:nowrap;">
                     ${i.status !== 'paid'
                       ? `${Number(i.claimable_remaining ?? (remAmt - Number(i.pending_amount || 0))) > 0.01
-                          ? `<button class="btn btn-emerald btn-sm" onclick="Views.openPayModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${i.total_amount}, ${paidAmt}, ${Number(i.pending_amount || 0)})">${i.status === 'partial' ? '+ Cicil / Setor' : '⏳ Terima / Setor'}</button>`
+                          ? `<button class="btn btn-emerald btn-sm" onclick="Views.openPayModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${i.total_amount}, ${paidAmt}, ${Number(i.pending_amount || 0)})">${i.status === 'partial' ? '+ Cicil / Bayar' : '💳 Bayar / Setor'}</button>`
                           : `<button class="btn btn-ghost btn-sm" style="color:#b45309;border-color:rgba(245,158,11,0.4);" onclick="App.navigate('customer_settlements')">⏳ Antrean Pelunasan</button>`}
                          <button class="btn btn-gold btn-sm" onclick="Views.openPromiseLetterModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${remAmt})" title="Terbitkan Surat Janji Bayar">🤝 Janji</button>
                          ${_invTab === 'overdue' ? `<button class="btn btn-ghost btn-sm" onclick="Views.quickSendWa(${i.customer_id}, '${escJs(i.full_name)}', '${escJs(i.phone)}', 'Halo ${escJs(i.full_name)}, tagihan ${escJs(i.invoice_no)} (JT ${escJs(i.due_date)}) telah menunggak ${lateDays} hari sebesar ${fmtRp(remAmt)}. Mohon segera lunasi agar layanan tidak terisolir.')" title="Kirim Peringatan WA">💬 WA</button>` : ''}
@@ -584,11 +592,18 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
     toast(`Tagihan ${invoiceNo} sudah memiliki setoran ${fmtRp(pend)} menunggu validasi di menu Pelunasan Pelanggan.`, 'warning');
     return;
   }
-  openModal(`Ajukan Setoran Pelunasan — ${invoiceNo}`, `
+
+  const userRole = String(state?.user?.role || '').toLowerCase();
+  const canOfficeDirect = ['superadmin', 'admin', 'finance'].includes(userRole);
+  const accs = _invCashAccountsCache || [];
+  const pickAccForType = (type) => {
+    const m = accs.find(a => a.account_type === type) || accs.find(a => Number(a.is_default) === 1) || accs[0];
+    return m ? String(m.id) : '';
+  };
+
+  openModal(canOfficeDirect ? `Pembayaran Tagihan — ${invoiceNo}` : `Ajukan Setoran Pelunasan — ${invoiceNo}`, `
     <form id="payForm">
       <input type="hidden" name="invoice_id" value="${invoiceId}">
-      <input type="hidden" name="validation_mode" value="pending">
-      <input type="hidden" name="source_type" value="collector">
       <div style="padding:14px 16px;border-radius:12px;background:var(--bg-elevated);margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">
         <div>
           <div class="text-muted" style="font-size:11px;">PELANGGAN</div>
@@ -597,21 +612,32 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
           ${pend > 0 ? `<div class="mono" style="font-size:11px;color:#b45309;">Menunggu validasi: ${fmtRp(pend)}</div>` : ''}
         </div>
         <div class="text-right">
-          <div class="text-muted" style="font-size:11px;">DAPAT DISETOR</div>
+          <div class="text-muted" style="font-size:11px;">DAPAT DIBAYAR / DISETOR</div>
           <div class="mono" style="font-weight:800;font-size:19px;color:var(--emerald);">${fmtRp(claimable)}</div>
         </div>
       </div>
 
+      ${canOfficeDirect ? `
+        <div class="form-group">
+          <label class="form-label">Jalur Penerimaan Pembayaran</label>
+          <select id="payFlowModeSel" class="input">
+            <option value="office_cash">🏢 Bayar Langsung di Kantor — Cash / Tunai (Langsung Lunas)</option>
+            <option value="office_tf">🏦 Bayar Langsung di Kantor — Transfer Bank (Langsung Lunas)</option>
+            <option value="collector_queue">⏳ Setoran Penagih Lapangan (Wajib Validasi Antrean)</option>
+          </select>
+        </div>
+      ` : ''}
+
       <div class="form-group">
-        <label class="form-label">Tipe Setoran</label>
+        <label class="form-label">Tipe Pembayaran</label>
         <select id="payModeSel" class="input" name="pay_mode">
-          <option value="full">⏳ Setor Penuh (${fmtRp(claimable)})</option>
-          <option value="partial">◐ Setor Sebagian / Cicilan</option>
+          <option value="full">✓ Bayar Penuh (${fmtRp(claimable)})</option>
+          <option value="partial">◐ Bayar Sebagian / Cicilan</option>
         </select>
       </div>
 
       <div id="partialAmtWrap" class="form-group" style="display:none;">
-        <label class="form-label">Nominal Setor Sebagian (Rp)</label>
+        <label class="form-label">Nominal Bayar Sebagian (Rp)</label>
         <input id="payAmountInput" class="input mono" type="number" name="pay_amount" min="1000" max="${claimable}" value="${Math.max(1000, Math.round(claimable / 2))}">
         <div style="display:flex;gap:6px;margin-top:6px;">
           <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${Math.max(1000, Math.round(claimable * 0.25))}">25%</button>
@@ -621,38 +647,112 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
         </div>
       </div>
 
-      <div class="form-group">
-        <label class="form-label">Metode Pembayaran</label>
-        <select class="input" name="method">
+      <div id="payOfficeFieldsWrap" style="${canOfficeDirect ? '' : 'display:none;'}">
+        <div class="form-group">
+          <label class="form-label">Masuk ke Akun Kas / Bank (Buku Kas Global) *</label>
+          <select id="payCashAccSel" class="input" name="cash_account_id">
+            ${accs.length
+              ? accs.map(a => `<option value="${a.id}" data-type="${esc(a.account_type || 'cash')}" ${String(a.id) === pickAccForType('cash') ? 'selected' : ''}>🏦 ${esc(a.name)} (${esc((a.account_type || 'cash').toUpperCase())})</option>`).join('')
+              : '<option value="">Kas / Bank Default</option>'
+            }
+          </select>
+        </div>
+        <div id="payTfExtraWrap" style="display:none;">
+          <div class="form-grid" style="gap:10px;">
+            <div class="form-group">
+              <label class="form-label">Nama Pengirim Rekening</label>
+              <input class="input" name="sender_name" placeholder="Nama pemilik rekening">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Bank Pengirim / Tujuan</label>
+              <input class="input" name="transfer_bank" placeholder="BCA / BRI / Mandiri / QRIS">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="payCollectorMethodWrap" class="form-group" style="${canOfficeDirect ? 'display:none;' : ''}">
+        <label class="form-label">Metode Pembayaran Penagih</label>
+        <select id="payMethodSel" class="input" name="method">
           <option value="Tunai Kolektor">💵 Tunai Kolektor / Lapangan</option>
           <option value="Transfer Bank">🏦 Transfer Bank</option>
           <option value="QRIS">📱 QRIS</option>
           <option value="Virtual Account">💳 Virtual Account</option>
         </select>
       </div>
+
       <div class="form-group">
         <label class="form-label">Catatan (Opsional)</label>
-        <input class="input" name="notes" placeholder="Contoh: Setoran penagih / Bukti transfer BCA">
+        <input class="input" name="notes" placeholder="Contoh: Bayar langsung di loket kantor / Bukti transfer BCA">
       </div>
-      <div style="padding:10px 12px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.35);font-size:12px;color:#b45309;margin-bottom:14px;">
-        ⏳ <b>Wajib Antrean Pelunasan:</b> Penagihan tidak dapat langsung melunasi invoice. Setoran masuk ke menu <b>Pelunasan Pelanggan</b> — status invoice otomatis <b>Lunas &amp; Auto Un-Isolir</b> segera setelah divalidasi.
+
+      <div id="payInfoOfficeBanner" style="${canOfficeDirect ? '' : 'display:none;'}padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.35);font-size:12px;color:#059669;margin-bottom:14px;">
+        ✅ <b>Pelunasan Loket Kantor:</b> Status invoice langsung <b>Lunas (+ Auto Un-Isolir)</b>, masuk ke akun Kas/Bank di <b>Buku Kas Global</b>, dan tercatat otomatis di tab <b>Sudah Tervalidasi</b>.
       </div>
+      <div id="payInfoQueueBanner" style="${canOfficeDirect ? 'display:none;' : ''}padding:10px 12px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.35);font-size:12px;color:#b45309;margin-bottom:14px;">
+        ⏳ <b>Wajib Antrean Pelunasan:</b> Setoran penagih masuk ke menu <b>Pelunasan Pelanggan</b> terlebih dahulu — status invoice otomatis <b>Lunas &amp; Auto Un-Isolir</b> segera setelah divalidasi.
+      </div>
+
       <div style="display:flex;justify-content:flex-end;gap:10px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">⏳ Kirim ke Pelunasan Pelanggan</button>
+        <button id="paySubmitBtn" type="submit" class="btn ${canOfficeDirect ? 'btn-emerald' : 'btn-primary'}">${canOfficeDirect ? '✓ Lunasi &amp; Masuk Kas Sekarang' : '⏳ Kirim ke Pelunasan Pelanggan'}</button>
       </div>
     </form>
-  `, 510);
+  `, 540);
 
-  document.getElementById('payModeSel').addEventListener('change', (e) => {
+  document.getElementById('payModeSel')?.addEventListener('change', (e) => {
     document.getElementById('partialAmtWrap').style.display = e.target.value === 'partial' ? 'flex' : 'none';
   });
 
-  document.getElementById('payForm').addEventListener('submit', async (e) => {
+  const flowSel = document.getElementById('payFlowModeSel');
+  const syncFlowUi = () => {
+    const mode = canOfficeDirect ? (flowSel?.value || 'office_cash') : 'collector_queue';
+    const isOffice = mode === 'office_cash' || mode === 'office_tf';
+    const officeWrap = document.getElementById('payOfficeFieldsWrap');
+    const tfWrap = document.getElementById('payTfExtraWrap');
+    const colWrap = document.getElementById('payCollectorMethodWrap');
+    const offBanner = document.getElementById('payInfoOfficeBanner');
+    const qBanner = document.getElementById('payInfoQueueBanner');
+    const subBtn = document.getElementById('paySubmitBtn');
+    const accSel = document.getElementById('payCashAccSel');
+
+    if (officeWrap) officeWrap.style.display = isOffice ? '' : 'none';
+    if (tfWrap) tfWrap.style.display = mode === 'office_tf' ? '' : 'none';
+    if (colWrap) colWrap.style.display = isOffice ? 'none' : '';
+    if (offBanner) offBanner.style.display = isOffice ? '' : 'none';
+    if (qBanner) qBanner.style.display = isOffice ? 'none' : '';
+    if (subBtn) {
+      subBtn.className = `btn ${isOffice ? 'btn-emerald' : 'btn-primary'}`;
+      subBtn.textContent = isOffice ? '✓ Lunasi & Masuk Kas Sekarang' : '⏳ Kirim ke Pelunasan Pelanggan';
+    }
+    if (accSel && isOffice) {
+      const wanted = pickAccForType(mode === 'office_tf' ? 'bank' : 'cash');
+      if (wanted) accSel.value = wanted;
+    }
+  };
+  flowSel?.addEventListener('change', syncFlowUi);
+  syncFlowUi();
+
+  document.getElementById('payForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
       const body = Object.fromEntries(new FormData(e.target).entries());
-      body.validation_mode = 'pending';
+      const flowMode = canOfficeDirect ? (flowSel?.value || 'office_cash') : 'collector_queue';
+      if (flowMode === 'office_cash') {
+        body.validation_mode = 'validated';
+        body.source_type = 'admin';
+        body.method = 'Cash Kantor';
+        body.channel = 'Loket Kantor (Cash)';
+      } else if (flowMode === 'office_tf') {
+        body.validation_mode = 'validated';
+        body.source_type = 'admin';
+        body.method = 'Transfer Bank';
+        body.channel = 'Loket Kantor (Transfer)';
+      } else {
+        body.validation_mode = 'pending';
+        body.source_type = 'collector';
+      }
+      if (body.cash_account_id) body.cash_account_id = Number(body.cash_account_id);
       const res = await api('invoice_pay', { method: 'POST', body });
       closeModal();
       closeDrawer();
@@ -1775,8 +1875,23 @@ async function toggleVipExempt(customerId, exempt) {
 }
 
 
+function openInvoicesFiltered(opts = {}) {
+  _invTab = opts.tab || 'all';
+  _invFilters = {
+    q: opts.q || '',
+    period: opts.period || 'all',
+    area: opts.area || 'all',
+    date_field: _invTab === 'promise' ? 'promised_date' : 'due_date',
+    date_from: opts.date_from || '',
+    date_to: opts.date_to || '',
+    date_preset: '',
+  };
+  navigate('invoices');
+}
+
 export const exportsMap = {
   invoices,
+  openInvoicesFiltered,
   billing_cycle,
   openGenerateInvoicesModal,
   openPayModal,

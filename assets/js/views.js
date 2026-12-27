@@ -2,9 +2,9 @@
  * VizBill — Modular ES View Loader & Lazy Registry Bridge
  * Splits the 11 domain modules cleanly into assets/js/views/*.js with on-demand browser caching.
  */
-import { copyCode, updateBookingBadge } from './views/shared.js?v=10.65';
+import { copyCode, updateBookingBadge } from './views/shared.js?v=10.67';
 
-const VERSION = '10.65';
+const VERSION = '10.67';
 const VIEWS_BASE = new URL('./views/', import.meta.url).href;
 const METHOD_TO_MODULE = {
     "dashboard": "dashboard.js",
@@ -56,6 +56,7 @@ const METHOD_TO_MODULE = {
     "applyPackageTemplate": "packages.js",
     "deletePackage": "packages.js",
     "invoices": "invoices.js",
+    "openInvoicesFiltered": "invoices.js",
     "customer_billing": "customer_billing.js",
     "switchCustomerBillingScope": "customer_billing.js",
     "switchCustomerBillingTab": "customer_billing.js",
@@ -72,6 +73,7 @@ const METHOD_TO_MODULE = {
     "changeCustomerSettlementPrintScope": "customer_billing.js",
     "openCustomerSettlementPrint": "customer_billing.js",
     "openCustomerProofModal": "customer_billing.js",
+    "dismissCsSyncBanner": "customer_billing.js",
     "validateCustomerSettlement": "customer_billing.js",
     "toggleSelectAllCustSettlements": "customer_billing.js",
     "updateCustSettlementSelection": "customer_billing.js",
@@ -328,6 +330,7 @@ const METHOD_TO_MODULE = {
     "openSendVoucherSaleWaModal": "voucher_sales.js",
     "openResellerSaleBatchDetail": "voucher_sales.js",
     "global_cashbook": "global_cashbook.js",
+    "openCashbookFiltered": "global_cashbook.js",
     "tax_report": "tax_report.js",
     "switchTaxTab": "tax_report.js",
     "applyTaxFilters": "tax_report.js",

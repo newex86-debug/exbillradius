@@ -1,7 +1,7 @@
 /**
  * VizBill — Keuangan & Buku Kas Global (Terpadu: Multi-Akun Kas, Mutasi Saldo Berjalan & Laporan Laba Rugi)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.65';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.67';
 
 let _gcbTab = 'ledger'; // 'ledger' | 'report'
 let _gcbFilters = {
@@ -665,9 +665,26 @@ async function voidCashbookEntry(id, refNo) {
   } catch (err) { toast(err.message, 'error'); }
 }
 
+function openCashbookFiltered(filters = {}) {
+  _gcbTab = 'ledger';
+  _gcbPage = 1;
+  _gcbFilters = {
+    period: 'all',
+    date_from: '',
+    date_to: '',
+    account_id: 'all',
+    direction: 'all',
+    source: 'all',
+    q: '',
+    ...filters,
+  };
+  navigate('global_cashbook');
+}
+
 export const exportsMap = {
   finance,
   global_cashbook,
+  openCashbookFiltered,
   switchUnifiedFinanceTab,
   selectCashbookAccount,
   applyGlobalCashbookFilters,

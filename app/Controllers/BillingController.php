@@ -129,7 +129,11 @@ class BillingController
                     (SELECT pp.letter_no FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_letter,
                     (SELECT pp.promised_date FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_date,
                     (SELECT pp.status FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_status,
-                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount
+                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount,
+                    (SELECT pay.receipt_no FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_receipt_no,
+                    (SELECT pay.validated_by FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_by,
+                    (SELECT pay.validated_at FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_at,
+                    (SELECT ca.name FROM payments pay LEFT JOIN cash_accounts ca ON ca.id = pay.cash_account_id WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_cash_account_name
              FROM invoices i
              JOIN customers c ON c.id = i.customer_id
              LEFT JOIN packages p ON p.id = i.package_id
@@ -305,12 +309,17 @@ class BillingController
         );
         $summary['cnt_promise'] = count(array_filter($promises, fn($x) => in_array($x['status'], ['active', 'breached'], true)));
 
+        $cashAccounts = $this->db->query(
+            'SELECT id, code, name, account_type, is_default, pop_id FROM cash_accounts ORDER BY is_default DESC, id ASC'
+        );
+
         Response::ok([
-            'items'    => $rows,
-            'promises' => $promises,
-            'periods'  => $periods,
-            'areas'    => $areas,
-            'summary'  => $summary,
+            'items'         => $rows,
+            'promises'      => $promises,
+            'periods'       => $periods,
+            'areas'         => $areas,
+            'summary'       => $summary,
+            'cash_accounts' => $cashAccounts,
         ]);
     }
 
@@ -341,14 +350,27 @@ class BillingController
         if ($payAmount === null && isset($in['amount']) && (float) $in['amount'] > 0) {
             $payAmount = (float) $in['amount'];
         }
-        // Mandatory two-stage settlement policy: manual billing/collection MUST enter Pelunasan Pelanggan queue
-        // and can only update invoice status to Paid/Partial after explicit admin validation.
+        $reqSource = trim((string) ($in['source_type'] ?? 'collector')) ?: 'collector';
+        $reqValMode = trim((string) ($in['validation_mode'] ?? 'pending'));
+        $actorRole = strtolower(trim((string) ($actor['role'] ?? '')));
+        $canDirectOffice = in_array($actorRole, ['superadmin', 'admin', 'finance'], true);
+
+        // Two-stage policy for field collectors; Direct Office Cash/TF settlement allowed strictly for Admin/Finance/Superadmin
         $validationMode = 'pending';
+        if ($reqValMode === 'validated') {
+            if (!$canDirectOffice || $reqSource === 'collector') {
+                Response::error('Penagih lapangan wajib melalui antrean validasi di menu Pelunasan Pelanggan.', 403);
+            }
+            $validationMode = 'validated';
+            $reqSource = 'admin';
+        }
+
         $meta = [
-            'source_type'   => trim((string) ($in['source_type'] ?? 'collector')) ?: 'collector',
-            'sender_name'   => trim((string) ($in['sender_name'] ?? '')),
-            'transfer_bank' => trim((string) ($in['transfer_bank'] ?? '')),
-            'proof_url'     => trim((string) ($in['proof_url'] ?? '')),
+            'source_type'     => $reqSource,
+            'sender_name'     => trim((string) ($in['sender_name'] ?? '')),
+            'transfer_bank'   => trim((string) ($in['transfer_bank'] ?? '')),
+            'proof_url'       => trim((string) ($in['proof_url'] ?? '')),
+            'cash_account_id' => !empty($in['cash_account_id']) ? (int) $in['cash_account_id'] : null,
         ];
 
         try {
@@ -360,9 +382,11 @@ class BillingController
         if (($res['validation_status'] ?? 'validated') === 'pending') {
             $msg = "Setoran {$res['receipt_no']} sebesar Rp " . number_format((float) $res['amount'], 0, ',', '.') . ' dikirim ke antrean Pelunasan Pelanggan (Menunggu Validasi).';
         } elseif (!empty($res['is_partial'])) {
-            $msg = 'Pembayaran sebagian Rp ' . number_format((float) $res['amount'], 0, ',', '.') . ' dicatat! Sisa tagihan: Rp ' . number_format((float) $res['remaining'], 0, ',', '.') . '.';
+            $accLabel = $res['cash_account_name'] ?? 'Buku Kas Global';
+            $msg = "Pembayaran kantor (sebagian) {$res['receipt_no']} Rp " . number_format((float) $res['amount'], 0, ',', '.') . " masuk {$accLabel}! Sisa tagihan: Rp " . number_format((float) $res['remaining'], 0, ',', '.') . '.';
         } else {
-            $msg = 'Pembayaran LUNAS berhasil dicatat & kuitansi diterbitkan.';
+            $accLabel = $res['cash_account_name'] ?? 'Buku Kas Global';
+            $msg = "Pelunasan {$res['receipt_no']} LUNAS & langsung masuk {$accLabel}!";
             if ($res['auto_reactivated']) {
                 $msg .= ' Layanan pelanggan otomatis aktif kembali (Auto Un-Isolir)!';
             }
@@ -689,7 +713,11 @@ class BillingController
                     (SELECT pp.status FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_status,
                     (SELECT pp.reason FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_reason,
                     (SELECT pay.received_by FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY pay.id DESC LIMIT 1) AS last_received_by,
-                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount
+                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount,
+                    (SELECT pay.receipt_no FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_receipt_no,
+                    (SELECT pay.validated_by FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_by,
+                    (SELECT pay.validated_at FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_at,
+                    (SELECT ca.name FROM payments pay LEFT JOIN cash_accounts ca ON ca.id = pay.cash_account_id WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_cash_account_name
              FROM invoices i
              JOIN customers c ON c.id = i.customer_id
              LEFT JOIN packages p ON p.id = i.package_id
@@ -942,12 +970,14 @@ class BillingController
                     i.status AS invoice_status, i.due_date,
                     c.customer_code, c.full_name, c.phone, c.area, c.address, c.pop_id, c.status AS customer_status,
                     p.name AS package_name,
-                    pop.code AS pop_code, pop.name AS pop_name
+                    pop.code AS pop_code, pop.name AS pop_name,
+                    ca.name AS cash_account_name, ca.account_type AS cash_account_type
              FROM payments pay
              JOIN invoices i ON i.id = pay.invoice_id
              JOIN customers c ON c.id = pay.customer_id
              LEFT JOIN packages p ON p.id = i.package_id
              LEFT JOIN pops pop ON pop.id = c.pop_id
+             LEFT JOIN cash_accounts ca ON ca.id = pay.cash_account_id
              WHERE " . implode(' AND ', $where) . "
              ORDER BY CASE WHEN COALESCE(pay.validation_status, 'validated') = 'pending' THEN 0 ELSE 1 END,
                       COALESCE(pay.validated_at, pay.paid_at) DESC,
@@ -1097,7 +1127,11 @@ class BillingController
         $openRows = $this->db->query(
             "SELECT i.id, i.invoice_no, i.billing_period, i.total_amount, i.paid_amount, i.due_date, i.status,
                     c.full_name, c.customer_code, c.phone, c.area,
-                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount
+                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount,
+                    (SELECT pay.receipt_no FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_receipt_no,
+                    (SELECT pay.validated_by FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_by,
+                    (SELECT pay.validated_at FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_at,
+                    (SELECT ca.name FROM payments pay LEFT JOIN cash_accounts ca ON ca.id = pay.cash_account_id WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_cash_account_name
              FROM invoices i
              JOIN customers c ON c.id = i.customer_id
              WHERE " . implode(' AND ', $invWhere) . "
@@ -1124,6 +1158,10 @@ class BillingController
         $methods = array_keys($methodSet);
         sort($methods);
 
+        $cashAccounts = $this->db->query(
+            'SELECT id, code, name, account_type, is_default, pop_id FROM cash_accounts ORDER BY is_default DESC, id ASC'
+        );
+
         return [
             'items'         => $items,
             'total_items'   => count($items),
@@ -1131,6 +1169,7 @@ class BillingController
             'tab_counts'    => $tabCounts,
             'collectors'    => $collectors,
             'methods'       => $methods,
+            'cash_accounts' => $cashAccounts,
             'open_invoices' => $openInvoices,
             'today'         => $today,
             'current_month' => $curMonth,
@@ -1158,8 +1197,12 @@ class BillingController
         try {
             $in = Response::input();
             $id = (int) ($in['payment_id'] ?? ($in['id'] ?? 0));
-            $res = $this->billing->validateCustomerPayment($id, $actor);
-            $msg = "Pelunasan {$res['receipt_no']} ({$res['customer_name']}) Rp " . number_format((float) $res['amount'], 0, ',', '.') . ' tervalidasi & masuk Buku Kas Umum!';
+            $cashAccId = !empty($in['cash_account_id']) ? (int) $in['cash_account_id'] : null;
+            $res = $this->billing->validateCustomerPayment($id, $actor, $cashAccId);
+            $pendRow = $this->db->queryOne("SELECT COUNT(*) AS cnt FROM payments WHERE COALESCE(validation_status, 'validated') = 'pending'");
+            $res['pending_count'] = (int) ($pendRow['cnt'] ?? 0);
+            $accLabel = $res['cash_account_name'] ?? 'Buku Kas Global';
+            $msg = "Pelunasan {$res['receipt_no']} ({$res['customer_name']}) Rp " . number_format((float) $res['amount'], 0, ',', '.') . " tervalidasi -> Billing (" . strtoupper((string) ($res['status'] ?? 'paid')) . ") & Kas ({$accLabel})!";
             if (!empty($res['auto_reactivated'])) {
                 $msg .= ' Layanan pelanggan otomatis aktif kembali (Auto Un-Isolir)!';
             }
@@ -1175,8 +1218,11 @@ class BillingController
         try {
             $in = Response::input();
             $ids = is_array($in['ids'] ?? null) ? $in['ids'] : [];
-            $res = $this->billing->validateBatchCustomerPayments($ids, $actor);
-            $msg = "{$res['validated_count']} pelunasan tervalidasi (Rp " . number_format((float) $res['total_amount'], 0, ',', '.') . ') & masuk Buku Kas Umum!';
+            $cashAccId = !empty($in['cash_account_id']) ? (int) $in['cash_account_id'] : null;
+            $res = $this->billing->validateBatchCustomerPayments($ids, $actor, $cashAccId);
+            $pendRow = $this->db->queryOne("SELECT COUNT(*) AS cnt FROM payments WHERE COALESCE(validation_status, 'validated') = 'pending'");
+            $res['pending_count'] = (int) ($pendRow['cnt'] ?? 0);
+            $msg = "{$res['validated_count']} pelunasan tervalidasi (Rp " . number_format((float) $res['total_amount'], 0, ',', '.') . ') -> Billing & Buku Kas Global!';
             if ((int) ($res['reactivated_count'] ?? 0) > 0) {
                 $msg .= " ({$res['reactivated_count']} pelanggan Auto Un-Isolir)";
             }

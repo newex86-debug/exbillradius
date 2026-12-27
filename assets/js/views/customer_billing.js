@@ -1,7 +1,7 @@
 /**
  * VizBill — Penagihan Pelanggan (Menu Penagih / Kolektor Tagihan Internet)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.65';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.67';
 
 let _cbScope = 'global';
 let _cbTab = 'unpaid';
@@ -25,6 +25,25 @@ let _csPageSize = 10;
 let _csPrintScope = 'tab';
 let _csOpenInvoicesCache = [];
 let _csRowsCache = [];
+let _csCashAccountsCache = [];
+let _csLastSyncBanner = null;
+
+function suggestCashAccountIdForMethod(method) {
+  const accs = _csCashAccountsCache || [];
+  if (!accs.length) return '';
+  const m = String(method || '').toLowerCase();
+  let target = 'cash';
+  if (m.includes('qris') || m.includes('gateway') || m.includes('tripay') || m.includes('midtrans') || m.includes('xendit') || m.includes('duitku') || m.includes('va')) {
+    target = 'gateway';
+  } else if (m.includes('transfer') || m.includes('bank') || m.includes('bca') || m.includes('mandiri') || m.includes('bri') || m.includes('bni')) {
+    target = 'bank';
+  }
+  const match = accs.find(a => a.account_type === target)
+    || (target === 'gateway' ? accs.find(a => a.account_type === 'bank') : null)
+    || accs.find(a => Number(a.is_default) === 1)
+    || accs[0];
+  return match ? String(match.id) : '';
+}
 
 function fmtTimeWib(iso) {
   const s = String(iso || '');
@@ -556,6 +575,7 @@ export async function customer_settlements(el, forcedTab = null) {
   const methods = d.methods || [];
   _csOpenInvoicesCache = d.open_invoices || [];
   _csRowsCache = allRows;
+  _csCashAccountsCache = d.cash_accounts || [];
 
   const badgeCs = document.getElementById('badgeCustomerSettlements');
   if (badgeCs) {
@@ -578,6 +598,19 @@ export async function customer_settlements(el, forcedTab = null) {
 
   el.innerHTML = `
     <div style="display:flex;flex-direction:column;gap:14px;">
+      ${_csLastSyncBanner ? `
+        <div style="padding:12px 16px;border-radius:14px;background:rgba(16,185,129,0.09);border:1px solid rgba(16,185,129,0.38);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div>
+            <div style="font-weight:800;font-size:13px;color:#059669;">✅ Sinkronisasi Berhasil: ${esc(_csLastSyncBanner.title)}</div>
+            <div class="text-secondary" style="font-size:12px;margin-top:2px;">${esc(_csLastSyncBanner.detail)}</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="Views.openInvoicesFiltered({ tab: '${_csLastSyncBanner.invoiceTab || 'paid'}', q: '${escJs(_csLastSyncBanner.invoiceNo || '')}' })">🧾 Cek di Billing &amp; Tagihan ↗</button>
+            <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openCashbookFiltered({ period: 'all', source: 'customer_invoice', q: '${escJs(_csLastSyncBanner.receiptNo || '')}' })">🏦 Cek di Buku Kas Global ↗</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.dismissCsSyncBanner()" title="Tutup">✕</button>
+          </div>
+        </div>
+      ` : ''}
       <!-- 4 EXECUTIVE TILES -->
       ${renderExecutiveTiles([
         {
@@ -771,6 +804,12 @@ export async function customer_settlements(el, forcedTab = null) {
                               : `<span style="color:var(--emerald);font-weight:700;">✓ Validasi: ${esc(r.validated_by || 'Admin')}</span>`)
                         }
                       </div>
+                      ${!isPend && !isCanc && r.cash_account_name ? `
+                        <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+                          <span class="badge badge-info" style="font-size:9.5px;padding:1px 6px;">🏦 ${esc(r.cash_account_name)}</span>
+                          <span class="badge badge-muted" style="font-size:9.5px;padding:1px 6px;">Invoice: ${esc((r.invoice_status || 'paid').toUpperCase())}</span>
+                        </div>
+                      ` : ''}
                       ${r.notes ? `<div class="text-muted" style="font-size:10.5px;margin-top:2px;">${esc(r.notes)}</div>` : ''}
                     </td>
                     <td class="text-right" style="white-space:nowrap;">
@@ -780,8 +819,9 @@ export async function customer_settlements(el, forcedTab = null) {
                           <button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(244,63,94,0.35);" onclick="Views.openCancelCustSettlementModal(${r.id}, '${escJs(r.receipt_no)}', '${escJs(r.full_name)}', ${r.amount})">✕ Cancel</button>
                         ` : (isCanc
                           ? '<span class="badge badge-danger">Dibatalkan</span>'
-                          : `<a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${r.invoice_id}" target="_blank">🧾 Nota</a>
-                             <a class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(244,63,94,0.3);" href="print.php?type=invoice&invoice_id=${r.invoice_id}&autoprint=1" target="_blank">📄 PDF</a>`
+                          : `<button type="button" class="btn btn-ghost btn-sm" title="Lihat Invoice di Billing, Tagihan & Auto-Isolir" onclick="Views.openInvoicesFiltered({ tab: '${r.invoice_status === 'partial' ? 'partial' : 'paid'}', q: '${escJs(r.invoice_no)}' })">🧾 Billing</button>
+                             <button type="button" class="btn btn-ghost btn-sm" title="Lihat Mutasi di Keuangan & Buku Kas Global" onclick="Views.openCashbookFiltered({ period: 'all', source: 'customer_invoice', q: '${escJs(r.receipt_no)}' })">🏦 Kas</button>
+                             <a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${r.invoice_id}" target="_blank">🖨 Nota</a>`
                         )}
                       </div>
                     </td>
@@ -900,14 +940,75 @@ function openCustomerProofModal(paymentId) {
   `, 620);
 }
 
+function dismissCsSyncBanner() {
+  _csLastSyncBanner = null;
+  const el = document.getElementById('viewContainer');
+  if (el) customer_settlements(el);
+}
+
 async function validateCustomerSettlement(paymentId, receiptNo, customerName, amount) {
-  if (!confirm(`Validasi pelunasan ${receiptNo} (${customerName}) sebesar ${fmtRp(amount)}?\n\nInvoice pelanggan akan dilunasi (beserta Auto Un-Isolir jika terisolir) dan nominal masuk ke Buku Kas Umum.`)) return;
-  try {
-    const res = await api('customer_settlement_validate', { method: 'POST', body: { payment_id: paymentId } });
-    toast(res.message, 'success');
-    const el = document.getElementById('viewContainer');
-    if (el) customer_settlements(el);
-  } catch (err) { toast(err.message, 'error'); }
+  const row = _csRowsCache.find(x => Number(x.id) === Number(paymentId)) || {};
+  const accs = _csCashAccountsCache || [];
+  const defAccId = suggestCashAccountIdForMethod(row.method || '');
+  const remAfter = Math.max(0, Number(row.invoice_remaining || 0) - Number(amount || 0));
+  const willFull = remAfter <= 1;
+  const isIso = row.customer_status === 'isolated';
+
+  openModal(`✓ Validasi Pelunasan & Sinkronisasi — ${esc(receiptNo || '')}`, `
+    <form id="csValidateForm">
+      <input type="hidden" name="payment_id" value="${paymentId}">
+      <div style="padding:12px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:12.5px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div>
+            <div style="font-weight:800;font-size:14px;">${esc(customerName || row.full_name || '-')}</div>
+            <div class="mono text-muted" style="font-size:11.5px;">${esc(row.invoice_no || '')} • ${esc(row.method || 'Tunai')} • Penagih: ${esc(row.received_by || '-')}</div>
+          </div>
+          <div class="mono" style="font-size:18px;font-weight:800;color:#059669;">${fmtRp(amount)}</div>
+        </div>
+        <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:4px;font-size:11.5px;">
+          <div>1️⃣ <b>Billing, Tagihan &amp; Auto-Isolir:</b> Status invoice menjadi <b>${willFull ? '✓ LUNAS PENUH' : `⚡ PARTIAL (Sisa ${fmtRp(remAfter)})`}</b>${(willFull && isIso) ? ' + <span style="color:#059669;font-weight:800;">⚡ Auto Un-Isolir Pelanggan Aktif!</span>' : ''}</div>
+          <div>2️⃣ <b>Keuangan &amp; Buku Kas Global:</b> Otomatis tercatat sebagai <b>Uang Masuk (Tagihan Pelanggan)</b> dan menambah saldo akun kas tujuan di bawah.</div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Pilih Akun Kas / Bank Tujuan di Buku Kas Global *</label>
+        <select class="input" name="cash_account_id" required>
+          ${accs.length
+            ? accs.map(a => `<option value="${a.id}" ${String(a.id) === defAccId ? 'selected' : ''}>🏦 ${esc(a.name)} (${esc((a.account_type || 'cash').toUpperCase())})</option>`).join('')
+            : '<option value="">Kas / Bank Default (Auto-Map dari Metode Bayar)</option>'
+          }
+        </select>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
+        <button type="submit" class="btn btn-emerald">✓ Validasi &amp; Sinkronkan Sekarang</button>
+      </div>
+    </form>
+  `, 540);
+
+  document.getElementById('csValidateForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.target).entries());
+    body.payment_id = Number(body.payment_id);
+    if (body.cash_account_id) body.cash_account_id = Number(body.cash_account_id);
+    try {
+      const res = await api('customer_settlement_validate', { method: 'POST', body });
+      const d = res.data || {};
+      closeModal();
+      toast(res.message, 'success');
+      _csLastSyncBanner = {
+        title: `${d.receipt_no || receiptNo} (${d.customer_name || customerName}) — ${fmtRp(d.amount || amount)}`,
+        detail: `Invoice ${d.invoice_no || row.invoice_no || ''} berstatus ${String(d.status || 'paid').toUpperCase()}${d.auto_reactivated ? ' (+ Auto Un-Isolir)' : ''} & masuk ke ${d.cash_account_name || 'Buku Kas Global'}.`,
+        invoiceNo: d.invoice_no || row.invoice_no || '',
+        invoiceTab: d.status === 'partial' ? 'partial' : 'paid',
+        receiptNo: d.receipt_no || receiptNo || '',
+      };
+      const vc = document.getElementById('viewContainer');
+      if (vc) customer_settlements(vc);
+    } catch (err) { toast(err.message, 'error'); }
+  });
 }
 
 function toggleSelectAllCustSettlements(checked) {
@@ -926,13 +1027,51 @@ function updateCustSettlementSelection() {
 async function validateBatchCustSettlements() {
   const ids = [...document.querySelectorAll('.cs-row-chk:checked')].map(cb => Number(cb.value)).filter(Boolean);
   if (!ids.length) return;
-  if (!confirm(`Validasi sekaligus ${ids.length} setoran/bukti bayar terpilih masuk Buku Kas Umum?`)) return;
-  try {
-    const res = await api('customer_settlement_validate_batch', { method: 'POST', body: { ids } });
-    toast(res.message, 'success');
-    const el = document.getElementById('viewContainer');
-    if (el) customer_settlements(el);
-  } catch (err) { toast(err.message, 'error'); }
+  const selectedRows = _csRowsCache.filter(r => ids.includes(Number(r.id)));
+  const totalAmt = selectedRows.reduce((s, r) => s + Number(r.amount || 0), 0);
+  const accs = _csCashAccountsCache || [];
+
+  openModal(`✓ Validasi Massal (${ids.length} Setoran Terpilih)`, `
+    <form id="csBatchValForm">
+      <div style="padding:12px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:12.5px;">
+        <div>Total <b>${ids.length} setoran pelanggan</b> senilai <b class="mono" style="color:#059669;">${fmtRp(totalAmt)}</b> akan divalidasi sekaligus.</div>
+        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">Semua invoice terkait otomatis diperbarui di <b>Billing, Tagihan &amp; Auto-Isolir</b> (+ Auto Un-Isolir jika berhak) dan tercatat masuk ke <b>Keuangan &amp; Buku Kas Global</b>.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Akun Kas / Bank Tujuan (Opsional — Kosongkan untuk Auto-Map per Metode)</label>
+        <select class="input" name="cash_account_id">
+          <option value="">✨ Otomatis Sesuai Metode Pembayaran Masing-Masing (Tunai → Kas, Transfer → Bank)</option>
+          ${accs.map(a => `<option value="${a.id}">🏦 Semua Masuk ke: ${esc(a.name)} (${esc((a.account_type || 'cash').toUpperCase())})</option>`).join('')}
+        </select>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
+        <button type="submit" class="btn btn-emerald">✓ Validasi ${ids.length} Setoran Sekarang</button>
+      </div>
+    </form>
+  `, 520);
+
+  document.getElementById('csBatchValForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(e.target).entries());
+    const body = { ids };
+    if (fd.cash_account_id) body.cash_account_id = Number(fd.cash_account_id);
+    try {
+      const res = await api('customer_settlement_validate_batch', { method: 'POST', body });
+      const d = res.data || {};
+      closeModal();
+      toast(res.message, 'success');
+      _csLastSyncBanner = {
+        title: `${d.validated_count || ids.length} Setoran Tervalidasi Massal (${fmtRp(d.total_amount || totalAmt)})`,
+        detail: `Seluruh invoice diperbarui${Number(d.reactivated_count || 0) > 0 ? ` (${d.reactivated_count} pelanggan Auto Un-Isolir)` : ''} & otomatis masuk ke Keuangan & Buku Kas Global.`,
+        invoiceNo: '',
+        invoiceTab: 'paid',
+        receiptNo: '',
+      };
+      const vc = document.getElementById('viewContainer');
+      if (vc) customer_settlements(vc);
+    } catch (err) { toast(err.message, 'error'); }
+  });
 }
 
 function openCancelCustSettlementModal(paymentId, receiptNo, customerName, amount) {
@@ -1064,6 +1203,7 @@ export const exportsMap = {
   changeCustomerSettlementPrintScope,
   openCustomerSettlementPrint,
   openCustomerProofModal,
+  dismissCsSyncBanner,
   validateCustomerSettlement,
   toggleSelectAllCustSettlements,
   updateCustSettlementSelection,

@@ -3,7 +3,7 @@ namespace App\Core;
 
 class Schema
 {
-    public const SCHEMA_VERSION = '2026_12_27_008_perf_indexes_odp_saas';
+    public const SCHEMA_VERSION = '2026_12_27_009_settlement_cashbook_sync';
     /** @var array<string, bool> */
     private static array $initializedDbs = [];
 
@@ -1110,6 +1110,7 @@ class Schema
         self::ensureColumnExists($db, 'payments', 'cancelled_by', $isMysql ? 'VARCHAR(120) NULL' : 'TEXT NULL');
         self::ensureColumnExists($db, 'payments', 'cancelled_at', $isMysql ? 'DATETIME NULL' : 'TEXT NULL');
         self::ensureColumnExists($db, 'payments', 'cancel_reason', $isMysql ? 'TEXT NULL' : 'TEXT NULL');
+        self::ensureColumnExists($db, 'payments', 'cash_account_id', 'INTEGER NULL');
         self::ensureColumnExists($db, 'nas', 'connection_type', $isMysql ? "VARCHAR(20) NOT NULL DEFAULT 'public_ip'" : "TEXT NOT NULL DEFAULT 'public_ip'");
         self::ensureColumnExists($db, 'nas', 'vpn_type', $isMysql ? "VARCHAR(30) DEFAULT ''" : "TEXT DEFAULT ''");
         self::ensureColumnExists($db, 'nas', 'vpn_ip', $isMysql ? 'VARCHAR(100) NULL' : 'TEXT NULL');
@@ -1202,6 +1203,8 @@ class Schema
             ['invoices', 'idx_invoices_cust', 'customer_id'],
             ['invoices', 'idx_invoices_status', 'status'],
             ['invoices', 'idx_invoices_period', 'billing_period'],
+            ['payments', 'idx_payments_validation', 'validation_status'],
+            ['payments', 'idx_payments_invoice', 'invoice_id'],
             ['vouchers', 'idx_vouchers_status', 'status'],
             ['radacct', 'idx_radacct_user', 'username'],
             ['installation_bookings', 'idx_bookings_odp', 'odp_id'],

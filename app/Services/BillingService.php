@@ -170,6 +170,45 @@ class BillingService
         return round((float) ($this->db->queryOne($sql, $params)['s'] ?? 0), 2);
     }
 
+    private function resolveDefaultCashAccount(string $method, ?int $requestedAccountId = null): ?array
+    {
+        if ($requestedAccountId !== null && $requestedAccountId > 0) {
+            $acc = $this->db->queryOne('SELECT id, code, name, account_type FROM cash_accounts WHERE id = :id', [':id' => $requestedAccountId]);
+            if ($acc) {
+                return $acc;
+            }
+        }
+        $accounts = $this->db->query('SELECT id, code, name, account_type, is_default FROM cash_accounts ORDER BY is_default DESC, id ASC');
+        if (empty($accounts)) {
+            return null;
+        }
+        $m = strtolower($method);
+        $targetType = 'cash';
+        if (str_contains($m, 'qris') || str_contains($m, 'gateway') || str_contains($m, 'tripay') || str_contains($m, 'midtrans') || str_contains($m, 'xendit') || str_contains($m, 'duitku') || str_contains($m, 'va')) {
+            $targetType = 'gateway';
+        } elseif (str_contains($m, 'transfer') || str_contains($m, 'bank') || str_contains($m, 'bca') || str_contains($m, 'mandiri') || str_contains($m, 'bri') || str_contains($m, 'bni')) {
+            $targetType = 'bank';
+        }
+        foreach ($accounts as $acc) {
+            if (($acc['account_type'] ?? '') === $targetType) {
+                return $acc;
+            }
+        }
+        if ($targetType === 'gateway') {
+            foreach ($accounts as $acc) {
+                if (($acc['account_type'] ?? '') === 'bank') {
+                    return $acc;
+                }
+            }
+        }
+        foreach ($accounts as $acc) {
+            if (!empty($acc['is_default'])) {
+                return $acc;
+            }
+        }
+        return $accounts[0];
+    }
+
     private function applyValidatedInvoiceEffects(
         array $inv,
         float $actualPay,
@@ -197,7 +236,7 @@ class BillingService
         $this->db->update('invoices', $invUpdate, 'id = :id', [':id' => $invoiceId]);
 
         $autoReactivated = false;
-        $mikrotikMsg = null;
+        $unisolirContext = null;
 
         if ($isFullyPaid) {
             // Auto-fulfill any active Surat Janji Bayar for this invoice!
@@ -207,11 +246,19 @@ class BillingService
             );
             $this->db->update('customers', ['promise_to_pay_until' => null], 'id = :id', [':id' => $inv['customer_id']]);
 
-            // Check if customer was isolated and has no remaining overdue invoices -> AUTO UN-ISOLIR!
+            // Sync any past-due unpaid invoices for this customer before checking Auto Un-Isolir eligibility!
+            $today = substr($now, 0, 10);
+            $this->db->execute(
+                "UPDATE invoices SET status = 'overdue' WHERE customer_id = :cid AND status = 'unpaid' AND due_date < :td",
+                [':cid' => $inv['customer_id'], ':td' => $today]
+            );
+
             if ($inv['customer_status'] === 'isolated') {
                 $remainingOverdue = (int) ($this->db->queryOne(
-                    "SELECT COUNT(*) AS c FROM invoices WHERE customer_id = :cid AND status = 'overdue' AND id != :iid",
-                    [':cid' => $inv['customer_id'], ':iid' => $invoiceId]
+                    "SELECT COUNT(*) AS c FROM invoices
+                     WHERE customer_id = :cid AND id != :iid
+                       AND (status = 'overdue' OR (status IN ('unpaid', 'partial') AND COALESCE(due_date, '') != '' AND due_date < :td))",
+                    [':cid' => $inv['customer_id'], ':iid' => $invoiceId, ':td' => $today]
                 )['c'] ?? 0);
 
                 if ($remainingOverdue === 0) {
@@ -224,26 +271,17 @@ class BillingService
                         'current_tx_mbps' => $tx,
                         'isolated_at' => null,
                     ], 'id = :id', [':id' => $inv['customer_id']]);
-
-                    $mtRes = $this->mikrotik->setCustomerProfile((int) $inv['customer_id'], $inv['mikrotik_profile'] ?: 'PROF-HOME-50M', true);
-                    if ($this->radius) {
-                        $this->radius->syncCustomer((int) $inv['customer_id']);
-                        if (!empty($inv['pppoe_username'])) {
-                            $this->radius->sendCoaDisconnect($inv['pppoe_username'], 'Auto-Unisolir Payment Received');
-                            $this->radius->recordAuthAccept($inv['pppoe_username'], (string) ($inv['nas_ip'] ?? ''), $inv['mikrotik_profile'] ?: 'PROF-HOME-50M');
-                        }
-                        if (!empty($inv['bonus_hotspot_enabled']) && !empty($inv['bonus_hotspot_username'])) {
-                            $this->radius->sendCoaDisconnect((string) $inv['bonus_hotspot_username'], 'Auto-Unisolir Payment Received (Mengikuti Paket Utama)');
-                        }
-                        // sendCoaDisconnect resets is_online=0 while forcing re-auth; restore online state after Access-Accept
-                        $this->db->update('customers', [
-                            'is_online'       => 1,
-                            'current_rx_mbps' => $rx,
-                            'current_tx_mbps' => $tx,
-                        ], 'id = :id', [':id' => $inv['customer_id']]);
-                    }
                     $autoReactivated = true;
-                    $mikrotikMsg = $mtRes['message'] . ($this->radius ? ' + FreeRADIUS Group & CoA PoD synced' : '');
+                    $unisolirContext = [
+                        'customer_id'            => (int) $inv['customer_id'],
+                        'mikrotik_profile'       => $inv['mikrotik_profile'] ?: 'PROF-HOME-50M',
+                        'pppoe_username'         => (string) ($inv['pppoe_username'] ?? ''),
+                        'nas_ip'                 => (string) ($inv['nas_ip'] ?? ''),
+                        'bonus_hotspot_enabled'  => !empty($inv['bonus_hotspot_enabled']),
+                        'bonus_hotspot_username' => (string) ($inv['bonus_hotspot_username'] ?? ''),
+                        'rx'                     => $rx,
+                        'tx'                     => $tx,
+                    ];
                 }
             }
         }
@@ -254,8 +292,53 @@ class BillingService
             'new_status'       => $newStatus,
             'new_remaining'    => $newRemaining,
             'auto_reactivated' => $autoReactivated,
-            'mikrotik_sync'    => $mikrotikMsg,
+            'unisolir_context' => $unisolirContext,
+            'mikrotik_sync'    => null,
         ];
+    }
+
+    /**
+     * Execute MikroTik & FreeRADIUS un-isolir AFTER database transaction commit so router errors never roll back confirmed cash.
+     */
+    private function syncAutoUnisolirNetwork(array $applied): array
+    {
+        $ctx = $applied['unisolir_context'] ?? null;
+        if (!is_array($ctx)) {
+            return $applied;
+        }
+        $cid = (int) $ctx['customer_id'];
+        $profile = (string) $ctx['mikrotik_profile'];
+        $msgs = [];
+        try {
+            $mtRes = $this->mikrotik->setCustomerProfile($cid, $profile, true);
+            if (!empty($mtRes['message'])) {
+                $msgs[] = $mtRes['message'];
+            }
+        } catch (\Throwable $e) {
+            $msgs[] = 'MikroTik sync tertunda: ' . $e->getMessage();
+        }
+        if ($this->radius) {
+            try {
+                $this->radius->syncCustomer($cid);
+                if (!empty($ctx['pppoe_username'])) {
+                    $this->radius->sendCoaDisconnect($ctx['pppoe_username'], 'Auto-Unisolir Payment Received');
+                    $this->radius->recordAuthAccept($ctx['pppoe_username'], (string) ($ctx['nas_ip'] ?? ''), $profile);
+                }
+                if (!empty($ctx['bonus_hotspot_enabled']) && !empty($ctx['bonus_hotspot_username'])) {
+                    $this->radius->sendCoaDisconnect((string) $ctx['bonus_hotspot_username'], 'Auto-Unisolir Payment Received (Mengikuti Paket Utama)');
+                }
+                $this->db->update('customers', [
+                    'is_online'       => 1,
+                    'current_rx_mbps' => $ctx['rx'],
+                    'current_tx_mbps' => $ctx['tx'],
+                ], 'id = :id', [':id' => $cid]);
+                $msgs[] = 'FreeRADIUS Group & CoA PoD synced';
+            } catch (\Throwable $e) {
+                $msgs[] = 'RADIUS sync note: ' . $e->getMessage();
+            }
+        }
+        $applied['mikrotik_sync'] = implode(' + ', $msgs);
+        return $applied;
     }
 
     private function dispatchPaymentPostEffects(
@@ -356,7 +439,13 @@ class BillingService
         $ym = date('Ym');
         $paySeq = ((int) ($this->db->queryOne('SELECT COALESCE(MAX(id), 0) AS m FROM payments')['m'] ?? 0)) + 5001;
         $receiptNo = "RCP/{$ym}/" . str_pad((string) $paySeq, 4, '0', STR_PAD_LEFT);
+        while ($this->db->queryOne('SELECT id FROM payments WHERE receipt_no = :r', [':r' => $receiptNo])) {
+            $paySeq++;
+            $receiptNo = "RCP/{$ym}/" . str_pad((string) $paySeq, 4, '0', STR_PAD_LEFT);
+        }
         $refNo = ($isProjectedFull ? 'TRX-' : 'PART-') . strtoupper(substr(md5($inv['invoice_no'] . microtime(true)), 0, 10));
+        $reqCashAccId = isset($meta['cash_account_id']) && (int) $meta['cash_account_id'] > 0 ? (int) $meta['cash_account_id'] : null;
+        $resolvedCashAcc = $validationMode === 'validated' ? $this->resolveDefaultCashAccount($method, $reqCashAccId) : ($reqCashAccId ? $this->resolveDefaultCashAccount($method, $reqCashAccId) : null);
 
         $this->db->beginTransaction();
         try {
@@ -375,6 +464,7 @@ class BillingService
                 'proof_url'         => $proofUrl,
                 'sender_name'       => $senderName,
                 'transfer_bank'     => $transferBank,
+                'cash_account_id'   => $resolvedCashAcc ? (int) $resolvedCashAcc['id'] : null,
                 'validated_by'      => $validationMode === 'validated' ? $receivedBy : null,
                 'validated_at'      => $validationMode === 'validated' ? $now : null,
                 'paid_at'           => $now,
@@ -416,6 +506,7 @@ class BillingService
             $applied = $this->applyValidatedInvoiceEffects($inv, $actualPay, $method, $refNo, $now);
             $this->db->commit();
 
+            $applied = $this->syncAutoUnisolirNetwork($applied);
             $this->dispatchPaymentPostEffects($inv, $applied, $method, $actualPay, $receivedBy, $actorId, false, $receiptNo);
 
             return [
@@ -429,6 +520,8 @@ class BillingService
                 'is_partial'        => !$applied['is_fully_paid'],
                 'status'            => $applied['new_status'],
                 'validation_status' => 'validated',
+                'cash_account_id'   => $resolvedCashAcc ? (int) $resolvedCashAcc['id'] : null,
+                'cash_account_name' => $resolvedCashAcc ? (string) $resolvedCashAcc['name'] : null,
                 'source_type'       => $sourceType,
                 'proof_url'         => $proofUrl,
                 'auto_reactivated'  => $applied['auto_reactivated'],
@@ -442,7 +535,7 @@ class BillingService
         }
     }
 
-    public function validateCustomerPayment(int $paymentId, array $actor): array
+    public function validateCustomerPayment(int $paymentId, array $actor, ?int $cashAccountId = null): array
     {
         $now = date('Y-m-d H:i:s');
         $actorName = trim((string) ($actor['full_name'] ?? 'Admin')) ?: 'Admin';
@@ -477,6 +570,11 @@ class BillingService
             }
             $actualPay = min($remaining, $payAmt);
 
+            $targetCashId = ($cashAccountId !== null && $cashAccountId > 0)
+                ? $cashAccountId
+                : (!empty($pm['cash_account_id']) ? (int) $pm['cash_account_id'] : null);
+            $resolvedCashAcc = $this->resolveDefaultCashAccount((string) $pm['method'], $targetCashId);
+
             $applied = $this->applyValidatedInvoiceEffects(
                 $inv,
                 $actualPay,
@@ -487,6 +585,7 @@ class BillingService
 
             $this->db->update('payments', [
                 'validation_status' => 'validated',
+                'cash_account_id'   => $resolvedCashAcc ? (int) $resolvedCashAcc['id'] : null,
                 'validated_by'      => $actorName,
                 'validated_at'      => $now,
             ], 'id = :id', [':id' => $paymentId]);
@@ -499,27 +598,31 @@ class BillingService
             throw $e;
         }
 
+        $applied = $this->syncAutoUnisolirNetwork($applied);
         $this->dispatchPaymentPostEffects($inv, $applied, (string) $pm['method'], $actualPay, $actorName, $actorId, true, (string) $pm['receipt_no']);
 
         return [
-            'payment_id'       => $paymentId,
-            'receipt_no'       => $pm['receipt_no'],
-            'invoice_id'       => (int) $inv['id'],
-            'invoice_no'       => $inv['invoice_no'],
-            'customer_name'    => $inv['full_name'],
-            'amount'           => $actualPay,
-            'paid_total'       => $applied['new_paid_total'],
-            'remaining'        => $applied['new_remaining'],
-            'status'           => $applied['new_status'],
-            'validation_status'=> 'validated',
-            'validated_by'     => $actorName,
-            'validated_at'     => $now,
-            'auto_reactivated' => $applied['auto_reactivated'],
-            'mikrotik_sync'    => $applied['mikrotik_sync'],
+            'payment_id'        => $paymentId,
+            'receipt_no'        => $pm['receipt_no'],
+            'invoice_id'        => (int) $inv['id'],
+            'invoice_no'        => $inv['invoice_no'],
+            'customer_id'       => (int) $inv['customer_id'],
+            'customer_name'     => $inv['full_name'],
+            'amount'            => $actualPay,
+            'paid_total'        => $applied['new_paid_total'],
+            'remaining'         => $applied['new_remaining'],
+            'status'            => $applied['new_status'],
+            'validation_status' => 'validated',
+            'cash_account_id'   => $resolvedCashAcc ? (int) $resolvedCashAcc['id'] : null,
+            'cash_account_name' => $resolvedCashAcc ? (string) $resolvedCashAcc['name'] : 'Kas / Bank Default',
+            'validated_by'      => $actorName,
+            'validated_at'      => $now,
+            'auto_reactivated'  => $applied['auto_reactivated'],
+            'mikrotik_sync'     => $applied['mikrotik_sync'],
         ];
     }
 
-    public function validateBatchCustomerPayments(array $ids, array $actor): array
+    public function validateBatchCustomerPayments(array $ids, array $actor, ?int $cashAccountId = null): array
     {
         $cleanIds = array_values(array_unique(array_filter(array_map('intval', $ids), static fn (int $id): bool => $id > 0)));
         if (empty($cleanIds)) {
@@ -533,7 +636,7 @@ class BillingService
 
         foreach ($cleanIds as $pid) {
             try {
-                $r = $this->validateCustomerPayment($pid, $actor);
+                $r = $this->validateCustomerPayment($pid, $actor, $cashAccountId);
                 $results[] = $r;
                 $totalAmount += (float) $r['amount'];
                 if (!empty($r['auto_reactivated'])) {
