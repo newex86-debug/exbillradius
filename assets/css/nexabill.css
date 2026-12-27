@@ -644,8 +644,9 @@ table.data-table tbody tr:hover {
 }
 
 .sidebar-header {
-  height: var(--topbar-h);
-  padding: 0 20px;
+  min-height: var(--topbar-h);
+  height: auto;
+  padding: 10px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;

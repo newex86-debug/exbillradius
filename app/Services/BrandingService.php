@@ -218,7 +218,7 @@ class BrandingService
             $clean['app_logo_mode'] = $in['app_logo_mode'];
         }
         if (isset($in['app_logo_height'])) {
-            $clean['app_logo_height'] = (string) max(24, min(64, (int) $in['app_logo_height']));
+            $clean['app_logo_height'] = (string) max(16, min(96, (int) $in['app_logo_height']));
         }
         if (isset($in['app_logo_radius'])) {
             $clean['app_logo_radius'] = (string) max(0, min(99, (int) $in['app_logo_radius']));
@@ -231,7 +231,7 @@ class BrandingService
             $clean['invoice_logo_fallback_app'] = $this->toFlag($in['invoice_logo_fallback_app']);
         }
         if (isset($in['invoice_logo_height'])) {
-            $clean['invoice_logo_height'] = (string) max(28, min(110, (int) $in['invoice_logo_height']));
+            $clean['invoice_logo_height'] = (string) max(18, min(140, (int) $in['invoice_logo_height']));
         }
         if (isset($in['invoice_logo_position']) && in_array($in['invoice_logo_position'], ['left', 'top', 'center'], true)) {
             $clean['invoice_logo_position'] = $in['invoice_logo_position'];
@@ -532,8 +532,8 @@ class BrandingService
         $sub = $subOverride ?? ($cfg['isp_tagline'] ?? 'Enterprise RADIUS Billing & AI NOC');
         $logoUrl = trim((string) ($cfg['app_logo_url'] ?? ''));
         $mode = $cfg['app_logo_mode'] ?? 'icon_and_text';
-        $baseH = max(24, min(64, (int) ($cfg['app_logo_height'] ?? 36)));
-        $height = $context === 'auth' ? min(60, (int) round($baseH * 1.25)) : $baseH;
+        $baseH = max(16, min(96, (int) ($cfg['app_logo_height'] ?? 36)));
+        $height = $context === 'auth' ? min(115, (int) round($baseH * 1.25)) : $baseH;
         $radius = max(0, min(99, (int) ($cfg['app_logo_radius'] ?? 10)));
         $bg = $cfg['app_logo_bg'] ?? 'transparent';
         $tone = in_array($cfg['app_logo_tone'] ?? 'balanced', ['light', 'dark', 'balanced'], true)
@@ -551,7 +551,7 @@ class BrandingService
         $imgSrc = $logoUrl !== '' ? $logoUrl . ($ver !== '' ? '?t=' . $ver : '') : '';
 
         if ($imgSrc !== '') {
-            $maxW = $mode === 'logo_only' ? ($context === 'auth' ? 240 : 185) : ($context === 'auth' ? 140 : 110);
+            $maxW = $mode === 'logo_only' ? ($context === 'auth' ? 320 : 228) : ($context === 'auth' ? 200 : 145);
             $imgHtml = '<div class="brand-logo-wrap" data-logo-bg="' . $h($bg) . '" data-logo-tone="' . $h($tone) . '" style="display:inline-flex;align-items:center;justify-content:center;border-radius:' . $radius . 'px;' . $bgStyle . 'flex-shrink:0;">'
                 . '<img class="brand-logo-img" data-logo-tone="' . $h($tone) . '" onload="window.App&&App.adaptLogoContrast&&App.adaptLogoContrast(this)" src="' . $h($imgSrc) . '" alt="' . $h($name) . '" style="height:' . $height . 'px;max-width:' . $maxW . 'px;width:auto;object-fit:contain;display:block;border-radius:' . max(0, $radius - 2) . 'px;">'
                 . '</div>';

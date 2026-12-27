@@ -23,7 +23,7 @@ $rp = fn($v) => 'Rp ' . number_format((float) $v, 0, ',', '.');
 $invLogoUrl = trim((string) ($brand['effective_invoice_logo'] ?? ''));
 $invLogoSrc = $invLogoUrl !== '' ? $invLogoUrl . (($brand['invoice_logo_version'] ?? '') !== '' ? '?t=' . $brand['invoice_logo_version'] : '') : '';
 $invLogoTone = $brand['invoice_logo_tone'] ?? 'balanced';
-$invLogoHeight = max(28, min(110, (int) ($brand['invoice_logo_height'] ?? 56)));
+$invLogoHeight = max(18, min(140, (int) ($brand['invoice_logo_height'] ?? 56)));
 $invLogoPos = in_array($brand['invoice_logo_position'] ?? 'left', ['left', 'top', 'center'], true) ? $brand['invoice_logo_position'] : 'left';
 $invShowName = ($brand['invoice_show_name_with_logo'] ?? '1') === '1';
 $invAccent = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($brand['invoice_accent_color'] ?? '')) ? $brand['invoice_accent_color'] : '#0284c7';
@@ -68,7 +68,8 @@ $renderPrintBrandBlock = function (bool $includeNpwp = true, bool $darkBanner = 
     $logoWrapStyle = $darkBanner
         ? 'background:rgba(255,255,255,0.95);padding:5px 10px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;'
         : 'display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;';
-    $imgHtml = '<div style="' . $logoWrapStyle . '"><img src="' . $h($invLogoSrc) . '" alt="' . $h($name) . '" style="height:' . $invLogoHeight . 'px;max-width:220px;width:auto;object-fit:contain;display:block;' . $logoFilter . '"></div>';
+    $invMaxW = $invLogoPos === 'left' ? 300 : 420;
+    $imgHtml = '<div style="' . $logoWrapStyle . '"><img src="' . $h($invLogoSrc) . '" alt="' . $h($name) . '" style="height:' . $invLogoHeight . 'px;max-width:' . $invMaxW . 'px;width:auto;object-fit:contain;display:block;' . $logoFilter . '"></div>';
 
     if ($invLogoPos === 'top') {
         return '<div style="display:flex;flex-direction:column;gap:8px;align-items:flex-start;">' . $imgHtml . $textHtml . '</div>';
@@ -1388,8 +1389,8 @@ if ($type === 'biller_receipt') {
       <div class="bar"><button class="btn" onclick="window.print()">🖨 Cetak Struk 58mm</button></div>
       <div class="paper">
         <div class="c">
-          <?php if ($thermalLogo && $invLogoSrc !== ''): ?>
-            <img src="<?= $h($invLogoSrc) ?>" alt="" style="max-height:28px;max-width:120px;object-fit:contain;margin-bottom:4px;<?= $invLogoTone === 'light' ? 'filter:grayscale(100%) invert(1) contrast(165%);' : '' ?>"><br>
+          <?php if ($thermalLogo && $invLogoSrc !== ''): $thInvH = max(16, min(54, (int) round($invLogoHeight * 0.55))); ?>
+            <img src="<?= $h($invLogoSrc) ?>" alt="" style="max-height:<?= $thInvH ?>px;max-width:175px;width:auto;object-fit:contain;margin-bottom:4px;<?= $invLogoTone === 'light' ? 'filter:grayscale(100%) invert(1) contrast(165%);' : '' ?>"><br>
           <?php endif; ?>
           <div class="b" style="font-size:13px;"><?= $h($st['isp_name'] ?? 'VizBill') ?></div>
           <div style="font-size:10px;">LOKET PEMBAYARAN RESMI</div>
@@ -1586,11 +1587,13 @@ if ($type === 'vouchers') {
           $dns = trim((string) ($v['dns_name'] ?? '')) ?: "wifi.{$ispSlugDns}.net";
           $mkCol = $priceColor((float) ($v['price'] ?? 0));
           $invLightFilter = $invLogoTone === 'light' ? 'filter:invert(1) hue-rotate(180deg) brightness(0.88) contrast(1.12);' : '';
+          $vLogoH = max(12, min(28, (int) round($invLogoHeight * 0.27)));
+          $vLogoMaxW = (int) round($vLogoH * 3.8);
           $logoStyle = $vtpl === 'thermal_mini'
-              ? ('height:13px;max-width:46px;object-fit:contain;filter:grayscale(100%) ' . ($invLogoTone === 'light' ? 'invert(1) contrast(170%);' : 'contrast(160%);'))
+              ? ('height:' . max(11, $vLogoH - 2) . 'px;max-width:' . $vLogoMaxW . 'px;width:auto;object-fit:contain;filter:grayscale(100%) ' . ($invLogoTone === 'light' ? 'invert(1) contrast(170%);' : 'contrast(160%);'))
               : ($vtpl === 'mikhmon' || $vtpl === 'neon'
-                  ? 'height:15px;max-width:52px;object-fit:contain;background:rgba(255,255,255,0.92);padding:1px 3px;border-radius:3px;' . $invLightFilter
-                  : 'height:15px;max-width:56px;object-fit:contain;' . $invLightFilter);
+                  ? 'height:' . $vLogoH . 'px;max-width:' . ($vLogoMaxW + 8) . 'px;width:auto;object-fit:contain;background:rgba(255,255,255,0.92);padding:1px 3px;border-radius:3px;' . $invLightFilter
+                  : 'height:' . $vLogoH . 'px;max-width:' . ($vLogoMaxW + 12) . 'px;width:auto;object-fit:contain;' . $invLightFilter);
         ?>
           <?php if ($vtpl === 'ticket'): ?>
             <div class="vcard">
@@ -1702,9 +1705,9 @@ if ($type === 'thermal'):
 <body>
   <button class="btn" onclick="window.print()">🖨 Cetak Struk 58mm</button>
   <div class="ticket">
-    <?php if ($thermalLogo): ?>
+    <?php if ($thermalLogo): $thRecH = max(18, min(60, (int) round($invLogoHeight * 0.62))); ?>
       <div class="center" style="margin-bottom:6px;">
-        <img src="<?= $h($invLogoSrc) ?>" alt="<?= $h($st['isp_name'] ?? 'VizBill') ?>" style="max-height:38px;max-width:44mm;width:auto;object-fit:contain;filter:grayscale(100%) <?= $invLogoTone === 'light' ? 'invert(1) contrast(170%);' : 'contrast(155%);' ?>">
+        <img src="<?= $h($invLogoSrc) ?>" alt="<?= $h($st['isp_name'] ?? 'VizBill') ?>" style="max-height:<?= $thRecH ?>px;max-width:48mm;width:auto;object-fit:contain;filter:grayscale(100%) <?= $invLogoTone === 'light' ? 'invert(1) contrast(170%);' : 'contrast(155%);' ?>">
       </div>
     <?php endif; ?>
     <div class="center bold" style="font-size:13px;"><?= $h($st['isp_name'] ?? 'VizBill') ?></div>
