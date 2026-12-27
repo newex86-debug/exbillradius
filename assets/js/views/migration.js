@@ -1,7 +1,7 @@
-﻿/**
- * VizBill â€” Pusat Migrasi Billing Sebelah & FreeRADIUS / MikroTik
+/**
+ * VizBill — Pusat Migrasi Billing Sebelah & FreeRADIUS / MikroTik
  */
-import { api, esc, escJs, toast } from './shared.js?v=10.69';
+import { api, esc, escJs, toast } from './shared.js?v=10.70';
 
 let _migState = {
   source_system: 'rlradius',
@@ -20,12 +20,12 @@ let _migState = {
 };
 
 const SOURCE_DEFS = [
-  { id: 'rlradius', label: 'RLRadius / MixRadius', icon: 'âš¡', desc: 'Export CSV, Excel-CSV (;), atau JSON pelanggan/voucher' },
-  { id: 'mikhmon', label: 'Mikhmon / Userman', icon: 'ðŸŽ«', desc: 'Export CSV user/voucher hotspot atau script .rsc' },
-  { id: 'mikrotik_rsc', label: 'Backup MikroTik (.rsc)', icon: 'ðŸ“œ', desc: '/ppp secret, /ppp profile, /ip hotspot user dari Winbox' },
-  { id: 'freeradius_sql', label: 'FreeRADIUS Dump (.sql)', icon: 'ðŸ›¡ï¸', desc: 'INSERT INTO radcheck, radusergroup, radreply' },
-  { id: 'daloradius', label: 'PHPNuxBill / Dalo / Excel', icon: 'ðŸ“Š', desc: 'Auto-mapping kolom fleksibel dari billing apa pun' },
-  { id: 'mikrotik_live', label: 'Tarik Live RouterOS API', icon: 'ðŸ“¡', desc: 'Tarik langsung PPPoE & Hotspot dari router online' },
+  { id: 'rlradius', label: 'RLRadius / MixRadius', icon: '⚡', desc: 'Export CSV, Excel-CSV (;), atau JSON pelanggan/voucher' },
+  { id: 'mikhmon', label: 'Mikhmon / Userman', icon: '🎫', desc: 'Export CSV user/voucher hotspot atau script .rsc' },
+  { id: 'mikrotik_rsc', label: 'Backup MikroTik (.rsc)', icon: '📜', desc: '/ppp secret, /ppp profile, /ip hotspot user dari Winbox' },
+  { id: 'freeradius_sql', label: 'FreeRADIUS Dump (.sql)', icon: '🛡️', desc: 'INSERT INTO radcheck, radusergroup, radreply' },
+  { id: 'daloradius', label: 'PHPNuxBill / Dalo / Excel', icon: '📊', desc: 'Auto-mapping kolom fleksibel dari billing apa pun' },
+  { id: 'mikrotik_live', label: 'Tarik Live RouterOS API', icon: '📡', desc: 'Tarik langsung PPPoE & Hotspot dari router online' },
 ];
 
 const SAMPLE_SNIPPETS = {
@@ -55,13 +55,13 @@ export async function migration(el) {
       <div class="ai-banner">
         <div>
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
-            <span class="badge badge-success">ðŸšš PUSAT MIGRASI BILLING &amp; RADIUS</span>
-            <span class="badge badge-info mono">RLRadius â€¢ Mikhmon â€¢ MikroTik .rsc â€¢ FreeRADIUS SQL â€¢ CSV</span>
+            <span class="badge badge-success">🚚 PUSAT MIGRASI BILLING &amp; RADIUS</span>
+            <span class="badge badge-info mono">RLRadius • Mikhmon • MikroTik .rsc • FreeRADIUS SQL • CSV</span>
           </div>
           <div style="font-size:13px;font-weight:700;">Pindahkan pelanggan PPPoE, Member Hotspot, Paket, Voucher &amp; ODP dari billing sebelah dalam hitungan detik dengan Dry-Run &amp; Rollback Aman.</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <a class="btn btn-gold btn-sm" href="api.php?action=migration_template&amp;entity=${encodeURIComponent(_migState.entity_type)}">â¬‡ Template CSV (${esc(_migState.entity_type)})</a>
+          <a class="btn btn-gold btn-sm" href="api.php?action=migration_template&amp;entity=${encodeURIComponent(_migState.entity_type)}">⬇ Template CSV (${esc(_migState.entity_type)})</a>
         </div>
       </div>
 
@@ -69,12 +69,12 @@ export async function migration(el) {
         <div class="card" style="border-color:var(--emerald);background:rgba(16,185,129,0.06);padding:12px 16px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
             <div>
-              <b style="color:var(--emerald);">âœ… Migrasi Batch ${esc(_migState.lastResult.batch_no)} Berhasil!</b>
+              <b style="color:var(--emerald);">✅ Migrasi Batch ${esc(_migState.lastResult.batch_no)} Berhasil!</b>
               <div class="text-secondary" style="font-size:12.5px;margin-top:2px;">
-                Masuk Baru: <b>${_migState.lastResult.inserted}</b> â€¢ Update: <b>${_migState.lastResult.updated}</b> â€¢ Lewati: <b>${_migState.lastResult.skipped}</b> â€¢ Error: <b>${_migState.lastResult.errors}</b> â€¢ Paket Baru Otomatis: <b>${_migState.lastResult.auto_created_packages}</b>
+                Masuk Baru: <b>${_migState.lastResult.inserted}</b> • Update: <b>${_migState.lastResult.updated}</b> • Lewati: <b>${_migState.lastResult.skipped}</b> • Error: <b>${_migState.lastResult.errors}</b> • Paket Baru Otomatis: <b>${_migState.lastResult.auto_created_packages}</b>
               </div>
             </div>
-            <button type="button" class="btn btn-danger btn-sm" onclick="Views.rollbackMigrationBatch(${_migState.lastResult.log_id})">â†© Rollback Batch Ini</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="Views.rollbackMigrationBatch(${_migState.lastResult.log_id})">↩ Rollback Batch Ini</button>
           </div>
         </div>
       ` : ''}
@@ -97,10 +97,10 @@ export async function migration(el) {
           <div class="form-group">
             <label class="form-label">Jenis Data yang Dimigrasi *</label>
             <select class="input" id="migEntitySel" onchange="Views.onMigFieldChange()">
-              <option value="customers" ${_migState.entity_type === 'customers' ? 'selected' : ''}>ðŸ‘¥ Pelanggan (PPPoE, Hotspot Member &amp; Static IP)</option>
-              <option value="packages" ${_migState.entity_type === 'packages' ? 'selected' : ''}>âš¡ Paket Internet &amp; Profil Bandwidth</option>
-              <option value="vouchers" ${_migState.entity_type === 'vouchers' ? 'selected' : ''}>ðŸŽ« Stok &amp; Kode Voucher Hotspot</option>
-              ${!isLive ? `<option value="odp" ${_migState.entity_type === 'odp' ? 'selected' : ''}>ðŸ—ºï¸ Titik ODP Jaringan FTTH</option>` : ''}
+              <option value="customers" ${_migState.entity_type === 'customers' ? 'selected' : ''}>👥 Pelanggan (PPPoE, Hotspot Member &amp; Static IP)</option>
+              <option value="packages" ${_migState.entity_type === 'packages' ? 'selected' : ''}>⚡ Paket Internet &amp; Profil Bandwidth</option>
+              <option value="vouchers" ${_migState.entity_type === 'vouchers' ? 'selected' : ''}>🎫 Stok &amp; Kode Voucher Hotspot</option>
+              ${!isLive ? `<option value="odp" ${_migState.entity_type === 'odp' ? 'selected' : ''}>🗺️ Titik ODP Jaringan FTTH</option>` : ''}
             </select>
           </div>
           <div class="form-group">
@@ -114,7 +114,7 @@ export async function migration(el) {
             <label class="form-label">Router MikroTik POP Target (Opsional)</label>
             <select class="input" id="migRouterSel" onchange="Views.onMigFieldChange()">
               <option value="">-- ${isLive ? 'Pilih Router Sumber API *' : 'Semua / Belum Ditautkan ke Router'} --</option>
-              ${routers.map(r => `<option value="${r.id}" ${String(_migState.router_id) === String(r.id) ? 'selected' : ''}>${esc(r.name)} (${esc(r.host)} â€¢ ${esc(r.mode)})</option>`).join('')}
+              ${routers.map(r => `<option value="${r.id}" ${String(_migState.router_id) === String(r.id) ? 'selected' : ''}>${esc(r.name)} (${esc(r.host)} • ${esc(r.mode)})</option>`).join('')}
             </select>
           </div>
           <div class="form-group">
@@ -150,7 +150,7 @@ export async function migration(el) {
         <div style="font-weight:800;font-size:14px;margin-bottom:8px;">3. ${isLive ? 'Tarik Data Langsung dari MikroTik API' : `Upload File atau Tempel Data (${esc(srcMeta.label)})`}</div>
         ${isLive ? `
           <div style="padding:14px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12.5px;margin-bottom:12px;">
-            ðŸ“¡ Pilih router bermode <b>Live RouterOS API</b> pada dropdown <i>Router MikroTik POP</i> di atas, lalu klik <b>Analisa &amp; Tarik Preview</b>. Sistem membaca <code>/ppp/secret</code>, <code>/ppp/profile</code>, atau <code>/ip/hotspot/user</code> secara real-time sebelum disimpan ke database.
+            📡 Pilih router bermode <b>Live RouterOS API</b> pada dropdown <i>Router MikroTik POP</i> di atas, lalu klik <b>Analisa &amp; Tarik Preview</b>. Sistem membaca <code>/ppp/secret</code>, <code>/ppp/profile</code>, atau <code>/ip/hotspot/user</code> secara real-time sebelum disimpan ke database.
           </div>
         ` : `
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
@@ -162,13 +162,13 @@ export async function migration(el) {
               <option value="sql" ${_migState.source_format === 'sql' ? 'selected' : ''}>FreeRADIUS SQL (.sql)</option>
               <option value="json" ${_migState.source_format === 'json' ? 'selected' : ''}>JSON Export (.json)</option>
             </select>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.loadMigrationSample()">ðŸ“„ Muat Contoh Data</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.loadMigrationSample()">📄 Muat Contoh Data</button>
           </div>
           <textarea id="migRawBox" class="input mono" rows="6" style="font-size:11.5px;margin-bottom:12px;" placeholder="Tempelkan isi CSV / script .rsc / INSERT INTO radcheck .sql / JSON di sini, atau pilih file di atas...">${esc(_migState.raw_content)}</textarea>
         `}
 
         <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">
-          <button type="button" class="btn btn-primary" onclick="Views.runMigrationPreview()">ðŸ” Analisa &amp; Preview (Dry-Run Aman)</button>
+          <button type="button" class="btn btn-primary" onclick="Views.runMigrationPreview()">🔍 Analisa &amp; Preview (Dry-Run Aman)</button>
         </div>
       </div>
 
@@ -178,17 +178,17 @@ export async function migration(el) {
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
             <div>
               <b style="font-size:15px;">4. Hasil Analisa Dry-Run &amp; Pemetaan Kolom</b>
-              <div class="text-muted" style="font-size:12px;">Format terdeteksi: <span class="badge badge-info mono">${esc((prev.detected_format || '').toUpperCase())}</span> â€¢ Target: <b>${esc(prev.entity_type)}</b></div>
+              <div class="text-muted" style="font-size:12px;">Format terdeteksi: <span class="badge badge-info mono">${esc((prev.detected_format || '').toUpperCase())}</span> • Target: <b>${esc(prev.entity_type)}</b></div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runMigrationPreview()">â†» Re-Analisa Mapping</button>
-              <button type="button" class="btn btn-emerald" ${(prev.quota_error || (prev.stats?.insert === 0 && _migState.conflict_mode === 'skip')) ? 'disabled' : ''} onclick="Views.executeMigrationRun()">âš¡ Eksekusi Migrasi Sekarang (${_migState.conflict_mode === 'update' ? (prev.stats.insert + prev.stats.conflict) : prev.stats.insert} Data)</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runMigrationPreview()">↻ Re-Analisa Mapping</button>
+              <button type="button" class="btn btn-emerald" ${(prev.quota_error || (prev.stats?.insert === 0 && _migState.conflict_mode === 'skip')) ? 'disabled' : ''} onclick="Views.executeMigrationRun()">⚡ Eksekusi Migrasi Sekarang (${_migState.conflict_mode === 'update' ? (prev.stats.insert + prev.stats.conflict) : prev.stats.insert} Data)</button>
             </div>
           </div>
 
           ${prev.quota_error ? `
             <div style="padding:10px 12px;border-radius:10px;background:rgba(244,63,94,0.1);border:1px solid rgba(244,63,94,0.35);color:var(--rose);font-size:12.5px;margin-bottom:12px;">
-              â›” <b>Terbatas Kuota SaaS:</b> ${esc(prev.quota_error)}
+              ⛔ <b>Terbatas Kuota SaaS:</b> ${esc(prev.quota_error)}
             </div>
           ` : ''}
 
@@ -201,14 +201,14 @@ export async function migration(el) {
 
           ${(prev.new_packages || []).length ? `
             <div style="padding:9px 12px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.3);font-size:12px;margin-bottom:12px;">
-              âœ¨ <b>${prev.new_packages.length} Paket Baru akan dibuat otomatis:</b> <span class="mono">${prev.new_packages.map(p => esc(p)).join(', ')}</span>
+              ✨ <b>${prev.new_packages.length} Paket Baru akan dibuat otomatis:</b> <span class="mono">${prev.new_packages.map(p => esc(p)).join(', ')}</span>
             </div>
           ` : ''}
 
           <!-- SMART COLUMN MAPPER -->
           ${(prev.headers || []).length && prev.detected_format === 'csv' ? `
             <details style="margin-bottom:12px;padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);">
-              <summary style="cursor:pointer;font-weight:700;font-size:12.5px;">ðŸ§© Sesuaikan Pemetaan Kolom CSV Manual (Sudah Dipetakan Otomatis)</summary>
+              <summary style="cursor:pointer;font-weight:700;font-size:12.5px;">🧩 Sesuaikan Pemetaan Kolom CSV Manual (Sudah Dipetakan Otomatis)</summary>
               <div class="form-grid" style="gap:8px;margin-top:10px;">
                 ${Object.entries(prev.target_fields || {}).map(([tField, tLabel]) => `
                   <div class="form-group">
@@ -260,7 +260,7 @@ export async function migration(el) {
 
       <!-- RIWAYAT MIGRASI & ROLLBACK -->
       <div class="card" style="padding:16px;">
-        <div style="font-weight:800;font-size:14px;margin-bottom:10px;">ðŸ“œ Riwayat Batch Migrasi &amp; Rollback</div>
+        <div style="font-weight:800;font-size:14px;margin-bottom:10px;">📜 Riwayat Batch Migrasi &amp; Rollback</div>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
@@ -277,7 +277,7 @@ export async function migration(el) {
               ${logs.length ? logs.map(l => `
                 <tr>
                   <td><b class="mono" style="color:var(--accent);">${esc(l.batch_no)}</b><div class="mono text-muted" style="font-size:11px;">${esc(l.created_at || '')}</div></td>
-                  <td><b>${esc(l.source_system)}</b> (${esc((l.source_format || '').toUpperCase())}) â†’ <span class="badge badge-muted">${esc(l.entity_type)}</span></td>
+                  <td><b>${esc(l.source_system)}</b> (${esc((l.source_format || '').toUpperCase())}) → <span class="badge badge-muted">${esc(l.entity_type)}</span></td>
                   <td class="mono" style="font-size:12px;">
                     <b style="color:var(--emerald);">+${l.inserted_count}</b> /
                     <b>${l.updated_count}</b> /
@@ -285,11 +285,11 @@ export async function migration(el) {
                     <span style="color:${Number(l.error_count) > 0 ? 'var(--rose)' : 'inherit'};">${l.error_count}</span>
                   </td>
                   <td style="font-size:12px;">${esc(l.created_by || '-')}</td>
-                  <td>${l.status === 'rolled_back' ? '<span class="badge badge-warning">â†© Rolled Back</span>' : '<span class="badge badge-success">âœ“ Selesai</span>'}</td>
+                  <td>${l.status === 'rolled_back' ? '<span class="badge badge-warning">↩ Rolled Back</span>' : '<span class="badge badge-success">✓ Selesai</span>'}</td>
                   <td class="text-right">
                     ${l.status !== 'rolled_back' && (Number(l.inserted_count) > 0 || (l.created_pkg_ids_json && l.created_pkg_ids_json !== '[]')) ? `
-                      <button type="button" class="btn btn-danger btn-sm" onclick="Views.rollbackMigrationBatch(${l.id})">â†© Rollback</button>
-                    ` : '<span class="text-muted" style="font-size:11px;">â€”</span>'}
+                      <button type="button" class="btn btn-danger btn-sm" onclick="Views.rollbackMigrationBatch(${l.id})">↩ Rollback</button>
+                    ` : '<span class="text-muted" style="font-size:11px;">—</span>'}
                   </td>
                 </tr>
               `).join('') : '<tr><td colspan="6" class="text-center text-muted" style="padding:26px;">Belum ada riwayat migrasi dari billing lain.</td></tr>'}

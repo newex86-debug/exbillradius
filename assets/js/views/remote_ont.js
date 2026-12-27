@@ -1,7 +1,7 @@
-﻿/**
- * VizBill â€” Modul Remote ONT via IP (Simple Online Table + Klik IP + Reverse Proxy + MikroTik Ping & NAT)
+/**
+ * VizBill — Modul Remote ONT via IP (Simple Online Table + Klik IP + Reverse Proxy + MikroTik Ping & NAT)
  */
-import { api, esc, escJs, statusBadge, opticalBadge, toast, copyCode, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=10.69';
+import { api, esc, escJs, statusBadge, opticalBadge, toast, copyCode, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=10.70';
 
 let _roState = {
   tab: 'online',
@@ -151,16 +151,16 @@ async function remote_ont(el) {
               <div style="min-width:0;">
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                   <b style="cursor:pointer;color:var(--text-primary);" onclick="Views.openCustomerDrawer(${c.id})">${esc(c.full_name)}</b>
-                  <span class="badge ${isOn ? 'badge-success' : 'badge-muted'}" style="font-size:9.5px;padding:1px 6px;">${isOn ? 'â— ONLINE' : 'â—‹ OFF'}</span>
+                  <span class="badge ${isOn ? 'badge-success' : 'badge-muted'}" style="font-size:9.5px;padding:1px 6px;">${isOn ? '● ONLINE' : '○ OFF'}</span>
                 </div>
-                <div class="mono text-muted" style="font-size:11px;">${esc(c.pppoe_username || c.customer_code)} â€¢ ${esc(c.package_name || '-')}</div>
+                <div class="mono text-muted" style="font-size:11px;">${esc(c.pppoe_username || c.customer_code)} • ${esc(c.package_name || '-')}</div>
               </div>
             </div>
           </td>
           <td>
             <div style="font-weight:600;font-size:12.5px;">${esc(c.ont_name || 'ONT Pelanggan')}</div>
             <div class="mono text-muted" style="font-size:11px;">
-              ${c.ont_serial ? esc(c.ont_serial) + ' â€¢ ' : ''}${esc(c.router_name || '-')}
+              ${c.ont_serial ? esc(c.ont_serial) + ' • ' : ''}${esc(c.router_name || '-')}
             </div>
           </td>
           <td>
@@ -171,17 +171,17 @@ async function remote_ont(el) {
             ${ip ? `
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 <button type="button" class="btn btn-primary btn-sm mono" style="padding:4px 10px;font-size:12px;" onclick="Views.quickRemoteOntByIp('${escJs(ip)}', ${c.id}, ${port}, '${escJs(scheme)}', '${escJs(c.router_id || '')}')" title="Klik untuk langsung membuka Remote WebUI ONT via Server Proxy">
-                  ðŸŒ ${esc(ip)}${port !== 80 ? ':' + port : ''}
+                  🌐 ${esc(ip)}${port !== 80 ? ':' + port : ''}
                 </button>
-                <a class="btn btn-ghost btn-sm mono" style="padding:4px 8px;font-size:11px;" href="${esc(directHref)}" target="_blank" rel="noopener" title="Buka langsung http(s)://ip di tab baru (jika berada di jaringan/VPN yang sama)">â†— Direct</a>
+                <a class="btn btn-ghost btn-sm mono" style="padding:4px 8px;font-size:11px;" href="${esc(directHref)}" target="_blank" rel="noopener" title="Buka langsung http(s)://ip di tab baru (jika berada di jaringan/VPN yang sama)">↗ Direct</a>
               </div>
             ` : `<span class="text-muted" style="font-size:11.5px;">Belum ada IP aktif</span>`}
           </td>
           <td class="text-right" style="white-space:nowrap;">
             ${ip ? `
-              <button type="button" class="btn btn-ghost btn-sm" onclick="Views.quickProbeCustomerOnt('${escJs(ip)}', ${c.id}, ${port}, '${escJs(scheme)}', '${escJs(c.router_id || '')}')" title="Probe &amp; Scan Port">ðŸ”</button>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="Views.quickPingCustomerOnt('${escJs(ip)}', ${c.id}, '${escJs(c.router_id || '')}')" title="Ping dari Router MikroTik">ðŸ“¡</button>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="Views.quickTunnelCustomerOnt('${escJs(ip)}', ${c.id}, ${port}, '${escJs(scheme)}', '${escJs(c.router_id || '')}')" title="Buat Tunnel DST-NAT MikroTik">ðŸ”€ NAT</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="Views.quickProbeCustomerOnt('${escJs(ip)}', ${c.id}, ${port}, '${escJs(scheme)}', '${escJs(c.router_id || '')}')" title="Probe &amp; Scan Port">🔍</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="Views.quickPingCustomerOnt('${escJs(ip)}', ${c.id}, '${escJs(c.router_id || '')}')" title="Ping dari Router MikroTik">📡</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="Views.quickTunnelCustomerOnt('${escJs(ip)}', ${c.id}, ${port}, '${escJs(scheme)}', '${escJs(c.router_id || '')}')" title="Buat Tunnel DST-NAT MikroTik">🔀 NAT</button>
             ` : `
               <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openRemoteOntByIp('', ${c.id}, ${port}, '${escJs(scheme)}', '${escJs(c.router_id || '')}')">Set IP</button>
             `}
@@ -196,13 +196,13 @@ async function remote_ont(el) {
     tabContent = `
       <div class="toolbar" style="margin-bottom:12px;">
         <div class="toolbar-group" style="flex:1;">
-          <input id="roCustSearch" class="input" style="width:260px;" placeholder="ðŸ” Cari nama, IP, PPPoE, ONT, ODP..." value="${esc(_roState.custFilter)}" oninput="Views.filterRemoteOntTable(this.value)">
+          <input id="roCustSearch" class="input" style="width:260px;" placeholder="🔍 Cari nama, IP, PPPoE, ONT, ODP..." value="${esc(_roState.custFilter)}" oninput="Views.filterRemoteOntTable(this.value)">
           <select id="roRouterFilterSel" class="input" style="width:210px;" onchange="Views.filterRemoteOntRouter(this.value)">
             <option value="all">Semua Router NAS</option>
             ${routers.map(r => `<option value="${r.id}" ${String(_roState.routerFilter) === String(r.id) ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}
           </select>
         </div>
-        <div class="text-muted" style="font-size:12px;">Klik tombol <b>ðŸŒ IP</b> untuk membuka ONT via Server Proxy, atau <b>â†— Direct</b> untuk tab langsung.</div>
+        <div class="text-muted" style="font-size:12px;">Klik tombol <b>🌐 IP</b> untuk membuka ONT via Server Proxy, atau <b>↗ Direct</b> untuk tab langsung.</div>
       </div>
       <div class="table-wrap">
         <table class="data-table">
@@ -241,7 +241,7 @@ async function remote_ont(el) {
                   </td>
                   <td>${t.full_name ? `<b>${esc(t.full_name)}</b><div class="mono text-muted" style="font-size:11px;">${esc(t.customer_code)}</div>` : '<span class="text-muted">IP Manual</span>'}</td>
                   <td class="text-right" style="white-space:nowrap;">
-                    <a class="btn btn-primary btn-sm" href="${esc(tUrl)}" target="_blank" rel="noopener">â†— Buka Tunnel</a>
+                    <a class="btn btn-primary btn-sm" href="${esc(tUrl)}" target="_blank" rel="noopener">↗ Buka Tunnel</a>
                     <button type="button" class="btn btn-danger btn-sm" onclick="Views.closeRemoteOntTunnel(${t.id})">Tutup &amp; Hapus</button>
                   </td>
                 </tr>
@@ -261,15 +261,15 @@ async function remote_ont(el) {
               <tr>
                 <td>
                   <button type="button" class="btn btn-ghost btn-sm mono" style="color:var(--accent);font-weight:700;" onclick="Views.quickRemoteOntByIp('${escJs(r.target_ip)}', ${r.customer_id || 'null'}, ${Number(r.target_port || 80) || 80}, '${escJs(r.scheme === 'https' ? 'https' : 'http')}', '${escJs(r.router_id || '')}')">
-                    ðŸŒ ${esc(r.target_ip)}${Number(r.target_port) > 0 ? `:${r.target_port}` : ''}
+                    🌐 ${esc(r.target_ip)}${Number(r.target_port) > 0 ? `:${r.target_port}` : ''}
                   </button>
                 </td>
                 <td>
                   <span class="badge badge-muted" style="font-size:10px;">${esc(String(r.access_mode || 'probe').toUpperCase())}</span>
-                  <span style="font-size:11.5px;margin-left:4px;">${Number(r.reachable) ? `<span style="color:var(--emerald);">â— ${r.latency_ms} ms</span>` : '<span class="text-muted">â—‹ Tidak langsung</span>'}</span>
+                  <span style="font-size:11.5px;margin-left:4px;">${Number(r.reachable) ? `<span style="color:var(--emerald);">● ${r.latency_ms} ms</span>` : '<span class="text-muted">○ Tidak langsung</span>'}</span>
                 </td>
                 <td>${r.full_name ? `<b>${esc(r.full_name)}</b>` : '<span class="text-muted">IP Manual</span>'}</td>
-                <td class="text-muted" style="font-size:11.5px;">${esc(r.actor_name || '-')} â€¢ <span class="mono">${esc(String(r.created_at || '').slice(5, 16))}</span></td>
+                <td class="text-muted" style="font-size:11.5px;">${esc(r.actor_name || '-')} • <span class="mono">${esc(String(r.created_at || '').slice(5, 16))}</span></td>
               </tr>
             `).join('') : '<tr><td colspan="4" class="text-center text-muted" style="padding:30px;">Belum ada riwayat akses Remote ONT.</td></tr>'}
           </tbody>
@@ -309,24 +309,24 @@ async function remote_ont(el) {
             </select>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="Views.launchRemoteOntProxy(false)">ðŸŒ Buka WebUI</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runRemoteOntProbe(true)" title="Probe &amp; Scan Port">ðŸ” Probe</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runRemoteOntPing()" title="Ping dari MikroTik">ðŸ“¡ Ping</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.createRemoteOntTunnel()" title="Buat Tunnel DST-NAT">ðŸ”€ NAT</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="Views.launchRemoteOntProxy(false)">🌐 Buka WebUI</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runRemoteOntProbe(true)" title="Probe &amp; Scan Port">🔍 Probe</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runRemoteOntPing()" title="Ping dari MikroTik">📡 Ping</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.createRemoteOntTunnel()" title="Buat Tunnel DST-NAT">🔀 NAT</button>
           </div>
         </div>
         ${mc ? `
           <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span class="badge ${Number(mc.is_online) === 1 ? 'badge-success' : 'badge-muted'}">${Number(mc.is_online) === 1 ? 'â— ONLINE' : 'â—‹ OFF'}</span>
+              <span class="badge ${Number(mc.is_online) === 1 ? 'badge-success' : 'badge-muted'}">${Number(mc.is_online) === 1 ? '● ONLINE' : '○ OFF'}</span>
               <b>${esc(mc.full_name)}</b>
               <span class="mono text-muted">${esc(mc.pppoe_username || mc.customer_code)}</span>
-              <span>â€¢ ONT: <b>${esc(mc.ont_name || '-')}</b></span>
+              <span>• ONT: <b>${esc(mc.ont_name || '-')}</b></span>
               ${opticalBadge(mc.rx_power_dbm)}
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" onclick="Views.saveCustomerOntTargetNow()">ðŸ’¾ Simpan Port/IP ke Pelanggan</button>
-              <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" onclick="Views.openCustomerDrawer(${mc.id})">360Â° â†’</button>
+              <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" onclick="Views.saveCustomerOntTargetNow()">💾 Simpan Port/IP ke Pelanggan</button>
+              <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" onclick="Views.openCustomerDrawer(${mc.id})">360° →</button>
             </div>
           </div>
         ` : ''}
@@ -338,12 +338,12 @@ async function remote_ont(el) {
           <div class="card-header" style="margin-bottom:10px;flex-wrap:wrap;">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span class="badge badge-success">PROXY AKTIF</span>
-              <h3 class="card-title">Remote WebUI ONT â€” <code class="mono">${esc(px.scheme)}://${esc(px.ip)}:${px.port}</code></h3>
+              <h3 class="card-title">Remote WebUI ONT — <code class="mono">${esc(px.scheme)}://${esc(px.ip)}:${px.port}</code></h3>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-ghost btn-sm" onclick="Views.reloadRemoteOntFrame()">âŸ³ Muat Ulang</button>
-              <a class="btn btn-primary btn-sm" href="${esc(px.proxy_url)}" target="_blank" rel="noopener">â†— Tab Penuh</a>
-              <button type="button" class="btn btn-danger btn-sm" onclick="Views.closeRemoteOntFrame()">âœ• Tutup</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="Views.reloadRemoteOntFrame()">⟳ Muat Ulang</button>
+              <a class="btn btn-primary btn-sm" href="${esc(px.proxy_url)}" target="_blank" rel="noopener">↗ Tab Penuh</a>
+              <button type="button" class="btn btn-danger btn-sm" onclick="Views.closeRemoteOntFrame()">✕ Tutup</button>
             </div>
           </div>
           <div style="border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#fff;">
@@ -359,26 +359,26 @@ async function remote_ont(el) {
             <div class="card">
               <div class="card-header" style="margin-bottom:8px;">
                 <div>
-                  <h3 class="card-title">Hasil Probe ONT â€” <code class="mono">${esc(pr.direct_url)}</code></h3>
-                  <div class="card-subtitle">${esc(pr.detected_vendor || 'Generic ONT')} â€¢ ${esc(pr.default_creds_hint || '')}</div>
+                  <h3 class="card-title">Hasil Probe ONT — <code class="mono">${esc(pr.direct_url)}</code></h3>
+                  <div class="card-subtitle">${esc(pr.detected_vendor || 'Generic ONT')} • ${esc(pr.default_creds_hint || '')}</div>
                 </div>
                 <div style="display:flex;gap:6px;align-items:center;">
-                  <span class="badge ${pr.reachable ? 'badge-success' : 'badge-danger'}">${pr.reachable ? `OPEN â€¢ ${pr.latency_ms} ms` : 'UNREACHABLE'}</span>
-                  <button type="button" class="btn btn-ghost btn-sm" onclick="Views.clearRemoteOntDiag('probe')">âœ•</button>
+                  <span class="badge ${pr.reachable ? 'badge-success' : 'badge-danger'}">${pr.reachable ? `OPEN • ${pr.latency_ms} ms` : 'UNREACHABLE'}</span>
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="Views.clearRemoteOntDiag('probe')">✕</button>
                 </div>
               </div>
               ${(pr.port_scan && pr.port_scan.length) ? `
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
                   ${pr.port_scan.map(ps => `
                     <button type="button" class="badge ${ps.open ? 'badge-success' : 'badge-muted'}" style="cursor:pointer;" onclick="Views.applyRemoteOntPreset(${ps.port}, '${ps.port === 443 || ps.port === 8443 ? 'https' : 'http'}')">
-                      :${ps.port} (${esc(ps.label)}) ${ps.open ? 'âœ“' : 'âœ•'}
+                      :${ps.port} (${esc(ps.label)}) ${ps.open ? '✓' : '✕'}
                     </button>
                   `).join('')}
                 </div>
               ` : ''}
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:9px;background:var(--bg-elevated);border:1px solid var(--border);font-size:11.5px;">
                 <code class="mono" style="color:var(--accent);word-break:break-all;">${esc(pr.routeros_nat_cli || '')}</code>
-                <button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyRemoteOntCli('${escJs(pr.routeros_nat_cli || '')}')">ðŸ“‹ Salin NAT</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyRemoteOntCli('${escJs(pr.routeros_nat_cli || '')}')">📋 Salin NAT</button>
               </div>
             </div>
           ` : ''}
@@ -386,12 +386,12 @@ async function remote_ont(el) {
             <div class="card">
               <div class="card-header" style="margin-bottom:8px;">
                 <div>
-                  <h3 class="card-title">Ping dari ${esc(pg.router_name || 'Router')} â†’ <code class="mono">${esc(pg.ip)}</code></h3>
+                  <h3 class="card-title">Ping dari ${esc(pg.router_name || 'Router')} → <code class="mono">${esc(pg.ip)}</code></h3>
                   <div class="card-subtitle">${esc(pg.message || '')}</div>
                 </div>
                 <div style="display:flex;gap:6px;align-items:center;">
                   <span class="badge ${pg.ok ? 'badge-success' : 'badge-danger'}">${pg.mode === 'live' ? 'LIVE' : 'SIMULATOR'}</span>
-                  <button type="button" class="btn btn-ghost btn-sm" onclick="Views.clearRemoteOntDiag('ping')">âœ•</button>
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="Views.clearRemoteOntDiag('ping')">✕</button>
                 </div>
               </div>
               <div style="display:flex;gap:12px;font-size:12px;flex-wrap:wrap;">
@@ -408,7 +408,7 @@ async function remote_ont(el) {
       <div class="card">
         <div class="card-header" style="margin-bottom:12px;flex-wrap:wrap;gap:10px;">
           <div class="segmented-tabs">
-            <button type="button" class="segmented-tab ${_roState.tab === 'online' ? 'active' : ''}" onclick="Views.switchRemoteOntTab('online')">â— Pelanggan Online (${onlineCustomers.length})</button>
+            <button type="button" class="segmented-tab ${_roState.tab === 'online' ? 'active' : ''}" onclick="Views.switchRemoteOntTab('online')">● Pelanggan Online (${onlineCustomers.length})</button>
             <button type="button" class="segmented-tab ${_roState.tab === 'all' ? 'active' : ''}" onclick="Views.switchRemoteOntTab('all')">Semua Pelanggan (${customers.length})</button>
             <button type="button" class="segmented-tab ${_roState.tab === 'tunnels' ? 'active' : ''}" onclick="Views.switchRemoteOntTab('tunnels')">Tunnel NAT (${tunnels.length})</button>
             <button type="button" class="segmented-tab ${_roState.tab === 'history' ? 'active' : ''}" onclick="Views.switchRemoteOntTab('history')">Riwayat (${recents.length})</button>

@@ -1,7 +1,7 @@
-﻿/**
- * VizBill â€” Pelanggan Online & Offline Monitor (PPPoE, Hotspot/Member & Bonus Hotspot)
+/**
+ * VizBill — Pelanggan Online & Offline Monitor (PPPoE, Hotspot/Member & Bonus Hotspot)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=10.69';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=10.70';
 
 let _cmTab = 'online';
 let _cmMode = 'all';
@@ -29,19 +29,19 @@ function clearCustMonitorTimer() {
 
 function modeBadgeHtml(stype) {
   if (stype === 'hotspot') {
-    return '<span class="badge" style="background:rgba(139,92,246,0.14);color:#6d28d9;border:1px solid rgba(139,92,246,0.3);font-size:10px;">ðŸ“¶ HOTSPOT / MEMBER</span>';
+    return '<span class="badge" style="background:rgba(139,92,246,0.14);color:#6d28d9;border:1px solid rgba(139,92,246,0.3);font-size:10px;">📶 HOTSPOT / MEMBER</span>';
   }
   if (stype === 'static') {
-    return '<span class="badge badge-warning" style="font-size:10px;">ðŸ¢ STATIC IP / 1:1</span>';
+    return '<span class="badge badge-warning" style="font-size:10px;">🏢 STATIC IP / 1:1</span>';
   }
-  return '<span class="badge badge-info" style="font-size:10px;">ðŸ”Œ PPPoE FTTH</span>';
+  return '<span class="badge badge-info" style="font-size:10px;">🔌 PPPoE FTTH</span>';
 }
 
 function opticalBadgeHtml(c) {
   const rx = Number(c.rx_power_dbm || 0);
   if (rx >= -1 || (!c.odp_id && c.service_type === 'hotspot')) return '';
   if (rx <= -25.5) {
-    return `<span class="badge badge-danger mono" style="font-size:10px;" title="Redaman kritis">${rx.toFixed(1)} dBm âš </span>`;
+    return `<span class="badge badge-danger mono" style="font-size:10px;" title="Redaman kritis">${rx.toFixed(1)} dBm ⚠</span>`;
   }
   if (rx <= -23.0) {
     return `<span class="badge badge-warning mono" style="font-size:10px;">${rx.toFixed(1)} dBm</span>`;
@@ -120,14 +120,14 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
       key: 'online', cls: 'crm-tile-teal', icon: EXEC_ICONS.pulse,
       title: 'Pelanggan Online', count: Number(s.online_count || 0), unit: `/ ${Number(s.total_active_base || 0)}`,
       pct: onlinePct, pill: `${onlinePct}% aktif`,
-      meta: `RADIUS Live: ${Number(s.online_live_radius || 0)} â€¢ Static: ${Number(s.static_online || 0)}`,
+      meta: `RADIUS Live: ${Number(s.online_live_radius || 0)} • Static: ${Number(s.static_online || 0)}`,
       onclick: "Views.switchCustomerMonitorTab('online')",
     },
     {
       key: 'offline', cls: 'crm-tile-rose', icon: EXEC_ICONS.wifi,
       title: 'Pelanggan Offline', count: Number(s.offline_count || 0), unit: 'Terputus',
       pct: cmPct(s.offline_count, totalBase), pill: `${cmPct(s.offline_count, totalBase)}%`,
-      meta: `PPPoE Putus: ${Number(s.pppoe_offline || 0)} â€¢ Hotspot Putus: ${Number(s.hotspot_offline || 0)}`,
+      meta: `PPPoE Putus: ${Number(s.pppoe_offline || 0)} • Hotspot Putus: ${Number(s.hotspot_offline || 0)}`,
       onclick: "Views.switchCustomerMonitorTab('offline')",
     },
     {
@@ -141,21 +141,21 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
       key: 'suspended', cls: 'crm-tile-slate', icon: EXEC_ICONS.pause,
       title: 'Cuti & Berhenti', count: Number(s.suspended_count || 0) + Number(s.terminated_count || 0), unit: 'Arsip',
       pct: cmPct(Number(s.suspended_count || 0) + Number(s.terminated_count || 0)), pill: `${Number(s.suspended_count || 0)} cuti`,
-      meta: `Cuti: ${Number(s.suspended_count || 0)} â€¢ Stop Permanen: ${Number(s.terminated_count || 0)}`,
+      meta: `Cuti: ${Number(s.suspended_count || 0)} • Stop Permanen: ${Number(s.terminated_count || 0)}`,
       onclick: "Views.switchCustomerMonitorTab('suspended')",
     },
     {
       key: 'pppoe', cls: 'crm-tile-sky', icon: EXEC_ICONS.fiber,
       title: 'PPPoE FTTH', count: Number(mc.pppoe || 0), unit: 'Akun',
       pct: cmPct(s.pppoe_online, Math.max(1, Number(mc.pppoe || 1))), pill: `${Number(s.pppoe_online || 0)} ON`,
-      meta: `${Number(s.pppoe_online || 0)} online â€¢ ${Number(s.pppoe_offline || 0)} offline`,
+      meta: `${Number(s.pppoe_online || 0)} online • ${Number(s.pppoe_offline || 0)} offline`,
       onclick: "Views.switchCustomerMonitorMode('pppoe')",
     },
     {
       key: 'hotspot', cls: 'crm-tile-emerald', icon: EXEC_ICONS.wifi,
       title: 'Hotspot / Member', count: Number(mc.hotspot || 0), unit: 'Member',
       pct: cmPct(s.hotspot_online, Math.max(1, Number(mc.hotspot || 1))), pill: `${Number(s.hotspot_online || 0)} ON`,
-      meta: `${Number(s.hotspot_online || 0)} online â€¢ ${Number(s.hotspot_offline || 0)} offline`,
+      meta: `${Number(s.hotspot_online || 0)} online • ${Number(s.hotspot_offline || 0)} offline`,
       onclick: "Views.switchCustomerMonitorMode('hotspot')",
     },
     {
@@ -167,9 +167,9 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
     },
     {
       key: 'low_signal', cls: 'crm-tile-indigo', icon: EXEC_ICONS.server,
-      title: 'Traffic & Redaman', count: Number(s.total_rx_mbps || 0).toFixed(1), unit: 'Mbps â†“',
+      title: 'Traffic & Redaman', count: Number(s.total_rx_mbps || 0).toFixed(1), unit: 'Mbps ↓',
       pct: cmPct(s.low_signal_count, totalBase), pill: `${Number(s.low_signal_count || 0)} kritis`,
-      meta: `â†‘ ${Number(s.total_tx_mbps || 0).toFixed(1)} Mbps â€¢ Klik filter redaman buruk`,
+      meta: `↑ ${Number(s.total_tx_mbps || 0).toFixed(1)} Mbps • Klik filter redaman buruk`,
       onclick: "Views.applyCustMonitorSmartFilter('low_signal')",
     },
   ];
@@ -212,15 +212,15 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
             <button type="button" class="segmented-tab ${_cmMode === 'bonus_hotspot' ? 'active' : ''}" onclick="Views.switchCustomerMonitorMode('bonus_hotspot')">Bonus Hotspot (${mc.bonus_hotspot ?? 0})</button>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('customers')">ðŸ‘¥ CRM Pelanggan</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('network_hub')">ðŸ›¡ï¸ RADIUS &amp; NOC</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('customers')">👥 CRM Pelanggan</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('network_hub')">🛡️ RADIUS &amp; NOC</button>
           </div>
         </div>
 
         <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr 1fr auto;gap:10px;align-items:end;">
           <div class="form-group" style="margin:0;">
             <label class="form-label" style="font-size:10.5px;">CARI PELANGGAN / USER / IP / MAC / ONT</label>
-            <input id="cmQueryInp" class="input" value="${esc(_cmFilters.q)}" placeholder="ðŸ” Nama, username, IP, MAC, SN ONT, HP..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyCustomerMonitorFilters();}">
+            <input id="cmQueryInp" class="input" value="${esc(_cmFilters.q)}" placeholder="🔍 Nama, username, IP, MAC, SN ONT, HP..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyCustomerMonitorFilters();}">
           </div>
           <div class="form-group" style="margin:0;">
             <label class="form-label" style="font-size:10.5px;">ROUTER / NAS</label>
@@ -252,24 +252,24 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button type="button" class="btn btn-primary" onclick="Views.applyCustomerMonitorFilters()">Filter</button>
-            ${hasFilter ? '<button type="button" class="btn btn-ghost" onclick="Views.resetCustomerMonitorFilters()" title="Reset Filter">â†º</button>' : ''}
+            ${hasFilter ? '<button type="button" class="btn btn-ghost" onclick="Views.resetCustomerMonitorFilters()" title="Reset Filter">↺</button>' : ''}
           </div>
         </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <button type="button" class="btn ${_cmAutoRefresh ? 'btn-emerald' : 'btn-ghost'} btn-sm" onclick="Views.toggleCustomerMonitorAutoRefresh()">
-              ${_cmAutoRefresh ? 'ðŸ”„ Auto-Refresh 15d: ON' : 'â¸ Auto-Refresh: OFF'}
+              ${_cmAutoRefresh ? '🔄 Auto-Refresh 15d: ON' : '⏸ Auto-Refresh: OFF'}
             </button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.applyCustomerMonitorFilters()">âŸ³ Refresh Live</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.cleanupStaleCustomerSessions()">ðŸ§¹ Putus Sesi Menggantung</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.applyCustomerMonitorFilters()">⟳ Refresh Live</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.cleanupStaleCustomerSessions()">🧹 Putus Sesi Menggantung</button>
             <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;padding:4px 9px;border-radius:8px;border:1px solid var(--border);background:var(--bg-elevated);">
               <input type="checkbox" id="cmLowSigChk" ${_cmFilters.low_signal_only ? 'checked' : ''} onchange="Views.applyCustomerMonitorFilters()">
-              <span>âš  Redaman Buruk (&le; -25.5 dBm)</span>
+              <span>⚠ Redaman Buruk (&le; -25.5 dBm)</span>
             </label>
           </div>
           <div class="text-muted mono" style="font-size:11px;">
-            Total Data Terdeteksi: <b>${Number(d.total_items || 0)}</b> â€¢ Update: ${esc(String(d.now || '').slice(11, 19))}
+            Total Data Terdeteksi: <b>${Number(d.total_items || 0)}</b> • Update: ${esc(String(d.now || '').slice(11, 19))}
           </div>
         </div>
       </div>
@@ -278,22 +278,22 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
       <div class="card">
         <div class="card-header" style="align-items:center;flex-wrap:wrap;gap:10px;">
           <div class="segmented-tabs">
-            <button type="button" class="segmented-tab ${_cmTab === 'online' ? 'active' : ''}" onclick="Views.switchCustomerMonitorTab('online')">â— Online (${cnt.online ?? 0})</button>
-            <button type="button" class="segmented-tab ${_cmTab === 'offline' ? 'active' : ''}" onclick="Views.switchCustomerMonitorTab('offline')">â—‹ Offline (${cnt.offline ?? 0})</button>
-            <button type="button" class="segmented-tab ${_cmTab === 'isolated' ? 'active' : ''}" onclick="Views.switchCustomerMonitorTab('isolated')">ðŸ”’ Terisolir (${cnt.isolated ?? 0})</button>
-            <button type="button" class="segmented-tab ${_cmTab === 'suspended' ? 'active' : ''}" onclick="Views.switchCustomerMonitorTab('suspended')">â¸ Cuti (${cnt.suspended ?? 0})</button>
-            <button type="button" class="segmented-tab ${_cmTab === 'terminated' ? 'active' : ''}" onclick="Views.switchCustomerMonitorTab('terminated')">â›” Stop (${cnt.terminated ?? 0})</button>
+            <button type="button" class="segmented-tab ${_cmTab === 'online' ? 'active' : ''}" onclick="Views.switchCustomerMonitorTab('online')">● Online (${cnt.online ?? 0})</button>
+            <button type="button" class="segmented-tab ${_cmTab === 'offline' ? 'active' : ''}" onclick="Views.switchCustomerMonitorTab('offline')">○ Offline (${cnt.offline ?? 0})</button>
+            <button type="button" class="segmented-tab ${_cmTab === 'isolated' ? 'active' : ''}" onclick="Views.switchCustomerMonitorTab('isolated')">🔒 Terisolir (${cnt.isolated ?? 0})</button>
+            <button type="button" class="segmented-tab ${_cmTab === 'suspended' ? 'active' : ''}" onclick="Views.switchCustomerMonitorTab('suspended')">⏸ Cuti (${cnt.suspended ?? 0})</button>
+            <button type="button" class="segmented-tab ${_cmTab === 'terminated' ? 'active' : ''}" onclick="Views.switchCustomerMonitorTab('terminated')">⛔ Stop (${cnt.terminated ?? 0})</button>
             <button type="button" class="segmented-tab ${_cmTab === 'all' ? 'active' : ''}" onclick="Views.switchCustomerMonitorTab('all')">Semua (${cnt.all ?? 0})</button>
           </div>
 
           <div id="cmBatchBar" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;">
             <span class="mono" style="font-size:11.5px;font-weight:700;"><span id="cmSelCnt">0</span> dipilih:</span>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runCustomerMonitorBatch('kick')">âš¡ Kick</button>
-            <button type="button" class="btn btn-emerald btn-sm" onclick="Views.runCustomerMonitorBatch('connect')">â–¶ Hubungkan</button>
-            <button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);" onclick="Views.runCustomerMonitorBatch('isolate')">ðŸ”’ Isolir</button>
-            <button type="button" class="btn btn-ghost btn-sm" style="color:var(--emerald);" onclick="Views.runCustomerMonitorBatch('activate')">âœ… Aktifkan</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runCustomerMonitorBatch('reset_mac')">ðŸ”“ Reset MAC</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runCustomerMonitorBatch('sync_radius')">ðŸ”„ Sync RADIUS</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runCustomerMonitorBatch('kick')">⚡ Kick</button>
+            <button type="button" class="btn btn-emerald btn-sm" onclick="Views.runCustomerMonitorBatch('connect')">▶ Hubungkan</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);" onclick="Views.runCustomerMonitorBatch('isolate')">🔒 Isolir</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="color:var(--emerald);" onclick="Views.runCustomerMonitorBatch('activate')">✅ Aktifkan</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runCustomerMonitorBatch('reset_mac')">🔓 Reset MAC</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runCustomerMonitorBatch('sync_radius')">🔄 Sync RADIUS</button>
           </div>
         </div>
 
@@ -313,11 +313,11 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
               ${rows.length ? rows.map(c => {
                 const ls = c.live_state;
                 const stBadge = ls === 'online'
-                  ? (c.is_live_radius ? '<span class="badge badge-success">â— ONLINE (RADIUS Live)</span>' : '<span class="badge badge-success">â— ONLINE</span>')
-                  : (ls === 'offline' ? '<span class="badge badge-danger">â—‹ OFFLINE (Aktif Putus)</span>'
-                  : (ls === 'isolated' ? '<span class="badge badge-warning">ðŸ”’ TERISOLIR</span>'
-                  : (ls === 'suspended' ? '<span class="badge badge-muted">â¸ï¸ CUTI / SUSPEND</span>'
-                  : '<span class="badge badge-danger">ðŸ›‘ STOP PERMANEN</span>')));
+                  ? (c.is_live_radius ? '<span class="badge badge-success">● ONLINE (RADIUS Live)</span>' : '<span class="badge badge-success">● ONLINE</span>')
+                  : (ls === 'offline' ? '<span class="badge badge-danger">○ OFFLINE (Aktif Putus)</span>'
+                  : (ls === 'isolated' ? '<span class="badge badge-warning">🔒 TERISOLIR</span>'
+                  : (ls === 'suspended' ? '<span class="badge badge-muted">⏸️ CUTI / SUSPEND</span>'
+                  : '<span class="badge badge-danger">🛑 STOP PERMANEN</span>')));
                 const credCopy = `User: ${c.pppoe_username || '-'} | Pass: ${c.pppoe_password || '-'}`;
                 const bCredCopy = c.has_bonus_hotspot ? `User: ${c.bonus_hotspot_username} | Pass: ${c.bonus_hotspot_password || '-'}` : '';
                 return `
@@ -330,14 +330,14 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
                           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                             <b style="font-size:13px;color:var(--text-primary);cursor:pointer;" onclick="Views.openCustomerMonitorDetail(${c.id})">${esc(c.full_name)}</b>
                             ${c.is_free ? '<span class="badge badge-success" style="font-size:9.5px;">GRATIS</span>' : ''}
-                            ${c.has_stale_session ? '<span class="badge badge-danger" style="font-size:9.5px;">âš  SESI MENGGANTUNG</span>' : ''}
+                            ${c.has_stale_session ? '<span class="badge badge-danger" style="font-size:9.5px;">⚠ SESI MENGGANTUNG</span>' : ''}
                           </div>
                           <div style="margin-top:4px;display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
                             ${stBadge}
                             ${c.is_overdue_online ? `<span class="badge badge-warning" style="font-size:9.5px;" title="Tagihan jatuh tempo">${c.unpaid_cnt} Inv (${fmtRp(c.unpaid_amt)})</span>` : ''}
                           </div>
                           <div class="text-muted" style="font-size:10.5px;margin-top:3px;">
-                            <span class="mono">${esc(c.customer_code)}</span>${c.area ? ` â€¢ ${esc(c.area)}` : ''}${c.pop_code ? ` (${esc(c.pop_code)})` : ''}
+                            <span class="mono">${esc(c.customer_code)}</span>${c.area ? ` • ${esc(c.area)}` : ''}${c.pop_code ? ` (${esc(c.pop_code)})` : ''}
                           </div>
                           ${c.suspend_reason && (ls === 'suspended' || ls === 'terminated') ? `<div style="font-size:10.5px;color:var(--rose);margin-top:2px;">Alasan: ${esc(c.suspend_reason)}</div>` : ''}
                         </div>
@@ -347,23 +347,23 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
                       <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
                         ${modeBadgeHtml(c.service_type)}
                         <b class="mono" style="font-size:12px;color:var(--accent);">${esc(c.pppoe_username || '-')}</b>
-                        ${c.pppoe_username ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:0 5px;font-size:10px;" onclick="Views.copyCode('${escJs(credCopy)}')" title="Salin User/Pass">ðŸ“‹</button>` : ''}
+                        ${c.pppoe_username ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:0 5px;font-size:10px;" onclick="Views.copyCode('${escJs(credCopy)}')" title="Salin User/Pass">📋</button>` : ''}
                       </div>
                       <div style="font-weight:600;font-size:11.5px;margin-top:3px;">${esc(c.package_name || c.mikrotik_profile || '-')}</div>
                       <div class="mono text-muted" style="font-size:10.5px;">Speed: ${esc(c.eff_rate_limit)}</div>
                       ${c.has_bonus_hotspot ? `
                         <div style="margin-top:5px;padding:4px 7px;border-radius:7px;background:rgba(16,185,129,0.07);border:1px dashed rgba(16,185,129,0.35);font-size:10.5px;">
                           <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;">
-                            <span>ðŸŽ Bonus HS: <b class="mono">${esc(c.bonus_hotspot_username)}</b></span>
+                            <span>🎁 Bonus HS: <b class="mono">${esc(c.bonus_hotspot_username)}</b></span>
                             <span class="badge ${c.bonus_is_online ? 'badge-success' : 'badge-muted'}" style="font-size:9px;padding:1px 5px;">${c.bonus_is_online ? 'LIVE' : 'OFF'}</span>
                           </div>
                           <div class="mono text-muted" style="font-size:9.5px;margin-top:2px;display:flex;justify-content:space-between;align-items:center;">
                             <span>${c.bonus_active_ip ? `IP: ${esc(c.bonus_active_ip)}` : 'Belum login'}</span>
                             <span style="display:inline-flex;gap:3px;">
-                              <button type="button" class="btn btn-ghost btn-sm" style="padding:0 4px;font-size:9.5px;" onclick="Views.copyCode('${escJs(bCredCopy)}')" title="Salin Bonus Hotspot">ðŸ“‹</button>
+                              <button type="button" class="btn btn-ghost btn-sm" style="padding:0 4px;font-size:9.5px;" onclick="Views.copyCode('${escJs(bCredCopy)}')" title="Salin Bonus Hotspot">📋</button>
                               ${c.bonus_is_online
-                                ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:0 4px;font-size:9.5px;color:var(--rose);" onclick="Views.kickCustomerNow(${c.id}, '${escJs(c.bonus_hotspot_username)}', 'bonus')" title="Kick Sesi Bonus Hotspot">âš¡</button>`
-                                : (ls !== 'isolated' && ls !== 'suspended' && ls !== 'terminated' ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:0 4px;font-size:9.5px;color:var(--emerald);" onclick="Views.connectCustomerNow(${c.id}, 'bonus')" title="Simulasi Konek Bonus Hotspot">â–¶</button>` : '')}
+                                ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:0 4px;font-size:9.5px;color:var(--rose);" onclick="Views.kickCustomerNow(${c.id}, '${escJs(c.bonus_hotspot_username)}', 'bonus')" title="Kick Sesi Bonus Hotspot">⚡</button>`
+                                : (ls !== 'isolated' && ls !== 'suspended' && ls !== 'terminated' ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:0 4px;font-size:9.5px;color:var(--emerald);" onclick="Views.connectCustomerNow(${c.id}, 'bonus')" title="Simulasi Konek Bonus Hotspot">▶</button>` : '')}
                             </span>
                           </div>
                         </div>` : ''}
@@ -371,14 +371,14 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
                     <td>
                       <div class="mono" style="font-size:11.5px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
                         <span>IP: <b>${esc(c.active_ip || '-')}</b></span>
-                        ${c.active_ip ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10px;color:var(--accent);" onclick="Views.openRemoteOntByIp('${escJs(c.active_ip)}', ${c.id}, ${Number(c.ont_mgmt_port || 80) || 80}, '${escJs(c.ont_mgmt_scheme || 'http')}', '${escJs(c.router_id || '')}')" title="Remote ONT via IP">ðŸŒ Remote</button>` : ''}
+                        ${c.active_ip ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10px;color:var(--accent);" onclick="Views.openRemoteOntByIp('${escJs(c.active_ip)}', ${c.id}, ${Number(c.ont_mgmt_port || 80) || 80}, '${escJs(c.ont_mgmt_scheme || 'http')}', '${escJs(c.router_id || '')}')" title="Remote ONT via IP">🌐 Remote</button>` : ''}
                       </div>
                       <div style="display:flex;align-items:center;gap:4px;margin-top:2px;">
                         <span class="mono text-muted" style="font-size:11px;">MAC: ${esc(c.active_mac || '-')}</span>
-                        ${c.active_mac ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:0 5px;font-size:10px;" onclick="Views.resetCustomerMacNow(${c.id}, '${escJs(c.full_name)}')" title="Reset MAC Binding">ðŸ”“</button>` : ''}
+                        ${c.active_mac ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:0 5px;font-size:10px;" onclick="Views.resetCustomerMacNow(${c.id}, '${escJs(c.full_name)}')" title="Reset MAC Binding">🔓</button>` : ''}
                       </div>
                       <div class="text-muted" style="font-size:10.5px;margin-top:3px;">
-                        NAS: <b>${esc(c.router_name || c.active_nas || '-')}</b>${c.odp_code ? ` â€¢ ${esc(c.odp_code)} #${c.odp_port || 0}` : ''}
+                        NAS: <b>${esc(c.router_name || c.active_nas || '-')}</b>${c.odp_code ? ` • ${esc(c.odp_code)} #${c.odp_port || 0}` : ''}
                       </div>
                       <div style="margin-top:3px;display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                         ${opticalBadgeHtml(c)}
@@ -387,29 +387,29 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
                     </td>
                     <td>
                       ${ls === 'online'
-                        ? `<div class="mono" style="font-weight:700;font-size:12px;color:var(--emerald);">â†“ ${Number(c.current_rx_mbps || 0).toFixed(1)} <span style="font-weight:500;">Mbps</span> â€¢ <span style="color:var(--accent);">â†‘ ${Number(c.current_tx_mbps || 0).toFixed(1)} Mbps</span></div>`
+                        ? `<div class="mono" style="font-weight:700;font-size:12px;color:var(--emerald);">↓ ${Number(c.current_rx_mbps || 0).toFixed(1)} <span style="font-weight:500;">Mbps</span> • <span style="color:var(--accent);">↑ ${Number(c.current_tx_mbps || 0).toFixed(1)} Mbps</span></div>`
                         : `<div class="mono text-muted" style="font-size:11.5px;">0.0 Mbps (Tidak Aktif)</div>`}
                       <div class="mono text-muted" style="font-size:10.5px;margin-top:2px;">
-                        Total Data: â†“ ${fmtBytes(c.tx_bytes)} / â†‘ ${fmtBytes(c.rx_bytes)}
+                        Total Data: ↓ ${fmtBytes(c.tx_bytes)} / ↑ ${fmtBytes(c.rx_bytes)}
                       </div>
                       <div class="text-muted" style="font-size:10px;margin-top:2px;">
                         ${ls === 'online'
                           ? (c.session_start_at ? `Login: ${esc(String(c.session_start_at).slice(0, 16))}` : 'Sesi aktif')
                           : (c.last_stop_at ? `Putus: ${esc(String(c.last_stop_at).slice(0, 16))}` : 'Belum ada riwayat sesi')}
-                        ${Number(c.total_sessions || 0) > 0 ? ` â€¢ ${c.total_sessions}x` : ''}
+                        ${Number(c.total_sessions || 0) > 0 ? ` • ${c.total_sessions}x` : ''}
                       </div>
                       ${c.terminate_cause && ls !== 'online' ? `<div class="text-muted" style="font-size:10px;">Info: ${esc(c.terminate_cause)}</div>` : ''}
                     </td>
                     <td class="text-right" style="white-space:nowrap;">
                       <div style="display:inline-flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
-                        ${ls === 'online' ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(244,63,94,0.35);" onclick="Views.kickCustomerNow(${c.id}, '${escJs(c.full_name)}', '${c.has_bonus_hotspot ? 'both' : 'main'}')" title="Putus Sesi / CoA PoD Disconnect">âš¡ Kick</button>` : ''}
-                        ${ls === 'offline' ? `<button type="button" class="btn btn-emerald btn-sm" onclick="Views.connectCustomerNow(${c.id}, 'main')" title="Hubungkan / Sync Sesi Pelanggan">â–¶ Online</button>` : ''}
-                        ${(ls === 'isolated' || ls === 'suspended' || ls === 'terminated') ? `<button type="button" class="btn btn-emerald btn-sm" onclick="Views.activateCustomerMonitorNow(${c.id}, '${escJs(c.full_name)}')">âœ… Aktifkan</button>` : ''}
-                        ${c.has_stale_session && ls !== 'online' ? `<button type="button" class="btn btn-danger btn-sm" onclick="Views.kickCustomerNow(${c.id}, '${escJs(c.full_name)}', 'both')" title="Putus Paksa Sesi Menggantung">ðŸ§¹ Kick Paksa</button>` : ''}
-                        ${(ls === 'online' || ls === 'offline') ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.openCustomerServiceModal(${c.id})" title="Ubah Mode / Paket / Speed CoA / Bonus Hotspot">ðŸŽšï¸ Edit</button>` : ''}
-                        ${(ls === 'online' || ls === 'offline') ? `<button type="button" class="btn btn-ghost btn-sm" style="color:#b45309;" onclick="Views.openCustomerMonitorIsolateModal(${c.id}, '${escJs(c.full_name)}')" title="Isolir Pelanggan">ðŸ”’ Isolir</button>` : ''}
-                        ${(ls === 'online' || ls === 'offline') ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.openCustomerMonitorSuspendModal(${c.id}, '${escJs(c.full_name)}')" title="Cuti / Stop Sementara">â¸ï¸</button>` : ''}
-                        <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openCustomerMonitorDetail(${c.id})" title="Detail Sesi radacct, Atribut FreeRADIUS &amp; Log Auth">ðŸ”</button>
+                        ${ls === 'online' ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(244,63,94,0.35);" onclick="Views.kickCustomerNow(${c.id}, '${escJs(c.full_name)}', '${c.has_bonus_hotspot ? 'both' : 'main'}')" title="Putus Sesi / CoA PoD Disconnect">⚡ Kick</button>` : ''}
+                        ${ls === 'offline' ? `<button type="button" class="btn btn-emerald btn-sm" onclick="Views.connectCustomerNow(${c.id}, 'main')" title="Hubungkan / Sync Sesi Pelanggan">▶ Online</button>` : ''}
+                        ${(ls === 'isolated' || ls === 'suspended' || ls === 'terminated') ? `<button type="button" class="btn btn-emerald btn-sm" onclick="Views.activateCustomerMonitorNow(${c.id}, '${escJs(c.full_name)}')">✅ Aktifkan</button>` : ''}
+                        ${c.has_stale_session && ls !== 'online' ? `<button type="button" class="btn btn-danger btn-sm" onclick="Views.kickCustomerNow(${c.id}, '${escJs(c.full_name)}', 'both')" title="Putus Paksa Sesi Menggantung">🧹 Kick Paksa</button>` : ''}
+                        ${(ls === 'online' || ls === 'offline') ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.openCustomerServiceModal(${c.id})" title="Ubah Mode / Paket / Speed CoA / Bonus Hotspot">🎚️ Edit</button>` : ''}
+                        ${(ls === 'online' || ls === 'offline') ? `<button type="button" class="btn btn-ghost btn-sm" style="color:#b45309;" onclick="Views.openCustomerMonitorIsolateModal(${c.id}, '${escJs(c.full_name)}')" title="Isolir Pelanggan">🔒 Isolir</button>` : ''}
+                        ${(ls === 'online' || ls === 'offline') ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.openCustomerMonitorSuspendModal(${c.id}, '${escJs(c.full_name)}')" title="Cuti / Stop Sementara">⏸️</button>` : ''}
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openCustomerMonitorDetail(${c.id})" title="Detail Sesi radacct, Atribut FreeRADIUS &amp; Log Auth">🔍</button>
                       </div>
                     </td>
                   </tr>`;
@@ -544,7 +544,7 @@ async function resetCustomerMacNow(id, name) {
 }
 
 function openCustomerMonitorIsolateModal(id, name) {
-  openModal(`ðŸ”’ Isolir Pelanggan â€” ${esc(name)}`, `
+  openModal(`🔒 Isolir Pelanggan — ${esc(name)}`, `
     <form id="cmIsoForm">
       <input type="hidden" name="id" value="${id}">
       <div style="padding:10px 12px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.35);margin-bottom:12px;font-size:12.5px;">
@@ -556,7 +556,7 @@ function openCustomerMonitorIsolateModal(id, name) {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-danger">ðŸ”’ Isolir &amp; Putus Sekarang</button>
+        <button type="submit" class="btn btn-danger">🔒 Isolir &amp; Putus Sekarang</button>
       </div>
     </form>
   `, 460);
@@ -575,7 +575,7 @@ function openCustomerMonitorIsolateModal(id, name) {
 }
 
 function openCustomerMonitorSuspendModal(id, name) {
-  openModal(`â¸ï¸ Cuti / Stop Sementara â€” ${esc(name)}`, `
+  openModal(`⏸️ Cuti / Stop Sementara — ${esc(name)}`, `
     <form id="cmSuspForm">
       <input type="hidden" name="id" value="${id}">
       <div style="padding:10px 12px;border-radius:10px;background:rgba(244,63,94,0.07);border:1px solid rgba(244,63,94,0.28);margin-bottom:12px;font-size:12.5px;">
@@ -591,7 +591,7 @@ function openCustomerMonitorSuspendModal(id, name) {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-danger">â¸ï¸ Suspend Sekarang</button>
+        <button type="submit" class="btn btn-danger">⏸️ Suspend Sekarang</button>
       </div>
     </form>
   `, 460);
@@ -624,9 +624,9 @@ async function openCustomerServiceModal(id) {
     allRouters = _cmRefCache.routers || [];
   }
 
-  openModal(`ðŸŽšï¸ Kontrol Layanan, Paket &amp; CoA â€” ${esc(c.full_name)}`, `
+  openModal(`🎚️ Kontrol Layanan, Paket &amp; CoA — ${esc(c.full_name)}`, `
     <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:12px;">
-      Username: <b class="mono">${esc(c.pppoe_username || '-')}</b> â€¢ Mode: <b>${esc(String(c.service_type || 'pppoe').toUpperCase())}</b> â€¢ IP: <span class="mono">${esc(c.active_ip || '-')}</span>
+      Username: <b class="mono">${esc(c.pppoe_username || '-')}</b> • Mode: <b>${esc(String(c.service_type || 'pppoe').toUpperCase())}</b> • IP: <span class="mono">${esc(c.active_ip || '-')}</span>
     </div>
     <form id="cmSvcForm">
       <input type="hidden" name="id" value="${c.id}">
@@ -634,9 +634,9 @@ async function openCustomerServiceModal(id) {
         <div class="form-group">
           <label class="form-label">Mode Layanan</label>
           <select class="input" name="service_type">
-            <option value="pppoe" ${c.service_type === 'pppoe' ? 'selected' : ''}>ðŸ”Œ PPPoE (FTTH)</option>
-            <option value="hotspot" ${c.service_type === 'hotspot' ? 'selected' : ''}>ðŸ“¶ Hotspot / Member WiFi</option>
-            <option value="static" ${c.service_type === 'static' ? 'selected' : ''}>ðŸ¢ Dedicated / Static IP</option>
+            <option value="pppoe" ${c.service_type === 'pppoe' ? 'selected' : ''}>🔌 PPPoE (FTTH)</option>
+            <option value="hotspot" ${c.service_type === 'hotspot' ? 'selected' : ''}>📶 Hotspot / Member WiFi</option>
+            <option value="static" ${c.service_type === 'static' ? 'selected' : ''}>🏢 Dedicated / Static IP</option>
           </select>
         </div>
         <div class="form-group">
@@ -671,7 +671,7 @@ async function openCustomerServiceModal(id) {
         <div class="form-group full" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg-elevated);">
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;font-size:12.5px;">
             <input type="checkbox" name="bonus_hotspot_enabled" value="1" ${c.bonus_hotspot_enabled ? 'checked' : ''} onchange="document.getElementById('cmBonusFields').style.display=this.checked?'grid':'none'">
-            <span>ðŸŽ Aktifkan Bonus 1 User Hotspot (Auto-Sync Status Isolir)</span>
+            <span>🎁 Aktifkan Bonus 1 User Hotspot (Auto-Sync Status Isolir)</span>
           </label>
           <div id="cmBonusFields" class="form-grid" style="margin-top:10px;display:${c.bonus_hotspot_enabled ? 'grid' : 'none'};">
             <div class="form-group" style="margin:0;">
@@ -686,12 +686,12 @@ async function openCustomerServiceModal(id) {
         </div>
         <label class="form-group full" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
           <input type="checkbox" name="kick_after" value="1">
-          <span>âš¡ Kick / Putus sesi lama setelah simpan agar profil baru langsung berlaku</span>
+          <span>⚡ Kick / Putus sesi lama setelah simpan agar profil baru langsung berlaku</span>
         </label>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">âœ“ Simpan &amp; Sync FreeRADIUS</button>
+        <button type="submit" class="btn btn-primary">✓ Simpan &amp; Sync FreeRADIUS</button>
       </div>
     </form>
   `, 580);
@@ -737,43 +737,43 @@ async function openCustomerMonitorDetail(id) {
     const rg = d.radusergroup || [];
     const invs = d.unpaid_invoices || [];
 
-    openModal(`ðŸ” Detail Sesi &amp; FreeRADIUS â€” ${esc(c.full_name)}`, `
+    openModal(`🔍 Detail Sesi &amp; FreeRADIUS — ${esc(c.full_name)}`, `
       <div style="padding:11px 13px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:12px;">
         <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
           <div>
             <b>${esc(c.full_name)}</b> (<span class="mono">${esc(c.customer_code)}</span>)
-            â€¢ ${modeBadgeHtml(c.service_type)}
+            • ${modeBadgeHtml(c.service_type)}
           </div>
           <div>Status: <b>${esc(String(c.status || '').toUpperCase())}</b></div>
         </div>
         <div class="text-muted" style="margin-top:5px;">
           User: <code class="mono">${esc(c.pppoe_username || '-')}</code>
-          ${c.bonus_hotspot_enabled && c.bonus_hotspot_username ? ` â€¢ Bonus HS: <code class="mono">${esc(c.bonus_hotspot_username)}</code>` : ''}
-          â€¢ Paket: <b>${esc(c.package_name || c.mikrotik_profile || '-')}</b>
-          â€¢ NAS: <b>${esc(c.router_name || '-')}</b>
-          ${c.odp_code ? ` â€¢ ODP: <b>${esc(c.odp_code)} #${c.odp_port || 0}</b>` : ''}
+          ${c.bonus_hotspot_enabled && c.bonus_hotspot_username ? ` • Bonus HS: <code class="mono">${esc(c.bonus_hotspot_username)}</code>` : ''}
+          • Paket: <b>${esc(c.package_name || c.mikrotik_profile || '-')}</b>
+          • NAS: <b>${esc(c.router_name || '-')}</b>
+          ${c.odp_code ? ` • ODP: <b>${esc(c.odp_code)} #${c.odp_port || 0}</b>` : ''}
         </div>
       </div>
 
       ${invs.length ? `
       <div style="padding:9px 12px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.35);margin-bottom:12px;font-size:11.5px;">
         <b>Tagihan Belum Lunas (${invs.length}):</b>
-        ${invs.map(i => `<span class="mono" style="margin-left:6px;">${esc(i.invoice_no)} (JT ${esc(i.due_date)}: ${fmtRp(Number(i.total_amount) - Number(i.paid_amount))})</span>`).join(' â€¢ ')}
+        ${invs.map(i => `<span class="mono" style="margin-left:6px;">${esc(i.invoice_no)} (JT ${esc(i.due_date)}: ${fmtRp(Number(i.total_amount) - Number(i.paid_amount))})</span>`).join(' • ')}
       </div>` : ''}
 
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:12px;">
         <div style="padding:9px 11px;border-radius:10px;border:1px solid var(--border);font-size:11px;">
           <div style="font-weight:700;margin-bottom:4px;">Group FreeRADIUS (radusergroup)</div>
-          ${rg.length ? rg.map(g => `<div class="mono">${esc(g.username)} â†’ <b>${esc(g.groupname)}</b></div>`).join('') : '<div class="text-muted">Belum terdaftar di radusergroup</div>'}
+          ${rg.length ? rg.map(g => `<div class="mono">${esc(g.username)} → <b>${esc(g.groupname)}</b></div>`).join('') : '<div class="text-muted">Belum terdaftar di radusergroup</div>'}
         </div>
         <div style="padding:9px 11px;border-radius:10px;border:1px solid var(--border);font-size:11px;">
           <div style="font-weight:700;margin-bottom:4px;">Atribut Check/Reply (${rc.length + rr.length})</div>
-          ${rc.slice(0, 4).map(a => `<div class="mono">${esc(a.attribute)} ${esc(a.op)} ${a.attribute === 'Cleartext-Password' ? 'â€¢â€¢â€¢â€¢â€¢â€¢' : esc(a.value)}</div>`).join('')}
+          ${rc.slice(0, 4).map(a => `<div class="mono">${esc(a.attribute)} ${esc(a.op)} ${a.attribute === 'Cleartext-Password' ? '••••••' : esc(a.value)}</div>`).join('')}
           ${rr.slice(0, 4).map(a => `<div class="mono" style="color:var(--accent);">${esc(a.attribute)} ${esc(a.op)} ${esc(a.value)}</div>`).join('')}
         </div>
       </div>
 
-      <h4 style="margin:6px 0;">Riwayat Sesi Accounting (radacct Utama &amp; Bonus â€¢ ${sessions.length})</h4>
+      <h4 style="margin:6px 0;">Riwayat Sesi Accounting (radacct Utama &amp; Bonus • ${sessions.length})</h4>
       <div class="table-wrap" style="max-height:210px;overflow:auto;margin-bottom:12px;">
         <table class="data-table" style="font-size:11.5px;">
           <thead><tr><th>Akun</th><th>Mulai</th><th>Berhenti</th><th>IP / MAC</th><th>Traffic</th><th>Info Putus</th></tr></thead>
@@ -784,7 +784,7 @@ async function openCustomerMonitorDetail(id) {
                 <td class="mono">${esc(s.acctstarttime || '-')}</td>
                 <td class="mono">${s.acctstoptime ? esc(s.acctstoptime) : '<span class="badge badge-success">ONLINE</span>'}</td>
                 <td class="mono">${esc(s.framedipaddress || '-')}<div class="text-muted">${esc(s.callingstationid || '-')}</div></td>
-                <td class="mono">â†“ ${fmtBytes(s.acctoutputoctets)} / â†‘ ${fmtBytes(s.acctinputoctets)}</td>
+                <td class="mono">↓ ${fmtBytes(s.acctoutputoctets)} / ↑ ${fmtBytes(s.acctinputoctets)}</td>
                 <td>${esc(s.acctterminatecause || '-')}</td>
               </tr>
             `).join('') : '<tr><td colspan="6" class="text-center text-muted">Belum ada catatan sesi radacct.</td></tr>'}
@@ -792,9 +792,9 @@ async function openCustomerMonitorDetail(id) {
         </table>
       </div>
 
-      <h4 style="margin:6px 0;">Log Autentikasi &amp; CoA Terakhir (radpostauth â€¢ ${logs.length})</h4>
+      <h4 style="margin:6px 0;">Log Autentikasi &amp; CoA Terakhir (radpostauth • ${logs.length})</h4>
       <div style="max-height:130px;overflow:auto;">
-        ${logs.length ? logs.map(l => `<div class="mono" style="font-size:11px;padding:4px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:8px;"><span>${esc(l.authdate)} â€¢ ${esc(l.username)}</span><span class="badge ${l.reply === 'Access-Accept' ? 'badge-success' : 'badge-danger'}">${esc(l.reply)}</span></div>`).join('') : '<div class="text-muted" style="font-size:11.5px;">Belum ada log radpostauth.</div>'}
+        ${logs.length ? logs.map(l => `<div class="mono" style="font-size:11px;padding:4px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:8px;"><span>${esc(l.authdate)} • ${esc(l.username)}</span><span class="badge ${l.reply === 'Access-Accept' ? 'badge-success' : 'badge-danger'}">${esc(l.reply)}</span></div>`).join('') : '<div class="text-muted" style="font-size:11.5px;">Belum ada log radpostauth.</div>'}
       </div>
     `, 740);
   } catch (err) { toast(err.message, 'error'); }

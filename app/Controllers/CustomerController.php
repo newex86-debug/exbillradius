@@ -1233,7 +1233,7 @@ class CustomerController
         if (!$this->custMonitor) {
             Response::error('Service Customer Monitor tidak tersedia.', 500);
         }
-        $id = (int) ($_GET['id'] ?? 0);
+        $id = (int) ($_GET['id'] ?? $_GET['customer_id'] ?? 0);
         if ($id <= 0) {
             Response::error('ID pelanggan wajib diisi.', 400);
         }

@@ -24,7 +24,7 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
-  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.69">
+  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.70">
 </head>
 <body>
 
@@ -309,7 +309,7 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
           </div>
         </div>
         <div class="topbar-right">
-          <select id="globalPopSelect" class="input" style="width:200px;padding:7px 11px;font-size:12.5px;font-weight:600;" onchange="App.setGlobalPop(this.value)">
+          <select id="globalPopSelect" class="input" style="width:236px;padding:7px 28px 7px 11px;font-size:12.5px;font-weight:600;" onchange="App.setGlobalPop(this.value)">
             <option value="">🌐 Semua POP (Nasional)</option>
           </select>
           <div class="live-indicator" id="liveBadge">
@@ -333,8 +333,8 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
   <div id="drawerRoot"></div>
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="assets/js/charts.js?v=10.69"></script>
-  <script src="assets/js/app.js?v=10.69"></script>
-  <script type="module" src="assets/js/views.js?v=10.69"></script>
+  <script src="assets/js/charts.js?v=10.70"></script>
+  <script src="assets/js/app.js?v=10.70"></script>
+  <script type="module" src="assets/js/views.js?v=10.70"></script>
 </body>
 </html>

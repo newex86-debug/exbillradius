@@ -1,4 +1,4 @@
-﻿import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=10.69';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=10.70';
 
 // =========================================================================
 // 3. MANAJEMEN PELANGGAN & CRM
@@ -8,9 +8,9 @@ let _custFilters = { q: '', status: 'all', area: 'all', service_type: 'all', fre
 
 function serviceModeBadge(stype) {
   const t = String(stype || 'pppoe').toLowerCase();
-  if (t === 'hotspot') return '<span class="badge badge-purple" style="font-size:10px;padding:2px 7px;">ðŸ“¶ HOTSPOT</span>';
-  if (t === 'dedicated') return '<span class="badge badge-warning" style="font-size:10px;padding:2px 7px;">ðŸ¢ STATIC IP</span>';
-  return '<span class="badge badge-info" style="font-size:10px;padding:2px 7px;">ðŸ”Œ PPPoE</span>';
+  if (t === 'hotspot') return '<span class="badge badge-purple" style="font-size:10px;padding:2px 7px;">📶 HOTSPOT</span>';
+  if (t === 'dedicated') return '<span class="badge badge-warning" style="font-size:10px;padding:2px 7px;">🏢 STATIC IP</span>';
+  return '<span class="badge badge-info" style="font-size:10px;padding:2px 7px;">🔌 PPPoE</span>';
 }
 
 function buildCrmExecutiveTiles(mc = {}, freeSummary = {}, activeKey = 'all') {
@@ -36,7 +36,7 @@ function buildCrmExecutiveTiles(mc = {}, freeSummary = {}, activeKey = 'all') {
       key: 'all', cls: 'crm-tile-indigo', icon: EXEC_ICONS.users,
       title: 'Total Pelanggan', count: all, unit: 'Pelanggan', pct: pct(active),
       pill: `${pct(active)}% aktif`,
-      meta: `${active} aktif â€¢ MRR ${fmtRp(mrr)}`,
+      meta: `${active} aktif • MRR ${fmtRp(mrr)}`,
       onclick: "Views.applyCrmTileFilter('all')",
     },
     {
@@ -78,7 +78,7 @@ function buildCrmExecutiveTiles(mc = {}, freeSummary = {}, activeKey = 'all') {
       key: 'suspended', cls: 'crm-tile-amber', icon: EXEC_ICONS.pause,
       title: 'Cuti & Berhenti', count: paused, unit: 'Arsip', pct: pct(paused),
       pill: `${susp} cuti`,
-      meta: `${susp} cuti sementara â€¢ ${term} berhenti`,
+      meta: `${susp} cuti sementara • ${term} berhenti`,
       onclick: "Views.applyCrmTileFilter('suspended')",
     },
     {
@@ -172,10 +172,10 @@ async function customers(el, filters = null) {
             ${modeTab('dedicated', `Dedicated (${mc.dedicated_cnt || 0})`)}
             ${modeTab('free', `Gratis (${mc.free_cnt || 0})`)}
           </div>
-          ${f.online_only === '1' ? `<span class="badge badge-success">â— Online Saja (${items.length})</span>` : ''}
+          ${f.online_only === '1' ? `<span class="badge badge-success">● Online Saja (${items.length})</span>` : ''}
         </div>
         <div class="toolbar-group">
-          <a class="btn btn-ghost btn-sm" href="api.php?action=export_csv&type=customers">â¬‡ Export CSV</a>
+          <a class="btn btn-ghost btn-sm" href="api.php?action=export_csv&type=customers">⬇ Export CSV</a>
           <button class="btn btn-primary btn-sm" onclick="Views.openCustomerModal()">+ Tambah Pelanggan</button>
         </div>
       </div>
@@ -185,10 +185,10 @@ async function customers(el, filters = null) {
           <input id="custSearch" class="input" style="width:250px;" placeholder="Cari nama, ID, HP, User, IP, MAC..." value="${esc(f.q || '')}">
           <select id="custStatus" class="input" style="width:175px;">
             <option value="all">Semua Status</option>
-            <option value="active" ${f.status === 'active' ? 'selected' : ''}>â— Aktif</option>
-            <option value="isolated" ${f.status === 'isolated' ? 'selected' : ''}>âœ• Terisolir</option>
-            <option value="suspended" ${f.status === 'suspended' ? 'selected' : ''}>â¸ Cuti / Stop Sementara</option>
-            <option value="terminated" ${f.status === 'terminated' ? 'selected' : ''}>â›” Berhenti Permanen</option>
+            <option value="active" ${f.status === 'active' ? 'selected' : ''}>● Aktif</option>
+            <option value="isolated" ${f.status === 'isolated' ? 'selected' : ''}>✕ Terisolir</option>
+            <option value="suspended" ${f.status === 'suspended' ? 'selected' : ''}>⏸ Cuti / Stop Sementara</option>
+            <option value="terminated" ${f.status === 'terminated' ? 'selected' : ''}>⛔ Berhenti Permanen</option>
           </select>
           <select id="custArea" class="input" style="width:165px;">
             <option value="all">Semua Area</option>
@@ -221,13 +221,13 @@ async function customers(el, filters = null) {
               let netCell = '';
               if (st === 'hotspot') {
                 netCell = `
-                  <div class="mono" style="font-size:11.5px;">${c.mac_address ? 'ðŸ”’ MAC: ' + esc(c.mac_address) : 'ðŸ“¶ Captive Portal Login'}</div>
+                  <div class="mono" style="font-size:11.5px;">${c.mac_address ? '🔒 MAC: ' + esc(c.mac_address) : '📶 Captive Portal Login'}</div>
                   <div class="text-muted" style="font-size:11px;margin-top:2px;">Router: ${esc(c.router_name || '-')}</div>
                 `;
               } else if (st === 'dedicated') {
                 netCell = `
-                  <div class="mono" style="font-size:11.5px;color:var(--gold);font-weight:700;">ðŸŒ ${esc(c.static_ip || 'Dynamic Pool')}</div>
-                  <div class="text-muted mono" style="font-size:11px;margin-top:2px;">${esc(c.odp_code || c.router_name || '-')} ${c.rx_power_dbm ? 'â€¢ ' + Number(c.rx_power_dbm).toFixed(1) + ' dBm' : ''}</div>
+                  <div class="mono" style="font-size:11.5px;color:var(--gold);font-weight:700;">🌐 ${esc(c.static_ip || 'Dynamic Pool')}</div>
+                  <div class="text-muted mono" style="font-size:11px;margin-top:2px;">${esc(c.odp_code || c.router_name || '-')} ${c.rx_power_dbm ? '• ' + Number(c.rx_power_dbm).toFixed(1) + ' dBm' : ''}</div>
                 `;
               } else {
                 netCell = `
@@ -245,7 +245,7 @@ async function customers(el, filters = null) {
                         <span style="font-weight:700;cursor:pointer;color:var(--text-primary);" onclick="Views.openCustomerDrawer(${c.id})">${esc(c.full_name)}</span>
                         ${Number(c.is_free) === 1 ? `<span class="badge badge-success" style="font-size:10px;padding:1px 6px;" title="${esc(c.free_category || 'Gratis')}">GRATIS</span>` : ''}
                       </div>
-                      <div class="text-muted mono" style="font-size:11px;">${esc(c.customer_code)} â€¢ ${esc(c.phone)} â€¢ ${esc(c.area)}</div>
+                      <div class="text-muted mono" style="font-size:11px;">${esc(c.customer_code)} • ${esc(c.phone)} • ${esc(c.area)}</div>
                     </div>
                   </div>
                 </td>
@@ -258,25 +258,25 @@ async function customers(el, filters = null) {
                 </td>
                 <td>${netCell}</td>
                 <td class="mono" style="font-weight:700;color:${Number(c.is_free) === 1 ? 'var(--emerald)' : (Number(c.unpaid_balance) > 0 ? 'var(--rose)' : 'var(--emerald)')};">
-                  ${Number(c.is_free) === 1 ? 'ðŸŽ Bebas Invoice' : (Number(c.unpaid_balance) > 0 ? fmtRp(c.unpaid_balance) : 'Lunas')}
+                  ${Number(c.is_free) === 1 ? '🎁 Bebas Invoice' : (Number(c.unpaid_balance) > 0 ? fmtRp(c.unpaid_balance) : 'Lunas')}
                 </td>
                 <td>
                   ${statusBadge(c.status)}
                   <div class="text-muted" style="font-size:11px;margin-top:3px;">
                     ${c.status === 'suspended' && c.resume_date
-                      ? `ðŸ“… Aktif: ${esc(c.resume_date)}`
+                      ? `📅 Aktif: ${esc(c.resume_date)}`
                       : (c.status === 'terminated'
                           ? `Arsip ${esc(String(c.terminated_at || '').slice(0, 10))}`
-                          : (Number(c.is_online) ? 'ðŸŸ¢ Online ' + c.current_rx_mbps + 'M' : 'âšª Offline'))}
+                          : (Number(c.is_online) ? '🟢 Online ' + c.current_rx_mbps + 'M' : '⚪ Offline'))}
                   </div>
                 </td>
                 <td class="text-right" style="white-space:nowrap;">
-                  <button class="btn btn-ghost btn-sm" onclick="Views.openCustomerDrawer(${c.id})">360Â°</button>
+                  <button class="btn btn-ghost btn-sm" onclick="Views.openCustomerDrawer(${c.id})">360°</button>
                   <button class="btn btn-ghost btn-sm" onclick="Views.openCustomerModalById(${c.id})">Edit</button>
                   ${c.status === 'active'
                     ? `<button class="btn btn-danger btn-sm" onclick="Views.toggleIsolir(${c.id}, true)">Isolir</button>`
                     : (c.status === 'terminated'
-                        ? `<button class="btn btn-ghost btn-sm" onclick="Views.toggleIsolir(${c.id}, false)" title="Re-Aktivasi / Daftar Ulang">â™» Aktifkan</button>`
+                        ? `<button class="btn btn-ghost btn-sm" onclick="Views.toggleIsolir(${c.id}, false)" title="Re-Aktivasi / Daftar Ulang">♻ Aktifkan</button>`
                         : `<button class="btn btn-emerald btn-sm" onclick="Views.toggleIsolir(${c.id}, false)">Aktifkan</button>`)
                   }
                 </td>
@@ -319,75 +319,75 @@ async function openCustomerDrawer(id) {
 
     const devLabels = {
       customer_owned: 'Milik Pelanggan',
-      returned: 'âœ“ Sudah Dikembalikan ke Kantor',
-      pending_pickup: 'â³ Perlu Ditarik Teknisi',
+      returned: '✓ Sudah Dikembalikan ke Kantor',
+      pending_pickup: '⏳ Perlu Ditarik Teknisi',
     };
 
     const lifecycleBanner = c.status === 'suspended' ? `
       <div style="padding:11px 14px;border-radius:11px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.35);margin-bottom:14px;font-size:12.5px;">
-        <div style="font-weight:800;color:var(--gold);">â¸ Layanan Sedang STOP SEMENTARA (Cuti)</div>
+        <div style="font-weight:800;color:var(--gold);">⏸ Layanan Sedang STOP SEMENTARA (Cuti)</div>
         <div style="margin-top:3px;">Alasan: <b>${esc(c.suspend_reason || '-')}</b></div>
         <div class="text-muted" style="font-size:11.5px;margin-top:2px;">
           Mulai: ${esc(String(c.suspended_at || '-').slice(0, 16))}
-          ${c.resume_date ? ` â€¢ Dijadwalkan Auto-Aktif: <b style="color:var(--emerald);">${esc(c.resume_date)}</b>` : ' â€¢ Menunggu aktivasi manual'}
+          ${c.resume_date ? ` • Dijadwalkan Auto-Aktif: <b style="color:var(--emerald);">${esc(c.resume_date)}</b>` : ' • Menunggu aktivasi manual'}
         </div>
         <div class="text-muted" style="font-size:11px;margin-top:2px;">Tagihan bulanan dijeda otomatis &amp; Port ODP tetap tersimpan.</div>
       </div>
     ` : (c.status === 'terminated' ? `
       <div style="padding:11px 14px;border-radius:11px;background:rgba(244,63,94,0.1);border:1px solid rgba(244,63,94,0.38);margin-bottom:14px;font-size:12.5px;">
-        <div style="font-weight:800;color:var(--rose);">â›” Pelanggan Berstatus STOP PERMANEN (Arsip)</div>
+        <div style="font-weight:800;color:var(--rose);">⛔ Pelanggan Berstatus STOP PERMANEN (Arsip)</div>
         <div style="margin-top:3px;">Alasan: <b>${esc(c.suspend_reason || '-')}</b></div>
         <div class="text-muted" style="font-size:11.5px;margin-top:2px;">
           Tanggal Berhenti: ${esc(String(c.terminated_at || '-').slice(0, 16))}
-          ${c.device_return_status ? ` â€¢ Perangkat: <b>${esc(devLabels[c.device_return_status] || c.device_return_status)}</b>` : ''}
+          ${c.device_return_status ? ` • Perangkat: <b>${esc(devLabels[c.device_return_status] || c.device_return_status)}</b>` : ''}
         </div>
-        <div class="text-muted" style="font-size:11px;margin-top:2px;">Histori tagihan &amp; pembayaran tetap diarsipkan. Klik <b>â™» Re-Aktivasi</b> bila pelanggan berlangganan lagi.</div>
+        <div class="text-muted" style="font-size:11px;margin-top:2px;">Histori tagihan &amp; pembayaran tetap diarsipkan. Klik <b>♻ Re-Aktivasi</b> bila pelanggan berlangganan lagi.</div>
       </div>
     ` : '');
 
     const freeBanner = Number(c.is_free) === 1 ? `
       <div style="padding:11px 14px;border-radius:11px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.38);margin-bottom:14px;font-size:12.5px;">
-        <div style="font-weight:800;color:var(--emerald);">ðŸŽ PELANGGAN GRATIS â€” Bebas Invoice &amp; Bebas Auto-Isolir</div>
-        <div style="margin-top:3px;">Kategori: <b>${esc(c.free_category || 'Gratis')}</b>${c.free_reason ? ` â€¢ Alasan: <b>${esc(c.free_reason)}</b>` : ''}</div>
+        <div style="font-weight:800;color:var(--emerald);">🎁 PELANGGAN GRATIS — Bebas Invoice &amp; Bebas Auto-Isolir</div>
+        <div style="margin-top:3px;">Kategori: <b>${esc(c.free_category || 'Gratis')}</b>${c.free_reason ? ` • Alasan: <b>${esc(c.free_reason)}</b>` : ''}</div>
         <div class="text-muted" style="font-size:11.5px;margin-top:2px;">
-          Masa Berlaku: ${c.free_until ? `<b>Berbatas s/d ${esc(c.free_until)}</b>` : '<b>âˆž Gratis Permanen</b>'} â€¢ Nilai Paket Disubsidi: <b class="mono">${fmtRp(c.package_price)}/bln</b>
+          Masa Berlaku: ${c.free_until ? `<b>Berbatas s/d ${esc(c.free_until)}</b>` : '<b>∞ Gratis Permanen</b>'} • Nilai Paket Disubsidi: <b class="mono">${fmtRp(c.package_price)}/bln</b>
         </div>
       </div>
     ` : '';
 
-    openDrawer(`Customer 360Â° â€” ${c.full_name}`, `
+    openDrawer(`Customer 360° — ${c.full_name}`, `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
         <div>
-          <div class="mono text-secondary">${esc(c.customer_code)} â€¢ PIN Portal: <b>${esc(c.portal_pin)}</b></div>
+          <div class="mono text-secondary">${esc(c.customer_code)} • PIN Portal: <b>${esc(c.portal_pin)}</b></div>
           <div style="margin-top:5px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            ${serviceModeBadge(st)} ${statusBadge(c.status)} ${Number(c.is_free) === 1 ? '<span class="badge badge-success">ðŸŽ GRATIS</span>' : ''} ${!isHs ? opticalBadge(c.rx_power_dbm) : ''}
+            ${serviceModeBadge(st)} ${statusBadge(c.status)} ${Number(c.is_free) === 1 ? '<span class="badge badge-success">🎁 GRATIS</span>' : ''} ${!isHs ? opticalBadge(c.rx_power_dbm) : ''}
             <span class="badge badge-info">${Number(c.is_online) ? 'Online ' + c.current_rx_mbps + ' Mbps' : 'Offline'}</span>
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="btn btn-ghost btn-sm" onclick="App.closeDrawer();Views.openCustomerModal(window._lastDrawerCust);">âœŽ Edit</button>
+          <button class="btn btn-ghost btn-sm" onclick="App.closeDrawer();Views.openCustomerModal(window._lastDrawerCust);">✎ Edit</button>
           ${Number(c.is_free) === 1
-            ? `<button class="btn btn-ghost btn-sm" onclick="Views.openSetFreeModal(window._lastDrawerCust)">ðŸŽ Ubah Gratis</button>`
-            : `<button class="btn btn-ghost btn-sm" onclick="Views.openSetFreeModal(window._lastDrawerCust)">ðŸŽ Jadikan Gratis</button>`
+            ? `<button class="btn btn-ghost btn-sm" onclick="Views.openSetFreeModal(window._lastDrawerCust)">🎁 Ubah Gratis</button>`
+            : `<button class="btn btn-ghost btn-sm" onclick="Views.openSetFreeModal(window._lastDrawerCust)">🎁 Jadikan Gratis</button>`
           }
           ${c.status === 'active'
-            ? `<button class="btn btn-danger btn-sm" onclick="Views.toggleIsolir(${c.id}, true)">âš¡ Isolir</button>`
+            ? `<button class="btn btn-danger btn-sm" onclick="Views.toggleIsolir(${c.id}, true)">⚡ Isolir</button>`
             : (c.status === 'isolated'
-                ? `<button class="btn btn-emerald btn-sm" onclick="Views.toggleIsolir(${c.id}, false)">âœ“ Buka Isolir</button>`
+                ? `<button class="btn btn-emerald btn-sm" onclick="Views.toggleIsolir(${c.id}, false)">✓ Buka Isolir</button>`
                 : (c.status === 'suspended'
-                    ? `<button class="btn btn-emerald btn-sm" onclick="Views.toggleIsolir(${c.id}, false)">â–¶ Aktifkan (Selesai Cuti)</button>`
-                    : `<button class="btn btn-emerald btn-sm" onclick="Views.toggleIsolir(${c.id}, false)">â™» Re-Aktivasi</button>`))
+                    ? `<button class="btn btn-emerald btn-sm" onclick="Views.toggleIsolir(${c.id}, false)">▶ Aktifkan (Selesai Cuti)</button>`
+                    : `<button class="btn btn-emerald btn-sm" onclick="Views.toggleIsolir(${c.id}, false)">♻ Re-Aktivasi</button>`))
           }
           ${c.status === 'active' || c.status === 'isolated'
-            ? `<button class="btn btn-gold btn-sm" onclick="Views.openSuspendModal()">â¸ Stop Sementara</button>`
+            ? `<button class="btn btn-gold btn-sm" onclick="Views.openSuspendModal()">⏸ Stop Sementara</button>`
             : ''
           }
           ${c.status !== 'terminated'
-            ? `<button class="btn btn-danger btn-sm" onclick="Views.openTerminateModal()">â›” Stop Permanen</button>`
+            ? `<button class="btn btn-danger btn-sm" onclick="Views.openTerminateModal()">⛔ Stop Permanen</button>`
             : ''
           }
-          <button class="btn btn-primary btn-sm" onclick="Views.quickSendWa(${c.id}, '${escJs(c.full_name)}', '${escJs(c.phone)}', 'Halo ${escJs(c.full_name)}, info dari Billing VizBill.')">ðŸ’¬ WA</button>
-          <button class="btn btn-ghost btn-sm" onclick="App.closeDrawer(); Views.openRemoteOntByIp('${escJs(c.ont_mgmt_ip || c.static_ip || '')}', ${c.id}, ${Number(c.ont_mgmt_port || 80) || 80}, '${escJs(c.ont_mgmt_scheme || 'http')}', '${escJs(c.router_id || '')}')">ðŸŒ Remote ONT</button>
+          <button class="btn btn-primary btn-sm" onclick="Views.quickSendWa(${c.id}, '${escJs(c.full_name)}', '${escJs(c.phone)}', 'Halo ${escJs(c.full_name)}, info dari Billing VizBill.')">💬 WA</button>
+          <button class="btn btn-ghost btn-sm" onclick="App.closeDrawer(); Views.openRemoteOntByIp('${escJs(c.ont_mgmt_ip || c.static_ip || '')}', ${c.id}, ${Number(c.ont_mgmt_port || 80) || 80}, '${escJs(c.ont_mgmt_scheme || 'http')}', '${escJs(c.router_id || '')}')">🌐 Remote ONT</button>
         </div>
       </div>
       ${freeBanner}
@@ -407,20 +407,20 @@ async function openCustomerDrawer(id) {
           <div><span class="text-muted">IP Static:</span> <code class="mono">${esc(c.static_ip || 'Dynamic Pool')}</code></div>
           <div><span class="text-muted">${isHs ? 'MAC Binding' : 'MAC Address'}:</span> <code class="mono">${esc(c.mac_address || (isHs ? 'Bebas (Captive Portal)' : '-'))}</code></div>
           <div style="grid-column:1/-1;"><span class="text-muted">Model Invoice:</span> <span class="badge badge-info">${esc(c.billing_cycle_type === 'anniversary' ? 'Anniversary' : (c.billing_cycle_type === 'inherit' || !c.billing_cycle_type ? 'Ikut Default Sistem' : c.billing_cycle_type))}</span> <span class="badge badge-muted">${esc(c.payment_mode === 'postpaid' ? 'Pasca Bayar' : (c.payment_mode === 'prepaid' ? 'Prabayar' : 'Default Bayar'))}</span> ${c.due_mode === 'relative_days' ? `<span class="badge badge-warning">JT H+${c.due_days_after || 7}</span>` : (c.due_mode === 'fixed_day' ? `<span class="badge badge-warning">JT Tgl ${c.billing_day || 12}</span>` : '')}</div>
-          <div style="grid-column:1/-1;"><span class="text-muted">Biaya Pasang Baru (PSB):</span> ${c.installation_fee_mode === 'free_promo' || Number(c.installation_fee || 0) <= 0 ? '<span class="badge badge-success">ðŸŽ‰ Gratis Biaya Pasang Baru (Rp 0)</span>' : `<b class="mono">${fmtRp(c.installation_fee)}</b> ${Number(c.installation_paid) ? '<span class="badge badge-info">Sudah Ditagih</span>' : '<span class="badge badge-warning">Masuk Invoice Pertama</span>'}`}</div>
+          <div style="grid-column:1/-1;"><span class="text-muted">Biaya Pasang Baru (PSB):</span> ${c.installation_fee_mode === 'free_promo' || Number(c.installation_fee || 0) <= 0 ? '<span class="badge badge-success">🎉 Gratis Biaya Pasang Baru (Rp 0)</span>' : `<b class="mono">${fmtRp(c.installation_fee)}</b> ${Number(c.installation_paid) ? '<span class="badge badge-info">Sudah Ditagih</span>' : '<span class="badge badge-warning">Masuk Invoice Pertama</span>'}`}</div>
           ${Number(c.bonus_hotspot_enabled || 0) === 1 && c.bonus_hotspot_username ? `
             <div style="grid-column:1/-1;margin-top:4px;padding:8px 10px;border-radius:9px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
               <div>
-                <span style="font-weight:700;color:var(--emerald);">ðŸŽ Bonus 1 User Hotspot:</span>
+                <span style="font-weight:700;color:var(--emerald);">🎁 Bonus 1 User Hotspot:</span>
                 <code class="mono">${esc(c.bonus_hotspot_username)}</code> / <code class="mono">${esc(c.bonus_hotspot_password || '-')}</code>
                 ${c.bonus_hotspot_package_name ? `<span class="text-muted">(${esc(c.bonus_hotspot_package_name)})</span>` : ''}
               </div>
               <span class="badge ${c.status === 'isolated' ? 'badge-danger' : (c.status === 'active' ? 'badge-success' : 'badge-warning')}" style="font-size:10px;">
-                ${c.status === 'isolated' ? 'ðŸ”’ Terisolir (Ikut Paket Utama)' : (c.status === 'active' ? 'âœ“ Aktif (Sync Paket Utama)' : 'â¸ Nonaktif (Ikut Paket Utama)')}
+                ${c.status === 'isolated' ? '🔒 Terisolir (Ikut Paket Utama)' : (c.status === 'active' ? '✓ Aktif (Sync Paket Utama)' : '⏸ Nonaktif (Ikut Paket Utama)')}
               </span>
             </div>` : ''}
         </div>
-        <div style="margin-top:8px;font-size:12px;color:var(--text-secondary);">ðŸ“ ${esc(c.address || '-')}</div>
+        <div style="margin-top:8px;font-size:12px;color:var(--text-secondary);">📍 ${esc(c.address || '-')}</div>
       </div>
 
       <div style="font-weight:700;margin-bottom:8px;">Riwayat Tagihan (${invoices.length})</div>
@@ -430,7 +430,7 @@ async function openCustomerDrawer(id) {
           <tbody>
             ${invoices.map(i => `
               <tr>
-                <td><div class="mono" style="font-size:11.5px;">${esc(i.invoice_no)}</div><div class="text-muted" style="font-size:11px;">${esc(i.billing_period)} â€¢ JT ${esc(i.due_date)}</div></td>
+                <td><div class="mono" style="font-size:11.5px;">${esc(i.invoice_no)}</div><div class="text-muted" style="font-size:11px;">${esc(i.billing_period)} • JT ${esc(i.due_date)}</div></td>
                 <td class="mono" style="font-weight:700;">${fmtRp(i.total_amount)}</td>
                 <td>${statusBadge(i.status)}</td>
                 <td>
@@ -448,8 +448,8 @@ async function openCustomerDrawer(id) {
       <div style="font-weight:700;margin-bottom:8px;">Tiket Gangguan (${tickets.length})</div>
       ${tickets.length ? tickets.map(t => `
         <div style="padding:10px 12px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;font-size:12.5px;">
-          <div style="display:flex;justify-content:space-between;"><b>${esc(t.ticket_no)} â€” ${esc(t.subject)}</b> ${statusBadge(t.status)}</div>
-          <div class="text-muted" style="margin-top:3px;">Teknisi: ${esc(t.assigned_to)} â€¢ ${esc(t.created_at)}</div>
+          <div style="display:flex;justify-content:space-between;"><b>${esc(t.ticket_no)} — ${esc(t.subject)}</b> ${statusBadge(t.status)}</div>
+          <div class="text-muted" style="margin-top:3px;">Teknisi: ${esc(t.assigned_to)} • ${esc(t.created_at)}</div>
         </div>
       `).join('') : '<div class="text-muted" style="font-size:12.5px;">Belum pernah ada laporan gangguan.</div>'}
     `);
@@ -492,8 +492,8 @@ async function openCustomerModal(existing = null, opts = {}) {
     ? 'Tanpa Prorata (Anniversary)'
     : (gr.cycle_prorata_enabled ? `Prorata (${gr.cycle_prorata_mode === 'daily_30' ? '30 Hari' : (gr.cycle_prorata_mode === 'half_month' ? 'Paruh Bulan' : 'Sangat Akurat')})` : 'Tanpa Prorata');
   const gDueLbl = gr.cycle_due_mode === 'relative_days'
-    ? `H+${gr.cycle_due_days_after || 7} Hari â€¢ ${gr.cycle_isolir_time || '23:59'} WIB`
-    : `Tgl ${gr.cycle_due_day || 12} Tiap Bulan â€¢ ${gr.cycle_isolir_time || '23:59'} WIB`;
+    ? `H+${gr.cycle_due_days_after || 7} Hari • ${gr.cycle_isolir_time || '23:59'} WIB`
+    : `Tgl ${gr.cycle_due_day || 12} Tiap Bulan • ${gr.cycle_isolir_time || '23:59'} WIB`;
 
   const initCustom = (c.billing_cycle_type && c.billing_cycle_type !== 'inherit')
     || (c.payment_mode && c.payment_mode !== 'inherit')
@@ -522,7 +522,7 @@ async function openCustomerModal(existing = null, opts = {}) {
   const initMacOn = (c.mac_address_enabled ?? 1) != 0;
   const initBonusOn = Number(c.bonus_hotspot_enabled || 0) === 1;
 
-  openModal(c.id ? `âœï¸ Edit Pelanggan â€” ${c.full_name}` : 'âš¡ Registrasi & Provisioning Pelanggan Baru', `
+  openModal(c.id ? `✏️ Edit Pelanggan — ${c.full_name}` : '⚡ Registrasi & Provisioning Pelanggan Baru', `
     <form id="customerForm">
       <input type="hidden" name="id" value="${c.id || ''}">
       <input type="hidden" id="custServiceTypeInput" name="service_type" value="${initMode}">
@@ -536,15 +536,15 @@ async function openCustomerModal(existing = null, opts = {}) {
 
       <div class="mode-selector-grid" id="custModeGrid">
         <button type="button" class="mode-card-btn ${initMode === 'pppoe' ? 'active' : ''}" data-mode="pppoe">
-          <b style="font-size:13px;">ðŸ”Œ FTTH PPPoE</b>
+          <b style="font-size:13px;">🔌 FTTH PPPoE</b>
           <span class="text-muted" style="font-size:11px;">Rumah / Kantor via ODP &amp; ONT</span>
         </button>
         <button type="button" class="mode-card-btn ${initMode === 'dedicated' ? 'active' : ''}" data-mode="dedicated">
-          <b style="font-size:13px;">ðŸ¢ Dedicated / Static</b>
+          <b style="font-size:13px;">🏢 Dedicated / Static</b>
           <span class="text-muted" style="font-size:11px;">Korporat SLA &amp; IP Static</span>
         </button>
         <button type="button" class="mode-card-btn ${initMode === 'hotspot' ? 'active' : ''}" data-mode="hotspot">
-          <b style="font-size:13px;">ðŸ“¶ Member / Hotspot</b>
+          <b style="font-size:13px;">📶 Member / Hotspot</b>
           <span class="text-muted" style="font-size:11px;">Member WiFi pakai kabel (ODP &amp; ONT/AP)</span>
         </button>
       </div>
@@ -553,7 +553,7 @@ async function openCustomerModal(existing = null, opts = {}) {
 
       <div class="form-section-box">
         <div class="form-section-head">
-          <span class="form-section-title"><span>ðŸ‘¤</span> Identitas Pelanggan</span>
+          <span class="form-section-title"><span>👤</span> Identitas Pelanggan</span>
           <span class="form-section-sub">Data kontak &amp; verifikasi</span>
         </div>
         <div class="form-grid">
@@ -578,14 +578,14 @@ async function openCustomerModal(existing = null, opts = {}) {
 
       <div class="form-section-box">
         <div class="form-section-head">
-          <span class="form-section-title"><span>ðŸ“</span> Lokasi &amp; Alamat Pemasangan</span>
+          <span class="form-section-title"><span>📍</span> Lokasi &amp; Alamat Pemasangan</span>
           <span class="form-section-sub">Cabang POP &amp; titik instalasi</span>
         </div>
         <div class="form-grid">
           <div class="form-group">
             <label class="form-label">POP / Cabang *</label>
             <select id="custPopSelect" class="input" name="pop_id">
-              ${allPops.map(p => `<option value="${p.id}" ${initPopId === Number(p.id) ? 'selected' : ''}>${esc(p.code)} â€” ${esc(p.city)}</option>`).join('')}
+              ${allPops.map(p => `<option value="${p.id}" ${initPopId === Number(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.city)}</option>`).join('')}
             </select>
           </div>
           <div class="form-group">
@@ -612,7 +612,7 @@ async function openCustomerModal(existing = null, opts = {}) {
 
       <div class="form-section-box">
         <div class="form-section-head">
-          <span class="form-section-title"><span>ðŸ“¦</span> Paket Layanan &amp; Biaya PSB</span>
+          <span class="form-section-title"><span>📦</span> Paket Layanan &amp; Biaya PSB</span>
           <span id="custPkgSummary" class="badge badge-info" style="font-size:10.5px;">-</span>
         </div>
         <div class="form-grid">
@@ -647,7 +647,7 @@ async function openCustomerModal(existing = null, opts = {}) {
 
       <div class="form-section-box">
         <div class="form-section-head">
-          <span class="form-section-title"><span>ðŸ”§</span> Jaringan, ODP, ONT &amp; Kredensial RADIUS</span>
+          <span class="form-section-title"><span>🔧</span> Jaringan, ODP, ONT &amp; Kredensial RADIUS</span>
           <span class="form-section-sub">Port ODP, perangkat &amp; akun akses</span>
         </div>
         <div class="form-grid">
@@ -706,14 +706,14 @@ async function openCustomerModal(existing = null, opts = {}) {
           <div class="form-group">
             <div class="form-label" style="display:flex;justify-content:space-between;align-items:center;">
               <span id="lblCustUser">Username PPPoE</span>
-              <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 7px;font-size:10px;color:var(--accent);" id="btnGenCred">âœ¨ Auto Generate</button>
+              <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 7px;font-size:10px;color:var(--accent);" id="btnGenCred">✨ Auto Generate</button>
             </div>
             <input id="custUsername" class="input mono" name="pppoe_username" value="${esc(c.pppoe_username || '')}" placeholder="Otomatis jika kosong" autocomplete="off">
           </div>
           <div class="form-group">
             <div class="form-label" style="display:flex;justify-content:space-between;align-items:center;">
               <span id="lblCustPass">Password PPPoE</span>
-              <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 7px;font-size:10px;color:var(--gold);" id="btnCustGenPass">ðŸŽ² Acak</button>
+              <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 7px;font-size:10px;color:var(--gold);" id="btnCustGenPass">🎲 Acak</button>
             </div>
             <input id="custPassword" class="input mono" name="pppoe_password" value="${esc(c.pppoe_password || '')}" placeholder="Otomatis jika kosong" autocomplete="off">
           </div>
@@ -723,7 +723,7 @@ async function openCustomerModal(existing = null, opts = {}) {
             <select id="custRouterSelect" class="input" name="router_id"></select>
           </div>
           <div id="custStaticIpWrap" class="form-group">
-            <label class="form-label" id="lblCustStaticIp">IP Static (Opsional â€” Framed-IP-Address)</label>
+            <label class="form-label" id="lblCustStaticIp">IP Static (Opsional — Framed-IP-Address)</label>
             <input id="custStaticIp" class="input mono" name="static_ip" value="${esc(c.static_ip || '')}" placeholder="Kosong = Dynamic Pool (103.x.x.x)">
           </div>
           <div id="custMacWrap" class="form-group">
@@ -746,7 +746,7 @@ async function openCustomerModal(existing = null, opts = {}) {
                 <span style="display:flex;align-items:center;gap:8px;">
                   <input type="checkbox" id="chkCustBonusHs" name="bonus_hotspot_enabled" value="1" ${initBonusOn ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--emerald);">
                   <span>
-                    <strong style="font-size:12.5px;">ðŸŽ Gratis 1 User Hotspot (User &amp; Pass)</strong>
+                    <strong style="font-size:12.5px;">🎁 Gratis 1 User Hotspot (User &amp; Pass)</strong>
                     <span class="text-muted" style="display:block;font-size:11px;">Opsional &bull; Isolir otomatis mengikuti status paket utama pelanggan</span>
                   </span>
                 </span>
@@ -756,26 +756,26 @@ async function openCustomerModal(existing = null, opts = {}) {
                 <div>
                   <div class="form-label" style="display:flex;justify-content:space-between;align-items:center;">
                     <span>Username Hotspot</span>
-                    <button type="button" class="btn btn-ghost btn-sm" id="btnCustBonusGen" style="padding:1px 6px;font-size:10px;color:var(--accent);">âœ¨ Auto</button>
+                    <button type="button" class="btn btn-ghost btn-sm" id="btnCustBonusGen" style="padding:1px 6px;font-size:10px;color:var(--accent);">✨ Auto</button>
                   </div>
                   <input id="custBonusHsUser" class="input mono" name="bonus_hotspot_username" value="${esc(c.bonus_hotspot_username || '')}" placeholder="hs_user..." autocomplete="off">
                 </div>
                 <div>
                   <div class="form-label" style="display:flex;justify-content:space-between;align-items:center;">
                     <span>Password Hotspot</span>
-                    <button type="button" class="btn btn-ghost btn-sm" id="btnCustBonusPassGen" style="padding:1px 6px;font-size:10px;color:var(--gold);">ðŸŽ² Acak</button>
+                    <button type="button" class="btn btn-ghost btn-sm" id="btnCustBonusPassGen" style="padding:1px 6px;font-size:10px;color:var(--gold);">🎲 Acak</button>
                   </div>
                   <input id="custBonusHsPass" class="input mono" name="bonus_hotspot_password" value="${esc(c.bonus_hotspot_password || '')}" placeholder="HS#xxxx" autocomplete="off">
                 </div>
                 <div>
                   <label class="form-label">Profil Hotspot Bonus</label>
                   <select id="custBonusHsPkg" class="input" name="bonus_hotspot_package_id">
-                    <option value="" ${!Number(c.bonus_hotspot_package_id || 0) ? 'selected' : ''}>âœ¨ Default Otomatis (PROF-HS-BONUS â€¢ 1 User)</option>
+                    <option value="" ${!Number(c.bonus_hotspot_package_id || 0) ? 'selected' : ''}>✨ Default Otomatis (PROF-HS-BONUS • 1 User)</option>
                     ${(() => {
                       const hsList = allPkgs.filter(p => Number(p.is_active ?? 1) === 1 && (String(p.access_type || '') === 'hotspot' || Number(p.is_free_customer_profile || 0) === 1 || (p.category === 'hotspot' && String(p.access_type || '') !== 'voucher')));
                       const finalHs = hsList.length ? hsList : allPkgs.filter(p => p.category === 'hotspot' && Number(p.is_active ?? 1) === 1);
                       finalHs.sort((a, b) => Number(b.is_free_customer_profile || 0) - Number(a.is_free_customer_profile || 0));
-                      return finalHs.map(hp => `<option value="${hp.id}" ${Number(hp.id) === Number(c.bonus_hotspot_package_id || 0) ? 'selected' : ''}>${esc(hp.name)}${Number(hp.is_free_customer_profile) === 1 ? ' â˜… Bonus' : ''}</option>`).join('');
+                      return finalHs.map(hp => `<option value="${hp.id}" ${Number(hp.id) === Number(c.bonus_hotspot_package_id || 0) ? 'selected' : ''}>${esc(hp.name)}${Number(hp.is_free_customer_profile) === 1 ? ' ★ Bonus' : ''}</option>`).join('');
                     })()}
                   </select>
                 </div>
@@ -787,13 +787,13 @@ async function openCustomerModal(existing = null, opts = {}) {
 
       <div class="form-section-box">
         <div class="form-section-head">
-          <span class="form-section-title"><span>ðŸ§¾</span> Model Invoice Pelanggan &amp; Catatan</span>
+          <span class="form-section-title"><span>🧾</span> Model Invoice Pelanggan &amp; Catatan</span>
           <span class="form-section-sub">Siklus, metode bayar, prorata &amp; jatuh tempo</span>
         </div>
 
         <label style="display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:10px;background:rgba(16,185,129,0.09);border:1px solid rgba(16,185,129,0.32);cursor:pointer;margin-bottom:10px;">
           <input type="checkbox" id="custIsFreeChk" name="is_free" value="1" ${initFree ? 'checked' : ''}>
-          <span style="font-size:12.5px;font-weight:700;color:var(--emerald);">ðŸŽ Pelanggan Gratis / Complimentary (Tanpa Invoice Bulanan &amp; Bebas Auto-Isolir)</span>
+          <span style="font-size:12.5px;font-weight:700;color:var(--emerald);">🎁 Pelanggan Gratis / Complimentary (Tanpa Invoice Bulanan &amp; Bebas Auto-Isolir)</span>
         </label>
         <div id="custFreeFieldsWrap" style="display:${initFree ? 'block' : 'none'};padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.05);border:1px dashed rgba(16,185,129,0.35);margin-bottom:10px;">
           <div class="form-grid" style="gap:10px;">
@@ -819,19 +819,19 @@ async function openCustomerModal(existing = null, opts = {}) {
             <button type="button" class="inv-radio-card ${initScope === 'inherit' ? 'active' : ''}" data-val="inherit">
               <div>
                 <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
-                  <b style="font-size:12.5px;">ðŸŒ Ikut Default Sistem</b>
+                  <b style="font-size:12.5px;">🌐 Ikut Default Sistem</b>
                   <span class="badge badge-success" style="font-size:9.5px;padding:2px 6px;">Otomatis</span>
                 </div>
-                <div class="text-secondary" style="font-size:11px;line-height:1.4;">${esc(gCycleLbl)} â€¢ <b>${esc(gPayLbl)}</b><br>${esc(gProrataLbl)} â€¢ ${esc(gDueLbl)}</div>
+                <div class="text-secondary" style="font-size:11px;line-height:1.4;">${esc(gCycleLbl)} • <b>${esc(gPayLbl)}</b><br>${esc(gProrataLbl)} • ${esc(gDueLbl)}</div>
               </div>
-              <span class="inv-radio-dot">âœ“</span>
+              <span class="inv-radio-dot">✓</span>
             </button>
             <button type="button" class="inv-radio-card ${initScope === 'custom' ? 'active' : ''}" data-val="custom">
               <div>
-                <div style="font-weight:700;font-size:12.5px;margin-bottom:3px;">ðŸŽ› Sesuaikan Khusus Pelanggan Ini</div>
+                <div style="font-weight:700;font-size:12.5px;margin-bottom:3px;">🎛 Sesuaikan Khusus Pelanggan Ini</div>
                 <div class="text-secondary" style="font-size:11px;line-height:1.4;">Pilih sendiri siklus Anniversary/Kalender, Prabayar/Pasca Bayar, rumus Prorata, &amp; jatuh tempo pelanggan.</div>
               </div>
-              <span class="inv-radio-dot">âœ“</span>
+              <span class="inv-radio-dot">✓</span>
             </button>
           </div>
 
@@ -840,11 +840,11 @@ async function openCustomerModal(existing = null, opts = {}) {
             <div class="inv-radio-grid-2" id="custCycleCards" style="margin-bottom:10px;">
               <button type="button" class="inv-radio-card ${initCycleType === 'anniversary' ? 'active' : ''}" data-val="anniversary" style="padding:9px 11px;">
                 <div><b style="font-size:12px;">Sesuai Tanggal Aktivasi</b><div class="text-muted" style="font-size:10.5px;">Anniversary tiap bulan (tanpa prorata)</div></div>
-                <span class="inv-radio-dot">âœ“</span>
+                <span class="inv-radio-dot">✓</span>
               </button>
               <button type="button" class="inv-radio-card ${initCycleType === 'fixed_date' ? 'active' : ''}" data-val="fixed_date" style="padding:9px 11px;">
                 <div><b style="font-size:12px;">Tanggal Serentak (Kalender)</b><div class="text-muted" style="font-size:10.5px;">Terbit serentak tgl kalender + opsi prorata</div></div>
-                <span class="inv-radio-dot">âœ“</span>
+                <span class="inv-radio-dot">✓</span>
               </button>
             </div>
 
@@ -852,11 +852,11 @@ async function openCustomerModal(existing = null, opts = {}) {
             <div class="inv-radio-grid-2" id="custPayModeCards" style="margin-bottom:10px;">
               <button type="button" class="inv-radio-card ${initPayMode === 'prepaid' ? 'active' : ''}" data-val="prepaid" style="padding:9px 11px;">
                 <div><b style="font-size:12px;">Prabayar</b><div class="text-muted" style="font-size:10.5px;">Bayar dulu baru pakai (Prepaid)</div></div>
-                <span class="inv-radio-dot">âœ“</span>
+                <span class="inv-radio-dot">✓</span>
               </button>
               <button type="button" class="inv-radio-card ${initPayMode === 'postpaid' ? 'active' : ''}" data-val="postpaid" style="padding:9px 11px;">
                 <div><b style="font-size:12px;">Pasca Bayar</b><div class="text-muted" style="font-size:10.5px;">Pakai dulu baru bayar (Postpaid)</div></div>
-                <span class="inv-radio-dot">âœ“</span>
+                <span class="inv-radio-dot">✓</span>
               </button>
             </div>
 
@@ -874,16 +874,16 @@ async function openCustomerModal(existing = null, opts = {}) {
               <div id="custProrataCardsWrap" style="display:${initProrataOn && initCycleType !== 'anniversary' ? 'block' : 'none'};margin-top:8px;">
                 <div class="inv-radio-list" id="custProrataCards" style="gap:6px;">
                   <button type="button" class="inv-radio-card ${initProrataMode === 'daily_exact' ? 'active' : ''}" data-val="daily_exact" style="padding:8px 11px;">
-                    <div><b style="font-size:12px;">Sangat Akurat (Bulan Berjalan)</b> <span class="badge badge-success" style="font-size:9.5px;padding:1px 6px;">Disarankan</span><div class="text-muted" style="font-size:10.5px;">Harga Ã· Total Hari Bulan Ini Ã— Hari Pemakaian</div></div>
-                    <span class="inv-radio-dot">âœ“</span>
+                    <div><b style="font-size:12px;">Sangat Akurat (Bulan Berjalan)</b> <span class="badge badge-success" style="font-size:9.5px;padding:1px 6px;">Disarankan</span><div class="text-muted" style="font-size:10.5px;">Harga ÷ Total Hari Bulan Ini × Hari Pemakaian</div></div>
+                    <span class="inv-radio-dot">✓</span>
                   </button>
                   <button type="button" class="inv-radio-card ${initProrataMode === 'daily_30' ? 'active' : ''}" data-val="daily_30" style="padding:8px 11px;">
-                    <div><b style="font-size:12px;">Konstan 30 Hari</b><div class="text-muted" style="font-size:10.5px;">Harga Ã· 30 Ã— Hari Pemakaian</div></div>
-                    <span class="inv-radio-dot">âœ“</span>
+                    <div><b style="font-size:12px;">Konstan 30 Hari</b><div class="text-muted" style="font-size:10.5px;">Harga ÷ 30 × Hari Pemakaian</div></div>
+                    <span class="inv-radio-dot">✓</span>
                   </button>
                   <button type="button" class="inv-radio-card ${initProrataMode === 'half_month' ? 'active' : ''}" data-val="half_month" style="padding:8px 11px;">
-                    <div><b style="font-size:12px;">Paruh Bulan (Cut-Off Tengah)</b><div class="text-muted" style="font-size:10.5px;">Tgl 1â€“15: Penuh â€¢ Tgl 16â€“31: Diskon 50%</div></div>
-                    <span class="inv-radio-dot">âœ“</span>
+                    <div><b style="font-size:12px;">Paruh Bulan (Cut-Off Tengah)</b><div class="text-muted" style="font-size:10.5px;">Tgl 1–15: Penuh • Tgl 16–31: Diskon 50%</div></div>
+                    <span class="inv-radio-dot">✓</span>
                   </button>
                 </div>
               </div>
@@ -893,11 +893,11 @@ async function openCustomerModal(existing = null, opts = {}) {
             <div class="inv-radio-grid-2" id="custDueModeCards" style="margin-bottom:8px;">
               <button type="button" class="inv-radio-card danger ${initDueMode === 'relative_days' ? 'active' : ''}" data-val="relative_days" style="padding:9px 11px;">
                 <div><b style="font-size:12px;">H+Hari dari Terbit / Aktivasi</b><div class="text-muted" style="font-size:10.5px;">Dihitung X hari setelah terbit/aktivasi</div></div>
-                <span class="inv-radio-dot">âœ“</span>
+                <span class="inv-radio-dot">✓</span>
               </button>
               <button type="button" class="inv-radio-card danger ${initDueMode === 'fixed_day' ? 'active' : ''}" data-val="fixed_day" style="padding:9px 11px;">
-                <div><b style="font-size:12px;">Tanggal Tetap Setiap Bulan</b><div class="text-muted" style="font-size:10.5px;">Jatuh tempo di 1 tanggal tetap (1â€“31)</div></div>
-                <span class="inv-radio-dot">âœ“</span>
+                <div><b style="font-size:12px;">Tanggal Tetap Setiap Bulan</b><div class="text-muted" style="font-size:10.5px;">Jatuh tempo di 1 tanggal tetap (1–31)</div></div>
+                <span class="inv-radio-dot">✓</span>
               </button>
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
@@ -944,7 +944,7 @@ async function openCustomerModal(existing = null, opts = {}) {
       ${!c.id ? `
       <label class="form-switch-card" id="custAutoInvWrap" style="display:${initFree ? 'none' : 'flex'};">
         <span>
-          <strong style="display:block;font-size:12.5px;">ðŸ§¾ Langsung terbitkan Invoice Pertama</strong>
+          <strong style="display:block;font-size:12.5px;">🧾 Langsung terbitkan Invoice Pertama</strong>
           <span class="text-muted" style="font-size:11px;">Otomatis buat tagihan awal (Paket + Biaya PSB sesuai model invoice)</span>
         </span>
         <input type="checkbox" id="custAutoInvChk" name="auto_create_psb_invoice" value="1" ${initFree ? '' : 'checked'} style="width:17px;height:17px;accent-color:var(--accent);cursor:pointer;">
@@ -952,7 +952,7 @@ async function openCustomerModal(existing = null, opts = {}) {
 
       <div class="modal-footer-bar">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button id="btnSaveCust" type="submit" class="btn btn-primary">ðŸ’¾ Simpan &amp; Provisioning</button>
+        <button id="btnSaveCust" type="submit" class="btn btn-primary">💾 Simpan &amp; Provisioning</button>
       </div>
     </form>
   `, 760);
@@ -995,7 +995,7 @@ async function openCustomerModal(existing = null, opts = {}) {
     if (!elOdpMatrixWrap) return;
     const oid = Number(odpId || 0);
     if (oid <= 0) {
-      elOdpMatrixWrap.innerHTML = '<div class="text-muted" style="font-size:11.5px;padding:6px 10px;border-radius:8px;background:var(--bg-elevated);border:1px dashed var(--border);">Tanpa alokasi Node ODP â€” pelanggan dapat dihubungkan ke ODP nanti.</div>';
+      elOdpMatrixWrap.innerHTML = '<div class="text-muted" style="font-size:11.5px;padding:6px 10px;border-radius:8px;background:var(--bg-elevated);border:1px dashed var(--border);">Tanpa alokasi Node ODP — pelanggan dapat dihubungkan ke ODP nanti.</div>';
       if (elOdpPortHid) elOdpPortHid.value = '0';
       return;
     }
@@ -1011,7 +1011,7 @@ async function openCustomerModal(existing = null, opts = {}) {
         <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);">
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;flex-wrap:wrap;gap:6px;">
             <span>Matriks Port <b>${esc(d.odp.code)}</b> (Terpakai: <b>${d.odp.used_ports || 0}</b> / ${d.total_ports} &bull; Tersedia: <b style="color:var(--emerald);">${d.free_count}</b>)</span>
-            <span class="text-muted" style="font-size:10.5px;">Hijau=Kosong â€¢ Merah=Terpakai â€¢ Kuning=Reservasi</span>
+            <span class="text-muted" style="font-size:10.5px;">Hijau=Kosong • Merah=Terpakai • Kuning=Reservasi</span>
           </div>
           <div class="odp-port-grid">
             ${d.ports.map(pt => {
@@ -1022,7 +1022,7 @@ async function openCustomerModal(existing = null, opts = {}) {
               return `<button type="button" class="odp-port-btn ${cls}" data-port="${pt.port}" ${canPick ? '' : 'disabled'} title="${esc(title)}">#${pt.port}</button>`;
             }).join('')}
           </div>
-          ${!chosen ? '<div style="margin-top:6px;font-size:11.5px;color:var(--rose);font-weight:600;">âš  Semua port pada ODP ini sudah terpakai/direservasi. Pilih ODP lain.</div>' : ''}
+          ${!chosen ? '<div style="margin-top:6px;font-size:11.5px;color:var(--rose);font-weight:600;">⚠ Semua port pada ODP ini sudah terpakai/direservasi. Pilih ODP lain.</div>' : ''}
         </div>
       `;
       elOdpMatrixWrap.querySelectorAll('.odp-port-btn:not([disabled])').forEach(btn => {
@@ -1049,7 +1049,7 @@ async function openCustomerModal(existing = null, opts = {}) {
     const prevR = preserveSelection ? (Number(elRouter.value) || currentRouterId) : currentRouterId;
     const routerWrap = document.getElementById('custRouterWrap');
 
-    elRouter.innerHTML = `<option value="">âœ¨ Otomatis â€” FreeRADIUS ${selPop ? esc(selPop.code) : 'POP'} (${rList[0] ? esc(rList[0].name) : 'Auto NAS'})</option>`
+    elRouter.innerHTML = `<option value="">✨ Otomatis — FreeRADIUS ${selPop ? esc(selPop.code) : 'POP'} (${rList[0] ? esc(rList[0].name) : 'Auto NAS'})</option>`
       + rList.map(r => `<option value="${r.id}" ${Number(r.id) === prevR && rList.length > 1 ? 'selected' : ''}>${esc(r.name)} (${esc(r.host || '')})</option>`).join('');
     if (routerWrap) {
       routerWrap.style.display = rList.length > 1 ? '' : 'none';
@@ -1059,7 +1059,7 @@ async function openCustomerModal(existing = null, opts = {}) {
     const oList = popOdps.length ? popOdps : allOdps;
     let prevO = preserveSelection ? Number(elOdp.value || 0) : (currentOdpId >= 0 ? currentOdpId : (oList[0] ? Number(oList[0].id) : 0));
     elOdp.innerHTML = '<option value="">-- Tanpa ODP / Nanti --</option>'
-      + oList.map(o => `<option value="${o.id}" ${Number(o.id) === prevO ? 'selected' : ''}>${esc(o.code)} â€” ${esc(o.name)} (${o.used_ports}/${o.total_ports})</option>`).join('');
+      + oList.map(o => `<option value="${o.id}" ${Number(o.id) === prevO ? 'selected' : ''}>${esc(o.code)} — ${esc(o.name)} (${o.used_ports}/${o.total_ports})</option>`).join('');
     refreshCustOdpMatrix(elOdp.value, c.id ? c.odp_port : null);
     syncPsbAndPreview();
   }
@@ -1111,7 +1111,7 @@ async function openCustomerModal(existing = null, opts = {}) {
       ? filtered.map(p => {
           const psbAmt = Number(p.free_installation) ? 0 : Number(p.installation_fee || 0);
           const per = fmtPkgPeriod(p);
-          return `<option value="${p.id}" data-price="${p.price}" data-speed="${p.speed_down_mbps || 0}" data-period="${esc(per)}" data-psb="${psbAmt}" data-profile="${esc(p.mikrotik_profile || '')}" data-ppn="${Number(p.ppn_included || 0)}" ${Number(p.id) === chosenId ? 'selected' : ''}>${esc(p.name)} â€” ${fmtRp(p.price)}/${esc(per)} (${p.speed_down_mbps || 0}M)</option>`;
+          return `<option value="${p.id}" data-price="${p.price}" data-speed="${p.speed_down_mbps || 0}" data-period="${esc(per)}" data-psb="${psbAmt}" data-profile="${esc(p.mikrotik_profile || '')}" data-ppn="${Number(p.ppn_included || 0)}" ${Number(p.id) === chosenId ? 'selected' : ''}>${esc(p.name)} — ${fmtRp(p.price)}/${esc(per)} (${p.speed_down_mbps || 0}M)</option>`;
         }).join('')
       : '<option value="">-- Belum ada paket aktif --</option>';
   }
@@ -1162,7 +1162,7 @@ async function openCustomerModal(existing = null, opts = {}) {
 
     const pkgSumEl = document.getElementById('custPkgSummary');
     if (pkgSumEl) {
-      pkgSumEl.textContent = (opt && opt.value) ? `${pkgSpeed} Mbps â€¢ ${fmtRp(pkgPrice)}/${pkgPeriod}` : 'Belum ada paket';
+      pkgSumEl.textContent = (opt && opt.value) ? `${pkgSpeed} Mbps • ${fmtRp(pkgPrice)}/${pkgPeriod}` : 'Belum ada paket';
     }
 
     if (elPsbMode.value === 'free_promo') {
@@ -1204,8 +1204,8 @@ async function openCustomerModal(existing = null, opts = {}) {
     const radDetail = isHs
       ? `Hotspot Portal${elMac.value.trim() ? ' + MAC Binding (' + esc(elMac.value.trim()) + ')' : ' (Bebas MAC)'}`
       : (mode === 'dedicated'
-          ? `Dedicated${elStaticIp.value.trim() ? ' â€¢ Framed-IP ' + esc(elStaticIp.value.trim()) : ' â€¢ Dynamic Pool'}`
-          : `PPP / Framed-User${elStaticIp.value.trim() ? ' â€¢ Static ' + esc(elStaticIp.value.trim()) : ' â€¢ Pool PPPoE'}`);
+          ? `Dedicated${elStaticIp.value.trim() ? ' • Framed-IP ' + esc(elStaticIp.value.trim()) : ' • Dynamic Pool'}`
+          : `PPP / Framed-User${elStaticIp.value.trim() ? ' • Static ' + esc(elStaticIp.value.trim()) : ' • Pool PPPoE'}`);
 
     const selPopObj = allPops.find(p => Number(p.id) === Number(elPop.value || 0));
     const selRtOpt = elRouter.options[elRouter.selectedIndex];
@@ -1214,13 +1214,13 @@ async function openCustomerModal(existing = null, opts = {}) {
     document.getElementById('custProvisionPreview').innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <div>
-          <span style="font-weight:700;color:var(--accent);">âš¡ Ringkasan Provisioning:</span>
-          ${serviceModeBadge(mode)} <span class="mono" style="font-size:11.5px;">Profile: <b>${esc(pkgProfile)}</b> â€¢ ${radDetail}</span>
-          <div class="text-muted" style="font-size:11px;margin-top:3px;">ðŸ›¡ RADIUS NAS: <b style="color:var(--text-primary);">${nasInfo}</b></div>
+          <span style="font-weight:700;color:var(--accent);">⚡ Ringkasan Provisioning:</span>
+          ${serviceModeBadge(mode)} <span class="mono" style="font-size:11.5px;">Profile: <b>${esc(pkgProfile)}</b> • ${radDetail}</span>
+          <div class="text-muted" style="font-size:11px;margin-top:3px;">🛡 RADIUS NAS: <b style="color:var(--text-primary);">${nasInfo}</b></div>
         </div>
         <div class="mono" style="font-size:12px;">
           ${isFreeNow
-            ? `<span class="badge badge-success">ðŸŽ GRATIS (Rp 0 â€¢ Bebas Invoice &amp; Isolir)</span>`
+            ? `<span class="badge badge-success">🎁 GRATIS (Rp 0 • Bebas Invoice &amp; Isolir)</span>`
             : `Estimasi Awal: <b style="color:var(--emerald);">${fmtRp(totalFirst)}</b> <span class="text-muted">(${ppnInc ? 'Inc. PPN' : '+PPN 11%'}${psb > 0 ? ', inc. PSB' : ', Gratis PSB'})</span>`
           }
         </div>
@@ -1239,19 +1239,19 @@ async function openCustomerModal(existing = null, opts = {}) {
     const banner = document.getElementById('custModeBanner');
     if (banner) {
       banner.innerHTML = isHs
-        ? `<span style="font-size:16px;flex-shrink:0;">ðŸ“¶</span><span>Mode <b>Member / Hotspot (Kabel)</b>: Pilihan paket diambil dari <b>Paket Internet (Hotspot Member / WiFi)</b>. Menggunakan penarikan kabel ke ODP &amp; ONT/AP serta mengikuti tarif Biaya PSB paket.</span>`
-        : `<span style="font-size:16px;flex-shrink:0;">âš¡</span><span><b>Registrasi &amp; Provisioning Langsung</b>: Pelanggan langsung aktif, port ODP teralokasi otomatis, serta kredensial disinkronkan ke FreeRADIUS.</span>`;
+        ? `<span style="font-size:16px;flex-shrink:0;">📶</span><span>Mode <b>Member / Hotspot (Kabel)</b>: Pilihan paket diambil dari <b>Paket Internet (Hotspot Member / WiFi)</b>. Menggunakan penarikan kabel ke ODP &amp; ONT/AP serta mengikuti tarif Biaya PSB paket.</span>`
+        : `<span style="font-size:16px;flex-shrink:0;">⚡</span><span><b>Registrasi &amp; Provisioning Langsung</b>: Pelanggan langsung aktif, port ODP teralokasi otomatis, serta kredensial disinkronkan ke FreeRADIUS.</span>`;
     }
 
     document.getElementById('lblCustPkg').textContent = isHs ? 'Paket Hotspot (Member / WiFi) *' : (isDed ? 'Paket Dedicated Corporate *' : 'Paket Internet PPPoE *');
     document.getElementById('lblCustUser').textContent = isHs ? 'Hotspot Username' : (isDed ? 'Username Auth / Queue' : 'PPPoE Username');
     document.getElementById('lblCustPass').textContent = isHs ? 'Hotspot Password' : (isDed ? 'Password Auth' : 'PPPoE Password');
-    document.getElementById('lblCustStaticIp').textContent = isDed ? 'IP Static Corporate (Disarankan â€” Framed-IP)' : 'IP Static (Opsional â€” Framed-IP-Address)';
-    document.getElementById('lblCustMac').textContent = isHs ? 'MAC Address Binding (Opsional â€” Auto-Login)' : 'MAC Address ONT / CPE (Opsional)';
+    document.getElementById('lblCustStaticIp').textContent = isDed ? 'IP Static Corporate (Disarankan — Framed-IP)' : 'IP Static (Opsional — Framed-IP-Address)';
+    document.getElementById('lblCustMac').textContent = isHs ? 'MAC Address Binding (Opsional — Auto-Login)' : 'MAC Address ONT / CPE (Opsional)';
     const notesEl = document.getElementById('custNotesInput');
     if (notesEl && !notesEl.value) {
       notesEl.placeholder = isHs
-        ? 'Contoh: Member WiFi kabel ke ONT/AP ruang tamu, tarikan dropcore Â±75m'
+        ? 'Contoh: Member WiFi kabel ke ONT/AP ruang tamu, tarikan dropcore ±75m'
         : 'Contoh: Rumah cat putih pagar hitam, posisi ONT di ruang tengah';
     }
 
@@ -1461,7 +1461,7 @@ async function openCustomerModal(existing = null, opts = {}) {
     } catch (err) {
       toast(err.message, 'error');
       btn.disabled = false;
-      btn.textContent = 'ðŸ’¾ Simpan & Provisioning';
+      btn.textContent = '💾 Simpan & Provisioning';
     }
   });
 }
@@ -1483,7 +1483,7 @@ async function toggleIsolir(customerId, doIsolir) {
 function openSuspendModal() {
   const c = window._lastDrawerCust;
   if (!c) return;
-  openModal(`â¸ Stop Sementara (Cuti) â€” ${c.full_name}`, `
+  openModal(`⏸ Stop Sementara (Cuti) — ${c.full_name}`, `
     <form id="suspendCustForm">
       <input type="hidden" name="id" value="${c.id}">
       <div style="padding:10px 12px;border-radius:10px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.32);font-size:12px;margin-bottom:12px;">
@@ -1502,17 +1502,17 @@ function openSuspendModal() {
         </div>
       </div>
       <div class="form-group">
-        <label class="form-label">Tanggal Rencana Aktif Kembali (Opsional â€” Auto-Resume)</label>
+        <label class="form-label">Tanggal Rencana Aktif Kembali (Opsional — Auto-Resume)</label>
         <input class="input mono" type="date" name="resume_date" min="${new Date().toISOString().slice(0, 10)}">
         <div class="text-muted" style="font-size:11px;margin-top:3px;">Jika diisi, Siklus Penagihan Cerdas akan otomatis mengaktifkan layanan kembali pada tanggal tersebut.</div>
       </div>
       <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;margin-bottom:14px;">
         <input type="checkbox" name="notify_wa" value="1" checked>
-        <span>ðŸ’¬ Kirim notifikasi konfirmasi cuti ke WhatsApp pelanggan</span>
+        <span>💬 Kirim notifikasi konfirmasi cuti ke WhatsApp pelanggan</span>
       </label>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-gold">â¸ Eksekusi Stop Sementara</button>
+        <button type="submit" class="btn btn-gold">⏸ Eksekusi Stop Sementara</button>
       </div>
     </form>
   `, 540);
@@ -1539,16 +1539,16 @@ function openTerminateModal() {
     return;
   }
   const unpaid = Number(window._lastDrawerUnpaid || 0);
-  openModal(`â›” Stop Permanen (Terminasi) â€” ${c.full_name}`, `
+  openModal(`⛔ Stop Permanen (Terminasi) — ${c.full_name}`, `
     <form id="terminateCustForm">
       <input type="hidden" name="id" value="${c.id}">
       ${unpaid > 0 ? `
         <div style="padding:10px 12px;border-radius:10px;background:rgba(244,63,94,0.14);border:1px solid rgba(244,63,94,0.45);font-size:12.5px;margin-bottom:12px;">
-          <b style="color:var(--rose);">âš  PERINGATAN TUNGGAKAN:</b> Pelanggan ini masih memiliki tagihan belum lunas sebesar <b class="mono">${fmtRp(unpaid)}</b>. Histori tagihan tetap tersimpan di arsip agar tetap bisa ditagih/dilunasi.
+          <b style="color:var(--rose);">⚠ PERINGATAN TUNGGAKAN:</b> Pelanggan ini masih memiliki tagihan belum lunas sebesar <b class="mono">${fmtRp(unpaid)}</b>. Histori tagihan tetap tersimpan di arsip agar tetap bisa ditagih/dilunasi.
         </div>
       ` : ''}
       <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12px;margin-bottom:12px;">
-        <b>Efek Stop Permanen (Arsip â€” Data Tidak Dihapus):</b>
+        <b>Efek Stop Permanen (Arsip — Data Tidak Dihapus):</b>
         <ul style="margin:4px 0 0;padding-left:18px;line-height:1.55;">
           <li>Tagihan bulanan dihentikan permanen &amp; histori invoice tetap utuh untuk pembukuan.</li>
           <li>Koneksi diputus (<b>PoD Kick</b>) &amp; kredensial <b>dihapus dari FreeRADIUS</b>.</li>
@@ -1566,24 +1566,24 @@ function openTerminateModal() {
         <label class="form-label">Status Perangkat Modem / ONT ${c.ont_serial ? `(SN: ${esc(c.ont_serial)})` : ''}</label>
         <select class="input" name="device_return_status" id="termDevStatus">
           <option value="customer_owned">Milik Pelanggan (Tidak Perlu Ditarik)</option>
-          <option value="returned">âœ“ Sudah Dikembalikan ke Kantor POP</option>
-          <option value="pending_pickup">â³ Belum Ditarik â€” Perlu Penarikan Teknisi</option>
+          <option value="returned">✓ Sudah Dikembalikan ke Kantor POP</option>
+          <option value="pending_pickup">⏳ Belum Ditarik — Perlu Penarikan Teknisi</option>
         </select>
       </div>
       <div id="termTicketWrap" style="display:none;margin-bottom:10px;padding:8px 10px;border-radius:9px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.25);">
         <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
           <input type="checkbox" name="create_pickup_ticket" value="1" checked>
-          <span>ðŸ›  Otomatis buat <b>Tiket Penarikan Perangkat</b> ke menu Tiket Gangguan SLA untuk Teknisi</span>
+          <span>🛠 Otomatis buat <b>Tiket Penarikan Perangkat</b> ke menu Tiket Gangguan SLA untuk Teknisi</span>
         </label>
       </div>
       <div style="display:grid;gap:6px;margin-bottom:14px;font-size:12.5px;">
-        ${c.odp_id ? `<label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" name="release_odp" value="1" checked><span>ðŸ”Œ Lepas Port ODP (${esc(c.odp_code || 'ODP')} #${c.odp_port || 1}) agar tersedia untuk pelanggan baru</span></label>` : ''}
-        ${c.static_ip ? `<label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" name="release_static_ip" value="1" checked><span>ðŸŒ Lepas IP Static (<code class="mono">${esc(c.static_ip)}</code>)</span></label>` : ''}
-        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" name="notify_wa" value="1" checked><span>ðŸ’¬ Kirim pesan WA konfirmasi berhenti berlangganan</span></label>
+        ${c.odp_id ? `<label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" name="release_odp" value="1" checked><span>🔌 Lepas Port ODP (${esc(c.odp_code || 'ODP')} #${c.odp_port || 1}) agar tersedia untuk pelanggan baru</span></label>` : ''}
+        ${c.static_ip ? `<label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" name="release_static_ip" value="1" checked><span>🌐 Lepas IP Static (<code class="mono">${esc(c.static_ip)}</code>)</span></label>` : ''}
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" name="notify_wa" value="1" checked><span>💬 Kirim pesan WA konfirmasi berhenti berlangganan</span></label>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-danger">â›” Konfirmasi Stop Permanen</button>
+        <button type="submit" class="btn btn-danger">⛔ Konfirmasi Stop Permanen</button>
       </div>
     </form>
   `, 560);
@@ -1649,7 +1649,7 @@ async function renderFreeCustomersInsideCrm(el, filters = null) {
           </div>
         </div>
         <div class="toolbar-group">
-          <button class="btn btn-gold btn-sm" onclick="Views.openConvertToFreeModal()">ðŸŽ Jadikan Pelanggan Ada â†’ Gratis</button>
+          <button class="btn btn-gold btn-sm" onclick="Views.openConvertToFreeModal()">🎁 Jadikan Pelanggan Ada → Gratis</button>
           <button class="btn btn-primary btn-sm" onclick="Views.openCustomerModal(null, { forceFree: true })">+ Daftar Pelanggan Gratis Baru</button>
         </div>
       </div>
@@ -1684,39 +1684,39 @@ async function renderFreeCustomersInsideCrm(el, filters = null) {
                 <tr>
                   <td>
                     <div style="font-weight:700;cursor:pointer;color:var(--accent);" onclick="Views.openCustomerDrawer(${c.id})">${esc(c.full_name)}</div>
-                    <div class="mono text-muted" style="font-size:11.5px;">${esc(c.customer_code)} â€¢ ${esc(c.pppoe_username || '-')} â€¢ ${esc(c.pop_code || c.area || '-')}</div>
+                    <div class="mono text-muted" style="font-size:11.5px;">${esc(c.customer_code)} • ${esc(c.pppoe_username || '-')} • ${esc(c.pop_code || c.area || '-')}</div>
                   </td>
                   <td>
-                    <span class="badge badge-success" style="font-size:10.5px;">ðŸŽ ${esc(c.free_category || 'Gratis')}</span>
+                    <span class="badge badge-success" style="font-size:10.5px;">🎁 ${esc(c.free_category || 'Gratis')}</span>
                     <div class="text-muted" style="font-size:11.5px;margin-top:3px;">${esc(c.free_reason || 'Tanpa catatan khusus')}</div>
                   </td>
                   <td>
                     <div style="font-weight:600;">${esc(c.package_name || '-')}</div>
-                    <div class="mono text-muted" style="font-size:11px;">Subsidi: ${fmtRp(c.package_price)}/bln â€¢ ${esc(c.odp_code || c.router_name || '-')}</div>
+                    <div class="mono text-muted" style="font-size:11px;">Subsidi: ${fmtRp(c.package_price)}/bln • ${esc(c.odp_code || c.router_name || '-')}</div>
                   </td>
                   <td>
                     ${c.free_until
-                      ? `<span class="badge ${expSoon ? 'badge-danger' : 'badge-warning'} mono">ðŸ“… s/d ${esc(c.free_until)}</span>`
-                      : `<span class="badge badge-info">âˆž Permanen</span>`
+                      ? `<span class="badge ${expSoon ? 'badge-danger' : 'badge-warning'} mono">📅 s/d ${esc(c.free_until)}</span>`
+                      : `<span class="badge badge-info">∞ Permanen</span>`
                     }
                   </td>
                   <td>
                     ${statusBadge(c.status)}
-                    <div class="text-muted" style="font-size:11px;margin-top:2px;">${Number(c.is_online) ? 'ðŸŸ¢ Online' : 'âšª Offline'}</div>
+                    <div class="text-muted" style="font-size:11px;margin-top:2px;">${Number(c.is_online) ? '🟢 Online' : '⚪ Offline'}</div>
                   </td>
                   <td class="text-right" style="white-space:nowrap;">
-                    <button class="btn btn-ghost btn-sm" onclick="Views.openCustomerDrawer(${c.id})">360Â°</button>
-                    <button class="btn btn-ghost btn-sm" onclick="Views.openFreeModalById(${c.id})">âœŽ Ubah</button>
-                    <button class="btn btn-danger btn-sm" onclick="Views.revokeFreeCustomer(${c.id}, '${escJs(c.full_name)}')">ðŸ’µ Berbayar</button>
+                    <button class="btn btn-ghost btn-sm" onclick="Views.openCustomerDrawer(${c.id})">360°</button>
+                    <button class="btn btn-ghost btn-sm" onclick="Views.openFreeModalById(${c.id})">✎ Ubah</button>
+                    <button class="btn btn-danger btn-sm" onclick="Views.revokeFreeCustomer(${c.id}, '${escJs(c.full_name)}')">💵 Berbayar</button>
                   </td>
                 </tr>
               `;
             }).join('') : `
               <tr>
                 <td colspan="6" class="text-muted" style="text-align:center;padding:34px;">
-                  <div style="font-size:26px;margin-bottom:6px;">ðŸŽ</div>
+                  <div style="font-size:26px;margin-bottom:6px;">🎁</div>
                   <div style="font-weight:700;color:var(--text-main);margin-bottom:4px;">Belum ada Pelanggan Gratis</div>
-                  <div style="font-size:12.5px;">Klik <b>+ Daftar Pelanggan Gratis Baru</b> atau <b>Jadikan Pelanggan Ada â†’ Gratis</b> untuk menambahkan akun barter lahan ODP, karyawan, CSR, atau VIP tanpa tagihan invoice.</div>
+                  <div style="font-size:12.5px;">Klik <b>+ Daftar Pelanggan Gratis Baru</b> atau <b>Jadikan Pelanggan Ada → Gratis</b> untuk menambahkan akun barter lahan ODP, karyawan, CSR, atau VIP tanpa tagihan invoice.</div>
                 </td>
               </tr>
             `}
@@ -1751,7 +1751,7 @@ function openSetFreeModal(cust) {
   if (!cust) return;
   const isCurrentlyFree = Number(cust.is_free) === 1;
   const FREE_CATS = ['Barter Lahan / ODP', 'Karyawan / Internal', 'CSR / Rumah Ibadah', 'VIP / Owner', 'Promo / Trial'];
-  openModal(isCurrentlyFree ? `ðŸŽ Ubah Pengaturan Gratis â€” ${cust.full_name}` : `ðŸŽ Jadikan Pelanggan Gratis â€” ${cust.full_name}`, `
+  openModal(isCurrentlyFree ? `🎁 Ubah Pengaturan Gratis — ${cust.full_name}` : `🎁 Jadikan Pelanggan Gratis — ${cust.full_name}`, `
     <form id="setFreeForm">
       <input type="hidden" name="id" value="${cust.id}">
       <input type="hidden" name="is_free" value="1">
@@ -1774,17 +1774,17 @@ function openSetFreeModal(cust) {
         <input class="input" name="free_reason" value="${esc(cust.free_reason || '')}" placeholder="Contoh: Pemilik rumah/listrik ODP-BDG-01 atau Akun Teknisi">
       </div>
       <div class="form-group">
-        <label class="form-label">Berlaku Sampai Tanggal (Opsional â€” Kosongkan = Gratis Permanen)</label>
+        <label class="form-label">Berlaku Sampai Tanggal (Opsional — Kosongkan = Gratis Permanen)</label>
         <input class="input mono" type="date" name="free_until" value="${esc(cust.free_until || '')}">
         <div class="text-muted" style="font-size:11px;margin-top:3px;">Jika diisi, sistem otomatis mengembalikan ke pelanggan berbayar setelah tanggal tersebut lewat.</div>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;">
         <div>
-          ${isCurrentlyFree ? `<button type="button" class="btn btn-danger btn-sm" onclick="Views.revokeFreeCustomer(${cust.id}, '${escJs(cust.full_name)}')">ðŸ’µ Kembalikan Berbayar</button>` : ''}
+          ${isCurrentlyFree ? `<button type="button" class="btn btn-danger btn-sm" onclick="Views.revokeFreeCustomer(${cust.id}, '${escJs(cust.full_name)}')">💵 Kembalikan Berbayar</button>` : ''}
         </div>
         <div style="display:flex;gap:8px;">
           <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-          <button type="submit" class="btn btn-emerald">ðŸŽ Simpan Status Gratis</button>
+          <button type="submit" class="btn btn-emerald">🎁 Simpan Status Gratis</button>
         </div>
       </div>
     </form>
@@ -1810,13 +1810,13 @@ async function openConvertToFreeModal() {
       return;
     }
     const FREE_CATS = ['Barter Lahan / ODP', 'Karyawan / Internal', 'CSR / Rumah Ibadah', 'VIP / Owner', 'Promo / Trial'];
-    openModal('ðŸŽ Jadikan Pelanggan Ada â†’ Pelanggan Gratis', `
+    openModal('🎁 Jadikan Pelanggan Ada → Pelanggan Gratis', `
       <form id="convertFreeForm">
         <input type="hidden" name="is_free" value="1">
         <div class="form-group">
           <label class="form-label">Pilih Pelanggan Berbayar *</label>
           <select class="input" name="id" required>
-            ${paidList.map(c => `<option value="${c.id}">${esc(c.full_name)} (${esc(c.customer_code)}) â€” ${esc(c.package_name || '-')} â€¢ ${esc(c.area || '-')}</option>`).join('')}
+            ${paidList.map(c => `<option value="${c.id}">${esc(c.full_name)} (${esc(c.customer_code)}) — ${esc(c.package_name || '-')} • ${esc(c.area || '-')}</option>`).join('')}
           </select>
         </div>
         <div class="form-group">
@@ -1835,7 +1835,7 @@ async function openConvertToFreeModal() {
         </div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
           <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-          <button type="submit" class="btn btn-emerald">ðŸŽ Tetapkan Sebagai Gratis</button>
+          <button type="submit" class="btn btn-emerald">🎁 Tetapkan Sebagai Gratis</button>
         </div>
       </form>
     `, 520);

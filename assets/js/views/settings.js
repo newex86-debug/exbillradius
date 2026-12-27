@@ -1,4 +1,4 @@
-﻿import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=10.69';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=10.70';
 
 // =========================================================================
 // 12. PENGATURAN LOGO APLIKASI & INVOICE, SISTEM, ROLE & AUDIT LOG
@@ -129,7 +129,7 @@ function renderLiveBrandingPreview() {
         return `
           <div style="background:#fff;color:#0f172a;border:1.5px solid #475569;border-radius:9px;display:grid;grid-template-columns:52px 1fr;overflow:hidden;">
             <div style="background:linear-gradient(180deg,${esc(accent)},#0f172a);color:#fff;border-right:2px dashed #fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 3px;text-align:center;gap:3px;">
-              <div style="font-size:8px;font-weight:800;">âœ‚ WIFI</div>
+              <div style="font-size:8px;font-weight:800;">✂ WIFI</div>
               <div style="font-family:'JetBrains Mono',Consolas,monospace;font-size:9px;font-weight:900;background:rgba(255,255,255,0.18);padding:2px 4px;border-radius:5px;">${s.price}</div>
               <div style="font-size:8px;opacity:.9;">${s.dur}</div>
             </div>
@@ -142,7 +142,7 @@ function renderLiveBrandingPreview() {
                 <div style="font-family:'JetBrains Mono',Consolas,monospace;font-weight:900;font-size:12.5px;letter-spacing:1px;">${s.code}</div>
                 ${s.sep ? `<div style="font-family:'JetBrains Mono',Consolas,monospace;font-size:9px;color:#334155;">Pass: <b>${s.pass}</b></div>` : ''}
               </div>
-              <div style="font-size:8px;color:#64748b;text-align:center;font-family:'JetBrains Mono',Consolas,monospace;">http://wifi.vizbill.net â€¢ #${idx + 1}</div>
+              <div style="font-size:8px;color:#64748b;text-align:center;font-family:'JetBrains Mono',Consolas,monospace;">http://wifi.vizbill.net • #${idx + 1}</div>
             </div>
           </div>
         `;
@@ -177,7 +177,7 @@ function renderLiveBrandingPreview() {
               <div style="font-family:'JetBrains Mono',Consolas,monospace;font-weight:900;font-size:13.5px;color:#38bdf8;letter-spacing:1.2px;">${s.code}</div>
               ${s.sep ? `<div style="font-family:'JetBrains Mono',Consolas,monospace;font-size:9.5px;color:#fbbf24;">Pass: <b>${s.pass}</b></div>` : ''}
             </div>
-            <div style="display:flex;justify-content:space-between;font-size:8.5px;color:#cbd5e1;"><span>${s.pkg}</span><span>${s.dur} â€¢ Unl</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:8.5px;color:#cbd5e1;"><span>${s.pkg}</span><span>${s.dur} • Unl</span></div>
           </div>
         `;
       }
@@ -208,7 +208,7 @@ function renderLiveBrandingPreview() {
             <div style="font-family:'JetBrains Mono',Consolas,monospace;font-weight:900;font-size:13.5px;letter-spacing:1.2px;">${s.code}</div>
             ${s.sep ? `<div style="font-family:'JetBrains Mono',Consolas,monospace;font-size:9.5px;color:#334155;">Pass: <b>${s.pass}</b></div>` : ''}
           </div>
-          <div style="display:flex;justify-content:space-between;font-size:8.5px;color:#475569;"><span><b>${s.pkg}</b></span><span>${s.dur} â€¢ Unl</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:8.5px;color:#475569;"><span><b>${s.pkg}</b></span><span>${s.dur} • Unl</span></div>
         </div>
       `;
     };
@@ -322,14 +322,14 @@ function renderLiveBrandingPreview() {
           <div style="text-align:${invPos === 'center' ? 'center' : 'right'};flex-shrink:0;">
             <div style="${invTitleStyle}">INVOICE</div>
             <div style="font-family:'JetBrains Mono',Consolas,monospace;font-size:10px;font-weight:700;color:${isDarkHdr ? 'rgba(255,255,255,0.9)' : '#334155'};">INV/202612/1141</div>
-            <span style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:99px;font-size:8.5px;font-weight:800;background:#dcfce7;color:#15803d;border:1px solid #16a34a;">âœ“ LUNAS / PAID</span>
+            <span style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:99px;font-size:8.5px;font-weight:800;background:#dcfce7;color:#15803d;border:1px solid #16a34a;">✓ LUNAS / PAID</span>
           </div>
         </div>
         <div style="display:flex;justify-content:space-between;font-size:${invTpl === 'compact' ? '9.5px' : '10.5px'};margin-bottom:10px;${invTpl === 'corporate' || invTpl === 'compact' ? 'background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:7px 9px;' : ''}">
           <div style="${invTpl === 'executive' ? `border-left:3px solid ${esc(accent)};padding-left:8px;` : ''}">
             <div style="font-size:8px;color:#64748b;font-weight:700;text-transform:uppercase;">Ditagihkan Kepada</div>
             <div style="font-weight:800;font-size:11.5px;">PT Nusantara Digital</div>
-            <div style="color:#64748b;font-size:9px;">NXB-2026-0001 â€¢ Kemang</div>
+            <div style="color:#64748b;font-size:9px;">NXB-2026-0001 • Kemang</div>
           </div>
           <div style="text-align:right;color:#475569;font-size:9.5px;${invTpl === 'executive' ? 'background:#fffbeb;border-left:3px solid #f59e0b;padding:4px 8px;text-align:left;border-radius:0 6px 6px 0;' : ''}">
             <div><b>Periode:</b> 2026-12</div>
@@ -591,17 +591,17 @@ async function settings(el) {
         <div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span class="badge badge-info">BRANDING STUDIO PRO</span>
-            <span class="badge ${appUrl ? 'badge-success' : 'badge-warning'}">${appUrl ? 'âœ“ Logo Aplikasi Kustom Aktif' : 'â— Logo Aplikasi Default'}</span>
-            <span class="badge ${invUrl ? 'badge-success' : (effInvUrl ? 'badge-info' : 'badge-warning')}">${invUrl ? 'âœ“ Logo Invoice Khusus Aktif' : (effInvUrl ? 'â†³ Invoice Mewarisi Logo Aplikasi' : 'â— Kop Invoice Teks')}</span>
+            <span class="badge ${appUrl ? 'badge-success' : 'badge-warning'}">${appUrl ? '✓ Logo Aplikasi Kustom Aktif' : '● Logo Aplikasi Default'}</span>
+            <span class="badge ${invUrl ? 'badge-success' : (effInvUrl ? 'badge-info' : 'badge-warning')}">${invUrl ? '✓ Logo Invoice Khusus Aktif' : (effInvUrl ? '↳ Invoice Mewarisi Logo Aplikasi' : '● Kop Invoice Teks')}</span>
           </div>
           <div class="text-secondary" style="font-size:12.5px;margin-top:6px;">
             Atur terpisah <b>Logo Aplikasi</b> (Sidebar, Login, Portal Pelanggan, Checkout, Favicon) dan <b>Logo Invoice</b> (Kop A4, Struk Thermal 58mm, Surat Janji Bayar, Slip Gaji &amp; Voucher).
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          ${_brandingSampleInvId ? `<a class="btn btn-primary btn-sm" href="print.php?type=invoice&invoice_id=${_brandingSampleInvId}" target="_blank">ðŸ–¨ Uji Cetak Invoice A4</a>` : ''}
-          ${_brandingSampleInvId ? `<a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${_brandingSampleInvId}" target="_blank">ðŸ§¾ Uji Struk 58mm</a>` : ''}
-          ${_brandingSamplePromiseId ? `<a class="btn btn-ghost btn-sm" href="print.php?type=promise&promise_id=${_brandingSamplePromiseId}" target="_blank">ðŸ“œ Uji Surat Janji</a>` : ''}
+          ${_brandingSampleInvId ? `<a class="btn btn-primary btn-sm" href="print.php?type=invoice&invoice_id=${_brandingSampleInvId}" target="_blank">🖨 Uji Cetak Invoice A4</a>` : ''}
+          ${_brandingSampleInvId ? `<a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${_brandingSampleInvId}" target="_blank">🧾 Uji Struk 58mm</a>` : ''}
+          ${_brandingSamplePromiseId ? `<a class="btn btn-ghost btn-sm" href="print.php?type=promise&promise_id=${_brandingSamplePromiseId}" target="_blank">📜 Uji Surat Janji</a>` : ''}
         </div>
       </div>
 
@@ -611,7 +611,7 @@ async function settings(el) {
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
             <div>
-              <div style="font-weight:800;font-size:14.5px;">ðŸ–¥ Logo Aplikasi</div>
+              <div style="font-weight:800;font-size:14.5px;">🖥 Logo Aplikasi</div>
               <div class="text-muted" style="font-size:11.5px;">Sidebar, Login, Portal &amp; Checkout</div>
             </div>
             <span class="badge ${appUrl ? 'badge-success' : 'badge-muted'}">${appUrl ? 'Aktif' : 'Default'}</span>
@@ -621,13 +621,13 @@ async function settings(el) {
             <div class="alpha-checker">
               ${appSrc
                 ? `<img src="${esc(appSrc)}" alt="Logo Aplikasi" style="max-height:70px;max-width:100%;object-fit:contain;">`
-                : `<div style="text-align:center;color:var(--text-muted);font-size:12px;"><div style="font-size:24px;margin-bottom:4px;">â¬†</div>Tarik &amp; lepas file PNG / SVG / WebP<br><span style="font-size:10.5px;">atau klik untuk memilih (maks 2 MB)</span></div>`
+                : `<div style="text-align:center;color:var(--text-muted);font-size:12px;"><div style="font-size:24px;margin-bottom:4px;">⬆</div>Tarik &amp; lepas file PNG / SVG / WebP<br><span style="font-size:10.5px;">atau klik untuk memilih (maks 2 MB)</span></div>`
               }
             </div>
             <div style="font-size:11px;color:var(--text-secondary);text-align:center;margin-top:8px;">Rekomendasi: PNG transparan atau SVG vektor</div>
           </div>
           <div style="display:flex;gap:8px;margin-top:12px;">
-            <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="document.getElementById('fileAppLogo').click()">ðŸ“¤ Unggah Logo Aplikasi</button>
+            <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="document.getElementById('fileAppLogo').click()">📤 Unggah Logo Aplikasi</button>
             ${appUrl ? `<button type="button" class="btn btn-danger btn-sm" onclick="Views.resetBrandingSlot('app_logo')">Reset</button>` : ''}
           </div>
         </div>
@@ -636,7 +636,7 @@ async function settings(el) {
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
             <div>
-              <div style="font-weight:800;font-size:14.5px;">ðŸ§¾ Logo Invoice &amp; Cetak</div>
+              <div style="font-weight:800;font-size:14.5px;">🧾 Logo Invoice &amp; Cetak</div>
               <div class="text-muted" style="font-size:11.5px;">Invoice A4, Thermal 58mm, Surat Janji, Slip Gaji</div>
             </div>
             <span class="badge ${invUrl ? 'badge-success' : (effInvUrl ? 'badge-info' : 'badge-muted')}">${invUrl ? 'Khusus' : (effInvUrl ? 'Auto-Inherit' : 'Teks')}</span>
@@ -648,14 +648,14 @@ async function settings(el) {
                 ? `<img src="${esc(invSrc)}" alt="Logo Invoice" style="max-height:70px;max-width:100%;object-fit:contain;">`
                 : (effInvUrl
                   ? `<div style="text-align:center;"><img src="${esc(appSrc)}" alt="" style="max-height:54px;max-width:100%;object-fit:contain;opacity:0.8;"><div style="font-size:10px;color:#0284c7;font-weight:700;margin-top:4px;">Otomatis memakai Logo Aplikasi</div></div>`
-                  : `<div style="text-align:center;color:#475569;font-size:12px;"><div style="font-size:24px;margin-bottom:4px;">ðŸ“„</div>Tarik &amp; lepas Logo Kop Putih/Gelap<br><span style="font-size:10.5px;">Optimal di kertas putih A4 &amp; Thermal</span></div>`)
+                  : `<div style="text-align:center;color:#475569;font-size:12px;"><div style="font-size:24px;margin-bottom:4px;">📄</div>Tarik &amp; lepas Logo Kop Putih/Gelap<br><span style="font-size:10.5px;">Optimal di kertas putih A4 &amp; Thermal</span></div>`)
               }
             </div>
             <div style="font-size:11px;color:var(--text-secondary);text-align:center;margin-top:8px;">Cocok untuk logo warna gelap khusus kertas putih</div>
           </div>
           <div style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="document.getElementById('fileInvoiceLogo').click()">ðŸ“¤ Unggah</button>
-            ${appUrl ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyAppLogoToInvoice()" title="Salin Logo Aplikasi menjadi Logo Invoice">ðŸ“‹ Salin App</button>` : ''}
+            <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="document.getElementById('fileInvoiceLogo').click()">📤 Unggah</button>
+            ${appUrl ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyAppLogoToInvoice()" title="Salin Logo Aplikasi menjadi Logo Invoice">📋 Salin App</button>` : ''}
             ${invUrl ? `<button type="button" class="btn btn-danger btn-sm" onclick="Views.resetBrandingSlot('invoice_logo')">Reset</button>` : ''}
           </div>
         </div>
@@ -664,7 +664,7 @@ async function settings(el) {
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
             <div>
-              <div style="font-weight:800;font-size:14.5px;">ðŸŒ Favicon Tab Browser</div>
+              <div style="font-weight:800;font-size:14.5px;">🌐 Favicon Tab Browser</div>
               <div class="text-muted" style="font-size:11.5px;">Ikon kecil di tab Chrome/Edge &amp; Bookmark</div>
             </div>
             <span class="badge ${favUrl ? 'badge-success' : 'badge-info'}">${favUrl ? 'Khusus' : 'Auto'}</span>
@@ -674,13 +674,13 @@ async function settings(el) {
             <div class="alpha-checker">
               ${favSrc
                 ? `<img src="${esc(favSrc)}" alt="Favicon" style="width:52px;height:52px;object-fit:contain;">`
-                : `<div style="text-align:center;color:var(--text-muted);font-size:12px;"><div style="font-size:24px;margin-bottom:4px;">âœ¦</div>Unggah ikon kotak 64Ã—64 (PNG/SVG/ICO)<br><span style="font-size:10.5px;">Kosongkan untuk otomatis ikut Logo Aplikasi</span></div>`
+                : `<div style="text-align:center;color:var(--text-muted);font-size:12px;"><div style="font-size:24px;margin-bottom:4px;">✦</div>Unggah ikon kotak 64×64 (PNG/SVG/ICO)<br><span style="font-size:10.5px;">Kosongkan untuk otomatis ikut Logo Aplikasi</span></div>`
               }
             </div>
             <div style="font-size:11px;color:var(--text-secondary);text-align:center;margin-top:8px;">Aktif di Admin Panel, Portal &amp; Checkout</div>
           </div>
           <div style="display:flex;gap:8px;margin-top:12px;">
-            <button type="button" class="btn btn-ghost btn-sm" style="flex:1;" onclick="document.getElementById('fileFavicon').click()">ðŸ“¤ Unggah Favicon</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="flex:1;" onclick="document.getElementById('fileFavicon').click()">📤 Unggah Favicon</button>
             ${favUrl ? `<button type="button" class="btn btn-danger btn-sm" onclick="Views.resetBrandingSlot('app_favicon')">Reset</button>` : ''}
           </div>
         </div>
@@ -691,7 +691,7 @@ async function settings(el) {
         <div class="card">
           <div class="card-header">
             <div>
-              <h3 class="card-title">âš™ Kontrol Presisi Tata Letak Logo &amp; Dokumen</h3>
+              <h3 class="card-title">⚙ Kontrol Presisi Tata Letak Logo &amp; Dokumen</h3>
               <div class="card-subtitle">Setiap perubahan langsung terlihat di Live Preview sebelah kanan</div>
             </div>
           </div>
@@ -739,11 +739,11 @@ async function settings(el) {
               <label class="form-label" style="margin-bottom:8px;display:block;">Pilih Template Default Invoice A4 (5 Gaya Profesional)</label>
               <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;">
                 ${[
-                  ['modern', 'âœ¨ Modern Gradient', 'Aksen gradien modern & universal'],
-                  ['corporate', 'ðŸ¢ Corporate B2B', 'Kop banner, grid & kolom TTD resmi'],
-                  ['minimal', 'ðŸ“„ Minimalist Swiss', 'Bersih, tajam & hemat tinta laser'],
-                  ['executive', 'ðŸ‘‘ Executive Dark', 'Header obsidian & aksen emas mewah'],
-                  ['compact', 'ðŸ“ Compact A5', 'Ringkas hemat kertas setengah A4'],
+                  ['modern', '✨ Modern Gradient', 'Aksen gradien modern & universal'],
+                  ['corporate', '🏢 Corporate B2B', 'Kop banner, grid & kolom TTD resmi'],
+                  ['minimal', '📄 Minimalist Swiss', 'Bersih, tajam & hemat tinta laser'],
+                  ['executive', '👑 Executive Dark', 'Header obsidian & aksen emas mewah'],
+                  ['compact', '📐 Compact A5', 'Ringkas hemat kertas setengah A4'],
                 ].map(([tid, title, desc]) => {
                   const active = (b.invoice_template || 'modern') === tid;
                   return `
@@ -760,11 +760,11 @@ async function settings(el) {
               <label class="form-label" style="margin-bottom:8px;display:block;">Pilih Template Default Kartu Voucher WiFi (5 Gaya Cetak)</label>
               <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;">
                 ${[
-                  ['modern', 'âœ¨ Modern Card', 'Garis aksen brand, rapi & profesional'],
-                  ['mikhmon', 'ðŸŽ¨ Mikhmon Warna', 'Warna header otomatis sesuai harga'],
-                  ['ticket', 'ðŸŽŸ Tiket Kupon', 'Model sobek dengan stub harga di kiri'],
-                  ['neon', 'âš¡ Cyber Dark', 'Tema gelap neon untuk warkop & kafe'],
-                  ['thermal_mini', 'ðŸ–¨ Hemat Tinta', 'Monokrom ringkas (muat 4â€“5 kolom/A4)'],
+                  ['modern', '✨ Modern Card', 'Garis aksen brand, rapi & profesional'],
+                  ['mikhmon', '🎨 Mikhmon Warna', 'Warna header otomatis sesuai harga'],
+                  ['ticket', '🎟 Tiket Kupon', 'Model sobek dengan stub harga di kiri'],
+                  ['neon', '⚡ Cyber Dark', 'Tema gelap neon untuk warkop & kafe'],
+                  ['thermal_mini', '🖨 Hemat Tinta', 'Monokrom ringkas (muat 4–5 kolom/A4)'],
                 ].map(([vid, title, desc]) => {
                   const active = (b.voucher_template || 'modern') === vid;
                   return `
@@ -780,9 +780,9 @@ async function settings(el) {
               <div class="form-group">
                 <label class="form-label">Posisi Logo Kop Invoice A4</label>
                 <select class="input" name="invoice_logo_position" onchange="Views.updateBrandingDraft('invoice_logo_position', this.value)">
-                  <option value="left" ${(b.invoice_logo_position || 'left') === 'left' ? 'selected' : ''}>Kiri â€” Logo sejajar Info Perusahaan</option>
-                  <option value="top" ${b.invoice_logo_position === 'top' ? 'selected' : ''}>Atas â€” Logo di atas Info Perusahaan</option>
-                  <option value="center" ${b.invoice_logo_position === 'center' ? 'selected' : ''}>Tengah â€” Kop Surat Resmi Rata Tengah</option>
+                  <option value="left" ${(b.invoice_logo_position || 'left') === 'left' ? 'selected' : ''}>Kiri — Logo sejajar Info Perusahaan</option>
+                  <option value="top" ${b.invoice_logo_position === 'top' ? 'selected' : ''}>Atas — Logo di atas Info Perusahaan</option>
+                  <option value="center" ${b.invoice_logo_position === 'center' ? 'selected' : ''}>Tengah — Kop Surat Resmi Rata Tengah</option>
                 </select>
               </div>
               <div class="form-group">
@@ -834,7 +834,7 @@ async function settings(el) {
 
             <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
               <div class="text-muted" style="font-size:12px;">Perubahan langsung aktif di Sidebar, Portal, Checkout &amp; PDF Cetak.</div>
-              <button class="btn btn-primary" type="submit">ðŸ’¾ Simpan Pengaturan Logo &amp; Gaya</button>
+              <button class="btn btn-primary" type="submit">💾 Simpan Pengaturan Logo &amp; Gaya</button>
             </div>
           </form>
         </div>
@@ -843,14 +843,14 @@ async function settings(el) {
         <div class="card">
           <div class="card-header" style="flex-wrap:wrap;gap:8px;">
             <div>
-              <h3 class="card-title">ðŸ‘ Live Real-Time Preview</h3>
+              <h3 class="card-title">👁 Live Real-Time Preview</h3>
               <div class="card-subtitle">Pratinjau instan sebelum cetak</div>
             </div>
             <div style="display:flex;gap:6px;">
-              <button type="button" class="btn ${_brandingPreviewTab === 'invoice' ? 'btn-primary' : 'btn-ghost'} btn-sm" data-bprev-tab="invoice" onclick="Views.setBrandingPreviewTab('invoice')">ðŸ“„ Invoice A4</button>
-              <button type="button" class="btn ${_brandingPreviewTab === 'voucher' ? 'btn-primary' : 'btn-ghost'} btn-sm" data-bprev-tab="voucher" onclick="Views.setBrandingPreviewTab('voucher')">ðŸŽ« Voucher</button>
-              <button type="button" class="btn ${_brandingPreviewTab === 'thermal' ? 'btn-primary' : 'btn-ghost'} btn-sm" data-bprev-tab="thermal" onclick="Views.setBrandingPreviewTab('thermal')">ðŸ§¾ 58mm</button>
-              <button type="button" class="btn ${_brandingPreviewTab === 'sidebar' ? 'btn-primary' : 'btn-ghost'} btn-sm" data-bprev-tab="sidebar" onclick="Views.setBrandingPreviewTab('sidebar')">ðŸ–¥ App</button>
+              <button type="button" class="btn ${_brandingPreviewTab === 'invoice' ? 'btn-primary' : 'btn-ghost'} btn-sm" data-bprev-tab="invoice" onclick="Views.setBrandingPreviewTab('invoice')">📄 Invoice A4</button>
+              <button type="button" class="btn ${_brandingPreviewTab === 'voucher' ? 'btn-primary' : 'btn-ghost'} btn-sm" data-bprev-tab="voucher" onclick="Views.setBrandingPreviewTab('voucher')">🎫 Voucher</button>
+              <button type="button" class="btn ${_brandingPreviewTab === 'thermal' ? 'btn-primary' : 'btn-ghost'} btn-sm" data-bprev-tab="thermal" onclick="Views.setBrandingPreviewTab('thermal')">🧾 58mm</button>
+              <button type="button" class="btn ${_brandingPreviewTab === 'sidebar' ? 'btn-primary' : 'btn-ghost'} btn-sm" data-bprev-tab="sidebar" onclick="Views.setBrandingPreviewTab('sidebar')">🖥 App</button>
             </div>
           </div>
           <div id="brandingLivePreviewStage"></div>
@@ -861,7 +861,7 @@ async function settings(el) {
       <div class="card">
         <div class="card-header" style="flex-wrap:wrap;gap:12px;">
           <div>
-            <h3 class="card-title">âœ¨ Generator Logo Vektor SVG Instan (1-Klik Siap Pakai)</h3>
+            <h3 class="card-title">✨ Generator Logo Vektor SVG Instan (1-Klik Siap Pakai)</h3>
             <div class="card-subtitle">Belum punya file logo? Buat logo SVG vektor tajam (bebas pecah saat cetak A4) langsung di sini</div>
           </div>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
@@ -882,8 +882,8 @@ async function settings(el) {
               <div style="font-weight:700;font-size:13px;">${title}</div>
               <div class="text-muted" style="font-size:11px;">${desc}</div>
               <div style="display:flex;gap:6px;width:100%;margin-top:4px;">
-                <button type="button" class="btn btn-primary btn-sm" style="flex:1;font-size:11px;padding:6px 8px;" onclick="Views.applyGeneratedSvg('${id}', 'app_logo')">â†’ Logo App</button>
-                <button type="button" class="btn btn-ghost btn-sm" style="flex:1;font-size:11px;padding:6px 8px;" onclick="Views.applyGeneratedSvg('${id}', 'invoice_logo')">â†’ Logo Invoice</button>
+                <button type="button" class="btn btn-primary btn-sm" style="flex:1;font-size:11px;padding:6px 8px;" onclick="Views.applyGeneratedSvg('${id}', 'app_logo')">→ Logo App</button>
+                <button type="button" class="btn btn-ghost btn-sm" style="flex:1;font-size:11px;padding:6px 8px;" onclick="Views.applyGeneratedSvg('${id}', 'invoice_logo')">→ Logo Invoice</button>
               </div>
             </div>
           `).join('')}
@@ -894,7 +894,7 @@ async function settings(el) {
     tabHtml = `
       <div class="card">
         <div class="card-header">
-          <div><h3 class="card-title">Identitas Perusahaan ISP, Billing &amp; Gateway</h3><div class="card-subtitle">PHP ${esc(sys.php_version)} â€¢ Engine Database: ${esc(sys.db_driver)}</div></div>
+          <div><h3 class="card-title">Identitas Perusahaan ISP, Billing &amp; Gateway</h3><div class="card-subtitle">PHP ${esc(sys.php_version)} • Engine Database: ${esc(sys.db_driver)}</div></div>
         </div>
         <form id="settingsForm">
           <div class="form-grid">
@@ -913,7 +913,7 @@ async function settings(el) {
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
             <button class="btn btn-primary" type="submit">Simpan Semua Pengaturan</button>
-            <button class="btn btn-ghost" type="button" onclick="Views.switchCycleTab('rules')">âš™ Pengaturan Invoice &amp; Siklus â†’</button>
+            <button class="btn btn-ghost" type="button" onclick="Views.switchCycleTab('rules')">⚙ Pengaturan Invoice &amp; Siklus →</button>
           </div>
         </form>
       </div>
@@ -955,7 +955,7 @@ async function settings(el) {
                 <div style="width:34px;height:34px;border-radius:9px;background:${esc(u.avatar_color || '#00d4ff')};color:#03111f;font-weight:800;display:flex;align-items:center;justify-content:center;">${esc((u.full_name || 'U')[0])}</div>
                 <div>
                   <div style="font-weight:700;font-size:13px;">${esc(u.full_name)}</div>
-                  <div class="mono text-muted" style="font-size:11px;">@${esc(u.username)} â€¢ ${esc(u.pop_code ? 'ðŸ”’ ' + u.pop_code : 'ðŸŒ Semua POP')}</div>
+                  <div class="mono text-muted" style="font-size:11px;">@${esc(u.username)} • ${esc(u.pop_code ? '🔒 ' + u.pop_code : '🌐 Semua POP')}</div>
                 </div>
               </div>
               <span class="badge badge-info">${esc(u.role.toUpperCase())}</span>
@@ -969,11 +969,11 @@ async function settings(el) {
   el.innerHTML = `
     <div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        ${tabBtn('branding', 'ðŸŽ¨ Logo Aplikasi & Invoice')}
-        ${tabBtn('general', 'ðŸ¢ Identitas ISP, Billing & Gateway')}
-        ${tabBtn('staff', `ðŸ‘¥ Staff (${users.length}) & Audit Log`)}
+        ${tabBtn('branding', '🎨 Logo Aplikasi & Invoice')}
+        ${tabBtn('general', '🏢 Identitas ISP, Billing & Gateway')}
+        ${tabBtn('staff', `👥 Staff (${users.length}) & Audit Log`)}
       </div>
-      <div class="mono text-muted" style="font-size:11.5px;">PHP ${esc(sys.php_version)} â€¢ ${esc(sys.db_driver)}</div>
+      <div class="mono text-muted" style="font-size:11.5px;">PHP ${esc(sys.php_version)} • ${esc(sys.db_driver)}</div>
     </div>
     ${tabHtml}
   `;
@@ -1021,8 +1021,8 @@ function openUserModal() {
         </div>
         <div class="form-group"><label class="form-label">Cakupan POP / Cabang</label>
           <select class="input" name="pop_id">
-            <option value="">ðŸŒ Semua POP (Akses Pusat)</option>
-            ${(state.cache.pops || []).map(p => `<option value="${p.id}">ðŸ”’ Khusus ${esc(p.code)} â€” ${esc(p.city)}</option>`).join('')}
+            <option value="">🌐 Semua POP (Akses Pusat)</option>
+            ${(state.cache.pops || []).map(p => `<option value="${p.id}">🔒 Khusus ${esc(p.code)} — ${esc(p.city)}</option>`).join('')}
           </select>
         </div>
         <div class="form-group"><label class="form-label">No HP</label><input class="input" name="phone"></div>

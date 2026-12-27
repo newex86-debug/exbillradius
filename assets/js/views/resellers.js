@@ -1,4 +1,4 @@
-﻿import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=10.69';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=10.70';
 
 // =========================================================================
 // 18. RESELLER VOUCHER & LOKET BILLER HUB (ENTERPRISE POS & DEPOSIT ENGINE)
@@ -18,27 +18,27 @@ let _resellerLastVoucherOrder = null;
 
 function resellerTierBadge(tier) {
   const map = {
-    platinum: '<span class="badge" style="background:rgba(168,85,247,0.18);color:#c084fc;border:1px solid rgba(168,85,247,0.4);">ðŸ’Ž PLATINUM</span>',
-    gold:     '<span class="badge badge-warning">ðŸ† GOLD</span>',
-    silver:   '<span class="badge badge-info">ðŸ¥ˆ SILVER</span>',
-    bronze:   '<span class="badge" style="background:rgba(217,119,6,0.15);color:#fbbf24;border:1px solid rgba(217,119,6,0.35);">ðŸ¥‰ BRONZE</span>',
+    platinum: '<span class="badge" style="background:rgba(168,85,247,0.18);color:#c084fc;border:1px solid rgba(168,85,247,0.4);">💎 PLATINUM</span>',
+    gold:     '<span class="badge badge-warning">🏆 GOLD</span>',
+    silver:   '<span class="badge badge-info">🥈 SILVER</span>',
+    bronze:   '<span class="badge" style="background:rgba(217,119,6,0.15);color:#fbbf24;border:1px solid rgba(217,119,6,0.35);">🥉 BRONZE</span>',
   };
   return map[tier] || `<span class="badge">${esc(tier)}</span>`;
 }
 
 function resellerTypeBadge(type) {
-  if (type === 'both') return '<span class="badge badge-success">ðŸª Voucher &amp; Biller</span>';
-  if (type === 'voucher') return '<span class="badge badge-info">ðŸŽ« Reseller Voucher</span>';
-  return '<span class="badge badge-warning">ðŸ§¾ Loket Biller</span>';
+  if (type === 'both') return '<span class="badge badge-success">🏪 Voucher &amp; Biller</span>';
+  if (type === 'voucher') return '<span class="badge badge-info">🎫 Reseller Voucher</span>';
+  return '<span class="badge badge-warning">🧾 Loket Biller</span>';
 }
 
 function resellerTxTypeBadge(txType) {
   const map = {
-    topup:            '<span class="badge badge-success">ðŸ’³ Top-up Deposit</span>',
-    voucher_purchase: '<span class="badge badge-info">ðŸŽ« Order Voucher</span>',
-    bill_payment:     '<span class="badge badge-warning">ðŸ§¾ Bayar Tagihan</span>',
-    settlement:       '<span class="badge badge-success">ðŸ’µ Setoran Kasbon</span>',
-    adjustment:       '<span class="badge">âš– Koreksi Saldo</span>',
+    topup:            '<span class="badge badge-success">💳 Top-up Deposit</span>',
+    voucher_purchase: '<span class="badge badge-info">🎫 Order Voucher</span>',
+    bill_payment:     '<span class="badge badge-warning">🧾 Bayar Tagihan</span>',
+    settlement:       '<span class="badge badge-success">💵 Setoran Kasbon</span>',
+    adjustment:       '<span class="badge">⚖ Koreksi Saldo</span>',
   };
   return map[txType] || `<span class="badge">${esc(txType)}</span>`;
 }
@@ -107,22 +107,22 @@ async function resellers(el) {
       <div class="kpi-card">
         <div class="kpi-label">Mitra Aktif (Reseller &amp; Biller)</div>
         <div class="kpi-value" style="color:var(--accent);margin-top:6px;">${k.active_agents || 0} <span style="font-size:13px;font-weight:600;color:var(--text-muted);">/ ${k.total_agents || 0}</span></div>
-        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">ðŸŽ« ${k.voucher_agents || 0} Reseller â€¢ ðŸ§¾ ${k.biller_agents || 0} Loket Biller</div>
+        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">🎫 ${k.voucher_agents || 0} Reseller • 🧾 ${k.biller_agents || 0} Loket Biller</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Total Saldo Deposit Mitra</div>
         <div class="kpi-value" style="color:var(--emerald);margin-top:6px;">${fmtRp(k.total_deposit || 0)}</div>
-        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">${Number(k.total_debt || 0) > 0 ? `<span style="color:var(--rose);">Piutang Kasbon: ${fmtRp(k.total_debt)}</span>` : '0 piutang kasbon aktif â€¢ Sehat'}</div>
+        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">${Number(k.total_debt || 0) > 0 ? `<span style="color:var(--rose);">Piutang Kasbon: ${fmtRp(k.total_debt)}</span>` : '0 piutang kasbon aktif • Sehat'}</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Omzet Voucher &amp; Tagihan Biller</div>
         <div class="kpi-value" style="color:var(--gold);margin-top:6px;">${fmtRp((k.voucher_turnover || 0) + (k.biller_turnover || 0))}</div>
-        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">Voucher: ${fmtRp(k.voucher_turnover || 0)} â€¢ Biller: ${fmtRp(k.biller_turnover || 0)}</div>
+        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">Voucher: ${fmtRp(k.voucher_turnover || 0)} • Biller: ${fmtRp(k.biller_turnover || 0)}</div>
       </div>
       <div class="kpi-card" style="cursor:pointer;" onclick="Views.switchResellerTab('${(k.pending_topups || 0) > 0 ? 'topups' : 'ledger'}')">
         <div class="kpi-label">Total Komisi &amp; Antrean Top-up</div>
         <div class="kpi-value" style="color:var(--purple);margin-top:6px;">${fmtRp(k.total_commission || 0)}</div>
-        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">${(k.pending_topups || 0) > 0 ? `<b style="color:var(--rose);">ðŸ”” ${k.pending_topups} pengajuan top-up menunggu ACC</b>` : 'Semua permintaan top-up sudah diproses'}</div>
+        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">${(k.pending_topups || 0) > 0 ? `<b style="color:var(--rose);">🔔 ${k.pending_topups} pengajuan top-up menunggu ACC</b>` : 'Semua permintaan top-up sudah diproses'}</div>
       </div>
     </div>
 
@@ -130,14 +130,14 @@ async function resellers(el) {
     <div class="card">
       <div class="toolbar" style="flex-wrap:wrap;gap:10px;">
         <div class="toolbar-group" style="gap:6px;flex-wrap:wrap;">
-          <button class="btn ${_resellerTab === 'agents' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchResellerTab('agents')">ðŸª Daftar Mitra (${agents.length})</button>
-          <button class="btn ${_resellerTab === 'biller' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchResellerTab('biller')">ðŸ§¾ Loket Kasir Biller</button>
-          <button class="btn ${_resellerTab === 'voucher' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchResellerTab('voucher')">ðŸŽ« Order Voucher Mitra</button>
-          <button class="btn ${_resellerTab === 'topups' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchResellerTab('topups')">ðŸ”” Approval Top-up ${(k.pending_topups || 0) > 0 ? `<span class="badge badge-danger" style="margin-left:4px;padding:1px 6px;">${k.pending_topups}</span>` : ''}</button>
-          <button class="btn ${_resellerTab === 'ledger' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchResellerTab('ledger')">ðŸ“’ Buku Besar Mutasi</button>
+          <button class="btn ${_resellerTab === 'agents' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchResellerTab('agents')">🏪 Daftar Mitra (${agents.length})</button>
+          <button class="btn ${_resellerTab === 'biller' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchResellerTab('biller')">🧾 Loket Kasir Biller</button>
+          <button class="btn ${_resellerTab === 'voucher' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchResellerTab('voucher')">🎫 Order Voucher Mitra</button>
+          <button class="btn ${_resellerTab === 'topups' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchResellerTab('topups')">🔔 Approval Top-up ${(k.pending_topups || 0) > 0 ? `<span class="badge badge-danger" style="margin-left:4px;padding:1px 6px;">${k.pending_topups}</span>` : ''}</button>
+          <button class="btn ${_resellerTab === 'ledger' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchResellerTab('ledger')">📒 Buku Besar Mutasi</button>
         </div>
         <div class="toolbar-group" style="gap:8px;flex-wrap:wrap;">
-          <a class="btn btn-gold btn-sm" href="reseller.php" target="_blank" title="Buka aplikasi POS khusus Mitra Reseller & Loket Biller">ðŸŒ Portal Mandiri Mitra â†—</a>
+          <a class="btn btn-gold btn-sm" href="reseller.php" target="_blank" title="Buka aplikasi POS khusus Mitra Reseller & Loket Biller">🌐 Portal Mandiri Mitra ↗</a>
           <button class="btn btn-primary btn-sm" onclick="Views.openResellerModal()">+ Daftar Mitra Baru</button>
         </div>
       </div>
@@ -162,14 +162,14 @@ function renderResellerAgentsTab(agents, leaderboard) {
   return `
     ${leaderboard.length ? `
       <div style="margin-bottom:14px;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,rgba(56,189,248,0.06),rgba(168,85,247,0.06));border:1px solid var(--border);">
-        <div style="font-size:11px;font-weight:800;letter-spacing:0.07em;color:var(--gold);margin-bottom:8px;">ðŸ† TOP PERFORMING MITRA (OMZET &amp; PROFIT TERTINGGI)</div>
+        <div style="font-size:11px;font-weight:800;letter-spacing:0.07em;color:var(--gold);margin-bottom:8px;">🏆 TOP PERFORMING MITRA (OMZET &amp; PROFIT TERTINGGI)</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;">
           ${leaderboard.map((a, idx) => `
             <div style="padding:8px 10px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);display:flex;align-items:center;gap:8px;">
               <div style="width:26px;height:26px;border-radius:8px;background:${idx === 0 ? 'var(--gold)' : idx === 1 ? 'var(--accent)' : 'rgba(148,163,184,0.2)'};color:${idx === 0 ? '#1c1302' : idx === 1 ? 'var(--btn-primary-color)' : 'var(--text-primary)'};font-weight:900;font-size:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">#${idx + 1}</div>
               <div style="min-width:0;flex:1;">
                 <div style="font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(a.name)}</div>
-                <div class="mono text-muted" style="font-size:10.5px;">Omzet ${fmtRp(a.total_volume)} â€¢ <span style="color:var(--emerald);">+${fmtRp(a.commission_balance)}</span></div>
+                <div class="mono text-muted" style="font-size:10.5px;">Omzet ${fmtRp(a.total_volume)} • <span style="color:var(--emerald);">+${fmtRp(a.commission_balance)}</span></div>
               </div>
             </div>
           `).join('')}
@@ -178,19 +178,19 @@ function renderResellerAgentsTab(agents, leaderboard) {
     ` : ''}
 
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;padding:10px 12px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);">
-      <input id="rslFilterQ" class="input" style="flex:1;min-width:180px;padding:7px 11px;font-size:12.5px;line-height:1.35;" placeholder="ðŸ” Cari kode agen, outlet, pemilik, WA, area..." value="${esc(_resellerFilter.q)}" onkeydown="if(event.key==='Enter')Views.applyResellerFilters()">
+      <input id="rslFilterQ" class="input" style="flex:1;min-width:180px;padding:7px 11px;font-size:12.5px;line-height:1.35;" placeholder="🔍 Cari kode agen, outlet, pemilik, WA, area..." value="${esc(_resellerFilter.q)}" onkeydown="if(event.key==='Enter')Views.applyResellerFilters()">
       <select id="rslFilterType" class="input" style="width:auto;padding:7px 11px;font-size:12.5px;line-height:1.35;" onchange="Views.applyResellerFilters()">
         <option value="all" ${_resellerFilter.type === 'all' ? 'selected' : ''}>Semua Tipe Mitra</option>
-        <option value="both" ${_resellerFilter.type === 'both' ? 'selected' : ''}>ðŸª Voucher &amp; Biller</option>
-        <option value="voucher" ${_resellerFilter.type === 'voucher' ? 'selected' : ''}>ðŸŽ« Reseller Voucher</option>
-        <option value="biller" ${_resellerFilter.type === 'biller' ? 'selected' : ''}>ðŸ§¾ Loket Biller</option>
+        <option value="both" ${_resellerFilter.type === 'both' ? 'selected' : ''}>🏪 Voucher &amp; Biller</option>
+        <option value="voucher" ${_resellerFilter.type === 'voucher' ? 'selected' : ''}>🎫 Reseller Voucher</option>
+        <option value="biller" ${_resellerFilter.type === 'biller' ? 'selected' : ''}>🧾 Loket Biller</option>
       </select>
       <select id="rslFilterTier" class="input" style="width:auto;padding:7px 11px;font-size:12.5px;line-height:1.35;" onchange="Views.applyResellerFilters()">
         <option value="all" ${_resellerFilter.tier === 'all' ? 'selected' : ''}>Semua Tier</option>
-        <option value="platinum" ${_resellerFilter.tier === 'platinum' ? 'selected' : ''}>ðŸ’Ž Platinum</option>
-        <option value="gold" ${_resellerFilter.tier === 'gold' ? 'selected' : ''}>ðŸ† Gold</option>
-        <option value="silver" ${_resellerFilter.tier === 'silver' ? 'selected' : ''}>ðŸ¥ˆ Silver</option>
-        <option value="bronze" ${_resellerFilter.tier === 'bronze' ? 'selected' : ''}>ðŸ¥‰ Bronze</option>
+        <option value="platinum" ${_resellerFilter.tier === 'platinum' ? 'selected' : ''}>💎 Platinum</option>
+        <option value="gold" ${_resellerFilter.tier === 'gold' ? 'selected' : ''}>🏆 Gold</option>
+        <option value="silver" ${_resellerFilter.tier === 'silver' ? 'selected' : ''}>🥈 Silver</option>
+        <option value="bronze" ${_resellerFilter.tier === 'bronze' ? 'selected' : ''}>🥉 Bronze</option>
       </select>
       <select id="rslFilterStatus" class="input" style="width:auto;padding:7px 11px;font-size:12.5px;line-height:1.35;" onchange="Views.applyResellerFilters()">
         <option value="all" ${_resellerFilter.status === 'all' ? 'selected' : ''}>Semua Status</option>
@@ -222,7 +222,7 @@ function renderResellerAgentsTab(agents, leaderboard) {
                   ${a.pop_code ? `<span class="badge" style="font-size:10px;padding:1px 6px;">${esc(a.pop_code)}</span>` : ''}
                 </div>
                 <div style="font-weight:700;font-size:13.5px;margin-top:2px;">${esc(a.name)}</div>
-                <div class="text-muted" style="font-size:11px;">ðŸ‘¤ ${esc(a.owner_name)} â€¢ ðŸ“ž ${esc(a.phone)}${a.area ? ` â€¢ ðŸ“ ${esc(a.area)}` : ''}</div>
+                <div class="text-muted" style="font-size:11px;">👤 ${esc(a.owner_name)} • 📞 ${esc(a.phone)}${a.area ? ` • 📍 ${esc(a.area)}` : ''}</div>
               </td>
               <td>
                 <div style="margin-bottom:4px;">${resellerTypeBadge(a.agent_type)}</div>
@@ -234,23 +234,23 @@ function renderResellerAgentsTab(agents, leaderboard) {
                 <div class="text-muted" style="font-size:10.5px;">Daya Beli: <b class="mono" style="color:var(--text-main);">${fmtRp(a.available_funds)}</b></div>
               </td>
               <td>
-                <div style="font-size:11.5px;">ðŸŽ« Diskon Voucher: <b class="mono" style="color:var(--accent);">${a.voucher_discount_pct}%</b></div>
-                <div style="font-size:11.5px;">ðŸ§¾ Fee Biller: <b class="mono" style="color:var(--gold);">${a.biller_fee_type === 'percent' ? `${a.biller_fee_value}%` : fmtRp(a.biller_fee_value)}</b></div>
+                <div style="font-size:11.5px;">🎫 Diskon Voucher: <b class="mono" style="color:var(--accent);">${a.voucher_discount_pct}%</b></div>
+                <div style="font-size:11.5px;">🧾 Fee Biller: <b class="mono" style="color:var(--gold);">${a.biller_fee_type === 'percent' ? `${a.biller_fee_value}%` : fmtRp(a.biller_fee_value)}</b></div>
                 <div class="text-muted" style="font-size:10.5px;">Adm Loket: ${fmtRp(a.biller_admin_charge)}/trx</div>
               </td>
               <td>
                 <div class="mono" style="font-weight:700;">${fmtRp(a.total_volume)}</div>
                 <div style="font-size:11px;color:var(--emerald);">Profit: <b class="mono">${fmtRp(a.commission_balance)}</b></div>
-                <div class="text-muted" style="font-size:10.5px;">${a.voucher_orders} order â€¢ ${a.bill_count} tagihan</div>
+                <div class="text-muted" style="font-size:10.5px;">${a.voucher_orders} order • ${a.bill_count} tagihan</div>
               </td>
               <td>${statusBadge(a.status)}</td>
               <td class="text-right" style="white-space:nowrap;">
                 <button class="btn btn-success btn-sm" onclick="Views.openResellerTopupModal(${a.id})" title="Top-up Deposit / Setoran Kasbon">+ Saldo</button>
-                ${(a.agent_type === 'both' || a.agent_type === 'biller') && a.status === 'active' ? `<button class="btn btn-gold btn-sm" onclick="Views.jumpResellerBiller(${a.id})" title="Buka Loket Biller atas nama mitra ini">ðŸ§¾</button>` : ''}
-                ${(a.agent_type === 'both' || a.agent_type === 'voucher') && a.status === 'active' ? `<button class="btn btn-primary btn-sm" onclick="Views.jumpResellerVoucher(${a.id})" title="Order Batch Voucher potong saldo mitra">ðŸŽ«</button>` : ''}
-                <button class="btn btn-ghost btn-sm" onclick="Views.jumpResellerLedger(${a.id})" title="Lihat mutasi saldo">ðŸ“’</button>
-                <button class="btn btn-ghost btn-sm" onclick="Views.openResellerModalById(${a.id})" title="Edit profil &amp; PIN mitra">âœŽ</button>
-                <button class="btn ${a.status === 'active' ? 'btn-danger' : 'btn-success'} btn-sm" onclick="Views.toggleResellerStatus(${a.id}, '${escJs(a.name)}', '${escJs(a.status)}')" title="${a.status === 'active' ? 'Suspend mitra' : 'Aktifkan mitra'}">${a.status === 'active' ? 'â¸' : 'â–¶'}</button>
+                ${(a.agent_type === 'both' || a.agent_type === 'biller') && a.status === 'active' ? `<button class="btn btn-gold btn-sm" onclick="Views.jumpResellerBiller(${a.id})" title="Buka Loket Biller atas nama mitra ini">🧾</button>` : ''}
+                ${(a.agent_type === 'both' || a.agent_type === 'voucher') && a.status === 'active' ? `<button class="btn btn-primary btn-sm" onclick="Views.jumpResellerVoucher(${a.id})" title="Order Batch Voucher potong saldo mitra">🎫</button>` : ''}
+                <button class="btn btn-ghost btn-sm" onclick="Views.jumpResellerLedger(${a.id})" title="Lihat mutasi saldo">📒</button>
+                <button class="btn btn-ghost btn-sm" onclick="Views.openResellerModalById(${a.id})" title="Edit profil &amp; PIN mitra">✎</button>
+                <button class="btn ${a.status === 'active' ? 'btn-danger' : 'btn-success'} btn-sm" onclick="Views.toggleResellerStatus(${a.id}, '${escJs(a.name)}', '${escJs(a.status)}')" title="${a.status === 'active' ? 'Suspend mitra' : 'Aktifkan mitra'}">${a.status === 'active' ? '⏸' : '▶'}</button>
               </td>
             </tr>
           `).join('') : `<tr><td colspan="7" class="text-center text-muted" style="padding:36px;">Belum ada mitra yang cocok dengan filter.</td></tr>`}
@@ -270,16 +270,16 @@ function renderResellerBillerTab(activeBillers) {
     ${_resellerLastReceipt ? `
       <div style="margin-bottom:14px;padding:12px 16px;border-radius:12px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.4);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
         <div>
-          <div style="font-weight:800;color:var(--emerald);font-size:13.5px;">âœ“ Pembayaran Loket Berhasil â€” ${esc(_resellerLastReceipt.receipt_no)} (${esc(_resellerLastReceipt.tx_no)})</div>
+          <div style="font-weight:800;color:var(--emerald);font-size:13.5px;">✓ Pembayaran Loket Berhasil — ${esc(_resellerLastReceipt.receipt_no)} (${esc(_resellerLastReceipt.tx_no)})</div>
           <div style="font-size:12px;color:var(--text-main);margin-top:2px;">
-            Pelanggan: <b>${esc(_resellerLastReceipt.customer_name)}</b> (${esc(_resellerLastReceipt.invoice_no)}) â€¢ Total Kasir: <b class="mono">${fmtRp(_resellerLastReceipt.customer_total_cash)}</b> â€¢ Fee Biller: <b class="mono" style="color:var(--gold);">${fmtRp(_resellerLastReceipt.fee_earned)}</b>
-            ${_resellerLastReceipt.unisolated ? ' â€¢ <span class="badge badge-success">âš¡ UN-ISOLIR OTOMATIS</span>' : ''}
+            Pelanggan: <b>${esc(_resellerLastReceipt.customer_name)}</b> (${esc(_resellerLastReceipt.invoice_no)}) • Total Kasir: <b class="mono">${fmtRp(_resellerLastReceipt.customer_total_cash)}</b> • Fee Biller: <b class="mono" style="color:var(--gold);">${fmtRp(_resellerLastReceipt.fee_earned)}</b>
+            ${_resellerLastReceipt.unisolated ? ' • <span class="badge badge-success">⚡ UN-ISOLIR OTOMATIS</span>' : ''}
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <a class="btn btn-gold btn-sm" href="${esc(_resellerLastReceipt.print_biller_url)}" target="_blank">ðŸ–¨ Struk Loket 58mm</a>
-          <a class="btn btn-ghost btn-sm" href="${esc(_resellerLastReceipt.print_a4_url)}" target="_blank">ðŸ“„ Invoice A4</a>
-          <button class="btn btn-ghost btn-sm" onclick="Views.dismissResellerReceipt()">âœ•</button>
+          <a class="btn btn-gold btn-sm" href="${esc(_resellerLastReceipt.print_biller_url)}" target="_blank">🖨 Struk Loket 58mm</a>
+          <a class="btn btn-ghost btn-sm" href="${esc(_resellerLastReceipt.print_a4_url)}" target="_blank">📄 Invoice A4</a>
+          <button class="btn btn-ghost btn-sm" onclick="Views.dismissResellerReceipt()">✕</button>
         </div>
       </div>
     ` : ''}
@@ -291,7 +291,7 @@ function renderResellerBillerTab(activeBillers) {
         <div class="form-group" style="margin-bottom:10px;">
           <label class="form-label">Loket Biller Aktif</label>
           <select id="billerAgentSel" class="input" onchange="Views.selectBillerAgent(this.value)">
-            ${activeBillers.map(a => `<option value="${a.id}" ${Number(a.id) === Number(agent.id) ? 'selected' : ''}>${esc(a.code)} â€” ${esc(a.name)} (Saldo: ${fmtRp(a.balance)})</option>`).join('')}
+            ${activeBillers.map(a => `<option value="${a.id}" ${Number(a.id) === Number(agent.id) ? 'selected' : ''}>${esc(a.code)} — ${esc(a.name)} (Saldo: ${fmtRp(a.balance)})</option>`).join('')}
           </select>
         </div>
 
@@ -311,7 +311,7 @@ function renderResellerBillerTab(activeBillers) {
         </div>
 
         <div style="display:flex;gap:8px;margin-bottom:12px;">
-          <input id="billerSearchInput" class="input" style="flex:1;padding:7px 11px;" value="${esc(_resellerBillSearchQ)}" placeholder="ðŸ” Ketik No Invoice, ID Pelanggan, Nama, WA, atau PPPoE..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.searchBillerBills();}">
+          <input id="billerSearchInput" class="input" style="flex:1;padding:7px 11px;" value="${esc(_resellerBillSearchQ)}" placeholder="🔍 Ketik No Invoice, ID Pelanggan, Nama, WA, atau PPPoE..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.searchBillerBills();}">
           <button type="button" class="btn btn-primary btn-sm" onclick="Views.searchBillerBills()">Cari Tagihan</button>
         </div>
 
@@ -326,7 +326,7 @@ function renderResellerBillerTab(activeBillers) {
         <div id="billerCheckoutBox">
           ${_resellerSelectedBill ? renderBillerCheckoutHtml(agent, _resellerSelectedBill) : `
             <div class="text-center text-muted" style="padding:52px 16px;border:1.5px dashed var(--border);border-radius:12px;">
-              <div style="font-size:32px;margin-bottom:8px;">ðŸ§¾</div>
+              <div style="font-size:32px;margin-bottom:8px;">🧾</div>
               <div style="font-weight:700;color:var(--text-main);margin-bottom:4px;">Pilih Tagihan Pelanggan di Sebelah Kiri</div>
               <div style="font-size:12px;">Klik salah satu tagihan <b>Belum Lunas / Jatuh Tempo / Sebagian</b> untuk menghitung total bayar, kembalian kasir, fee biller, dan aktivasi otomatis.</div>
             </div>
@@ -355,7 +355,7 @@ function renderBillerBillCards(bills) {
         <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:4px;gap:8px;">
           <div>
             <div style="font-weight:700;font-size:13px;">${esc(b.full_name)} <span class="mono text-muted" style="font-size:11px;">(${esc(b.customer_code)})</span></div>
-            <div class="text-muted" style="font-size:11px;">${esc(b.package_name || '-')} â€¢ Periode ${esc(b.billing_period)} â€¢ JT ${esc(b.due_date)}</div>
+            <div class="text-muted" style="font-size:11px;">${esc(b.package_name || '-')} • Periode ${esc(b.billing_period)} • JT ${esc(b.due_date)}</div>
           </div>
           <div style="text-align:right;flex-shrink:0;">
             <div class="mono" style="font-weight:800;font-size:13.5px;color:var(--gold);">${fmtRp(b.remaining_amount)}</div>
@@ -378,8 +378,8 @@ function renderBillerCheckoutHtml(agent, bill) {
           ${statusBadge(bill.status)}
         </div>
         <div style="font-weight:800;font-size:15px;margin-top:4px;">${esc(bill.full_name)}</div>
-        <div class="text-muted" style="font-size:11.5px;">ID: ${esc(bill.customer_code)} â€¢ WA: ${esc(bill.phone || '-')} â€¢ ${esc(bill.package_name || '-')}</div>
-        ${bill.customer_status === 'isolated' ? `<div style="margin-top:6px;font-size:11.5px;color:var(--emerald);font-weight:700;">âš¡ Pelanggan sedang TERISOLIR â€” Pembayaran lunas akan otomatis membuka isolir MikroTik/RADIUS!</div>` : ''}
+        <div class="text-muted" style="font-size:11.5px;">ID: ${esc(bill.customer_code)} • WA: ${esc(bill.phone || '-')} • ${esc(bill.package_name || '-')}</div>
+        ${bill.customer_status === 'isolated' ? `<div style="margin-top:6px;font-size:11.5px;color:var(--emerald);font-weight:700;">⚡ Pelanggan sedang TERISOLIR — Pembayaran lunas akan otomatis membuka isolir MikroTik/RADIUS!</div>` : ''}
       </div>
 
       <div class="form-grid" style="margin-bottom:10px;">
@@ -406,7 +406,7 @@ function renderBillerCheckoutHtml(agent, bill) {
 
       <div id="billerLiveSummary" style="padding:12px 14px;border-radius:11px;background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.28);margin-bottom:12px;font-size:12.5px;line-height:1.7;"></div>
 
-      <button type="submit" id="billerPayBtn" class="btn btn-primary" style="width:100%;height:42px;font-size:13.5px;font-weight:800;">âš¡ Proses Pembayaran &amp; Cetak Struk Loket</button>
+      <button type="submit" id="billerPayBtn" class="btn btn-primary" style="width:100%;height:42px;font-size:13.5px;font-weight:800;">⚡ Proses Pembayaran &amp; Cetak Struk Loket</button>
     </form>
   `;
 }
@@ -447,7 +447,7 @@ function bindResellerBillerCalculator(activeBillers) {
       <div style="border-top:1px solid var(--border);margin-top:6px;padding-top:6px;font-size:11.5px;">
         <div style="display:flex;justify-content:space-between;"><span class="text-muted">Fee / Profit Biller:</span><span class="mono" style="color:var(--emerald);font-weight:700;">+ ${fmtRp(feeEarned)}</span></div>
         <div style="display:flex;justify-content:space-between;"><span class="text-muted">Net Potong Saldo Deposit:</span><span class="mono" style="font-weight:700;color:${canPay ? 'var(--accent)' : 'var(--rose)'};">- ${fmtRp(netDebit)}</span></div>
-        ${!canPay ? `<div style="color:var(--rose);font-weight:700;margin-top:4px;">âš  Saldo + Limit Kasbon tidak cukup (tersedia ${fmtRp(agent.available_funds)}). Lakukan Top-up terlebih dahulu.</div>` : ''}
+        ${!canPay ? `<div style="color:var(--rose);font-weight:700;margin-top:4px;">⚠ Saldo + Limit Kasbon tidak cukup (tersedia ${fmtRp(agent.available_funds)}). Lakukan Top-up terlebih dahulu.</div>` : ''}
       </div>
     `;
     if (elBtn) elBtn.disabled = !canPay || payAmt <= 0;
@@ -470,7 +470,7 @@ function bindResellerBillerCalculator(activeBillers) {
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (elBtn) { elBtn.disabled = true; elBtn.textContent = 'â³ Memproses Pembayaran & Aktivasi...'; }
+    if (elBtn) { elBtn.disabled = true; elBtn.textContent = '⏳ Memproses Pembayaran & Aktivasi...'; }
     try {
       const res = await api('reseller_bill_pay', {
         method: 'POST',
@@ -490,7 +490,7 @@ function bindResellerBillerCalculator(activeBillers) {
       if (vc) resellers(vc);
     } catch (err) {
       toast(err.message, 'error');
-      if (elBtn) { elBtn.disabled = false; elBtn.textContent = 'âš¡ Proses Pembayaran & Cetak Struk Loket'; }
+      if (elBtn) { elBtn.disabled = false; elBtn.textContent = '⚡ Proses Pembayaran & Cetak Struk Loket'; }
     }
   });
 }
@@ -511,15 +511,15 @@ function renderResellerVoucherTab(activeVoucherAgents) {
     ${_resellerLastVoucherOrder ? `
       <div style="margin-bottom:14px;padding:12px 16px;border-radius:12px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.4);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
         <div>
-          <div style="font-weight:800;color:var(--emerald);font-size:13.5px;">âœ“ Batch Voucher Mitra Berhasil â€” ${esc(_resellerLastVoucherOrder.batch_code)} (${_resellerLastVoucherOrder.count} Lembar)</div>
+          <div style="font-weight:800;color:var(--emerald);font-size:13.5px;">✓ Batch Voucher Mitra Berhasil — ${esc(_resellerLastVoucherOrder.batch_code)} (${_resellerLastVoucherOrder.count} Lembar)</div>
           <div style="font-size:12px;margin-top:2px;">
-            Net Potong Saldo: <b class="mono">${fmtRp(_resellerLastVoucherOrder.net_debit)}</b> â€¢ Komisi Mitra: <b class="mono" style="color:var(--gold);">${fmtRp(_resellerLastVoucherOrder.commission_earned)}</b> â€¢ Sisa Saldo: <b class="mono">${fmtRp(_resellerLastVoucherOrder.balance_after)}</b>
+            Net Potong Saldo: <b class="mono">${fmtRp(_resellerLastVoucherOrder.net_debit)}</b> • Komisi Mitra: <b class="mono" style="color:var(--gold);">${fmtRp(_resellerLastVoucherOrder.commission_earned)}</b> • Sisa Saldo: <b class="mono">${fmtRp(_resellerLastVoucherOrder.balance_after)}</b>
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <a class="btn btn-gold btn-sm" href="${esc(_resellerLastVoucherOrder.print_url_3)}" target="_blank">ðŸ–¨ Cetak 3-Kolom</a>
-          <a class="btn btn-primary btn-sm" href="${esc(_resellerLastVoucherOrder.print_url_4)}" target="_blank">ðŸ–¨ Cetak 4-Kolom Hemat</a>
-          <button class="btn btn-ghost btn-sm" onclick="Views.dismissResellerVoucherOrder()">âœ•</button>
+          <a class="btn btn-gold btn-sm" href="${esc(_resellerLastVoucherOrder.print_url_3)}" target="_blank">🖨 Cetak 3-Kolom</a>
+          <a class="btn btn-primary btn-sm" href="${esc(_resellerLastVoucherOrder.print_url_4)}" target="_blank">🖨 Cetak 4-Kolom Hemat</a>
+          <button class="btn btn-ghost btn-sm" onclick="Views.dismissResellerVoucherOrder()">✕</button>
         </div>
       </div>
     ` : ''}
@@ -531,14 +531,14 @@ function renderResellerVoucherTab(activeVoucherAgents) {
           <div class="form-group">
             <label class="form-label">Mitra Reseller Voucher *</label>
             <select class="input" name="reseller_id" id="rvoAgent">
-              ${activeVoucherAgents.map(a => `<option value="${a.id}" ${Number(a.id) === Number(agent.id) ? 'selected' : ''}>${esc(a.code)} â€” ${esc(a.name)} (Saldo: ${fmtRp(a.balance)} â€¢ Diskon ${a.voucher_discount_pct}%)</option>`).join('')}
+              ${activeVoucherAgents.map(a => `<option value="${a.id}" ${Number(a.id) === Number(agent.id) ? 'selected' : ''}>${esc(a.code)} — ${esc(a.name)} (Saldo: ${fmtRp(a.balance)} • Diskon ${a.voucher_discount_pct}%)</option>`).join('')}
             </select>
           </div>
           <div class="form-grid">
             <div class="form-group">
               <label class="form-label">Paket Hotspot *</label>
               <select class="input" name="package_id" id="rvoPkg">
-                ${pkgOptions.map(p => `<option value="${p.id}">${esc(p.name)} â€” ${fmtRp(p.price)}</option>`).join('')}
+                ${pkgOptions.map(p => `<option value="${p.id}">${esc(p.name)} — ${fmtRp(p.price)}</option>`).join('')}
               </select>
             </div>
             <div class="form-group">
@@ -549,7 +549,7 @@ function renderResellerVoucherTab(activeVoucherAgents) {
             </div>
             <div class="form-group">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                <label class="form-label" style="margin:0;">Jumlah (1â€“500)</label>
+                <label class="form-label" style="margin:0;">Jumlah (1–500)</label>
                 <div style="display:flex;gap:3px;">
                   ${[12, 24, 50, 100].map(q => `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10.5px;" data-rvoqty="${q}">${q}</button>`).join('')}
                 </div>
@@ -563,8 +563,8 @@ function renderResellerVoucherTab(activeVoucherAgents) {
             <div class="form-group">
               <label class="form-label">Mode Login</label>
               <select class="input" name="user_mode" id="rvoUserMode">
-                <option value="same">ðŸŽ« Kode Voucher (User = Pass)</option>
-                <option value="separate">ðŸ” User &amp; Pass Terpisah</option>
+                <option value="same">🎫 Kode Voucher (User = Pass)</option>
+                <option value="separate">🔐 User &amp; Pass Terpisah</option>
               </select>
             </div>
             <div class="form-group">
@@ -598,9 +598,9 @@ function renderResellerVoucherTab(activeVoucherAgents) {
           <div id="rvoSummary" style="font-size:13px;line-height:1.8;margin-bottom:14px;"></div>
           <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:12px;cursor:pointer;">
             <input type="checkbox" id="rvoAutoPrint" checked>
-            <span>ðŸ–¨ Langsung buka halaman cetak kartu 4-Kolom Hemat setelah order</span>
+            <span>🖨 Langsung buka halaman cetak kartu 4-Kolom Hemat setelah order</span>
           </label>
-          <button type="submit" id="rvoSubmitBtn" class="btn btn-primary" style="width:100%;height:42px;font-size:13.5px;font-weight:800;">âš¡ Proses Order &amp; Potong Saldo Mitra</button>
+          <button type="submit" id="rvoSubmitBtn" class="btn btn-primary" style="width:100%;height:42px;font-size:13.5px;font-weight:800;">⚡ Proses Order &amp; Potong Saldo Mitra</button>
         </div>
       </div>
     </form>
@@ -636,7 +636,7 @@ function bindResellerVoucherOrderForm(activeVoucherAgents) {
       <div style="display:flex;justify-content:space-between;"><span class="text-muted">Mitra Terpilih:</span><b>${esc(agent.name)} (${esc(agent.code)})</b></div>
       <div style="display:flex;justify-content:space-between;"><span class="text-muted">Saldo Deposit / Daya Beli:</span><span class="mono">${fmtRp(agent.balance)} / <b>${fmtRp(agent.available_funds)}</b></span></div>
       <div style="border-top:1px dashed var(--border);margin:6px 0;"></div>
-      <div style="display:flex;justify-content:space-between;"><span class="text-muted">Nilai Jual Bruto (${qty} Ã— ${fmtRp(price)}):</span><span class="mono">${fmtRp(gross)}</span></div>
+      <div style="display:flex;justify-content:space-between;"><span class="text-muted">Nilai Jual Bruto (${qty} × ${fmtRp(price)}):</span><span class="mono">${fmtRp(gross)}</span></div>
       <div style="display:flex;justify-content:space-between;"><span class="text-muted">Diskon / Profit Mitra (${discPct}%):</span><span class="mono" style="color:var(--gold);font-weight:700;">- ${fmtRp(comm)}</span></div>
       <div style="display:flex;justify-content:space-between;font-size:15px;font-weight:800;margin-top:4px;">
         <span>Net Potong Saldo Mitra:</span><span class="mono" style="color:${canBuy ? 'var(--emerald)' : 'var(--rose)'};">${fmtRp(net)}</span>
@@ -645,7 +645,7 @@ function bindResellerVoucherOrderForm(activeVoucherAgents) {
         <span class="text-muted">Estimasi Saldo Setelah Order:</span>
         <span class="mono" style="font-weight:700;color:${balAfter < 0 ? 'var(--gold)' : 'var(--accent)'};">${fmtRp(balAfter)}${balAfter < 0 ? ' (Pakai Limit Kasbon)' : ''}</span>
       </div>
-      ${!canBuy ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(244,63,94,0.12);color:var(--rose);font-size:12px;font-weight:700;">âš  Daya beli mitra tidak cukup! Kurang ${fmtRp(net - Number(agent.available_funds || 0))}.</div>` : ''}
+      ${!canBuy ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(244,63,94,0.12);color:var(--rose);font-size:12px;font-weight:700;">⚠ Daya beli mitra tidak cukup! Kurang ${fmtRp(net - Number(agent.available_funds || 0))}.</div>` : ''}
     `;
     if (elBtn) elBtn.disabled = !canBuy;
   };
@@ -664,7 +664,7 @@ function bindResellerVoucherOrderForm(activeVoucherAgents) {
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (elBtn) { elBtn.disabled = true; elBtn.textContent = 'â³ Generate Voucher & Sync FreeRADIUS...'; }
+    if (elBtn) { elBtn.disabled = true; elBtn.textContent = '⏳ Generate Voucher & Sync FreeRADIUS...'; }
     try {
       const body = Object.fromEntries(new FormData(e.target).entries());
       const autoPrint = document.getElementById('rvoAutoPrint')?.checked;
@@ -678,7 +678,7 @@ function bindResellerVoucherOrderForm(activeVoucherAgents) {
       if (vc) resellers(vc);
     } catch (err) {
       toast(err.message, 'error');
-      if (elBtn) { elBtn.disabled = false; elBtn.textContent = 'âš¡ Proses Order & Potong Saldo Mitra'; }
+      if (elBtn) { elBtn.disabled = false; elBtn.textContent = '⚡ Proses Order & Potong Saldo Mitra'; }
     }
   });
 }
@@ -706,12 +706,12 @@ function renderResellerTopupsTab(topups) {
               </td>
               <td>
                 <div style="font-weight:700;">${esc(t.reseller_name)} <span class="mono text-muted" style="font-size:11px;">(${esc(t.reseller_code)})</span></div>
-                <div class="text-muted" style="font-size:11px;">Saldo kini: <b class="mono">${fmtRp(t.current_balance)}</b> â€¢ ðŸ“ž ${esc(t.phone || '-')}</div>
+                <div class="text-muted" style="font-size:11px;">Saldo kini: <b class="mono">${fmtRp(t.current_balance)}</b> • 📞 ${esc(t.phone || '-')}</div>
               </td>
               <td class="mono" style="font-weight:800;font-size:14px;color:var(--emerald);">${fmtRp(t.amount)}</td>
               <td>
                 <div style="font-weight:600;font-size:12.5px;">${esc(t.bank_channel || '-')}</div>
-                <div class="text-muted" style="font-size:11px;">Pengirim: ${esc(t.sender_name || '-')}${t.transfer_note ? ` â€¢ ðŸ“ ${esc(t.transfer_note)}` : ''}</div>
+                <div class="text-muted" style="font-size:11px;">Pengirim: ${esc(t.sender_name || '-')}${t.transfer_note ? ` • 📝 ${esc(t.transfer_note)}` : ''}</div>
               </td>
               <td>
                 ${statusBadge(t.status)}
@@ -719,8 +719,8 @@ function renderResellerTopupsTab(topups) {
               </td>
               <td class="text-right" style="white-space:nowrap;">
                 ${t.status === 'pending' ? `
-                  <button class="btn btn-success btn-sm" onclick="Views.reviewResellerTopup(${t.id}, 'approve', '${escJs(t.request_no)}')">âœ“ Setujui &amp; Kredit</button>
-                  <button class="btn btn-danger btn-sm" onclick="Views.reviewResellerTopup(${t.id}, 'reject', '${escJs(t.request_no)}')">âœ• Tolak</button>
+                  <button class="btn btn-success btn-sm" onclick="Views.reviewResellerTopup(${t.id}, 'approve', '${escJs(t.request_no)}')">✓ Setujui &amp; Kredit</button>
+                  <button class="btn btn-danger btn-sm" onclick="Views.reviewResellerTopup(${t.id}, 'reject', '${escJs(t.request_no)}')">✕ Tolak</button>
                 ` : '<span class="text-muted" style="font-size:11.5px;">Selesai</span>'}
               </td>
             </tr>
@@ -734,21 +734,21 @@ function renderResellerTopupsTab(topups) {
 function renderResellerLedgerTab(ledger, agents) {
   return `
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;padding:10px 12px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);">
-      <input id="rslLedgerQ" class="input" style="flex:1;min-width:170px;padding:7px 11px;font-size:12.5px;line-height:1.35;" placeholder="ðŸ” Cari No Ref, Invoice, Batch, Pelanggan..." value="${esc(_resellerLedgerFilter.q)}" onkeydown="if(event.key==='Enter')Views.applyResellerLedgerFilters()">
+      <input id="rslLedgerQ" class="input" style="flex:1;min-width:170px;padding:7px 11px;font-size:12.5px;line-height:1.35;" placeholder="🔍 Cari No Ref, Invoice, Batch, Pelanggan..." value="${esc(_resellerLedgerFilter.q)}" onkeydown="if(event.key==='Enter')Views.applyResellerLedgerFilters()">
       <select id="rslLedgerAgent" class="input" style="width:auto;padding:7px 11px;font-size:12.5px;line-height:1.35;" onchange="Views.applyResellerLedgerFilters()">
         <option value="">Semua Mitra</option>
-        ${agents.map(a => `<option value="${a.id}" ${String(_resellerLedgerFilter.reseller_id) === String(a.id) ? 'selected' : ''}>${esc(a.code)} â€” ${esc(a.name)}</option>`).join('')}
+        ${agents.map(a => `<option value="${a.id}" ${String(_resellerLedgerFilter.reseller_id) === String(a.id) ? 'selected' : ''}>${esc(a.code)} — ${esc(a.name)}</option>`).join('')}
       </select>
       <select id="rslLedgerType" class="input" style="width:auto;padding:7px 11px;font-size:12.5px;line-height:1.35;" onchange="Views.applyResellerLedgerFilters()">
         <option value="all" ${_resellerLedgerFilter.tx_type === 'all' ? 'selected' : ''}>Semua Jenis Mutasi</option>
-        <option value="topup" ${_resellerLedgerFilter.tx_type === 'topup' ? 'selected' : ''}>ðŸ’³ Top-up Deposit</option>
-        <option value="voucher_purchase" ${_resellerLedgerFilter.tx_type === 'voucher_purchase' ? 'selected' : ''}>ðŸŽ« Order Voucher</option>
-        <option value="bill_payment" ${_resellerLedgerFilter.tx_type === 'bill_payment' ? 'selected' : ''}>ðŸ§¾ Bayar Tagihan Biller</option>
-        <option value="settlement" ${_resellerLedgerFilter.tx_type === 'settlement' ? 'selected' : ''}>ðŸ’µ Setoran Kasbon</option>
-        <option value="adjustment" ${_resellerLedgerFilter.tx_type === 'adjustment' ? 'selected' : ''}>âš– Koreksi Saldo</option>
+        <option value="topup" ${_resellerLedgerFilter.tx_type === 'topup' ? 'selected' : ''}>💳 Top-up Deposit</option>
+        <option value="voucher_purchase" ${_resellerLedgerFilter.tx_type === 'voucher_purchase' ? 'selected' : ''}>🎫 Order Voucher</option>
+        <option value="bill_payment" ${_resellerLedgerFilter.tx_type === 'bill_payment' ? 'selected' : ''}>🧾 Bayar Tagihan Biller</option>
+        <option value="settlement" ${_resellerLedgerFilter.tx_type === 'settlement' ? 'selected' : ''}>💵 Setoran Kasbon</option>
+        <option value="adjustment" ${_resellerLedgerFilter.tx_type === 'adjustment' ? 'selected' : ''}>⚖ Koreksi Saldo</option>
       </select>
       <button class="btn btn-primary btn-sm" onclick="Views.applyResellerLedgerFilters()">Filter</button>
-      <button class="btn btn-gold btn-sm" onclick="Views.exportResellerLedgerCsv()">â¬‡ Ekspor CSV</button>
+      <button class="btn btn-gold btn-sm" onclick="Views.exportResellerLedgerCsv()">⬇ Ekspor CSV</button>
     </div>
 
     <div class="table-wrap">
@@ -760,7 +760,7 @@ function renderResellerLedgerTab(ledger, agents) {
             <th>Jenis &amp; Referensi</th>
             <th>Bruto / Komisi</th>
             <th>Net Mutasi</th>
-            <th>Saldo Awal â†’ Akhir</th>
+            <th>Saldo Awal → Akhir</th>
             <th class="text-right">Cetak</th>
           </tr>
         </thead>
@@ -775,13 +775,13 @@ function renderResellerLedgerTab(ledger, agents) {
                 </td>
                 <td>
                   <div style="font-weight:700;">${esc(t.reseller_name)}</div>
-                  <div class="mono text-muted" style="font-size:10.5px;">${esc(t.reseller_code)} â€¢ ${esc(t.created_by || '-')}</div>
+                  <div class="mono text-muted" style="font-size:10.5px;">${esc(t.reseller_code)} • ${esc(t.created_by || '-')}</div>
                 </td>
                 <td>
                   <div style="margin-bottom:3px;">${resellerTxTypeBadge(t.tx_type)}</div>
                   <div class="text-muted" style="font-size:11px;">
                     ${t.reference_code ? `<span class="mono">${esc(t.reference_code)}</span>` : ''}
-                    ${t.customer_name ? ` â€¢ Plg: <b>${esc(t.customer_name)}</b>` : ''}
+                    ${t.customer_name ? ` • Plg: <b>${esc(t.customer_name)}</b>` : ''}
                   </div>
                   ${t.notes ? `<div class="text-muted" style="font-size:10.5px;">${esc(t.notes)}</div>` : ''}
                 </td>
@@ -793,12 +793,12 @@ function renderResellerLedgerTab(ledger, agents) {
                   ${isCredit ? '+' : '-'} ${fmtRp(t.net_amount)}
                 </td>
                 <td>
-                  <div class="mono text-muted" style="font-size:11px;">${fmtRp(t.balance_before)} â†’</div>
+                  <div class="mono text-muted" style="font-size:11px;">${fmtRp(t.balance_before)} →</div>
                   <div class="mono" style="font-weight:700;font-size:12.5px;">${fmtRp(t.balance_after)}</div>
                 </td>
                 <td class="text-right" style="white-space:nowrap;">
-                  ${t.tx_type === 'bill_payment' ? `<a class="btn btn-gold btn-sm" href="print.php?type=biller_receipt&tx_no=${encodeURIComponent(t.tx_no)}" target="_blank">ðŸ–¨ Struk</a>` : ''}
-                  ${t.tx_type === 'voucher_purchase' && t.reference_code ? `<a class="btn btn-ghost btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(t.reference_code)}&cols=4" target="_blank">ðŸ–¨ Kartu</a>` : ''}
+                  ${t.tx_type === 'bill_payment' ? `<a class="btn btn-gold btn-sm" href="print.php?type=biller_receipt&tx_no=${encodeURIComponent(t.tx_no)}" target="_blank">🖨 Struk</a>` : ''}
+                  ${t.tx_type === 'voucher_purchase' && t.reference_code ? `<a class="btn btn-ghost btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(t.reference_code)}&cols=4" target="_blank">🖨 Kartu</a>` : ''}
                 </td>
               </tr>
             `;
@@ -908,16 +908,16 @@ async function openResellerModal(existing = null) {
   const e = existing || {};
   const isEdit = !!e.id;
 
-  openModal(isEdit ? `âœŽ Edit Mitra â€” ${e.code}` : 'ðŸª Daftarkan Mitra Reseller & Biller Baru', `
+  openModal(isEdit ? `✎ Edit Mitra — ${e.code}` : '🏪 Daftarkan Mitra Reseller & Biller Baru', `
     <form id="resellerForm">
       ${isEdit ? `<input type="hidden" name="id" value="${e.id}">` : ''}
 
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;border-radius:10px;background:rgba(56,189,248,0.06);border:1px solid rgba(56,189,248,0.2);margin-bottom:14px;">
-        <span style="font-size:11px;font-weight:800;color:var(--accent);">âœ¦ PRESET TIER:</span>
-        <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;" data-rtier="bronze">ðŸ¥‰ Bronze (10% â€¢ Fee 2rb)</button>
-        <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;" data-rtier="silver">ðŸ¥ˆ Silver (12% â€¢ Fee 2.5rb)</button>
-        <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;" data-rtier="gold">ðŸ† Gold (15% â€¢ Fee 2.5rb â€¢ Limit 500rb)</button>
-        <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;" data-rtier="platinum">ðŸ’Ž Platinum (18% â€¢ Fee 3rb â€¢ Limit 1jt)</button>
+        <span style="font-size:11px;font-weight:800;color:var(--accent);">✦ PRESET TIER:</span>
+        <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;" data-rtier="bronze">🥉 Bronze (10% • Fee 2rb)</button>
+        <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;" data-rtier="silver">🥈 Silver (12% • Fee 2.5rb)</button>
+        <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;" data-rtier="gold">🏆 Gold (15% • Fee 2.5rb • Limit 500rb)</button>
+        <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;" data-rtier="platinum">💎 Platinum (18% • Fee 3rb • Limit 1jt)</button>
       </div>
 
       <div class="form-grid">
@@ -940,24 +940,24 @@ async function openResellerModal(existing = null) {
         <div class="form-group">
           <label class="form-label">Tipe Hak Akses Mitra</label>
           <select class="input" name="agent_type" id="rfAgentType">
-            <option value="both" ${(e.agent_type || 'both') === 'both' ? 'selected' : ''}>ðŸª Reseller Voucher &amp; Loket Biller (Lengkap)</option>
-            <option value="voucher" ${e.agent_type === 'voucher' ? 'selected' : ''}>ðŸŽ« Khusus Reseller Voucher Hotspot</option>
-            <option value="biller" ${e.agent_type === 'biller' ? 'selected' : ''}>ðŸ§¾ Khusus Loket Biller Pembayaran Tagihan</option>
+            <option value="both" ${(e.agent_type || 'both') === 'both' ? 'selected' : ''}>🏪 Reseller Voucher &amp; Loket Biller (Lengkap)</option>
+            <option value="voucher" ${e.agent_type === 'voucher' ? 'selected' : ''}>🎫 Khusus Reseller Voucher Hotspot</option>
+            <option value="biller" ${e.agent_type === 'biller' ? 'selected' : ''}>🧾 Khusus Loket Biller Pembayaran Tagihan</option>
           </select>
         </div>
         <div class="form-group">
           <label class="form-label">Tier Kemitraan</label>
           <select class="input" name="tier" id="rfTier">
-            <option value="bronze" ${e.tier === 'bronze' ? 'selected' : ''}>ðŸ¥‰ Bronze</option>
-            <option value="silver" ${(e.tier || 'silver') === 'silver' ? 'selected' : ''}>ðŸ¥ˆ Silver</option>
-            <option value="gold" ${e.tier === 'gold' ? 'selected' : ''}>ðŸ† Gold</option>
-            <option value="platinum" ${e.tier === 'platinum' ? 'selected' : ''}>ðŸ’Ž Platinum</option>
+            <option value="bronze" ${e.tier === 'bronze' ? 'selected' : ''}>🥉 Bronze</option>
+            <option value="silver" ${(e.tier || 'silver') === 'silver' ? 'selected' : ''}>🥈 Silver</option>
+            <option value="gold" ${e.tier === 'gold' ? 'selected' : ''}>🏆 Gold</option>
+            <option value="platinum" ${e.tier === 'platinum' ? 'selected' : ''}>💎 Platinum</option>
           </select>
         </div>
         <div class="form-group">
           <label class="form-label">POP / Cabang Induk</label>
           <select class="input" name="pop_id">
-            ${pops.map(p => `<option value="${p.id}" ${Number(e.pop_id || 0) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} â€” ${esc(p.name)}</option>`).join('')}
+            ${pops.map(p => `<option value="${p.id}" ${Number(e.pop_id || 0) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.name)}</option>`).join('')}
           </select>
         </div>
         <div class="form-group">
@@ -993,7 +993,7 @@ async function openResellerModal(existing = null) {
           </div>
         ` : ''}
         <div class="form-group">
-          <label class="form-label">${isEdit ? 'Reset PIN Login Portal (Kosongkan jika tetap)' : 'PIN Login Portal Mitra (4â€“8 Digit)'}</label>
+          <label class="form-label">${isEdit ? 'Reset PIN Login Portal (Kosongkan jika tetap)' : 'PIN Login Portal Mitra (4–8 Digit)'}</label>
           <input class="input mono" name="pin" maxlength="8" placeholder="${isEdit ? 'Kosongkan jika tidak diubah' : 'Default: 123456'}">
         </div>
         <div class="form-group">
@@ -1008,7 +1008,7 @@ async function openResellerModal(existing = null) {
 
       <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">${isEdit ? 'ðŸ’¾ Simpan Perubahan' : 'âœ“ Daftarkan Mitra'}</button>
+        <button type="submit" class="btn btn-primary">${isEdit ? '💾 Simpan Perubahan' : '✓ Daftarkan Mitra'}</button>
       </div>
     </form>
   `, 720);
@@ -1043,7 +1043,7 @@ function openResellerModalById(id) {
 function openResellerTopupModal(id) {
   const a = _resellerCache.find(x => Number(x.id) === Number(id));
   if (!a) return;
-  openModal(`ðŸ’³ Kelola Saldo Deposit â€” ${a.name}`, `
+  openModal(`💳 Kelola Saldo Deposit — ${a.name}`, `
     <form id="rslTopupForm">
       <input type="hidden" name="reseller_id" value="${a.id}">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
@@ -1061,10 +1061,10 @@ function openResellerTopupModal(id) {
         <div class="form-group">
           <label class="form-label">Jenis Mutasi</label>
           <select class="input" name="tx_type" id="rtType">
-            <option value="topup">ðŸ’³ Top-up Deposit (+ Tambah Saldo)</option>
-            <option value="settlement">ðŸ’µ Setoran Pelunasan Kasbon (+ Kredit)</option>
-            <option value="adjustment_credit">âš– Koreksi Tambah Saldo (+ Kredit)</option>
-            <option value="adjustment_debit">âš– Koreksi Potong Saldo (- Debit)</option>
+            <option value="topup">💳 Top-up Deposit (+ Tambah Saldo)</option>
+            <option value="settlement">💵 Setoran Pelunasan Kasbon (+ Kredit)</option>
+            <option value="adjustment_credit">⚖ Koreksi Tambah Saldo (+ Kredit)</option>
+            <option value="adjustment_debit">⚖ Koreksi Potong Saldo (- Debit)</option>
           </select>
         </div>
         <div class="form-group">
@@ -1094,7 +1094,7 @@ function openResellerTopupModal(id) {
 
       <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">âœ“ Proses Mutasi Saldo</button>
+        <button type="submit" class="btn btn-primary">✓ Proses Mutasi Saldo</button>
       </div>
     </form>
   `, 560);

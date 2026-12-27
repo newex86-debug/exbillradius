@@ -61,7 +61,14 @@ class Database
             }
         }
 
-        $fp = @stream_socket_client("tcp://{$host}:{$port}", $en, $es, 0.15, STREAM_CLIENT_CONNECT);
+        set_error_handler(static fn (): bool => true);
+        try {
+            $fp = @stream_socket_client("tcp://{$host}:{$port}", $en, $es, 0.15, STREAM_CLIENT_CONNECT);
+        } catch (\Throwable $e) {
+            $fp = false;
+        } finally {
+            restore_error_handler();
+        }
         $ok = ($fp !== false);
         if ($fp !== false) {
             fclose($fp);

@@ -1,4 +1,4 @@
-﻿import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=10.69';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=10.70';
 
 let _routerSearch = '';
 let _routerAreaFilter = '';
@@ -34,14 +34,14 @@ async function routers(el, keepSearchFocus = false) {
   el.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
       <div style="display:flex;align-items:center;gap:11px;">
-        <div style="width:40px;height:40px;border-radius:11px;background:rgba(79,70,229,0.1);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:18px;border:1px solid rgba(79,70,229,0.2);">ðŸ–§</div>
+        <div style="width:40px;height:40px;border-radius:11px;background:rgba(79,70,229,0.1);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:18px;border:1px solid rgba(79,70,229,0.2);">🖧</div>
         <div>
           <h2 style="margin:0;font-size:18px;font-weight:800;">Data Router Mikrotik</h2>
           <div class="text-muted" style="font-size:12px;">Kelola data router Mikrotik, coverage area, port akses API/Winbox, dan integrasi VizBillRadius NAS.</div>
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('radius')">âš™ Kelola VizBillRadius (NAS)</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('radius')">⚙ Kelola VizBillRadius (NAS)</button>
       </div>
     </div>
 
@@ -53,7 +53,7 @@ async function routers(el, keepSearchFocus = false) {
             <div class="kpi-value" style="margin-top:6px;">${st.total_routers ?? list.length}</div>
             <div class="kpi-meta">Router Mikrotik terdaftar</div>
           </div>
-          <span style="width:34px;height:34px;border-radius:10px;background:rgba(79,70,229,0.1);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:15px;">ðŸ–§</span>
+          <span style="width:34px;height:34px;border-radius:10px;background:rgba(79,70,229,0.1);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:15px;">🖧</span>
         </div>
       </div>
       <div class="kpi-card">
@@ -63,7 +63,7 @@ async function routers(el, keepSearchFocus = false) {
             <div class="kpi-value" style="margin-top:6px;color:var(--emerald);">${st.online_routers ?? 0} <span style="font-size:13px;color:var(--text-muted);font-weight:600;">/ ${st.total_routers ?? list.length}</span></div>
             <div class="kpi-meta">API terhubung &amp; responsif</div>
           </div>
-          <span style="width:34px;height:34px;border-radius:10px;background:rgba(16,185,129,0.12);color:var(--emerald);display:inline-flex;align-items:center;justify-content:center;font-size:15px;">âœ“</span>
+          <span style="width:34px;height:34px;border-radius:10px;background:rgba(16,185,129,0.12);color:var(--emerald);display:inline-flex;align-items:center;justify-content:center;font-size:15px;">✓</span>
         </div>
       </div>
       <div class="kpi-card">
@@ -73,7 +73,7 @@ async function routers(el, keepSearchFocus = false) {
             <div class="kpi-value" style="margin-top:6px;color:${Number(st.offline_routers || 0) > 0 ? 'var(--rose)' : 'var(--text-primary)'};">${st.offline_routers ?? 0}</div>
             <div class="kpi-meta">Periksa rute / VPN tunnel</div>
           </div>
-          <span style="width:34px;height:34px;border-radius:10px;background:rgba(244,63,94,0.1);color:var(--rose);display:inline-flex;align-items:center;justify-content:center;font-size:15px;">âš </span>
+          <span style="width:34px;height:34px;border-radius:10px;background:rgba(244,63,94,0.1);color:var(--rose);display:inline-flex;align-items:center;justify-content:center;font-size:15px;">⚠</span>
         </div>
       </div>
       <div class="kpi-card">
@@ -83,7 +83,7 @@ async function routers(el, keepSearchFocus = false) {
             <div class="kpi-value" style="margin-top:6px;color:var(--accent);">${st.covered_areas ?? 0} <span style="font-size:13px;color:var(--text-muted);font-weight:600;">/ ${st.total_areas ?? 0}</span></div>
             <div class="kpi-meta">Area ber-router aktif</div>
           </div>
-          <span style="width:34px;height:34px;border-radius:10px;background:rgba(14,165,233,0.12);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:15px;">ðŸ“</span>
+          <span style="width:34px;height:34px;border-radius:10px;background:rgba(14,165,233,0.12);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:15px;">📍</span>
         </div>
       </div>
     </div>
@@ -91,14 +91,14 @@ async function routers(el, keepSearchFocus = false) {
     <div class="card" style="padding:12px 14px;margin-bottom:14px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:260px;flex-wrap:wrap;">
-          <input id="rtrSearchInp" class="input" style="max-width:290px;" value="${esc(_routerSearch)}" placeholder="ðŸ” Cari router, IP, area, PIC...">
+          <input id="rtrSearchInp" class="input" style="max-width:290px;" value="${esc(_routerSearch)}" placeholder="🔍 Cari router, IP, area, PIC...">
           <select id="rtrAreaFilterSel" class="input" style="max-width:230px;">
             <option value="">Semua Area Coverage</option>
             ${areaOptions.map(a => `<option value="${esc(a)}" ${_routerAreaFilter === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
           </select>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.testAllRouters()">âŸ³ Cek Koneksi</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.testAllRouters()">⟳ Cek Koneksi</button>
           <button type="button" class="btn btn-primary btn-sm" onclick="Views.openRouterModal()">+ Tambah Data Router</button>
         </div>
       </div>
@@ -130,7 +130,7 @@ async function routers(el, keepSearchFocus = false) {
               <tr>
                 <td>
                   <div style="display:flex;align-items:center;gap:10px;">
-                    <span style="width:32px;height:32px;border-radius:9px;background:rgba(79,70,229,0.1);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;">ðŸ–§</span>
+                    <span style="width:32px;height:32px;border-radius:9px;background:rgba(79,70,229,0.1);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;">🖧</span>
                     <div>
                       <div style="font-weight:800;font-size:13px;">${esc(r.name)}</div>
                       <div class="mono text-muted" style="font-size:11px;">IP: ${esc(r.host)} ${isVpn ? `<span class="badge badge-info" style="font-size:9px;padding:0 5px;">VPN ${esc((r.vpn_type || 'WG').toUpperCase())}</span>` : ''}</div>
@@ -138,7 +138,7 @@ async function routers(el, keepSearchFocus = false) {
                   </div>
                 </td>
                 <td>
-                  <span class="badge badge-info" style="font-size:11px;">ðŸ“ ${esc(r.area_display || r.location || '-')}</span>
+                  <span class="badge badge-info" style="font-size:11px;">📍 ${esc(r.area_display || r.location || '-')}</span>
                   <div class="text-muted mono" style="font-size:11px;margin-top:4px;">${Number(r.total_customers || 0)} Pelanggan &bull; ${Number(r.total_odps || 0)} ODP</div>
                 </td>
                 <td><span class="badge badge-muted mono">${Number(r.api_port || 8728)}</span></td>
@@ -155,21 +155,21 @@ async function routers(el, keepSearchFocus = false) {
                 <td>
                   <div style="display:flex;flex-direction:column;align-items:flex-start;gap:4px;">
                     <span class="badge ${isMirror ? 'badge-success' : 'badge-muted'}" style="font-size:10px;padding:1.5px 7px;">
-                      ${isMirror ? `âœ“ Mirror (${r.backup_synced_count})` : 'Belum Mirror'}
+                      ${isMirror ? `✓ Mirror (${r.backup_synced_count})` : 'Belum Mirror'}
                     </span>
-                    <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:10.5px;color:var(--accent);" onclick="Views.syncRouterBackup(${r.id})">ðŸ”„ Sync Backup</button>
+                    <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:10.5px;color:var(--accent);" onclick="Views.syncRouterBackup(${r.id})">🔄 Sync Backup</button>
                     <button type="button" class="btn ${isLocalOn ? 'btn-gold' : 'btn-ghost'} btn-sm" style="padding:2px 8px;font-size:10.5px;" onclick="Views.toggleRouterLocalFailover(${r.id})">
-                      ${isLocalOn ? 'âš  Lokal Aktif (Kembalikan)' : 'âš¡ Aktifkan Lokal'}
+                      ${isLocalOn ? '⚠ Lokal Aktif (Kembalikan)' : '⚡ Aktifkan Lokal'}
                     </button>
                     <button type="button" class="btn ${isAutoFo ? 'btn-emerald' : 'btn-ghost'} btn-sm" style="padding:2px 8px;font-size:10.5px;" onclick="Views.toggleRouterAutoFailover(${r.id})">
-                      ðŸ›¡ Auto-Failover ${isAutoFo ? 'ON' : 'OFF'}
+                      🛡 Auto-Failover ${isAutoFo ? 'ON' : 'OFF'}
                     </button>
                   </div>
                 </td>
                 <td style="min-width:150px;">
                   <div style="display:flex;align-items:center;gap:6px;">
                     ${statusBadge(r.status || 'offline')}
-                    <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 6px;" onclick="Views.testRouter(${r.id})" title="Test Koneksi API">âŸ³</button>
+                    <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 6px;" onclick="Views.testRouter(${r.id})" title="Test Koneksi API">⟳</button>
                   </div>
                   <div class="text-muted" style="font-size:10.5px;margin-top:4px;line-height:1.3;">${esc(r.last_status_note || (isOnline ? 'API terautentikasi.' : 'Menunggu pengecekan API.'))}</div>
                 </td>
@@ -214,10 +214,10 @@ async function openRouterScriptModal(id) {
   try {
     const res = await api('router_script', { params: { id } });
     const d = res.data || {};
-    openModal(`</> Script Integrasi RouterOS â€” ${esc(d.router_name || '')}`, `
+    openModal(`</> Script Integrasi RouterOS — ${esc(d.router_name || '')}`, `
       <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span>Jalur: <b>${d.connection_type === 'vpn' ? 'ðŸ”’ VPN Tunnel' : 'ðŸŒ IP Public'}</b> â€¢ NAS: <code class="mono">${esc(d.endpoint || '-')}</code> â†’ RADIUS: <code class="mono">${esc(d.radius_server || '-')}</code></span>
-        <button type="button" class="btn btn-primary btn-sm" onclick="Views.copyCode('singleRouterScriptBox')">ðŸ“‹ Salin Script</button>
+        <span>Jalur: <b>${d.connection_type === 'vpn' ? '🔒 VPN Tunnel' : '🌐 IP Public'}</b> • NAS: <code class="mono">${esc(d.endpoint || '-')}</code> → RADIUS: <code class="mono">${esc(d.radius_server || '-')}</code></span>
+        <button type="button" class="btn btn-primary btn-sm" onclick="Views.copyCode('singleRouterScriptBox')">📋 Salin Script</button>
       </div>
       <textarea id="singleRouterScriptBox" class="input mono" style="min-height:360px;font-size:11.5px;line-height:1.55;" readonly>${esc(d.script || '')}</textarea>
       <div style="display:flex;justify-content:flex-end;margin-top:12px;">
@@ -284,16 +284,16 @@ async function noc(el) {
           <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
             <div>
               <div style="font-weight:800;font-size:15px;">${esc(r.name)}</div>
-              <div class="mono text-muted" style="font-size:11.5px;">${esc(r.host)}:${r.api_port} â€¢ ${esc(r.location || '-')}</div>
+              <div class="mono text-muted" style="font-size:11.5px;">${esc(r.host)}:${r.api_port} • ${esc(r.location || '-')}</div>
             </div>
             ${statusBadge(r.status)}
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
             <span class="badge ${r.mode === 'live' ? 'badge-success' : 'badge-purple'}">${esc((r.mode || 'simulator').toUpperCase())}</span>
             ${(r.connection_type || 'public_ip') === 'vpn'
-              ? `<span class="badge badge-info">ðŸ”’ VPN ${esc((r.vpn_type || 'WG').toUpperCase())}</span>`
-              : '<span class="badge badge-muted">ðŸŒ IP Public</span>'}
-            <span class="badge badge-muted mono">Up: ${esc(r.uptime || 'â€”')}</span>
+              ? `<span class="badge badge-info">🔒 VPN ${esc((r.vpn_type || 'WG').toUpperCase())}</span>`
+              : '<span class="badge badge-muted">🌐 IP Public</span>'}
+            <span class="badge badge-muted mono">Up: ${esc(r.uptime || '—')}</span>
             <span class="badge badge-info">${r.active_sessions} Online</span>
           </div>
           <div style="margin-bottom:8px;">
@@ -305,11 +305,11 @@ async function noc(el) {
             <div class="progress-track"><div class="progress-fill" data-router-ram-bar="${r.id}" style="width:${r.ram_usage}%;background:var(--purple);"></div></div>
           </div>
           <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:12px;" class="mono">
-            <span style="color:var(--accent);" data-router-rx="${r.id}">â†“ ${r.rx_mbps} Mbps</span>
-            <span style="color:var(--purple);" data-router-tx="${r.id}">â†‘ ${r.tx_mbps} Mbps</span>
+            <span style="color:var(--accent);" data-router-rx="${r.id}">↓ ${r.rx_mbps} Mbps</span>
+            <span style="color:var(--purple);" data-router-tx="${r.id}">↑ ${r.tx_mbps} Mbps</span>
           </div>
           <div style="display:flex;gap:8px;">
-            <button class="btn btn-primary btn-sm" style="flex:1;" onclick="Views.testRouter(${r.id})">âŸ³ Test &amp; Sync API</button>
+            <button class="btn btn-primary btn-sm" style="flex:1;" onclick="Views.testRouter(${r.id})">⟳ Test &amp; Sync API</button>
             <button class="btn btn-ghost btn-sm" onclick="Views.openRouterModalById(${r.id})">Config</button>
           </div>
         </div>
@@ -335,26 +335,26 @@ async function noc(el) {
               <tr>
                 <td>
                   <div style="font-weight:700;cursor:pointer;" onclick="Views.openCustomerDrawer(${s.id})">${esc(s.full_name)}</div>
-                  <div class="mono text-muted" style="font-size:11.5px;">${esc(s.pppoe_username || '-')}${s.mac_address ? ' â€¢ ' + esc(s.mac_address) : ''}</div>
+                  <div class="mono text-muted" style="font-size:11.5px;">${esc(s.pppoe_username || '-')}${s.mac_address ? ' • ' + esc(s.mac_address) : ''}</div>
                 </td>
                 <td>
                   <div style="font-size:12.5px;">${esc(s.router_name || '-')}</div>
-                  <div class="mono text-muted" style="font-size:11px;">${esc(s.mikrotik_profile || '-')} â€¢ ${esc(s.odp_code || '-')}</div>
+                  <div class="mono text-muted" style="font-size:11px;">${esc(s.mikrotik_profile || '-')} • ${esc(s.odp_code || '-')}</div>
                 </td>
                 <td>${s.service_type === 'hotspot' ? '<span class="badge badge-muted">WiFi</span>' : opticalBadge(s.rx_power_dbm)}</td>
                 <td class="mono" style="font-size:12px;">
-                  <span style="color:var(--accent);">â†“ ${s.current_rx_mbps}M</span> / <span style="color:var(--purple);">â†‘ ${s.current_tx_mbps}M</span>
+                  <span style="color:var(--accent);">↓ ${s.current_rx_mbps}M</span> / <span style="color:var(--purple);">↑ ${s.current_tx_mbps}M</span>
                 </td>
                 <td>${Number(s.is_online) ? statusBadge('online') : statusBadge(s.status === 'isolated' ? 'isolated' : (s.status === 'suspended' ? 'suspended' : 'offline'))}</td>
                 <td class="text-right" style="white-space:nowrap;">
-                  <button class="btn btn-ghost btn-sm" style="color:var(--accent);" onclick="Views.openRemoteOntByIp('${escJs(s.static_ip || '')}', ${s.id}, 80, 'http')" title="Remote ONT via IP">ðŸŒ ONT</button>
+                  <button class="btn btn-ghost btn-sm" style="color:var(--accent);" onclick="Views.openRemoteOntByIp('${escJs(s.static_ip || '')}', ${s.id}, 80, 'http')" title="Remote ONT via IP">🌐 ONT</button>
                   ${Number(s.is_online)
                     ? `<button class="btn btn-danger btn-sm" onclick="Views.sessionAction(${s.id}, 'kick')">Kick</button>`
                     : (s.status === 'active'
                         ? `<button class="btn btn-emerald btn-sm" onclick="Views.sessionAction(${s.id}, 'reconnect')">Reconnect</button>`
                         : (s.status === 'isolated'
                             ? `<button class="btn btn-ghost btn-sm" onclick="Views.toggleIsolir(${s.id}, false)">Un-Isolir</button>`
-                            : `<button class="btn btn-emerald btn-sm" onclick="Views.toggleIsolir(${s.id}, false)">â–¶ Aktifkan Cuti</button>`))
+                            : `<button class="btn btn-emerald btn-sm" onclick="Views.toggleIsolir(${s.id}, false)">▶ Aktifkan Cuti</button>`))
                   }
                 </td>
               </tr>
@@ -390,17 +390,17 @@ async function openRouterModal(existing = null) {
   const initPicName = r.pic_name || r.pic_display_name || '';
   const initPicRole = r.pic_role || r.pic_display_role || 'Admin';
 
-  openModal(isEdit ? `Edit Data Router Mikrotik â€” ${esc(r.name)}` : 'Tambah Data Router Mikrotik', `
+  openModal(isEdit ? `Edit Data Router Mikrotik — ${esc(r.name)}` : 'Tambah Data Router Mikrotik', `
     <div class="text-muted" style="font-size:12px;margin:-6px 0 14px;">Konfigurasi router Mikrotik, coverage area, port API &amp; Winbox.</div>
     <form id="routerForm">
       <input type="hidden" name="id" value="${r.id || ''}">
 
       <div style="border:1px solid var(--border-strong);border-radius:14px;padding:14px 16px;margin-bottom:12px;background:var(--bg-card);">
         <div style="font-size:12px;font-weight:800;letter-spacing:0.04em;margin-bottom:10px;display:flex;align-items:center;gap:6px;">
-          <span>â“˜</span> <span>INFORMASI ROUTER &amp; AREA</span>
+          <span>ⓘ</span> <span>INFORMASI ROUTER &amp; AREA</span>
         </div>
         <div style="padding:10px 12px;border-radius:10px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.35);color:var(--text-primary);font-size:12px;margin-bottom:12px;display:flex;align-items:flex-start;gap:8px;line-height:1.45;">
-          <span style="color:var(--gold);">âš </span>
+          <span style="color:var(--gold);">⚠</span>
           <span><b>Penting:</b> Jangan mengubah Identity Mikrotik setelah router dibuat agar relasi RADIUS dan API tetap terhubung.</span>
         </div>
 
@@ -414,7 +414,7 @@ async function openRouterModal(existing = null) {
             <label class="form-label">Metode Koneksi Router</label>
             <select class="input" id="rtrConnTypeSel" name="connection_type">
               <option value="public_ip" ${initConn === 'public_ip' ? 'selected' : ''}>IP Publik ISP (langsung)</option>
-              <option value="vpn" ${initConn === 'vpn' ? 'selected' : ''}>VPN Tunnel (WireGuard / L2TP / SSTP â€” Bypass CGNAT)</option>
+              <option value="vpn" ${initConn === 'vpn' ? 'selected' : ''}>VPN Tunnel (WireGuard / L2TP / SSTP — Bypass CGNAT)</option>
             </select>
           </div>
 
@@ -475,7 +475,7 @@ async function openRouterModal(existing = null) {
           </div>
           <div class="form-group"><label class="form-label">Username API</label><input class="input mono" name="username" value="${esc(r.username || 'api_vizbill')}"></div>
           <div class="form-group">
-            <label class="form-label">Password API ${r.has_password ? '<span style="color:var(--emerald);font-weight:600;font-size:11px;">(ðŸ”‘ Tersimpan)</span>' : ''}</label>
+            <label class="form-label">Password API ${r.has_password ? '<span style="color:var(--emerald);font-weight:600;font-size:11px;">(🔑 Tersimpan)</span>' : ''}</label>
             <input class="input mono" type="password" name="password" value="" autocomplete="new-password" placeholder="${r.has_password ? 'Kosongkan jika tidak ubah' : 'Password API RouterOS'}">
           </div>
           <div class="form-group"><label class="form-label">Mode Koneksi Engine</label>
@@ -511,7 +511,7 @@ async function openRouterModal(existing = null) {
 
       <div style="border:1px solid var(--border-strong);border-radius:14px;padding:14px 16px;margin-bottom:12px;background:var(--bg-card);">
         <div style="font-size:12px;font-weight:800;letter-spacing:0.04em;margin-bottom:10px;display:flex;align-items:center;gap:6px;">
-          <span>ðŸ‘¥</span> <span>PENANGGUNG JAWAB / PIC</span>
+          <span>👥</span> <span>PENANGGUNG JAWAB / PIC</span>
         </div>
         <div class="form-grid" style="margin-bottom:10px;">
           <div class="form-group">
@@ -532,7 +532,7 @@ async function openRouterModal(existing = null) {
 
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px;border-top:1px solid var(--border);">
           <div>
-            <div style="font-weight:700;font-size:13px;">ðŸ›¡ Auto Mirror Backup PPPoE &amp; Hotspot Lokal</div>
+            <div style="font-weight:700;font-size:13px;">🛡 Auto Mirror Backup PPPoE &amp; Hotspot Lokal</div>
             <div class="text-muted" style="font-size:11.5px;line-height:1.45;">Menyimpan salinan PPPoE Secret &amp; Hotspot User di router dalam kondisi <b>disabled (standby)</b> agar otomatis siap dipakai saat FreeRADIUS gangguan tanpa mengganggu monitoring RADIUS saat normal.</div>
           </div>
           <label class="inv-switch" title="Aktif/Nonaktifkan Auto Mirror Backup">
@@ -543,7 +543,7 @@ async function openRouterModal(existing = null) {
 
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px;margin-top:10px;border-top:1px dashed var(--border);">
           <div>
-            <div style="font-weight:700;font-size:12.5px;">âš¡ Auto-Failover Darurat Saat FreeRADIUS Terputus</div>
+            <div style="font-weight:700;font-size:12.5px;">⚡ Auto-Failover Darurat Saat FreeRADIUS Terputus</div>
             <div class="text-muted" style="font-size:11px;">Mengizinkan peralihan otomatis ke secret lokal standby saat server RADIUS tidak terjangkau.</div>
           </div>
           <label class="inv-switch inv-switch-sm" title="Aktif/Nonaktifkan Auto-Failover">
@@ -555,7 +555,7 @@ async function openRouterModal(existing = null) {
 
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;">
         <div>
-          ${isEdit ? `<button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteRouter(${r.id}, '${escJs(r.name || '')}')">ðŸ—‘ Hapus Router</button>` : ''}
+          ${isEdit ? `<button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteRouter(${r.id}, '${escJs(r.name || '')}')">🗑 Hapus Router</button>` : ''}
         </div>
         <div style="display:flex;gap:10px;">
           <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
@@ -693,8 +693,8 @@ function renderOdpPortRow(o, p) {
     const isIsolated = c.status === 'isolated' || c.status === 'suspended';
     const isCutOff = isIsolated || c.status === 'terminated';
     const custStatusPill = isCutOff
-      ? `<span class="badge badge-danger" style="font-size:10px;padding:2px 7px;">â— ${c.status === 'suspended' ? 'Cuti' : 'Isolir'}</span>`
-      : `<span class="badge badge-success" style="font-size:10px;padding:2px 7px;">â— Aktif</span>`;
+      ? `<span class="badge badge-danger" style="font-size:10px;padding:2px 7px;">● ${c.status === 'suspended' ? 'Cuti' : 'Isolir'}</span>`
+      : `<span class="badge badge-success" style="font-size:10px;padding:2px 7px;">● Aktif</span>`;
     const activeDate = c.join_date ? String(c.join_date).slice(0, 10) : '-';
     const snText = c.ont_serial ? esc(c.ont_serial) : 'BELUM-ADA-SN';
     const ontModel = c.ont_name ? esc(c.ont_name) : 'Standard ONT';
@@ -706,7 +706,7 @@ function renderOdpPortRow(o, p) {
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               ${custStatusPill}
               <a href="javascript:void(0)" onclick="Views.openCustomerDrawer(${c.id})" style="font-weight:800;font-size:12.5px;color:var(--text-primary);text-decoration:none;">
-                <span class="mono">${esc(c.customer_code)}</span> â€” ${esc(c.full_name)}
+                <span class="mono">${esc(c.customer_code)}</span> — ${esc(c.full_name)}
               </a>
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:11px;color:var(--text-secondary);">
@@ -718,10 +718,10 @@ function renderOdpPortRow(o, p) {
           </div>
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0;">
-          <span class="odp-mini-pill used">â— TERISI</span>
+          <span class="odp-mini-pill used">● TERISI</span>
           <div style="display:flex;gap:4px;">
-            <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:10.5px;" title="Pindahkan ke ODP/Port lain" onclick="Views.openOdpPortAssignModal(${o.id}, ${p.port}, ${c.id})">â‡„ Pindah</button>
-            <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:10.5px;color:var(--rose);" title="Lepas pelanggan dari port ini" onclick="Views.releaseOdpPort(${c.id}, ${o.id})">â Lepas</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:10.5px;" title="Pindahkan ke ODP/Port lain" onclick="Views.openOdpPortAssignModal(${o.id}, ${p.port}, ${c.id})">⇄ Pindah</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:10.5px;color:var(--rose);" title="Lepas pelanggan dari port ini" onclick="Views.releaseOdpPort(${c.id}, ${o.id})">⏏ Lepas</button>
           </div>
         </div>
       </div>`;
@@ -734,11 +734,11 @@ function renderOdpPortRow(o, p) {
         <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
           <div class="odp-port-num reserved" title="Port #${p.port} Direservasi PSB">${portPad}</div>
           <div style="min-width:0;">
-            <div style="font-weight:800;font-size:12.5px;color:#b45309;">${esc(b.booking_no)} â€” ${esc(b.customer_name)}</div>
-            <div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">Reservasi Instalasi PSB ${b.survey_date ? 'â€¢ Jadwal: ' + esc(String(b.survey_date).slice(0, 10)) : ''}</div>
+            <div style="font-weight:800;font-size:12.5px;color:#b45309;">${esc(b.booking_no)} — ${esc(b.customer_name)}</div>
+            <div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">Reservasi Instalasi PSB ${b.survey_date ? '• Jadwal: ' + esc(String(b.survey_date).slice(0, 10)) : ''}</div>
           </div>
         </div>
-        <span class="odp-status-pill warning" style="font-size:10px;">â³ RESERVASI PSB</span>
+        <span class="odp-status-pill warning" style="font-size:10px;">⏳ RESERVASI PSB</span>
       </div>`;
   }
 
@@ -751,7 +751,7 @@ function renderOdpPortRow(o, p) {
           <div style="font-size:11px;color:var(--text-secondary);">Siap dialokasikan untuk pelanggan baru</div>
         </div>
       </div>
-      <button type="button" class="odp-ready-btn" onclick="Views.openOdpPortAssignModal(${o.id}, ${p.port})">âš¡ SIAP PAKAI</button>
+      <button type="button" class="odp-ready-btn" onclick="Views.openOdpPortAssignModal(${o.id}, ${p.port})">⚡ SIAP PAKAI</button>
     </div>`;
 }
 
@@ -801,7 +801,7 @@ function renderOdpScreen(el, keepSearchFocus = false) {
               <div>
                 <div class="mono" style="color:var(--accent);font-weight:800;">${esc(selectedMap.code)}</div>
                 <h3 style="margin:2px 0 0;font-size:16px;">${esc(selectedMap.name)}</h3>
-                <div class="text-muted" style="font-size:12px;">Area: ${esc(selectedMap.area)} â€¢ ${esc(selectedMap.olt_name)} â†’ ${esc(selectedMap.odc_code)}</div>
+                <div class="text-muted" style="font-size:12px;">Area: ${esc(selectedMap.area)} • ${esc(selectedMap.olt_name)} → ${esc(selectedMap.odc_code)}</div>
               </div>
               ${normalizeOdpStatusBadge(selectedMap.effective_status)}
             </div>
@@ -813,13 +813,13 @@ function renderOdpScreen(el, keepSearchFocus = false) {
               <div class="odp-occ-track"><div class="odp-occ-fill ${selectedMap.effective_status === 'full' ? 'full' : selectedMap.effective_status === 'warning' ? 'warning' : ''}" style="width:${selectedMap.utilization_pct}%;"></div></div>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
-              <button type="button" class="odp-pill-btn maps" onclick="Views.openOdpMapCoords(${Number(selectedMap.latitude || 0)}, ${Number(selectedMap.longitude || 0)}, ${selectedMap.id})">ðŸ“ Maps</button>
-              <button type="button" class="odp-pill-btn" onclick="Views.openOdpModalById(${selectedMap.id})">âœŽ Edit Node</button>
-              <button type="button" class="odp-pill-btn" onclick="Views.setOdpViewMode('cards')">ðŸ—‚ï¸ Lihat Matrix Port</button>
+              <button type="button" class="odp-pill-btn maps" onclick="Views.openOdpMapCoords(${Number(selectedMap.latitude || 0)}, ${Number(selectedMap.longitude || 0)}, ${selectedMap.id})">📍 Maps</button>
+              <button type="button" class="odp-pill-btn" onclick="Views.openOdpModalById(${selectedMap.id})">✎ Edit Node</button>
+              <button type="button" class="odp-pill-btn" onclick="Views.setOdpViewMode('cards')">🗂️ Lihat Matrix Port</button>
             </div>
             <div style="font-size:12px;margin-bottom:12px;" class="text-secondary">
-              <div>ðŸ“ ${esc(selectedMap.address || '-')}</div>
-              <div style="margin-top:4px;">Rata-rata Redaman: ${opticalBadge(selectedMap.avg_rx_dbm)} â€¢ VLAN: <b>${selectedMap.vlan_id ? 'VLAN ' + selectedMap.vlan_id : 'Belum diset'}</b></div>
+              <div>📍 ${esc(selectedMap.address || '-')}</div>
+              <div style="margin-top:4px;">Rata-rata Redaman: ${opticalBadge(selectedMap.avg_rx_dbm)} • VLAN: <b>${selectedMap.vlan_id ? 'VLAN ' + selectedMap.vlan_id : 'Belum diset'}</b></div>
             </div>
             <div style="display:flex;flex-direction:column;gap:7px;max-height:360px;overflow-y:auto;">
               ${(selectedMap.ports || []).map(p => renderOdpPortRow(selectedMap, p)).join('')}
@@ -849,10 +849,10 @@ function renderOdpScreen(el, keepSearchFocus = false) {
                   <div class="odp-card-title">${esc(o.name)}</div>
                   <div class="odp-card-sub">
                     <span class="mono" style="font-weight:700;color:var(--accent);">${esc(o.code)}</span>
-                    <span>â€¢</span>
+                    <span>•</span>
                     <span>Area: <b>${esc(o.area || '-')}</b></span>
-                    <span>â€¢</span>
-                    <span>${esc(o.olt_name || 'OLT')} â†’ ${esc(o.odc_code || 'ODC')}</span>
+                    <span>•</span>
+                    <span>${esc(o.olt_name || 'OLT')} → ${esc(o.odc_code || 'ODC')}</span>
                   </div>
                 </div>
                 ${normalizeOdpStatusBadge(o.effective_status)}
@@ -860,53 +860,53 @@ function renderOdpScreen(el, keepSearchFocus = false) {
 
               <div class="odp-occ-box">
                 <div class="odp-occ-head">
-                  <span style="font-weight:700;color:var(--text-secondary);">ðŸ“Š Okupansi Port: <b style="color:var(--text-primary);">${o.used_ports} / ${o.total_ports}</b></span>
+                  <span style="font-weight:700;color:var(--text-secondary);">📊 Okupansi Port: <b style="color:var(--text-primary);">${o.used_ports} / ${o.total_ports}</b></span>
                   <span style="font-weight:800;color:${o.is_full ? '#4f46e5' : '#059669'};">${o.utilization_pct}%</span>
                 </div>
                 <div class="odp-occ-track"><div class="odp-occ-fill ${fillClass}" style="width:${o.utilization_pct}%;"></div></div>
                 <div class="odp-occ-meta">
-                  <span style="color:#059669;">â— ${o.free_ports} Port Kosong (Siap Pakai)</span>
-                  <span style="color:#4f46e5;">â— ${o.used_ports} Port Terisi${o.reserved_count ? ` (${o.reserved_count} PSB)` : ''}</span>
+                  <span style="color:#059669;">● ${o.free_ports} Port Kosong (Siap Pakai)</span>
+                  <span style="color:#4f46e5;">● ${o.used_ports} Port Terisi${o.reserved_count ? ` (${o.reserved_count} PSB)` : ''}</span>
                 </div>
               </div>
 
               <div>
                 <div class="odp-socket-head">
-                  <span class="odp-socket-label">âš¡ STATUS SOCKET PORT FISIK</span>
+                  <span class="odp-socket-label">⚡ STATUS SOCKET PORT FISIK</span>
                   <div class="odp-socket-pills">
-                    <span class="odp-mini-pill free">â— Kosong (${o.free_ports})</span>
-                    <span class="odp-mini-pill used">â— Terisi (${o.used_ports})</span>
+                    <span class="odp-mini-pill free">● Kosong (${o.free_ports})</span>
+                    <span class="odp-mini-pill used">● Terisi (${o.used_ports})</span>
                   </div>
                 </div>
                 <div class="odp-socket-strip">
                   ${ports.map(p => {
                     if (p.state === 'occupied' && p.customer) {
-                      return `<button type="button" class="odp-socket occupied" title="Port #${p.port}: ${esc(p.customer.customer_code)} â€” ${esc(p.customer.full_name)} (Klik untuk detail)" onclick="Views.openCustomerDrawer(${p.customer.id})">${p.port}</button>`;
+                      return `<button type="button" class="odp-socket occupied" title="Port #${p.port}: ${esc(p.customer.customer_code)} — ${esc(p.customer.full_name)} (Klik untuk detail)" onclick="Views.openCustomerDrawer(${p.customer.id})">${p.port}</button>`;
                     }
                     if (p.state === 'reserved' && p.booking) {
-                      return `<button type="button" class="odp-socket reserved" title="Port #${p.port}: Reservasi PSB ${esc(p.booking.booking_no)} â€” ${esc(p.booking.customer_name)}" onclick="Views.toggleOdpPortDrawer(${o.id}, true)">${p.port}</button>`;
+                      return `<button type="button" class="odp-socket reserved" title="Port #${p.port}: Reservasi PSB ${esc(p.booking.booking_no)} — ${esc(p.booking.customer_name)}" onclick="Views.toggleOdpPortDrawer(${o.id}, true)">${p.port}</button>`;
                     }
-                    return `<button type="button" class="odp-socket free" title="Port #${p.port} Kosong â€” Klik untuk alokasi pelanggan" onclick="Views.openOdpPortAssignModal(${o.id}, ${p.port})">${p.port}</button>`;
+                    return `<button type="button" class="odp-socket free" title="Port #${p.port} Kosong — Klik untuk alokasi pelanggan" onclick="Views.openOdpPortAssignModal(${o.id}, ${p.port})">${p.port}</button>`;
                   }).join('')}
                 </div>
               </div>
 
               <div class="odp-quick-bar">
                 <div class="odp-quick-btns">
-                  <button type="button" class="odp-pill-btn maps" onclick="Views.openOdpMapCoords(${Number(o.latitude || 0)}, ${Number(o.longitude || 0)}, ${o.id})">ðŸ“ Maps</button>
-                  <button type="button" class="odp-pill-btn" onclick="Views.openOdpModalById(${o.id})">âœŽ Edit</button>
-                  <button type="button" class="odp-pill-btn danger" onclick="Views.deleteOdp(${o.id})">âœ• Hapus</button>
+                  <button type="button" class="odp-pill-btn maps" onclick="Views.openOdpMapCoords(${Number(o.latitude || 0)}, ${Number(o.longitude || 0)}, ${o.id})">📍 Maps</button>
+                  <button type="button" class="odp-pill-btn" onclick="Views.openOdpModalById(${o.id})">✎ Edit</button>
+                  <button type="button" class="odp-pill-btn danger" onclick="Views.deleteOdp(${o.id})">✕ Hapus</button>
                 </div>
                 <div style="font-size:11px;color:var(--text-secondary);">Avg ${opticalBadge(o.avg_rx_dbm)}</div>
               </div>
 
               <div class="odp-vlan-box">
-                <div class="odp-vlan-title">âš¡ VLAN SINKRON OLT</div>
+                <div class="odp-vlan-title">⚡ VLAN SINKRON OLT</div>
                 ${hasVlan
                   ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;font-weight:700;color:var(--text-primary);">
                       ${Number(o.vlan_id || 0) > 0 ? `<span class="badge badge-indigo">VLAN ${o.vlan_id}</span>` : ''}
                       ${o.olt_pon_port ? `<span class="mono" style="color:var(--text-secondary);">PON ${esc(o.olt_pon_port)}</span>` : ''}
-                      <span class="text-muted">â€¢ Splitter ${esc(o.splitter_ratio || ('1:' + o.total_ports))}</span>
+                      <span class="text-muted">• Splitter ${esc(o.splitter_ratio || ('1:' + o.total_ports))}</span>
                     </div>`
                   : '<div style="font-size:11.5px;color:var(--text-muted);font-style:italic;">Tidak ada VLAN diset pada OLT</div>'
                 }
@@ -919,7 +919,7 @@ function renderOdpScreen(el, keepSearchFocus = false) {
               ${isExpanded ? `
                 <div class="odp-ports-drawer">
                   <div class="odp-ports-filter-bar">
-                    <span style="font-size:11px;font-weight:800;color:var(--text-secondary);letter-spacing:0.04em;">ðŸ“‹ DAFTAR PORT FISIK (${o.total_ports})</span>
+                    <span style="font-size:11px;font-weight:800;color:var(--text-secondary);letter-spacing:0.04em;">📋 DAFTAR PORT FISIK (${o.total_ports})</span>
                     <div class="odp-tab-pills">
                       <button type="button" class="odp-tab-pill ${pTab === 'all' ? 'active-all' : ''}" onclick="Views.setOdpPortTab(${o.id}, 'all')">Semua (${o.total_ports})</button>
                       <button type="button" class="odp-tab-pill ${pTab === 'free' ? 'active-free' : ''}" onclick="Views.setOdpPortTab(${o.id}, 'free')">Kosong (${o.free_ports})</button>
@@ -937,7 +937,7 @@ function renderOdpScreen(el, keepSearchFocus = false) {
       </div>
     ` : `
       <div class="card" style="text-align:center;padding:34px 20px;">
-        <div style="font-size:32px;margin-bottom:8px;">ðŸ”Œ</div>
+        <div style="font-size:32px;margin-bottom:8px;">🔌</div>
         <div style="font-weight:800;font-size:15px;">Belum ada data ODP yang cocok dengan filter</div>
         <div class="text-muted" style="font-size:12.5px;margin:6px 0 14px;">Tambahkan Node ODP baru atau reset pencarian untuk melihat seluruh jaringan ODP.</div>
         <div style="display:flex;justify-content:center;gap:8px;">
@@ -950,22 +950,22 @@ function renderOdpScreen(el, keepSearchFocus = false) {
   el.innerHTML = `
     <div class="grid-4" style="margin-bottom:14px;">
       <div class="kpi-card">
-        <div class="kpi-top"><span class="kpi-label">TOTAL NODE ODP</span><span class="kpi-icon">ðŸ”Œ</span></div>
+        <div class="kpi-top"><span class="kpi-label">TOTAL NODE ODP</span><span class="kpi-icon">🔌</span></div>
         <div class="kpi-value">${totalOdps}</div>
-        <div class="kpi-meta">${fullCount} Full â€¢ ${maintCount} Maintenance â€¢ ${areas.length} Area</div>
+        <div class="kpi-meta">${fullCount} Full • ${maintCount} Maintenance • ${areas.length} Area</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-top"><span class="kpi-label">TOTAL PORT FISIK</span><span class="kpi-icon">ðŸ§®</span></div>
+        <div class="kpi-top"><span class="kpi-label">TOTAL PORT FISIK</span><span class="kpi-icon">🧮</span></div>
         <div class="kpi-value">${totalPortsAll}</div>
         <div class="kpi-meta">Kapasitas splitter semua node ODP</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-top"><span class="kpi-label">PORT TERISI &amp; RESERVASI</span><span class="kpi-icon">âš¡</span></div>
+        <div class="kpi-top"><span class="kpi-label">PORT TERISI &amp; RESERVASI</span><span class="kpi-icon">⚡</span></div>
         <div class="kpi-value">${totalUsedAll} <span style="font-size:13px;font-weight:600;color:var(--text-muted);">(${overallUtilPct}%)</span></div>
-        <div class="kpi-meta">${totalCustUsedAll} Pelanggan Aktif â€¢ ${totalReservedAll} PSB</div>
+        <div class="kpi-meta">${totalCustUsedAll} Pelanggan Aktif • ${totalReservedAll} PSB</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-top"><span class="kpi-label">PORT KOSONG SIAP PAKAI</span><span class="kpi-icon">âœ…</span></div>
+        <div class="kpi-top"><span class="kpi-label">PORT KOSONG SIAP PAKAI</span><span class="kpi-icon">✅</span></div>
         <div class="kpi-value" style="color:var(--emerald);">${totalFreeAll}</div>
         <div class="kpi-meta">Siap dialokasikan untuk pelanggan baru</div>
       </div>
@@ -986,12 +986,12 @@ function renderOdpScreen(el, keepSearchFocus = false) {
             <option value="warning" ${_odpStatusFilter === 'warning' ? 'selected' : ''}>Warning</option>
             <option value="maintenance" ${_odpStatusFilter === 'maintenance' ? 'selected' : ''}>Maintenance</option>
           </select>
-          ${(q || _odpAreaFilter || _odpStatusFilter) ? '<button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetOdpFilters()">âœ• Reset</button>' : ''}
+          ${(q || _odpAreaFilter || _odpStatusFilter) ? '<button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetOdpFilters()">✕ Reset</button>' : ''}
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <div style="display:inline-flex;border:1px solid var(--border-strong);border-radius:10px;overflow:hidden;background:var(--bg-surface);">
-            <button type="button" class="btn btn-sm" style="border-radius:0;border:none;${_odpViewMode === 'cards' ? 'background:var(--accent);color:#fff;' : 'background:transparent;color:var(--text-secondary);'}" onclick="Views.setOdpViewMode('cards')">ðŸ—‚ï¸ Kartu Port ODP</button>
-            <button type="button" class="btn btn-sm" style="border-radius:0;border:none;${_odpViewMode === 'map' ? 'background:var(--accent);color:#fff;' : 'background:transparent;color:var(--text-secondary);'}" onclick="Views.setOdpViewMode('map')">ðŸ—ºï¸ Peta Topologi</button>
+            <button type="button" class="btn btn-sm" style="border-radius:0;border:none;${_odpViewMode === 'cards' ? 'background:var(--accent);color:#fff;' : 'background:transparent;color:var(--text-secondary);'}" onclick="Views.setOdpViewMode('cards')">🗂️ Kartu Port ODP</button>
+            <button type="button" class="btn btn-sm" style="border-radius:0;border:none;${_odpViewMode === 'map' ? 'background:var(--accent);color:#fff;' : 'background:transparent;color:var(--text-secondary);'}" onclick="Views.setOdpViewMode('map')">🗺️ Peta Topologi</button>
           </div>
           <button type="button" class="btn btn-primary btn-sm" onclick="Views.openOdpModal()">+ Tambah Data ODP</button>
         </div>
@@ -1098,7 +1098,7 @@ function openOdpModal(existing = null) {
   const portChoices = [4, 8, 12, 16, 24, 32];
   const curPorts = Number(existing?.total_ports || 8);
 
-  openModal(isEdit ? `Edit Data ODP â€” ${esc(existing.code)}` : 'Tambah Data Jaringan ODP Baru', `
+  openModal(isEdit ? `Edit Data ODP — ${esc(existing.code)}` : 'Tambah Data Jaringan ODP Baru', `
     <form id="odpForm">
       ${isEdit ? `<input type="hidden" name="id" value="${existing.id}">` : ''}
       <div class="form-grid">
@@ -1120,7 +1120,7 @@ function openOdpModal(existing = null) {
         <div class="form-group">
           <label class="form-label">POP / Cabang</label>
           <select class="input" name="pop_id">
-            ${pops.map(p => `<option value="${p.id}" ${Number(existing?.pop_id || state.selectedPopId || 1) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} â€” ${esc(p.city || p.name)}</option>`).join('')}
+            ${pops.map(p => `<option value="${p.id}" ${Number(existing?.pop_id || state.selectedPopId || 1) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.city || p.name)}</option>`).join('')}
           </select>
         </div>
         <div class="form-group">
@@ -1217,13 +1217,13 @@ function openOdpPortAssignModal(odpId, portNo, preselectCustId = null) {
 
   openModal(
     isMoveMode
-      ? `Pindah Port Pelanggan â€” ${esc(odp.code)}`
+      ? `Pindah Port Pelanggan — ${esc(odp.code)}`
       : `Alokasi Pelanggan ke ${esc(odp.code)} Port #${formatPortNo(portNo)}`,
     `
     <form id="odpPortAssignForm">
       <input type="hidden" name="odp_id" value="${odp.id}">
       <div style="padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);margin-bottom:14px;font-size:12px;">
-        <div style="font-weight:800;color:#059669;">ðŸ”Œ ${esc(odp.name)} (${esc(odp.code)}) â€¢ Area ${esc(odp.area || '-')}</div>
+        <div style="font-weight:800;color:#059669;">🔌 ${esc(odp.name)} (${esc(odp.code)}) • Area ${esc(odp.area || '-')}</div>
         <div class="text-secondary" style="margin-top:2px;">Port tersedia: ${freePorts.length} dari ${odp.total_ports} port fisik</div>
       </div>
 
@@ -1244,7 +1244,7 @@ function openOdpPortAssignModal(odpId, portNo, preselectCustId = null) {
             <option value="">-- Pilih Pelanggan --</option>
             ${allCusts.map(c => {
               const curTag = c.current_odp_code ? `[Saat ini: ${c.current_odp_code} #${c.odp_port || '?'}]` : '[Belum ada ODP]';
-              return `<option value="${c.id}" ${Number(preselectCustId) === Number(c.id) ? 'selected' : ''} data-rx="${c.rx_power_dbm ?? ''}" data-sn="${esc(c.ont_serial || '')}" data-ont="${esc(c.ont_name || '')}">${esc(c.customer_code)} â€” ${esc(c.full_name)} ${curTag}</option>`;
+              return `<option value="${c.id}" ${Number(preselectCustId) === Number(c.id) ? 'selected' : ''} data-rx="${c.rx_power_dbm ?? ''}" data-sn="${esc(c.ont_serial || '')}" data-ont="${esc(c.ont_name || '')}">${esc(c.customer_code)} — ${esc(c.full_name)} ${curTag}</option>`;
             }).join('')}
           </select>
         </div>
@@ -1264,7 +1264,7 @@ function openOdpPortAssignModal(odpId, portNo, preselectCustId = null) {
 
       <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">âš¡ Alokasikan ke Port</button>
+        <button type="submit" class="btn btn-primary">⚡ Alokasikan ke Port</button>
       </div>
     </form>
   `);
@@ -1345,11 +1345,11 @@ async function tickets(el) {
                 <td style="max-width:280px;">
                   <div class="mono" style="font-weight:700;color:var(--accent);">${esc(t.ticket_no)}</div>
                   <div style="font-weight:600;">${esc(t.subject)}</div>
-                  <div class="text-muted" style="font-size:11.5px;">${esc(t.category)} â€¢ ${esc(t.description || '')}</div>
+                  <div class="text-muted" style="font-size:11.5px;">${esc(t.category)} • ${esc(t.description || '')}</div>
                 </td>
                 <td>
                   <div style="font-weight:600;cursor:pointer;" onclick="Views.openCustomerDrawer(${t.customer_id})">${esc(t.full_name)}</div>
-                  <div class="text-muted" style="font-size:11.5px;">${esc(t.area)} â€¢ ${opticalBadge(t.rx_power_dbm)}</div>
+                  <div class="text-muted" style="font-size:11.5px;">${esc(t.area)} • ${opticalBadge(t.rx_power_dbm)}</div>
                 </td>
                 <td>${statusBadge(t.priority)}</td>
                 <td style="font-size:12px;">
@@ -1359,7 +1359,7 @@ async function tickets(el) {
                 <td>${statusBadge(t.status)}</td>
                 <td class="text-right" style="white-space:nowrap;">
                   ${t.status === 'open' ? `<button class="btn btn-primary btn-sm" onclick="Views.updateTicketStatus(${t.id}, 'in_progress', '${escJs(t.assigned_to)}')">Proses</button>` : ''}
-                  ${t.status !== 'resolved' ? `<button class="btn btn-emerald btn-sm" onclick="Views.updateTicketStatus(${t.id}, 'resolved', '${escJs(t.assigned_to)}')">Selesai</button>` : '<span class="text-muted">âœ“ Closed</span>'}
+                  ${t.status !== 'resolved' ? `<button class="btn btn-emerald btn-sm" onclick="Views.updateTicketStatus(${t.id}, 'resolved', '${escJs(t.assigned_to)}')">Selesai</button>` : '<span class="text-muted">✓ Closed</span>'}
                 </td>
               </tr>
             `).join('')}
@@ -1378,7 +1378,7 @@ async function openTicketModal() {
       <div class="form-grid">
         <div class="form-group full"><label class="form-label">Pelanggan *</label>
           <select class="input" name="customer_id" required>
-            ${custs.map(c => `<option value="${c.id}">${esc(c.customer_code)} â€” ${esc(c.full_name)} (${esc(c.area)})</option>`).join('')}
+            ${custs.map(c => `<option value="${c.id}">${esc(c.customer_code)} — ${esc(c.full_name)} (${esc(c.area)})</option>`).join('')}
           </select>
         </div>
         <div class="form-group"><label class="form-label">Kategori</label>
@@ -1480,7 +1480,7 @@ async function radius(el, tab = null) {
     window._nasCache = d.nas || [];
     tabBody = `
       <div class="toolbar">
-        <div class="text-secondary">Router NAS terdaftar di tabel <code class="mono">nas</code> FreeRADIUS â€” mendukung koneksi <b>IP Public Langsung</b> maupun <b>VPN Tunnel</b> (Auth :${st.auth_port} / Acct :${st.acct_port} / CoA :${st.coa_port})</div>
+        <div class="text-secondary">Router NAS terdaftar di tabel <code class="mono">nas</code> FreeRADIUS — mendukung koneksi <b>IP Public Langsung</b> maupun <b>VPN Tunnel</b> (Auth :${st.auth_port} / Acct :${st.acct_port} / CoA :${st.coa_port})</div>
         <button class="btn btn-primary btn-sm" onclick="Views.openNasModal()">+ Tambah NAS Client</button>
       </div>
       <div class="table-wrap">
@@ -1495,21 +1495,21 @@ async function radius(el, tab = null) {
               <tr>
                 <td>
                   <div class="mono" style="font-weight:700;color:var(--accent);">${esc(n.nasname)}</div>
-                  <div class="text-muted" style="font-size:11.5px;">${esc(n.shortname)} â€¢ ${esc(n.description || '')}</div>
+                  <div class="text-muted" style="font-size:11.5px;">${esc(n.shortname)} • ${esc(n.description || '')}</div>
                   ${secIp ? `<div class="mono text-muted" style="font-size:10.5px;">${isVpn ? 'Public' : 'VPN'}: ${esc(secIp)}</div>` : ''}
                 </td>
                 <td>
                   ${isVpn
-                    ? `<span class="badge badge-info">ðŸ”’ VPN (${esc(vpnLbl)})</span>`
-                    : `<span class="badge badge-success">ðŸŒ IP Public</span>`}
+                    ? `<span class="badge badge-info">🔒 VPN (${esc(vpnLbl)})</span>`
+                    : `<span class="badge badge-success">🌐 IP Public</span>`}
                 </td>
                 <td>${n.pop_code ? `<span class="badge badge-info mono">${esc(n.pop_code)}</span><div class="text-muted" style="font-size:11px;margin-top:2px;">${esc(n.pop_name || '')}</div>` : '<span class="text-muted">-</span>'}</td>
-                <td class="mono" style="font-size:12px;">${esc(n.type)} â€¢ Auth ${n.ports} / CoA ${n.coa_port}</td>
+                <td class="mono" style="font-size:12px;">${esc(n.type)} • Auth ${n.ports} / CoA ${n.coa_port}</td>
                 <td class="mono" style="font-size:12px;"><code>${esc(n.secret)}</code></td>
                 <td><span class="badge badge-purple">${esc((n.mode || 'simulator').toUpperCase())}</span></td>
                 <td>${statusBadge(n.status || 'online')}</td>
                 <td class="text-right" style="white-space:nowrap;">
-                  <button class="btn btn-emerald btn-sm" onclick="Views.testNasConnection(${n.id})" title="Uji konektivitas UDP CoA / API ke NAS">âš¡ Test</button>
+                  <button class="btn btn-emerald btn-sm" onclick="Views.testNasConnection(${n.id})" title="Uji konektivitas UDP CoA / API ke NAS">⚡ Test</button>
                   <button class="btn btn-ghost btn-sm" onclick="Views.openNasModalById(${n.id})">Edit</button>
                   <button class="btn btn-danger btn-sm" onclick="Views.deleteNas(${n.id})">Hapus</button>
                 </td>
@@ -1523,7 +1523,7 @@ async function radius(el, tab = null) {
   } else if (_radiusTab === 'radacct') {
     tabBody = `
       <div class="toolbar">
-        <div class="text-secondary">Tabel Accounting <code class="mono">radacct</code> â€” pemakaian kuota real-time &amp; kontrol langsung RFC 5176 CoA/PoD (UDP 3799)</div>
+        <div class="text-secondary">Tabel Accounting <code class="mono">radacct</code> — pemakaian kuota real-time &amp; kontrol langsung RFC 5176 CoA/PoD (UDP 3799)</div>
       </div>
       <div class="table-wrap">
         <table class="data-table">
@@ -1533,7 +1533,7 @@ async function radius(el, tab = null) {
               <tr>
                 <td>
                   <div class="mono" style="font-weight:700;color:var(--accent);">${esc(a.username)}</div>
-                  <div class="text-muted" style="font-size:11.5px;">${esc(a.full_name || 'Hotspot/RADIUS User')} â€¢ ID ${esc(a.acctsessionid)}</div>
+                  <div class="text-muted" style="font-size:11.5px;">${esc(a.full_name || 'Hotspot/RADIUS User')} • ID ${esc(a.acctsessionid)}</div>
                 </td>
                 <td>
                   <span class="badge ${a.groupname === 'ISOLIR-EXPIRED' ? 'badge-danger' : 'badge-info'} mono">${esc(a.groupname || '-')}</span>
@@ -1545,18 +1545,18 @@ async function radius(el, tab = null) {
                   <div class="text-muted">${esc(a.callingstationid || '-')}</div>
                 </td>
                 <td class="mono" style="font-size:11.5px;">
-                  <div>â± ${fmtDur(a.acctsessiontime)}</div>
-                  <div><span style="color:var(--accent);">â†“ ${fmtBytes(a.acctoutputoctets)}</span> / <span style="color:var(--purple);">â†‘ ${fmtBytes(a.acctinputoctets)}</span></div>
+                  <div>⏱ ${fmtDur(a.acctsessiontime)}</div>
+                  <div><span style="color:var(--accent);">↓ ${fmtBytes(a.acctoutputoctets)}</span> / <span style="color:var(--purple);">↑ ${fmtBytes(a.acctinputoctets)}</span></div>
                 </td>
                 <td>
                   ${!a.acctstoptime
-                    ? '<span class="badge badge-success">â— Online</span>'
+                    ? '<span class="badge badge-success">● Online</span>'
                     : `<span class="badge badge-muted">Offline</span><div class="text-muted" style="font-size:10.5px;">${esc(a.acctterminatecause || '')}</div>`
                   }
                 </td>
                 <td class="text-right" style="white-space:nowrap;">
-                  <button class="btn btn-gold btn-sm" onclick="Views.openCoaRateModal('${escJs(a.username)}')">âš¡ CoA Rate</button>
-                  <button class="btn btn-danger btn-sm" onclick="Views.sendPoD('${escJs(a.username)}')">âš¡ PoD Kick</button>
+                  <button class="btn btn-gold btn-sm" onclick="Views.openCoaRateModal('${escJs(a.username)}')">⚡ CoA Rate</button>
+                  <button class="btn btn-danger btn-sm" onclick="Views.sendPoD('${escJs(a.username)}')">⚡ PoD Kick</button>
                 </td>
               </tr>
             `).join('') : `<tr><td colspan="6" class="text-center text-muted" style="padding:28px;">Belum ada sesi accounting pada POP terpilih.</td></tr>`}
@@ -1567,7 +1567,7 @@ async function radius(el, tab = null) {
   } else if (_radiusTab === 'postauth') {
     tabBody = `
       <div class="toolbar">
-        <div class="text-secondary">Log Autentikasi <code class="mono">radpostauth</code> â€” riwayat Access-Accept, Access-Reject, CoA-ACK &amp; Disconnect-ACK</div>
+        <div class="text-secondary">Log Autentikasi <code class="mono">radpostauth</code> — riwayat Access-Accept, Access-Reject, CoA-ACK &amp; Disconnect-ACK</div>
       </div>
       <div class="table-wrap">
         <table class="data-table">
@@ -1603,7 +1603,7 @@ async function radius(el, tab = null) {
                     <td><span class="badge ${g.groupname === 'ISOLIR-EXPIRED' ? 'badge-danger' : 'badge-info'} mono">${esc(g.groupname)}</span></td>
                     <td class="mono" style="font-size:12px;">${esc(g.attribute)} <span class="text-muted">${esc(g.op)}</span></td>
                     <td class="mono" style="font-size:12px;font-weight:700;">${esc(g.value)}</td>
-                    <td><button class="btn btn-danger btn-sm" onclick="Views.deleteRadiusAttr(${g.id})">âœ•</button></td>
+                    <td><button class="btn btn-danger btn-sm" onclick="Views.deleteRadiusAttr(${g.id})">✕</button></td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -1624,7 +1624,7 @@ async function radius(el, tab = null) {
                     </td>
                     <td><span class="badge ${r.groupname === 'ISOLIR-EXPIRED' ? 'badge-danger' : 'badge-muted'} mono">${esc(r.groupname || '-')}</span></td>
                     <td class="mono" style="font-size:11.5px;">${esc(r.attribute)}</td>
-                    <td class="mono text-muted" style="font-size:11.5px;">${r.attribute === 'Cleartext-Password' ? 'â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢' : esc(r.value)}</td>
+                    <td class="mono text-muted" style="font-size:11.5px;">${r.attribute === 'Cleartext-Password' ? '••••••••' : esc(r.value)}</td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -1639,23 +1639,23 @@ async function radius(el, tab = null) {
     tabBody = `
       <div class="toolbar" style="margin-bottom:12px;">
         <div class="toolbar-group">
-          <button type="button" class="btn ${_radiusScriptMode === 'vpn' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchRadiusScriptMode('vpn')">ðŸ”’ Mode VPN Tunnel (${esc(vpnTypeLbl)}: ${esc(st.vpn_ip || '10.88.0.1')})</button>
-          <button type="button" class="btn ${_radiusScriptMode === 'public_ip' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchRadiusScriptMode('public_ip')">ðŸŒ Mode IP Public (${esc(st.public_ip || st.server_ip)})</button>
+          <button type="button" class="btn ${_radiusScriptMode === 'vpn' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchRadiusScriptMode('vpn')">🔒 Mode VPN Tunnel (${esc(vpnTypeLbl)}: ${esc(st.vpn_ip || '10.88.0.1')})</button>
+          <button type="button" class="btn ${_radiusScriptMode === 'public_ip' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchRadiusScriptMode('public_ip')">🌐 Mode IP Public (${esc(st.public_ip || st.server_ip)})</button>
         </div>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openRadiusConfigModal()">âš™ Ubah Endpoint Server</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openRadiusConfigModal()">⚙ Ubah Endpoint Server</button>
       </div>
       <div class="grid-2">
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <b>1. Script MikroTik RouterOS (${_radiusScriptMode === 'vpn' ? `VPN ${esc(vpnTypeLbl)}` : 'IP Public Langsung'})</b>
-            <button class="btn btn-primary btn-sm" onclick="Views.copyCode('mtRadScript')">ðŸ“‹ Salin Script</button>
+            <button class="btn btn-primary btn-sm" onclick="Views.copyCode('mtRadScript')">📋 Salin Script</button>
           </div>
           <textarea id="mtRadScript" class="input mono" style="min-height:330px;font-size:11.5px;line-height:1.55;" readonly>${esc(activeScript)}</textarea>
         </div>
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <b>2. Konfigurasi FreeRADIUS 3.x &amp; Firewall VPS</b>
-            <button class="btn btn-ghost btn-sm" onclick="Views.copyCode('frSqlConf')">ðŸ“‹ Salin Config</button>
+            <button class="btn btn-ghost btn-sm" onclick="Views.copyCode('frSqlConf')">📋 Salin Config</button>
           </div>
           <textarea id="frSqlConf" class="input mono" style="min-height:330px;font-size:11.5px;line-height:1.55;" readonly>${esc(d.freeradius_sql_conf)}</textarea>
         </div>
@@ -1665,35 +1665,35 @@ async function radius(el, tab = null) {
 
   const isLockedPop = st.pop_lock_mode === 'lock_pop';
   const popBreakdown = d.pop_breakdown || [];
-  const activePopLabel = st.active_pop ? `ðŸ“ Scope: ${st.active_pop.code} (${st.active_pop.name})` : `ðŸŒ Multi-POP (${popBreakdown.length} Cabang)`;
+  const activePopLabel = st.active_pop ? `📍 Scope: ${st.active_pop.code} (${st.active_pop.name})` : `🌐 Multi-POP (${popBreakdown.length} Cabang)`;
   const connModeBadge = st.connection_mode === 'vpn'
-    ? '<span class="badge badge-info">ðŸ”’ VPN Tunnel</span>'
+    ? '<span class="badge badge-info">🔒 VPN Tunnel</span>'
     : (st.connection_mode === 'public_ip'
-      ? '<span class="badge badge-success">ðŸŒ IP Public</span>'
-      : '<span class="badge badge-info">ðŸ”„ Hybrid: VPN + IP Public</span>');
+      ? '<span class="badge badge-success">🌐 IP Public</span>'
+      : '<span class="badge badge-info">🔄 Hybrid: VPN + IP Public</span>');
 
   el.innerHTML = `
     <div class="ai-banner">
       <div>
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
-          <span class="badge badge-success">â— FREERADIUS 3.x MULTI-POP READY</span>
+          <span class="badge badge-success">● FREERADIUS 3.x MULTI-POP READY</span>
           ${connModeBadge}
           <span class="badge badge-info mono">${esc(activePopLabel)}</span>
-          <span class="badge ${isLockedPop ? 'badge-warning' : 'badge-purple'}">${isLockedPop ? 'ðŸ”’ Kunci Login per POP (NAS-IP-Address)' : 'ðŸŒ Roaming Lintas POP Aktif'}</span>
+          <span class="badge ${isLockedPop ? 'badge-warning' : 'badge-purple'}">${isLockedPop ? '🔒 Kunci Login per POP (NAS-IP-Address)' : '🌐 Roaming Lintas POP Aktif'}</span>
         </div>
         <div style="font-size:13px;font-weight:700;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-          <span>ðŸŒ IP Public: <code class="mono">${esc(st.public_ip || st.server_ip || '-')}</code></span>
-          <span>ðŸ”’ VPN (${esc((st.vpn_type || 'wireguard').toUpperCase())}): <code class="mono">${esc(st.vpn_ip || '-')}</code></span>
+          <span>🌐 IP Public: <code class="mono">${esc(st.public_ip || st.server_ip || '-')}</code></span>
+          <span>🔒 VPN (${esc((st.vpn_type || 'wireguard').toUpperCase())}): <code class="mono">${esc(st.vpn_ip || '-')}</code></span>
           <span class="text-muted" style="font-weight:500;">(Auth :${st.auth_port} / Acct :${st.acct_port} / CoA :${st.coa_port})</span>
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn btn-primary btn-sm" onclick="Views.openRadiusConfigModal()">âš™ Koneksi VPN / IP Public</button>
+        <button class="btn btn-primary btn-sm" onclick="Views.openRadiusConfigModal()">⚙ Koneksi VPN / IP Public</button>
         <button class="btn ${isLockedPop ? 'btn-gold' : 'btn-ghost'} btn-sm" onclick="Views.toggleRadiusPopLock('${isLockedPop ? 'roaming' : 'lock_pop'}')" title="Atur apakah pelanggan bebas login di semua NAS POP (Roaming) atau dikunci ke NAS POP miliknya (NAS-IP-Address)">
-          ${isLockedPop ? 'ðŸ”“ Mode Roaming' : 'ðŸ”’ Kunci Per POP'}
+          ${isLockedPop ? '🔓 Mode Roaming' : '🔒 Kunci Per POP'}
         </button>
-        <button class="btn btn-ghost btn-sm" onclick="Views.syncRadiusAll()">âŸ³ Sync ${st.active_pop ? esc(st.active_pop.code) : 'Semua POP'}</button>
-        <a class="btn btn-gold btn-sm" href="api.php?action=radius_export_sql">â¬‡ Export SQL</a>
+        <button class="btn btn-ghost btn-sm" onclick="Views.syncRadiusAll()">⟳ Sync ${st.active_pop ? esc(st.active_pop.code) : 'Semua POP'}</button>
+        <a class="btn btn-gold btn-sm" href="api.php?action=radius_export_sql">⬇ Export SQL</a>
       </div>
     </div>
 
@@ -1701,7 +1701,7 @@ async function radius(el, tab = null) {
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:14px;">
         <div onclick="App.setGlobalPop('')" style="cursor:pointer;padding:10px 12px;border-radius:12px;border:1.5px solid ${!st.active_pop ? 'var(--accent)' : 'var(--border)'};background:${!st.active_pop ? 'var(--accent-soft)' : 'var(--bg-card)'};transition:all .15s;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-weight:800;font-size:12px;color:${!st.active_pop ? 'var(--accent)' : 'var(--text-primary)'};">ðŸŒ Semua POP</span>
+            <span style="font-weight:800;font-size:12px;color:${!st.active_pop ? 'var(--accent)' : 'var(--text-primary)'};">🌐 Semua POP</span>
             <span class="badge badge-info" style="font-size:10px;">${popBreakdown.length} Cabang</span>
           </div>
           <div class="text-muted" style="font-size:11px;margin-top:4px;">Gabungan seluruh NAS &amp; sesi aktif</div>
@@ -1715,7 +1715,7 @@ async function radius(el, tab = null) {
                 <span class="badge badge-success" style="font-size:10px;">${p.online_sessions} Online</span>
               </div>
               <div style="font-size:11.5px;font-weight:600;margin-top:2px;">${esc(p.name)}</div>
-              <div class="text-muted mono" style="font-size:10.5px;margin-top:2px;">${p.nas_count} NAS â€¢ ${p.customers_count} Plg â€¢ ${p.traffic_gb} GB</div>
+              <div class="text-muted mono" style="font-size:10.5px;margin-top:2px;">${p.nas_count} NAS • ${p.customers_count} Plg • ${p.traffic_gb} GB</div>
             </div>
           `;
         }).join('')}
@@ -1752,7 +1752,7 @@ async function radius(el, tab = null) {
           ${tabBtn('radacct', `Accounting & CoA (${st.online_sessions} Online)`)}
           ${tabBtn('postauth', `Auth Logs (${d.radpostauth.length})`)}
           ${tabBtn('attrs', 'Group & User Attributes')}
-          ${tabBtn('scripts', 'âš™ Script MikroTik & FreeRADIUS')}
+          ${tabBtn('scripts', '⚙ Script MikroTik & FreeRADIUS')}
         </div>
       </div>
       ${tabBody}
@@ -1775,7 +1775,7 @@ async function openRadiusConfigModal() {
   const initMode = c.connection_mode || 'both';
   const initVpnType = c.vpn_type || 'wireguard';
 
-  openModal('âš™ Koneksi Server RADIUS (VPN & IP Public)', `
+  openModal('⚙ Koneksi Server RADIUS (VPN & IP Public)', `
     <form id="radiusConfigForm">
       <input type="hidden" id="radCfgModeHid" name="connection_mode" value="${esc(initMode)}">
       <div class="form-grid">
@@ -1784,24 +1784,24 @@ async function openRadiusConfigModal() {
           <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;" id="radCfgModeCards">
             <button type="button" class="inv-radio-card ${initMode === 'both' ? 'active' : ''}" data-val="both" style="padding:9px 10px;">
               <div>
-                <b style="font-size:12px;">ðŸ”„ Hybrid (Keduanya)</b>
+                <b style="font-size:12px;">🔄 Hybrid (Keduanya)</b>
                 <div class="text-muted" style="font-size:10px;line-height:1.3;">Dukung Router VPN &amp; IP Public sekaligus.</div>
               </div>
-              <span class="inv-radio-dot">âœ“</span>
+              <span class="inv-radio-dot">✓</span>
             </button>
             <button type="button" class="inv-radio-card ${initMode === 'vpn' ? 'active' : ''}" data-val="vpn" style="padding:9px 10px;">
               <div>
-                <b style="font-size:12px;">ðŸ”’ VPN Tunnel</b>
+                <b style="font-size:12px;">🔒 VPN Tunnel</b>
                 <div class="text-muted" style="font-size:10px;line-height:1.3;">Semua router terhubung lewat jalur VPN.</div>
               </div>
-              <span class="inv-radio-dot">âœ“</span>
+              <span class="inv-radio-dot">✓</span>
             </button>
             <button type="button" class="inv-radio-card ${initMode === 'public_ip' ? 'active' : ''}" data-val="public_ip" style="padding:9px 10px;">
               <div>
-                <b style="font-size:12px;">ðŸŒ IP Public</b>
+                <b style="font-size:12px;">🌐 IP Public</b>
                 <div class="text-muted" style="font-size:10px;line-height:1.3;">Komunikasi langsung via IP Public VPS.</div>
               </div>
-              <span class="inv-radio-dot">âœ“</span>
+              <span class="inv-radio-dot">✓</span>
             </button>
           </div>
         </div>
@@ -1850,7 +1850,7 @@ async function openRadiusConfigModal() {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">ðŸ’¾ Simpan Konfigurasi RADIUS</button>
+        <button type="submit" class="btn btn-primary">💾 Simpan Konfigurasi RADIUS</button>
       </div>
     </form>
   `, 700);
@@ -1916,7 +1916,7 @@ async function openNasModal(existing = null) {
   const radCfg = window._radiusConfigCache || {};
   const defSecret = n.secret || radCfg.default_secret || 'NexaRadiusSecret2026!';
 
-  openModal(n.id ? `Edit NAS Client â€” ${n.shortname}` : 'Tambah Router NAS FreeRADIUS (VPN / IP Public)', `
+  openModal(n.id ? `Edit NAS Client — ${n.shortname}` : 'Tambah Router NAS FreeRADIUS (VPN / IP Public)', `
     <form id="nasForm">
       <input type="hidden" name="id" value="${n.id || ''}">
       <input type="hidden" id="nasConnTypeHid" name="connection_type" value="${initConn}">
@@ -1926,17 +1926,17 @@ async function openNasModal(existing = null) {
           <div class="inv-radio-grid-2" id="nasConnCards">
             <button type="button" class="inv-radio-card ${initConn === 'public_ip' ? 'active' : ''}" data-val="public_ip" style="padding:9px 11px;">
               <div>
-                <b style="font-size:12px;">ðŸŒ IP Public Langsung</b>
+                <b style="font-size:12px;">🌐 IP Public Langsung</b>
                 <div class="text-muted" style="font-size:10.5px;">NAS mengirim Auth &amp; menerima CoA lewat IP Public Static.</div>
               </div>
-              <span class="inv-radio-dot">âœ“</span>
+              <span class="inv-radio-dot">✓</span>
             </button>
             <button type="button" class="inv-radio-card ${initConn === 'vpn' ? 'active' : ''}" data-val="vpn" style="padding:9px 11px;">
               <div>
-                <b style="font-size:12px;">ðŸ”’ VPN Tunnel (Bypass CGNAT)</b>
+                <b style="font-size:12px;">🔒 VPN Tunnel (Bypass CGNAT)</b>
                 <div class="text-muted" style="font-size:10.5px;">Cocok untuk router tanpa IP Public via WireGuard / L2TP / SSTP.</div>
               </div>
-              <span class="inv-radio-dot">âœ“</span>
+              <span class="inv-radio-dot">✓</span>
             </button>
           </div>
         </div>
@@ -1963,7 +1963,7 @@ async function openNasModal(existing = null) {
         <div class="form-group"><label class="form-label">Shortname *</label><input class="input" name="shortname" required value="${esc(n.shortname || '')}" placeholder="CCR-POP-JKT"></div>
         <div class="form-group"><label class="form-label">POP / Cabang Induk *</label>
           <select class="input" name="pop_id">
-            ${pops.map(p => `<option value="${p.id}" ${Number(defaultPopId) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} â€” ${esc(p.name)}</option>`).join('')}
+            ${pops.map(p => `<option value="${p.id}" ${Number(defaultPopId) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.name)}</option>`).join('')}
           </select>
         </div>
         <div class="form-group"><label class="form-label">Shared Secret *</label><input class="input mono" name="secret" required value="${esc(defSecret)}"></div>
@@ -2043,7 +2043,7 @@ async function sendPoD(username) {
 }
 
 function openCoaRateModal(username) {
-  openModal(`RFC 5176 CoA Dynamic Bandwidth â€” ${username}`, `
+  openModal(`RFC 5176 CoA Dynamic Bandwidth — ${username}`, `
     <form id="coaRateForm">
       <input type="hidden" name="username" value="${esc(username)}">
       <div class="form-group">
@@ -2055,7 +2055,7 @@ function openCoaRateModal(username) {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:10px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-gold">âš¡ Kirim CoA Rate-Limit</button>
+        <button type="submit" class="btn btn-gold">⚡ Kirim CoA Rate-Limit</button>
       </div>
     </form>
   `, 470);

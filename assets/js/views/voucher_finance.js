@@ -1,7 +1,7 @@
-﻿/**
- * VizBill â€” Keuangan & Profitabilitas Voucher Hotspot
+/**
+ * VizBill — Keuangan & Profitabilitas Voucher Hotspot
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.69';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.70';
 
 let _vfTab = 'ledger';
 let _vfFilters = {
@@ -58,7 +58,7 @@ function renderDailySvgChart(series) {
     const cH = Math.round((Number(d.cash_in || 0) / maxVal) * chartH);
     return `
       <g>
-        <title>${esc(d.date)} â€¢ Omzet Bruto: ${fmtRp(d.gross)} | Kas Masuk: ${fmtRp(d.cash_in)} | Komisi: ${fmtRp(d.commission)}</title>
+        <title>${esc(d.date)} • Omzet Bruto: ${fmtRp(d.gross)} | Kas Masuk: ${fmtRp(d.cash_in)} | Komisi: ${fmtRp(d.commission)}</title>
         <rect x="${x}" y="${14 + chartH - gH}" width="${halfW}" height="${Math.max(2, gH)}" rx="3" fill="#4f46e5" opacity="0.82"></rect>
         <rect x="${x + halfW + 2}" y="${14 + chartH - cH}" width="${halfW}" height="${Math.max(2, cH)}" rx="3" fill="#059669"></rect>
         <text x="${x + bw / 2}" y="${h - 8}" text-anchor="middle" font-size="9.5" fill="#64748b" font-family="JetBrains Mono, monospace">${esc(d.label || d.date.slice(5))}</text>
@@ -143,25 +143,25 @@ export async function voucher_finance(el, forcedTab = null) {
           key: 'cash', cls: 'crm-tile-emerald', icon: EXEC_ICONS.wallet,
           title: 'Kas Masuk Voucher', count: fmtRp(s.confirmed_cash_in || 0), unit: '',
           pct: Number(s.collection_rate_pct || 0), pill: 'Terkonfirmasi',
-          meta: `Retail: ${fmtRp(s.retail_cash_in || 0)} â€¢ Mitra: ${fmtRp((s.reseller_upfront_cash_in || 0) + (s.kasbon_collected_in || 0))}`,
+          meta: `Retail: ${fmtRp(s.retail_cash_in || 0)} • Mitra: ${fmtRp((s.reseller_upfront_cash_in || 0) + (s.kasbon_collected_in || 0))}`,
         },
         {
           key: 'omzet', cls: 'crm-tile-indigo', icon: EXEC_ICONS.trendUp,
           title: 'Omzet Bruto & Komisi', count: fmtRp(s.gross_omzet || 0), unit: '',
           pct: Number(s.sell_through_pct || 0), pill: `Sell ${s.sell_through_pct || 0}%`,
-          meta: `Net ISP: ${fmtRp(s.net_isp_value || 0)} â€¢ Fee Mitra: ${fmtRp(s.commission_total || 0)}`,
+          meta: `Net ISP: ${fmtRp(s.net_isp_value || 0)} • Fee Mitra: ${fmtRp(s.commission_total || 0)}`,
         },
         {
           key: 'piutang', cls: 'crm-tile-amber', icon: EXEC_ICONS.clock,
           title: 'Piutang Kasbon', count: fmtRp(s.unpaid_receivable || 0), unit: '',
           pct: Number(s.collection_rate_pct || 0), pill: `Tagih ${s.collection_rate_pct || 0}%`,
-          meta: `${Number(s.unpaid_receivable_count || 0)} tagihan${Number(s.pending_validation_cash || 0) > 0 ? ` â€¢ Antrean: ${fmtRp(s.pending_validation_cash)}` : ''}`,
+          meta: `${Number(s.unpaid_receivable_count || 0)} tagihan${Number(s.pending_validation_cash || 0) > 0 ? ` • Antrean: ${fmtRp(s.pending_validation_cash)}` : ''}`,
         },
         {
           key: 'profit', cls: 'crm-tile-violet', icon: EXEC_ICONS.ticket,
           title: 'Laba Bersih & Stok', count: fmtRp(s.net_profit || 0), unit: '',
           pct: Math.max(0, Math.min(100, Number(s.profit_margin_pct || 0))), pill: `Margin ${s.profit_margin_pct || 0}%`,
-          meta: `Biaya: ${fmtRp(s.voucher_expense || 0)} â€¢ Stok: ${s.unused_count || 0} lbr`,
+          meta: `Biaya: ${fmtRp(s.voucher_expense || 0)} • Stok: ${s.unused_count || 0} lbr`,
         },
       ], null, 4, 'margin-bottom:0;')}
 
@@ -179,11 +179,11 @@ export async function voucher_finance(el, forcedTab = null) {
             <label class="form-label" style="font-size:10.5px;">KANAL PENJUALAN</label>
             <select id="vfChannelSel" class="input" onchange="Views.applyVoucherFinanceFilters()">
               <option value="all" ${_vfFilters.channel === 'all' ? 'selected' : ''}>Semua Kanal</option>
-              <option value="retail" ${_vfFilters.channel === 'retail' ? 'selected' : ''}>ðŸŒ Retail / Portal</option>
-              <option value="tunai" ${_vfFilters.channel === 'tunai' ? 'selected' : ''}>ðŸ’µ Reseller Tunai</option>
-              <option value="saldo" ${_vfFilters.channel === 'saldo' ? 'selected' : ''}>ðŸ’³ Potong Saldo</option>
-              <option value="kasbon" ${_vfFilters.channel === 'kasbon' ? 'selected' : ''}>â³ Kasbon</option>
-              <option value="konsinyasi" ${_vfFilters.channel === 'konsinyasi' ? 'selected' : ''}>ðŸ¤ Konsinyasi</option>
+              <option value="retail" ${_vfFilters.channel === 'retail' ? 'selected' : ''}>🌐 Retail / Portal</option>
+              <option value="tunai" ${_vfFilters.channel === 'tunai' ? 'selected' : ''}>💵 Reseller Tunai</option>
+              <option value="saldo" ${_vfFilters.channel === 'saldo' ? 'selected' : ''}>💳 Potong Saldo</option>
+              <option value="kasbon" ${_vfFilters.channel === 'kasbon' ? 'selected' : ''}>⏳ Kasbon</option>
+              <option value="konsinyasi" ${_vfFilters.channel === 'konsinyasi' ? 'selected' : ''}>🤝 Konsinyasi</option>
             </select>
           </div>
           <div class="form-group" style="margin:0;">
@@ -203,11 +203,11 @@ export async function voucher_finance(el, forcedTab = null) {
           </div>
           <div class="form-group" style="margin:0;">
             <label class="form-label" style="font-size:10.5px;">PENCARIAN</label>
-            <input id="vfQueryInp" class="input" value="${esc(_vfFilters.q)}" placeholder="ðŸ” Batch, kode, mitra, profil..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyVoucherFinanceFilters();}">
+            <input id="vfQueryInp" class="input" value="${esc(_vfFilters.q)}" placeholder="🔍 Batch, kode, mitra, profil..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyVoucherFinanceFilters();}">
           </div>
           <div style="display:flex;gap:6px;">
             <button type="button" class="btn btn-primary" onclick="Views.applyVoucherFinanceFilters()">Filter</button>
-            ${hasFilter ? '<button type="button" class="btn btn-ghost" onclick="Views.resetVoucherFinanceFilters()" title="Reset Filter">â†º</button>' : ''}
+            ${hasFilter ? '<button type="button" class="btn btn-ghost" onclick="Views.resetVoucherFinanceFilters()" title="Reset Filter">↺</button>' : ''}
           </div>
         </div>
 
@@ -223,9 +223,9 @@ export async function voucher_finance(el, forcedTab = null) {
             </div>
           </div>
           <div style="display:flex;gap:7px;flex-wrap:wrap;">
-            <a class="btn btn-ghost btn-sm" href="${esc(buildVfUrl('api.php?action=voucher_finance_csv&'))}">â¬‡ CSV</a>
-            <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="window.open('${escJs(buildVfUrl('print.php?type=voucher_finance&'))}','_blank','noopener')">ðŸ–¨ Print</button>
-            <button type="button" class="btn btn-danger btn-sm" onclick="window.open('${escJs(buildVfUrl('print.php?type=voucher_finance&autoprint=1&'))}','_blank','noopener')">ðŸ“„ PDF</button>
+            <a class="btn btn-ghost btn-sm" href="${esc(buildVfUrl('api.php?action=voucher_finance_csv&'))}">⬇ CSV</a>
+            <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="window.open('${escJs(buildVfUrl('print.php?type=voucher_finance&'))}','_blank','noopener')">🖨 Print</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="window.open('${escJs(buildVfUrl('print.php?type=voucher_finance&autoprint=1&'))}','_blank','noopener')">📄 PDF</button>
             <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openVoucherExpenseModal()">+ Catat Biaya Voucher</button>
           </div>
         </div>
@@ -304,7 +304,7 @@ export async function voucher_finance(el, forcedTab = null) {
                   const isPend = r.status === 'pending';
                   const stBadge = isExp
                     ? '<span class="badge badge-danger">Biaya Keluar</span>'
-                    : (isPend ? '<span class="badge badge-warning">â³ Menunggu Validasi</span>' : '<span class="badge badge-success">âœ“ Terkonfirmasi</span>');
+                    : (isPend ? '<span class="badge badge-warning">⏳ Menunggu Validasi</span>' : '<span class="badge badge-success">✓ Terkonfirmasi</span>');
                   return `
                     <tr>
                       <td class="mono" style="font-size:11.5px;white-space:nowrap;">${esc(String(r.tx_date || '').slice(0, 16))}</td>
@@ -327,11 +327,11 @@ export async function voucher_finance(el, forcedTab = null) {
           </div>
           ${ledger.length > pageSize ? `
           <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border);margin-top:8px;font-size:12px;">
-            <div class="text-muted">Menampilkan ${(_vfPage - 1) * pageSize + 1}â€“${Math.min(_vfPage * pageSize, ledger.length)} dari ${ledger.length} entri</div>
+            <div class="text-muted">Menampilkan ${(_vfPage - 1) * pageSize + 1}–${Math.min(_vfPage * pageSize, ledger.length)} dari ${ledger.length} entri</div>
             <div style="display:flex;gap:6px;align-items:center;">
-              <button type="button" class="btn btn-ghost btn-sm" ${_vfPage <= 1 ? 'disabled' : ''} onclick="Views.goVoucherFinancePage(${_vfPage - 1})">â† Sebelumnya</button>
+              <button type="button" class="btn btn-ghost btn-sm" ${_vfPage <= 1 ? 'disabled' : ''} onclick="Views.goVoucherFinancePage(${_vfPage - 1})">← Sebelumnya</button>
               <span class="mono">Hal ${_vfPage} / ${totalPages}</span>
-              <button type="button" class="btn btn-ghost btn-sm" ${_vfPage >= totalPages ? 'disabled' : ''} onclick="Views.goVoucherFinancePage(${_vfPage + 1})">Berikutnya â†’</button>
+              <button type="button" class="btn btn-ghost btn-sm" ${_vfPage >= totalPages ? 'disabled' : ''} onclick="Views.goVoucherFinancePage(${_vfPage + 1})">Berikutnya →</button>
             </div>
           </div>` : ''}
         ` : ''}
@@ -381,8 +381,8 @@ export async function voucher_finance(el, forcedTab = null) {
                       <td class="text-right mono" style="color:var(--emerald);font-weight:700;">${fmtRp(r.paid_cash)}</td>
                       <td class="text-right mono" style="color:${Number(r.outstanding_debt) > 0 ? '#b45309;font-weight:800;' : 'var(--text-muted);'}">${fmtRp(r.outstanding_debt)}${Number(r.overdue_debt) > 0 ? `<div style="font-size:10px;color:var(--rose);">JT: ${fmtRp(r.overdue_debt)}</div>` : ''}</td>
                       <td class="text-right" style="white-space:nowrap;">
-                        ${wa ? `<a class="btn btn-ghost btn-sm" style="color:var(--emerald);" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank">ðŸ’¬ WA</a>` : ''}
-                        <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('reseller_billing')">Tagih â†’</button>
+                        ${wa ? `<a class="btn btn-ghost btn-sm" style="color:var(--emerald);" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank">💬 WA</a>` : ''}
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('reseller_billing')">Tagih →</button>
                       </td>
                     </tr>`;
                 }).join('') : '<tr><td colspan="8" class="text-center text-muted" style="padding:36px;">Belum ada aktivitas keuangan reseller pada filter ini.</td></tr>'}
@@ -490,7 +490,7 @@ function openVoucherExpenseModal() {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-emerald">âœ“ Simpan Pengeluaran</button>
+        <button type="submit" class="btn btn-emerald">✓ Simpan Pengeluaran</button>
       </div>
     </form>
   `, 520);

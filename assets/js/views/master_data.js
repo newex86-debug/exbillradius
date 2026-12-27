@@ -1,7 +1,7 @@
-﻿/**
- * VizBill â€” Hub Master Data Referensi (Wilayah/Area, Tipe ONT/CPE, POP, Paket, Karyawan, Perangkat & Akses)
+/**
+ * VizBill — Hub Master Data Referensi (Wilayah/Area, Tipe ONT/CPE, POP, Paket, Karyawan, Perangkat & Akses)
  */
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, state } from './shared.js?v=10.69';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, state } from './shared.js?v=10.70';
 
 let _mdTab = 'areas';
 let _mdSearch = '';
@@ -55,10 +55,10 @@ async function master_data(el, forcedTab = null) {
     bodyHtml = `
       <div class="toolbar" style="margin-bottom:12px;">
         <div class="toolbar-group">
-          <input id="mdSearchInp" class="input" style="width:230px;" placeholder="ðŸ” Cari kode / wilayah / desa..." value="${esc(_mdSearch)}">
+          <input id="mdSearchInp" class="input" style="width:230px;" placeholder="🔍 Cari kode / wilayah / desa..." value="${esc(_mdSearch)}">
           <select id="mdPopSel" class="input" style="width:190px;" onchange="Views.applyMasterFilters()">
             <option value="all" ${_mdPopFilter === 'all' ? 'selected' : ''}>Semua POP Induk</option>
-            ${pops.map(p => `<option value="${p.id}" ${String(_mdPopFilter) === String(p.id) ? 'selected' : ''}>${esc(p.code)} â€” ${esc(p.city)}</option>`).join('')}
+            ${pops.map(p => `<option value="${p.id}" ${String(_mdPopFilter) === String(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.city)}</option>`).join('')}
           </select>
         </div>
         <button type="button" class="btn btn-primary btn-sm" onclick="Views.openMasterAreaModal()">+ Tambah Wilayah / Area</button>
@@ -84,9 +84,9 @@ async function master_data(el, forcedTab = null) {
                   <div style="font-weight:700;">${esc(a.name)}</div>
                   ${a.notes ? `<div class="text-muted" style="font-size:11px;">${esc(a.notes)}</div>` : ''}
                 </td>
-                <td>${esc(a.village || '-')} ${a.district ? `<span class="text-muted">â€¢ Kec. ${esc(a.district)}</span>` : ''}</td>
+                <td>${esc(a.village || '-')} ${a.district ? `<span class="text-muted">• Kec. ${esc(a.district)}</span>` : ''}</td>
                 <td>${a.pop_code ? `<span class="badge badge-info mono">${esc(a.pop_code)}</span>` : '<span class="text-muted">Semua POP</span>'}</td>
-                <td class="mono" style="font-size:12px;"><b>${a.customer_count || 0}</b> Plg â€¢ <b>${a.odp_count || 0}</b> ODP</td>
+                <td class="mono" style="font-size:12px;"><b>${a.customer_count || 0}</b> Plg • <b>${a.odp_count || 0}</b> ODP</td>
                 <td><span class="badge ${Number(a.is_active) === 1 ? 'badge-success' : 'badge-muted'}">${Number(a.is_active) === 1 ? 'Aktif' : 'Nonaktif'}</span></td>
                 <td class="text-right" style="white-space:nowrap;">
                   <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openMasterAreaModalById(${a.id})">Edit</button>
@@ -106,7 +106,7 @@ async function master_data(el, forcedTab = null) {
     bodyHtml = `
       <div class="toolbar" style="margin-bottom:12px;">
         <div class="toolbar-group">
-          <input id="mdSearchInp" class="input" style="width:240px;" placeholder="ðŸ” Cari vendor / model ONT..." value="${esc(_mdSearch)}">
+          <input id="mdSearchInp" class="input" style="width:240px;" placeholder="🔍 Cari vendor / model ONT..." value="${esc(_mdSearch)}">
         </div>
         <button type="button" class="btn btn-primary btn-sm" onclick="Views.openMasterOntModal()">+ Tambah Tipe ONT / CPE</button>
       </div>
@@ -147,7 +147,7 @@ async function master_data(el, forcedTab = null) {
       <div class="toolbar" style="margin-bottom:12px;">
         <div class="text-secondary" style="font-size:12.5px;">Daftar POP / Cabang operasional ISP.</div>
         <div class="toolbar-group">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('pops')">Buka Manajemen POP Lengkap â†’</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('pops')">Buka Manajemen POP Lengkap →</button>
           <button type="button" class="btn btn-primary btn-sm" onclick="Views.openPopModal()">+ Tambah POP Baru</button>
         </div>
       </div>
@@ -160,7 +160,7 @@ async function master_data(el, forcedTab = null) {
                 <td class="mono" style="font-weight:700;color:var(--accent);">${esc(p.code)}</td>
                 <td><div style="font-weight:700;">${esc(p.name)}</div><div class="text-muted" style="font-size:11px;">${esc(p.city)}</div></td>
                 <td><div>${esc(p.pic_name || '-')}</div><div class="mono text-muted" style="font-size:11px;">${esc(p.pic_phone || '')}</div></td>
-                <td class="mono" style="font-size:11.5px;">${p.customers_count || 0} Plg â€¢ ${p.routers_count || 0} NAS â€¢ ${p.odps_count || 0} ODP</td>
+                <td class="mono" style="font-size:11.5px;">${p.customers_count || 0} Plg • ${p.routers_count || 0} NAS • ${p.odps_count || 0} ODP</td>
                 <td>${statusBadge(p.status || 'online')}</td>
                 <td class="text-right"><button type="button" class="btn btn-ghost btn-sm" onclick="Views.openPopModalById(${p.id})">Edit</button></td>
               </tr>
@@ -175,7 +175,7 @@ async function master_data(el, forcedTab = null) {
       <div class="toolbar" style="margin-bottom:12px;">
         <div class="text-secondary" style="font-size:12.5px;">Katalog paket internet &amp; profil bandwidth MikroTik.</div>
         <div class="toolbar-group">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('packages')">Buka Halaman Paket â†’</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('packages')">Buka Halaman Paket →</button>
           <button type="button" class="btn btn-primary btn-sm" onclick="Views.openPackageModal()">+ Buat Paket</button>
         </div>
       </div>
@@ -206,7 +206,7 @@ async function master_data(el, forcedTab = null) {
       <div class="toolbar" style="margin-bottom:12px;">
         <div class="text-secondary" style="font-size:12.5px;">Master SDM (${emps.length} Karyawan) &amp; Struktur Jabatan (${posList.length} Jabatan).</div>
         <div class="toolbar-group">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('payroll')">Buka HR &amp; Payroll â†’</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('payroll')">Buka HR &amp; Payroll →</button>
           <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openPositionModal()">+ Tambah Jabatan</button>
           <button type="button" class="btn btn-primary btn-sm" onclick="Views.openEmployeeModal()">+ Tambah Karyawan</button>
         </div>
@@ -218,7 +218,7 @@ async function master_data(el, forcedTab = null) {
             <tbody>
               ${emps.map(e => `
                 <tr>
-                  <td><div style="font-weight:700;">${esc(e.full_name)}</div><div class="mono text-muted" style="font-size:11px;">${esc(e.employee_code)} â€¢ ${esc(e.phone || '-')}</div></td>
+                  <td><div style="font-weight:700;">${esc(e.full_name)}</div><div class="mono text-muted" style="font-size:11px;">${esc(e.employee_code)} • ${esc(e.phone || '-')}</div></td>
                   <td>${esc(e.position)}<div class="text-muted" style="font-size:11px;">${esc(e.department)}</div></td>
                   <td>${e.pop_code ? `<span class="badge badge-info mono">${esc(e.pop_code)}</span>` : 'Pusat'}</td>
                   <td><span class="badge ${e.status === 'active' ? 'badge-success' : 'badge-muted'}">${esc(e.status)}</span></td>
@@ -253,9 +253,9 @@ async function master_data(el, forcedTab = null) {
       <div class="grid-2">
         <div>
           <div class="toolbar" style="margin-bottom:10px;">
-            <b style="font-size:13px;">ðŸ›¡ Router / NAS Server (${routers.length})</b>
+            <b style="font-size:13px;">🛡 Router / NAS Server (${routers.length})</b>
             <div class="toolbar-group">
-              <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('radius')">RADIUS â†’</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('radius')">RADIUS →</button>
               <button type="button" class="btn btn-primary btn-sm" onclick="Views.openNasModal()">+ NAS</button>
             </div>
           </div>
@@ -270,9 +270,9 @@ async function master_data(el, forcedTab = null) {
         </div>
         <div>
           <div class="toolbar" style="margin-bottom:10px;">
-            <b style="font-size:13px;">ðŸŒ³ Node ODP FTTH (${odps.length})</b>
+            <b style="font-size:13px;">🌳 Node ODP FTTH (${odps.length})</b>
             <div class="toolbar-group">
-              <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('ftth')">Peta FTTH â†’</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('ftth')">Peta FTTH →</button>
               <button type="button" class="btn btn-primary btn-sm" onclick="Views.openOdpModal()">+ Node ODP</button>
             </div>
           </div>
@@ -294,9 +294,9 @@ async function master_data(el, forcedTab = null) {
       <div class="grid-2">
         <div>
           <div class="toolbar" style="margin-bottom:10px;">
-            <b style="font-size:13px;">ðŸª Master Reseller &amp; Mitra (${resList.length})</b>
+            <b style="font-size:13px;">🏪 Master Reseller &amp; Mitra (${resList.length})</b>
             <div class="toolbar-group">
-              <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('resellers')">Hub Reseller â†’</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('resellers')">Hub Reseller →</button>
               <button type="button" class="btn btn-primary btn-sm" onclick="Views.openResellerModal()">+ Mitra</button>
             </div>
           </div>
@@ -311,7 +311,7 @@ async function master_data(el, forcedTab = null) {
         </div>
         <div>
           <div class="toolbar" style="margin-bottom:10px;">
-            <b style="font-size:13px;">ðŸ”‘ Akun Staff &amp; Role Login (${users.length})</b>
+            <b style="font-size:13px;">🔑 Akun Staff &amp; Role Login (${users.length})</b>
             <button type="button" class="btn btn-primary btn-sm" onclick="Views.openUserModal()">+ Tambah Staff</button>
           </div>
           <div class="table-wrap">
@@ -343,24 +343,24 @@ async function master_data(el, forcedTab = null) {
         <div class="kpi-card">
           <div class="kpi-label">Paket &amp; Infrastruktur</div>
           <div class="kpi-value" style="color:var(--gold);margin-top:6px;">${s.packages_count || 0} <span style="font-size:13px;color:var(--text-muted);">Paket</span></div>
-          <div class="kpi-meta">${s.routers_count || 0} Router NAS â€¢ ${s.odps_count || 0} Node ODP</div>
+          <div class="kpi-meta">${s.routers_count || 0} Router NAS • ${s.odps_count || 0} Node ODP</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">SDM, Mitra &amp; Akses</div>
           <div class="kpi-value" style="color:var(--purple);margin-top:6px;">${s.employees_count || 0} <span style="font-size:13px;color:var(--text-muted);">Staf</span></div>
-          <div class="kpi-meta">${s.positions_count || 0} Jabatan â€¢ ${s.resellers_count || 0} Reseller â€¢ ${s.users_count || 0} User</div>
+          <div class="kpi-meta">${s.positions_count || 0} Jabatan • ${s.resellers_count || 0} Reseller • ${s.users_count || 0} User</div>
         </div>
       </div>
 
       <div class="card">
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border);">
-          ${tabBtn('areas', 'ðŸ“ Wilayah & Desa', s.areas_count || 0)}
-          ${tabBtn('ont', 'ðŸ“Ÿ Tipe ONT / CPE', s.ont_models_count || 0)}
-          ${tabBtn('pops', 'ðŸ¢ POP / Cabang', s.pops_count || 0)}
-          ${tabBtn('packages', 'âš¡ Paket Internet', s.packages_count || 0)}
-          ${tabBtn('employees', 'ðŸ‘· Karyawan & Jabatan', s.employees_count || 0)}
-          ${tabBtn('network', 'ðŸ›¡ Router NAS & ODP', (s.routers_count || 0) + (s.odps_count || 0))}
-          ${tabBtn('partners_users', 'ðŸ”‘ Reseller & Staff', (s.resellers_count || 0) + (s.users_count || 0))}
+          ${tabBtn('areas', '📍 Wilayah & Desa', s.areas_count || 0)}
+          ${tabBtn('ont', '📟 Tipe ONT / CPE', s.ont_models_count || 0)}
+          ${tabBtn('pops', '🏢 POP / Cabang', s.pops_count || 0)}
+          ${tabBtn('packages', '⚡ Paket Internet', s.packages_count || 0)}
+          ${tabBtn('employees', '👷 Karyawan & Jabatan', s.employees_count || 0)}
+          ${tabBtn('network', '🛡 Router NAS & ODP', (s.routers_count || 0) + (s.odps_count || 0))}
+          ${tabBtn('partners_users', '🔑 Reseller & Staff', (s.resellers_count || 0) + (s.users_count || 0))}
         </div>
         ${bodyHtml}
       </div>
@@ -399,7 +399,7 @@ function openMasterAreaModalById(id) {
 function openMasterAreaModal(existing = null) {
   const a = existing || {};
   const pops = _mdDataCache?.pops || (window.App?.state?.cache?.pops || []);
-  openModal(a.id ? `Edit Wilayah â€” ${esc(a.name)}` : '+ Tambah Master Wilayah / Area', `
+  openModal(a.id ? `Edit Wilayah — ${esc(a.name)}` : '+ Tambah Master Wilayah / Area', `
     <form id="mdAreaForm">
       <input type="hidden" name="id" value="${a.id || ''}">
       <div class="form-grid">
@@ -411,7 +411,7 @@ function openMasterAreaModal(existing = null) {
           <label class="form-label">POP / Cabang Induk</label>
           <select class="input" name="pop_id">
             <option value="">Semua POP / Umum</option>
-            ${pops.map(p => `<option value="${p.id}" ${Number(a.pop_id || 0) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} â€” ${esc(p.city)}</option>`).join('')}
+            ${pops.map(p => `<option value="${p.id}" ${Number(a.pop_id || 0) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.city)}</option>`).join('')}
           </select>
         </div>
         <div class="form-group full">
@@ -440,7 +440,7 @@ function openMasterAreaModal(existing = null) {
       </div>
       <div class="modal-footer-bar">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">ðŸ’¾ Simpan Wilayah</button>
+        <button type="submit" class="btn btn-primary">💾 Simpan Wilayah</button>
       </div>
     </form>
   `, 540);
@@ -477,7 +477,7 @@ function openMasterOntModalById(id) {
 
 function openMasterOntModal(existing = null) {
   const m = existing || {};
-  openModal(m.id ? `Edit Model ONT â€” ${esc(m.model_name)}` : '+ Tambah Master Tipe ONT / CPE', `
+  openModal(m.id ? `Edit Model ONT — ${esc(m.model_name)}` : '+ Tambah Master Tipe ONT / CPE', `
     <form id="mdOntForm">
       <input type="hidden" name="id" value="${m.id || ''}">
       <div class="form-grid">
@@ -512,7 +512,7 @@ function openMasterOntModal(existing = null) {
       </div>
       <div class="modal-footer-bar">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">ðŸ’¾ Simpan Model ONT</button>
+        <button type="submit" class="btn btn-primary">💾 Simpan Model ONT</button>
       </div>
     </form>
   `, 520);

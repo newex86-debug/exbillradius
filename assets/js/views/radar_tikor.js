@@ -1,5 +1,5 @@
-﻿/**
- * VizBill â€” Radar Tikor GPS (ODP, Pelanggan, Belum Bayar & Pencari Terdekat)
+/**
+ * VizBill — Radar Tikor GPS (ODP, Pelanggan, Belum Bayar & Pencari Terdekat)
  * Interactive HiDPI Web Mercator Geo-Radar Canvas + Optional OSM Tile Underlay + Haversine Nearest Engine
  */
 import {
@@ -13,7 +13,7 @@ import {
   openModal,
   closeModal,
   navigate,
-} from './shared.js?v=10.69';
+} from './shared.js?v=10.70';
 
 const _tileCache = new Map();
 let _radarRaf = null;
@@ -492,7 +492,7 @@ function drawRadarCanvas(ts = 0) {
       ctx.textBaseline = 'alphabetic';
 
       if (_radarState.zoom >= 13.0 || isSel || isHov) {
-        const tag = `${c.full_name} â€¢ ${c.unpaid_amount > 0 ? fmtRp(c.unpaid_amount) : 'ISOLIR'}`;
+        const tag = `${c.full_name} • ${c.unpaid_amount > 0 ? fmtRp(c.unpaid_amount) : 'ISOLIR'}`;
         ctx.font = '700 10.5px Plus Jakarta Sans, Inter, sans-serif';
         const tw = ctx.measureText(tag).width + 12;
         ctx.fillStyle = 'rgba(153, 27, 27, 0.9)';
@@ -639,21 +639,21 @@ function buildSelectedOverlayHtml() {
         <div class="radar-sel-head">
           <div>
             <span class="badge badge-info" style="font-size:10px;">ODP FTTH</span>
-            <strong style="font-size:13.5px;margin-left:6px;">${esc(o.code)} â€” ${esc(o.name)}</strong>
+            <strong style="font-size:13.5px;margin-left:6px;">${esc(o.code)} — ${esc(o.name)}</strong>
           </div>
-          <button type="button" class="btn btn-ghost btn-xs" onclick="Views.radarSelectNode(null, 0)">âœ•</button>
+          <button type="button" class="btn btn-ghost btn-xs" onclick="Views.radarSelectNode(null, 0)">✕</button>
         </div>
         <div class="radar-sel-meta">
           <span>Port Kosong: <b style="color:${o.free_ports > 0 ? '#10b981' : '#f43f5e'};">${o.free_ports}/${o.total_ports}</b></span>
           <span>Avg Rx: <b>${o.avg_rx_dbm} dBm</b></span>
           <span>Tunggakan Area ODP: <b style="color:${o.unpaid_count > 0 ? '#f43f5e' : '#10b981'};">${o.unpaid_count} Plg (${fmtRp(o.unpaid_amount)})</b></span>
-          ${dist !== null ? `<span>Jarak Radar: <b>${fmtDist(dist)}</b> (Kabel Â±${Math.round(dist * 1.15)}m)</span>` : ''}
+          ${dist !== null ? `<span>Jarak Radar: <b>${fmtDist(dist)}</b> (Kabel ±${Math.round(dist * 1.15)}m)</span>` : ''}
         </div>
         <div class="radar-sel-actions">
-          ${o.has_gps ? `<button type="button" class="btn btn-primary btn-xs" onclick="Views.radarSetCenter(${o.lat}, ${o.lng}, '${escJs(o.code)}')">ðŸŽ¯ Pusatkan Radar</button>` : ''}
-          ${mapsUrl ? `<a class="btn btn-ghost btn-xs" target="_blank" rel="noopener" href="${esc(mapsUrl)}">ðŸ“ Buka Google Maps</a>` : ''}
-          <button type="button" class="btn btn-ghost btn-xs" onclick="Views.openRadarCoordModal('odp', ${o.id})">âœŽ Set Tikor ODP</button>
-          <button type="button" class="btn btn-ghost btn-xs" onclick="App.navigate('ftth')">ðŸ”Œ Kelola Port</button>
+          ${o.has_gps ? `<button type="button" class="btn btn-primary btn-xs" onclick="Views.radarSetCenter(${o.lat}, ${o.lng}, '${escJs(o.code)}')">🎯 Pusatkan Radar</button>` : ''}
+          ${mapsUrl ? `<a class="btn btn-ghost btn-xs" target="_blank" rel="noopener" href="${esc(mapsUrl)}">📍 Buka Google Maps</a>` : ''}
+          <button type="button" class="btn btn-ghost btn-xs" onclick="Views.openRadarCoordModal('odp', ${o.id})">✎ Set Tikor ODP</button>
+          <button type="button" class="btn btn-ghost btn-xs" onclick="App.navigate('ftth')">🔌 Kelola Port</button>
         </div>
       </div>`;
   }
@@ -673,23 +673,23 @@ function buildSelectedOverlayHtml() {
           <strong style="font-size:13.5px;margin-left:6px;">${esc(c.full_name)}</strong>
           <span class="text-muted mono" style="font-size:11px;margin-left:4px;">${esc(c.customer_code)}</span>
         </div>
-        <button type="button" class="btn btn-ghost btn-xs" onclick="Views.radarSelectNode(null, 0)">âœ•</button>
+        <button type="button" class="btn btn-ghost btn-xs" onclick="Views.radarSelectNode(null, 0)">✕</button>
       </div>
       <div class="radar-sel-meta">
         <span>Paket: <b>${esc(c.package_name)}</b></span>
         <span>ODP: <b>${esc(c.odp_code || '-')} ${c.odp_port ? '#' + c.odp_port : ''}</b></span>
         <span>Redaman: ${opticalBadge(c.rx_power_dbm)}</span>
-        <span>Tikor: <b>${c.coord_source === 'gps' ? 'âœ… GPS Valid' : (c.coord_source === 'odp_estimate' ? 'âš  Estimasi Dekat ODP' : 'âŒ Belum Diset')}</b></span>
+        <span>Tikor: <b>${c.coord_source === 'gps' ? '✅ GPS Valid' : (c.coord_source === 'odp_estimate' ? '⚠ Estimasi Dekat ODP' : '❌ Belum Diset')}</b></span>
         ${dist !== null ? `<span>Jarak Radar: <b>${fmtDist(dist)}</b></span>` : ''}
         ${c.unpaid_amount > 0 ? `<span style="color:#f43f5e;font-weight:700;">Tunggakan: ${fmtRp(c.unpaid_amount)} (${c.unpaid_count} inv${c.overdue_count > 0 ? ', ' + c.overdue_count + ' jatuh tempo' : ''})</span>` : ''}
       </div>
       <div class="radar-sel-actions">
-        ${c.needs_billing ? `<button type="button" class="btn btn-danger btn-xs" onclick="Views.radarOpenWaTagih(${c.id})">ðŸ’¬ WA Tagih</button>` : ''}
-        ${c.needs_billing ? `<button type="button" class="btn btn-warning btn-xs" onclick="App.navigate('customer_billing')">ðŸ§¾ Tagihan &amp; Bayar</button>` : ''}
-        ${hasPos ? `<button type="button" class="btn btn-primary btn-xs" onclick="Views.radarSetCenter(${c.lat}, ${c.lng}, '${escJs(c.full_name)}')">ðŸŽ¯ Pusatkan</button>` : ''}
-        ${mapsUrl ? `<a class="btn btn-ghost btn-xs" target="_blank" rel="noopener" href="${esc(mapsUrl)}">ðŸ“ Rute Maps</a>` : ''}
-        <button type="button" class="btn btn-ghost btn-xs" onclick="Views.openRadarCoordModal('customer', ${c.id})">âœŽ Set Tikor</button>
-        <button type="button" class="btn btn-ghost btn-xs" onclick="Views.openCustomerDrawer(${c.id})">360Â°</button>
+        ${c.needs_billing ? `<button type="button" class="btn btn-danger btn-xs" onclick="Views.radarOpenWaTagih(${c.id})">💬 WA Tagih</button>` : ''}
+        ${c.needs_billing ? `<button type="button" class="btn btn-warning btn-xs" onclick="App.navigate('customer_billing')">🧾 Tagihan &amp; Bayar</button>` : ''}
+        ${hasPos ? `<button type="button" class="btn btn-primary btn-xs" onclick="Views.radarSetCenter(${c.lat}, ${c.lng}, '${escJs(c.full_name)}')">🎯 Pusatkan</button>` : ''}
+        ${mapsUrl ? `<a class="btn btn-ghost btn-xs" target="_blank" rel="noopener" href="${esc(mapsUrl)}">📍 Rute Maps</a>` : ''}
+        <button type="button" class="btn btn-ghost btn-xs" onclick="Views.openRadarCoordModal('customer', ${c.id})">✎ Set Tikor</button>
+        <button type="button" class="btn btn-ghost btn-xs" onclick="Views.openCustomerDrawer(${c.id})">360°</button>
       </div>
     </div>`;
 }
@@ -716,15 +716,15 @@ function renderRightSidebar() {
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
             <div>
               <div style="font-weight:700;font-size:12.5px;">${esc(c.full_name)}</div>
-              <div class="text-muted" style="font-size:11px;">${esc(c.customer_code)} â€¢ ${esc(c.area || '-')} â€¢ ${esc(c.odp_code || 'Tanpa ODP')}</div>
+              <div class="text-muted" style="font-size:11px;">${esc(c.customer_code)} • ${esc(c.area || '-')} • ${esc(c.odp_code || 'Tanpa ODP')}</div>
             </div>
             <span class="badge ${c.coord_source === 'odp_estimate' ? 'badge-warning' : 'badge-danger'}" style="font-size:10px;">
               ${c.coord_source === 'odp_estimate' ? 'Est. ODP' : 'Belum GPS'}
             </span>
           </div>
           <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-xs" onclick="Views.openRadarCoordModal('customer', ${c.id})">ðŸ“ Input / Set Tikor GPS</button>
-            <button type="button" class="btn btn-ghost btn-xs" onclick="Views.openCustomerDrawer(${c.id})">360Â°</button>
+            <button type="button" class="btn btn-primary btn-xs" onclick="Views.openRadarCoordModal('customer', ${c.id})">📍 Input / Set Tikor GPS</button>
+            <button type="button" class="btn btn-ghost btn-xs" onclick="Views.openCustomerDrawer(${c.id})">360°</button>
           </div>
         </div>
       `).join('');
@@ -740,19 +740,19 @@ function renderRightSidebar() {
                 <strong style="font-size:12.5px;">${esc(o.code)}</strong>
                 <span class="badge ${o.free_ports > 0 ? 'badge-success' : 'badge-danger'}" style="font-size:10px;">${o.free_ports} Free / ${o.total_ports}</span>
               </div>
-              <div class="text-muted" style="font-size:11px;margin-top:2px;">${esc(o.name)} â€¢ ${esc(o.area || '-')}</div>
+              <div class="text-muted" style="font-size:11px;margin-top:2px;">${esc(o.name)} • ${esc(o.area || '-')}</div>
             </div>
             <div style="text-align:right;white-space:nowrap;">
               <div style="font-weight:800;font-size:12.5px;color:#0284c7;">${fmtDist(o._dist)}</div>
-              <div class="text-muted" style="font-size:10px;">Kabel Â±${o._est_cable}m</div>
+              <div class="text-muted" style="font-size:10px;">Kabel ±${o._est_cable}m</div>
             </div>
           </div>
           <div style="display:flex;gap:6px;align-items:center;justify-content:space-between;margin-top:8px;flex-wrap:wrap;">
-            <span class="text-muted" style="font-size:10.5px;">Rx: <b>${o.avg_rx_dbm} dBm</b> â€¢ Plg Nunggak: <b style="color:${o.unpaid_count > 0 ? '#e11d48' : 'inherit'};">${o.unpaid_count}</b></span>
+            <span class="text-muted" style="font-size:10.5px;">Rx: <b>${o.avg_rx_dbm} dBm</b> • Plg Nunggak: <b style="color:${o.unpaid_count > 0 ? '#e11d48' : 'inherit'};">${o.unpaid_count}</b></span>
             <div style="display:flex;gap:4px;" onclick="event.stopPropagation()">
-              <button type="button" class="btn btn-ghost btn-xs" title="Pusatkan radar di ODP ini" onclick="Views.radarSetCenter(${o.lat}, ${o.lng}, '${escJs(o.code)}')">ðŸŽ¯</button>
-              <a class="btn btn-ghost btn-xs" title="Buka Google Maps" target="_blank" rel="noopener" href="https://maps.google.com/?q=${o.lat},${o.lng}">ðŸ“</a>
-              <button type="button" class="btn btn-ghost btn-xs" title="Edit Tikor" onclick="Views.openRadarCoordModal('odp', ${o.id})">âœŽ</button>
+              <button type="button" class="btn btn-ghost btn-xs" title="Pusatkan radar di ODP ini" onclick="Views.radarSetCenter(${o.lat}, ${o.lng}, '${escJs(o.code)}')">🎯</button>
+              <a class="btn btn-ghost btn-xs" title="Buka Google Maps" target="_blank" rel="noopener" href="https://maps.google.com/?q=${o.lat},${o.lng}">📍</a>
+              <button type="button" class="btn btn-ghost btn-xs" title="Edit Tikor" onclick="Views.openRadarCoordModal('odp', ${o.id})">✎</button>
             </div>
           </div>
         </div>
@@ -769,18 +769,18 @@ function renderRightSidebar() {
                 <strong style="font-size:12.5px;">${esc(c.full_name)}</strong>
                 ${c.is_isolated ? '<span class="badge badge-danger" style="font-size:9.5px;">ISOLIR</span>' : ''}
               </div>
-              <div class="text-muted" style="font-size:11px;margin-top:2px;">${esc(c.area || '-')} â€¢ ${esc(c.odp_code || 'Non-ODP')}${c.odp_port ? ' #' + c.odp_port : ''} â€¢ ${c.coord_source === 'gps' ? 'GPS' : 'Est.ODP'}</div>
+              <div class="text-muted" style="font-size:11px;margin-top:2px;">${esc(c.area || '-')} • ${esc(c.odp_code || 'Non-ODP')}${c.odp_port ? ' #' + c.odp_port : ''} • ${c.coord_source === 'gps' ? 'GPS' : 'Est.ODP'}</div>
             </div>
             <div style="text-align:right;white-space:nowrap;">
               <div style="font-weight:800;font-size:12.5px;color:#e11d48;">${c.unpaid_amount > 0 ? fmtRp(c.unpaid_amount) : 'Isolir'}</div>
-              <div class="text-muted" style="font-size:10.5px;">ðŸ“ ${fmtDist(c._dist)}</div>
+              <div class="text-muted" style="font-size:10.5px;">📍 ${fmtDist(c._dist)}</div>
             </div>
           </div>
           <div style="display:flex;gap:5px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap;" onclick="event.stopPropagation()">
-            <button type="button" class="btn btn-danger btn-xs" onclick="Views.radarOpenWaTagih(${c.id})">ðŸ’¬ WA Tagih</button>
-            <button type="button" class="btn btn-ghost btn-xs" onclick="Views.radarSetCenter(${c.lat}, ${c.lng}, '${escJs(c.full_name)}')">ðŸŽ¯ Pusat</button>
-            <a class="btn btn-ghost btn-xs" target="_blank" rel="noopener" href="https://maps.google.com/?q=${c.lat},${c.lng}">ðŸ“ Maps</a>
-            <button type="button" class="btn btn-ghost btn-xs" onclick="Views.openRadarCoordModal('customer', ${c.id})">âœŽ</button>
+            <button type="button" class="btn btn-danger btn-xs" onclick="Views.radarOpenWaTagih(${c.id})">💬 WA Tagih</button>
+            <button type="button" class="btn btn-ghost btn-xs" onclick="Views.radarSetCenter(${c.lat}, ${c.lng}, '${escJs(c.full_name)}')">🎯 Pusat</button>
+            <a class="btn btn-ghost btn-xs" target="_blank" rel="noopener" href="https://maps.google.com/?q=${c.lat},${c.lng}">📍 Maps</a>
+            <button type="button" class="btn btn-ghost btn-xs" onclick="Views.openRadarCoordModal('customer', ${c.id})">✎</button>
           </div>
         </div>
       `).join('');
@@ -796,7 +796,7 @@ function renderRightSidebar() {
                 <strong style="font-size:12.5px;">${esc(c.full_name)}</strong>
                 ${statusBadge(c.status)}
               </div>
-              <div class="text-muted" style="font-size:11px;margin-top:2px;">${esc(c.package_name)} â€¢ ${esc(c.odp_code || '-')} â€¢ ${c.coord_source === 'gps' ? 'âœ… GPS' : 'âš  Est.ODP'}</div>
+              <div class="text-muted" style="font-size:11px;margin-top:2px;">${esc(c.package_name)} • ${esc(c.odp_code || '-')} • ${c.coord_source === 'gps' ? '✅ GPS' : '⚠ Est.ODP'}</div>
             </div>
             <div style="text-align:right;white-space:nowrap;">
               <div style="font-weight:800;font-size:12px;">${fmtDist(c._dist)}</div>
@@ -804,10 +804,10 @@ function renderRightSidebar() {
             </div>
           </div>
           <div style="display:flex;gap:4px;justify-content:flex-end;margin-top:7px;" onclick="event.stopPropagation()">
-            <button type="button" class="btn btn-ghost btn-xs" onclick="Views.openCustomerDrawer(${c.id})">360Â°</button>
-            <button type="button" class="btn btn-ghost btn-xs" onclick="Views.radarSetCenter(${c.lat}, ${c.lng}, '${escJs(c.full_name)}')">ðŸŽ¯</button>
-            <a class="btn btn-ghost btn-xs" target="_blank" rel="noopener" href="https://maps.google.com/?q=${c.lat},${c.lng}">ðŸ“</a>
-            <button type="button" class="btn btn-ghost btn-xs" onclick="Views.openRadarCoordModal('customer', ${c.id})">âœŽ</button>
+            <button type="button" class="btn btn-ghost btn-xs" onclick="Views.openCustomerDrawer(${c.id})">360°</button>
+            <button type="button" class="btn btn-ghost btn-xs" onclick="Views.radarSetCenter(${c.lat}, ${c.lng}, '${escJs(c.full_name)}')">🎯</button>
+            <a class="btn btn-ghost btn-xs" target="_blank" rel="noopener" href="https://maps.google.com/?q=${c.lat},${c.lng}">📍</a>
+            <button type="button" class="btn btn-ghost btn-xs" onclick="Views.openRadarCoordModal('customer', ${c.id})">✎</button>
           </div>
         </div>
       `).join('');
@@ -817,32 +817,32 @@ function renderRightSidebar() {
     <div style="padding:12px 14px;border-bottom:1px solid var(--border);background:var(--bg-surface);">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
         <div>
-          <div style="font-weight:800;font-size:13px;">ðŸŽ¯ Radar Terdekat (${radText})</div>
+          <div style="font-weight:800;font-size:13px;">🎯 Radar Terdekat (${radText})</div>
           <div class="text-muted" style="font-size:11px;">Pusat: <b>${esc(_radarState.centerLabel)}</b> (<span class="mono">${_radarState.centerLat.toFixed(5)}, ${_radarState.centerLng.toFixed(5)}</span>)</div>
         </div>
       </div>
 
       ${bestOdp ? `
       <div style="padding:9px 11px;border-radius:10px;background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.3);font-size:11.5px;margin-bottom:9px;">
-        <div style="font-weight:700;color:#0e7490;">ðŸ’¡ Rekomendasi PSB Terdekat</div>
-        <div style="margin-top:2px;"><b>${esc(bestOdp.code)}</b> â€¢ Jarak <b>${fmtDist(bestOdp._dist)}</b> (Kabel Â±${bestOdp._est_cable}m) â€¢ <b>${bestOdp.free_ports}</b> port siap pakai</div>
+        <div style="font-weight:700;color:#0e7490;">💡 Rekomendasi PSB Terdekat</div>
+        <div style="margin-top:2px;"><b>${esc(bestOdp.code)}</b> • Jarak <b>${fmtDist(bestOdp._dist)}</b> (Kabel ±${bestOdp._est_cable}m) • <b>${bestOdp.free_ports}</b> port siap pakai</div>
       </div>` : ''}
 
       ${ds.nearestUnpaid.length > 0 ? `
       <div style="padding:8px 11px;border-radius:10px;background:rgba(244,63,94,0.09);border:1px solid rgba(244,63,94,0.28);font-size:11.5px;margin-bottom:9px;display:flex;justify-content:space-between;align-items:center;">
-        <span>ðŸš¨ <b>${ds.nearestUnpaid.length}</b> tunggakan di radius ini</span>
+        <span>🚨 <b>${ds.nearestUnpaid.length}</b> tunggakan di radius ini</span>
         <b style="color:#e11d48;">${fmtRp(totalUnpaidNearby)}</b>
       </div>` : ''}
 
       ${_radarState.missingOnly ? `
       <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;background:rgba(245,158,11,0.12);border-radius:8px;font-size:11.5px;">
-        <span>âš  Filter: <b>Belum Punya GPS Valid (${ds.missingCusts.length})</b></span>
+        <span>⚠ Filter: <b>Belum Punya GPS Valid (${ds.missingCusts.length})</b></span>
         <button type="button" class="btn btn-ghost btn-xs" id="btnClearMissingOnly">Tampilkan Semua</button>
       </div>` : `
       <div class="segmented-tabs" style="width:100%;justify-content:space-between;">
-        ${tabBtn('odp', 'ðŸ”Œ ODP', ds.nearestOdps.length)}
-        ${tabBtn('unpaid', 'ðŸ’¸ Tunggakan', ds.nearestUnpaid.length, true)}
-        ${tabBtn('all', 'ðŸ‘¥ Pelanggan', ds.nearestAll.length)}
+        ${tabBtn('odp', '🔌 ODP', ds.nearestOdps.length)}
+        ${tabBtn('unpaid', '💸 Tunggakan', ds.nearestUnpaid.length, true)}
+        ${tabBtn('all', '👥 Pelanggan', ds.nearestAll.length)}
       </div>`}
     </div>
     <div class="radar-list-scroll">${listHtml}</div>
@@ -922,7 +922,7 @@ function radarUseMyGps() {
       _radarState.lastClickLng = lng;
       radarSetCenter(lat, lng, 'Lokasi GPS Saya');
       if (_radarState.zoom < 14.2) _radarState.zoom = 14.8;
-      toast(`Pusat radar diset ke GPS Anda (Â±${Math.round(pos.coords.accuracy || 0)} m).`, 'success');
+      toast(`Pusat radar diset ke GPS Anda (±${Math.round(pos.coords.accuracy || 0)} m).`, 'success');
     },
     (err) => {
       toast(`Gagal membaca GPS (${err.message}). Gunakan tombol Input Tikor atau Klik Peta.`, 'error');
@@ -956,7 +956,7 @@ function radarToggleOsm() {
 }
 
 function radarApplyCenterCoordPrompt() {
-  openModal('âŒ¨ï¸ Set Pusat Radar dari Koordinat / Google Maps', `
+  openModal('⌨️ Set Pusat Radar dari Koordinat / Google Maps', `
     <form id="frmRadarCenterInput">
       <div class="form-group">
         <label class="form-label">Tempel Koordinat atau Link Google Maps *</label>
@@ -969,7 +969,7 @@ function radarApplyCenterCoordPrompt() {
       </div>
       <div class="modal-footer-bar">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">ðŸŽ¯ Terapkan Pusat Radar</button>
+        <button type="submit" class="btn btn-primary">🎯 Terapkan Pusat Radar</button>
       </div>
     </form>
   `, 480);
@@ -1014,14 +1014,14 @@ function openRadarCoordModal(entityType, id) {
   const initLat = item.has_gps && item.lat !== null ? Number(item.lat).toFixed(7) : '';
   const initLng = item.has_gps && item.lng !== null ? Number(item.lng).toFixed(7) : '';
   const title = entityType === 'odp'
-    ? `ðŸ“ Edit Tikor GPS ODP â€” ${esc(item.code)}`
-    : `ðŸ“ Edit Tikor GPS Pelanggan â€” ${esc(item.full_name)}`;
+    ? `📍 Edit Tikor GPS ODP — ${esc(item.code)}`
+    : `📍 Edit Tikor GPS Pelanggan — ${esc(item.full_name)}`;
 
   openModal(title, `
     <form id="frmRadarCoordSave">
       <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:12px;">
-        <strong>${esc(entityType === 'odp' ? `${item.code} â€” ${item.name}` : `${item.customer_code} â€” ${item.full_name}`)}</strong>
-        <div class="text-muted" style="font-size:11px;margin-top:2px;">${esc(item.area || '-')} â€¢ ${esc(item.address || 'Alamat belum diisi')}</div>
+        <strong>${esc(entityType === 'odp' ? `${item.code} — ${item.name}` : `${item.customer_code} — ${item.full_name}`)}</strong>
+        <div class="text-muted" style="font-size:11px;margin-top:2px;">${esc(item.area || '-')} • ${esc(item.address || 'Alamat belum diisi')}</div>
       </div>
 
       <div class="form-group">
@@ -1041,9 +1041,9 @@ function openRadarCoordModal(entityType, id) {
       </div>
 
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
-        <button type="button" class="btn btn-ghost btn-xs" id="btnRcUseGps">ðŸ“ Ambil GPS Browser</button>
-        <button type="button" class="btn btn-ghost btn-xs" id="btnRcUsePin">ðŸ“Œ Ambil Pusat/Pin Radar (${_radarState.centerLat.toFixed(5)}, ${_radarState.centerLng.toFixed(5)})</button>
-        ${item.has_gps ? `<button type="button" class="btn btn-danger btn-xs" id="btnRcClear">ðŸ—‘ Reset GPS</button>` : ''}
+        <button type="button" class="btn btn-ghost btn-xs" id="btnRcUseGps">📍 Ambil GPS Browser</button>
+        <button type="button" class="btn btn-ghost btn-xs" id="btnRcUsePin">📌 Ambil Pusat/Pin Radar (${_radarState.centerLat.toFixed(5)}, ${_radarState.centerLng.toFixed(5)})</button>
+        ${item.has_gps ? `<button type="button" class="btn btn-danger btn-xs" id="btnRcClear">🗑 Reset GPS</button>` : ''}
       </div>
 
       <div class="form-group">
@@ -1053,7 +1053,7 @@ function openRadarCoordModal(entityType, id) {
 
       <div class="modal-footer-bar">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">ðŸ’¾ Simpan Tikor GPS</button>
+        <button type="submit" class="btn btn-primary">💾 Simpan Tikor GPS</button>
       </div>
     </form>
   `, 520);
@@ -1193,9 +1193,9 @@ function attachCanvasInteraction(canvas) {
           tip.style.left = `${Math.min(rect.width - 210, Math.max(8, lx + 12))}px`;
           tip.style.top = `${Math.max(8, ly - 44)}px`;
           if (found.type === 'odp') {
-            tip.innerHTML = `<b>${esc(it.code)}</b> â€¢ Port ${it.free_ports}/${it.total_ports} kosong<br><span style="opacity:.8;">Jarak: ${fmtDist(it._dist)}</span>`;
+            tip.innerHTML = `<b>${esc(it.code)}</b> • Port ${it.free_ports}/${it.total_ports} kosong<br><span style="opacity:.8;">Jarak: ${fmtDist(it._dist)}</span>`;
           } else {
-            tip.innerHTML = `<b>${esc(it.full_name)}</b><br>${it.unpaid_amount > 0 ? `<span style="color:#fda4af;">Tunggakan ${fmtRp(it.unpaid_amount)}</span>` : '<span style="color:#6ee7b7;">Lunas</span>'} â€¢ ${fmtDist(it._dist)}`;
+            tip.innerHTML = `<b>${esc(it.full_name)}</b><br>${it.unpaid_amount > 0 ? `<span style="color:#fda4af;">Tunggakan ${fmtRp(it.unpaid_amount)}</span>` : '<span style="color:#6ee7b7;">Lunas</span>'} • ${fmtDist(it._dist)}`;
           }
         } else {
           tip.style.display = 'none';
@@ -1296,7 +1296,7 @@ async function radar_tikor(el) {
       </button>
       <button type="button" class="radar-kpi-card emerald" id="kpiCust">
         <div class="radar-kpi-lbl">PELANGGAN BER-TIKOR</div>
-        <div class="radar-kpi-val">${s.customers_with_gps || 0} <span style="font-size:12px;font-weight:600;opacity:.8;">GPS â€¢ ${s.customers_estimated_gps || 0} Est.</span></div>
+        <div class="radar-kpi-val">${s.customers_with_gps || 0} <span style="font-size:12px;font-weight:600;opacity:.8;">GPS • ${s.customers_estimated_gps || 0} Est.</span></div>
         <div class="radar-kpi-sub">Total ${s.total_customers || 0} pelanggan aktif</div>
       </button>
       <button type="button" class="radar-kpi-card rose" id="kpiUnpaid">
@@ -1312,14 +1312,14 @@ async function radar_tikor(el) {
       <button type="button" class="radar-kpi-card slate" id="kpiMissing">
         <div class="radar-kpi-lbl">BELUM PUNYA TIKOR GPS</div>
         <div class="radar-kpi-val">${(s.customers_no_coord || 0) + (s.customers_estimated_gps || 0)} Plg</div>
-        <div class="radar-kpi-sub">${s.customers_no_coord || 0} tanpa lokasi â€¢ klik untuk set</div>
+        <div class="radar-kpi-sub">${s.customers_no_coord || 0} tanpa lokasi • klik untuk set</div>
       </button>
     </div>
 
     <div class="card" style="padding:12px 14px;margin-bottom:14px;">
       <div class="radar-toolbar">
         <div class="radar-toolbar-row">
-          <input class="input" id="radarSearchInp" value="${esc(_radarState.q)}" placeholder="ðŸ” Cari nama pelanggan, kode ODP, PPPoE, SN ONT, alamat..." style="flex:1;min-width:210px;">
+          <input class="input" id="radarSearchInp" value="${esc(_radarState.q)}" placeholder="🔍 Cari nama pelanggan, kode ODP, PPPoE, SN ONT, alamat..." style="flex:1;min-width:210px;">
           <select class="input" id="radarAreaSel" style="width:165px;">
             <option value="all">Semua Area (${areas.length})</option>
             ${areas.map(a => `<option value="${esc(a)}" ${_radarState.area === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
@@ -1336,18 +1336,18 @@ async function radar_tikor(el) {
 
         <div class="radar-toolbar-row" style="justify-content:space-between;margin-top:8px;">
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            <button type="button" class="radar-layer-pill ${_radarState.layers.odp ? 'active cyan' : ''}" data-layer="odp">ðŸŸ¦ ODP</button>
-            <button type="button" class="radar-layer-pill ${_radarState.layers.paid ? 'active emerald' : ''}" data-layer="paid">ðŸŸ¢ Lunas / Aktif</button>
-            <button type="button" class="radar-layer-pill ${_radarState.layers.unpaid ? 'active rose' : ''}" data-layer="unpaid">ðŸ”´ Belum Bayar / Isolir</button>
-            <button type="button" class="radar-layer-pill ${_radarState.layers.links ? 'active indigo' : ''}" data-layer="links">ã€°ï¸ Garis ODP</button>
-            <button type="button" class="btn ${_radarState.osmMode ? 'btn-primary' : 'btn-ghost'} btn-xs" id="btnRadarOsmMode" onclick="Views.radarToggleOsm()">ðŸ—ºï¸ Peta Jalan OSM</button>
+            <button type="button" class="radar-layer-pill ${_radarState.layers.odp ? 'active cyan' : ''}" data-layer="odp">🟦 ODP</button>
+            <button type="button" class="radar-layer-pill ${_radarState.layers.paid ? 'active emerald' : ''}" data-layer="paid">🟢 Lunas / Aktif</button>
+            <button type="button" class="radar-layer-pill ${_radarState.layers.unpaid ? 'active rose' : ''}" data-layer="unpaid">🔴 Belum Bayar / Isolir</button>
+            <button type="button" class="radar-layer-pill ${_radarState.layers.links ? 'active indigo' : ''}" data-layer="links">〰️ Garis ODP</button>
+            <button type="button" class="btn ${_radarState.osmMode ? 'btn-primary' : 'btn-ghost'} btn-xs" id="btnRadarOsmMode" onclick="Views.radarToggleOsm()">🗺️ Peta Jalan OSM</button>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
             <span class="badge badge-muted mono" id="radarCenterCoordBadge" style="font-size:10.5px;">${esc(_radarState.centerLabel)} (${_radarState.centerLat.toFixed(5)}, ${_radarState.centerLng.toFixed(5)})</span>
-            <button type="button" class="btn btn-ghost btn-xs" onclick="Views.radarUseMyGps()">ðŸ“ GPS Saya</button>
-            <button type="button" class="btn ${_radarState.pickMode ? 'btn-primary' : 'btn-ghost'} btn-xs" id="btnRadarPickMode" onclick="Views.radarTogglePickMode()">ðŸ–±ï¸ Pin Klik Peta</button>
-            <button type="button" class="btn btn-ghost btn-xs" onclick="Views.radarApplyCenterCoordPrompt()">âŒ¨ï¸ Input Tikor</button>
-            <button type="button" class="btn btn-ghost btn-xs" onclick="Views.radarFitBounds()">ðŸŽ¯ Pas Peta</button>
+            <button type="button" class="btn btn-ghost btn-xs" onclick="Views.radarUseMyGps()">📍 GPS Saya</button>
+            <button type="button" class="btn ${_radarState.pickMode ? 'btn-primary' : 'btn-ghost'} btn-xs" id="btnRadarPickMode" onclick="Views.radarTogglePickMode()">🖱️ Pin Klik Peta</button>
+            <button type="button" class="btn btn-ghost btn-xs" onclick="Views.radarApplyCenterCoordPrompt()">⌨️ Input Tikor</button>
+            <button type="button" class="btn btn-ghost btn-xs" onclick="Views.radarFitBounds()">🎯 Pas Peta</button>
           </div>
         </div>
       </div>
@@ -1359,7 +1359,7 @@ async function radar_tikor(el) {
         <div id="radarHoverTip" class="radar-hover-tip" style="display:none;"></div>
         <div class="radar-zoom-ctrl">
           <button type="button" class="btn btn-ghost btn-xs" id="btnRadarZoomIn" title="Perbesar">+</button>
-          <button type="button" class="btn btn-ghost btn-xs" id="btnRadarZoomOut" title="Perkecil">âˆ’</button>
+          <button type="button" class="btn btn-ghost btn-xs" id="btnRadarZoomOut" title="Perkecil">−</button>
         </div>
         <div class="radar-legend-bar">
           <span><i style="background:#06b6d4;"></i> ODP Siap</span>
