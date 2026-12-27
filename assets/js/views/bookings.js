@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.75';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.76';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
@@ -1012,7 +1012,7 @@ async function openBookingScheduleModal(id) {
         const jobs = Number(t.date_load_total || 0);
         return `
           <button type="button" class="psb-tech-card" data-tid="${tid}"
-                  style="text-align:left;padding:8px 10px;border-radius:9px;cursor:pointer;display:flex;align-items:center;gap:9px;transition:all .15s;border:1.5px solid ${isSel ? 'var(--accent)' : 'var(--border)'};background:${isSel ? 'rgba(99,102,241,0.1)' : 'var(--bg-card)'};color:var(--text-primary);width:100%;">
+                  style="text-align:left;padding:8px 10px;border-radius:9px;cursor:pointer;display:flex;align-items:center;gap:9px;transition:all .15s;border:1.5px solid ${isSel ? 'var(--accent)' : 'var(--border)'};background:${isSel ? 'var(--accent-soft)' : 'var(--bg-card)'};color:var(--text-primary);width:100%;">
             <span style="width:18px;height:18px;border-radius:5px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:1.5px solid ${isSel ? 'var(--accent)' : 'var(--border-strong)'};background:${isSel ? 'var(--accent)' : 'transparent'};color:${isSel ? '#fff' : 'transparent'};">✓</span>
             <span style="min-width:0;flex:1;display:block;">
               <span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">

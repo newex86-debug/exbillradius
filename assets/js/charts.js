@@ -88,7 +88,7 @@ window.NexaCharts = (() => {
       ctx.fill();
     });
 
-    const lineColor = '#4f46e5';
+    const lineColor = '#ea580c';
     // Revenue Area Gradient
     const revPoints = revVals.map((v, i) => v !== null ? { x: xAt(i), y: yAt(v), v } : null).filter(Boolean);
     if (revPoints.length > 1) {
@@ -160,7 +160,7 @@ window.NexaCharts = (() => {
     if (!canvas || !items.length) return;
     const { ctx, width, height } = setupCanvas(canvas, heightPx);
     const light = isLight();
-    const colors = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#8b5cf6', '#64748b'];
+    const colors = ['#ea580c', '#0f172a', '#10b981', '#f59e0b', '#0284c7', '#64748b'];
     const total = items.reduce((a, b) => a + Number(b.total_customers || 0), 0) || 1;
     const stacked = width < 310;
 
@@ -294,13 +294,13 @@ window.NexaCharts = (() => {
       ctx.stroke();
     };
 
-    drawSeries(rxSeries, '#4f46e5', 'rgba(79, 70, 229, 0.16)');
+    drawSeries(rxSeries, '#ea580c', 'rgba(249, 115, 22, 0.16)');
     drawSeries(txSeries, '#10b981', 'rgba(16, 185, 129, 0.14)');
 
     // Legend
     ctx.font = '600 11px "Plus Jakarta Sans", "Inter", sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#4f46e5';
+    ctx.fillStyle = '#ea580c';
     ctx.fillText(`● Download (RX): ${rxSeries[rxSeries.length - 1]} Mbps`, pad.left + 8, height - 10);
     ctx.fillStyle = '#059669';
     ctx.fillText(`● Upload (TX): ${txSeries[txSeries.length - 1]} Mbps`, pad.left + 195, height - 10);
@@ -342,9 +342,9 @@ window.NexaCharts = (() => {
       <svg width="100%" height="100%" style="display:block;">
         ${linesSvg}
         <g>
-          <circle cx="${coreX}%" cy="${coreY}%" r="28" fill="rgba(79,70,229,0.12)" stroke="#4f46e5" stroke-width="2" />
-          <circle cx="${coreX}%" cy="${coreY}%" r="12" fill="#4f46e5" />
-          <text x="${coreX}%" y="${coreY - 8.5}%" text-anchor="middle" fill="#4f46e5" font-size="11.5" font-weight="800">CORE OLT POP</text>
+          <circle cx="${coreX}%" cy="${coreY}%" r="28" fill="rgba(249,115,22,0.12)" stroke="#ea580c" stroke-width="2" />
+          <circle cx="${coreX}%" cy="${coreY}%" r="12" fill="#ea580c" />
+          <text x="${coreX}%" y="${coreY - 8.5}%" text-anchor="middle" fill="#c2410c" font-size="11.5" font-weight="800">CORE OLT POP</text>
           <text x="${coreX}%" y="${coreY + 10.5}%" text-anchor="middle" fill="#475569" font-size="10">10G Uplink Backbone</text>
         </g>
         ${nodesSvg}

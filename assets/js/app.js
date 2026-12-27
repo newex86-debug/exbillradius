@@ -357,7 +357,7 @@ window.App = (() => {
   }
 
   const THEMES = [
-    { id: 'light', name: 'Clean Professional', mode: 'Terang', desc: 'Putih bersih korporat & indigo modern', bg: '#f4f7fb', card: '#ffffff', accent: '#4f46e5', swatch: '#4f46e5', accent2: '#059669' },
+    { id: 'light', name: 'EXRadius Flame & Obsidian', mode: 'Terang', desc: 'Putih korporat bersih, obsidian & aksen oranye menyala EXRadius', bg: '#f7f8fa', card: '#ffffff', accent: '#ea580c', swatch: '#ea580c', accent2: '#0f172a' },
   ];
 
   function getThemeMeta() {
@@ -401,7 +401,8 @@ window.App = (() => {
       document.getElementById('userRoleLabel').textContent = state.user.role;
       const av = document.getElementById('userAvatar');
       av.textContent = (state.user.full_name || 'A')[0].toUpperCase();
-      av.style.background = state.user.avatar_color || '#00d4ff';
+      av.style.background = (state.user.avatar_color && state.user.avatar_color !== '#00d4ff') ? state.user.avatar_color : '#ea580c';
+      av.style.color = '#ffffff';
     }
     applyBranding(state.branding);
     document.getElementById('dbDriverBadge').textContent = state.dbDriver;

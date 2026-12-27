@@ -24,7 +24,7 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
-  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.75">
+  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.76">
 </head>
 <body>
 
@@ -287,7 +287,7 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
 
       <div class="sidebar-footer">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-          <div id="userAvatar" style="width:36px;height:36px;border-radius:10px;background:#00d4ff;color:#03111f;font-weight:800;display:flex;align-items:center;justify-content:center;">R</div>
+          <div id="userAvatar" style="width:36px;height:36px;border-radius:10px;background:#ea580c;color:#ffffff;font-weight:800;display:flex;align-items:center;justify-content:center;">R</div>
           <div style="min-width:0;flex:1;">
             <div id="userFullName" style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Admin</div>
             <div id="userRoleLabel" class="text-muted" style="font-size:11px;text-transform:uppercase;">SUPERADMIN</div>
@@ -333,8 +333,8 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
   <div id="drawerRoot"></div>
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="assets/js/charts.js?v=10.75"></script>
-  <script src="assets/js/app.js?v=10.75"></script>
-  <script type="module" src="assets/js/views.js?v=10.75"></script>
+  <script src="assets/js/charts.js?v=10.76"></script>
+  <script src="assets/js/app.js?v=10.76"></script>
+  <script type="module" src="assets/js/views.js?v=10.76"></script>
 </body>
 </html>
