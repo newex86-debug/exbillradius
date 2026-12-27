@@ -1,7 +1,7 @@
 /**
  * VizBill — Penagihan Reseller Voucher (Kasbon, Konsinyasi, Janji Bayar & Penerimaan Setoran)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.85';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=10.86';
 
 let _rbTab = 'unpaid';
 let _rbFilters = { area: 'all', due_from: '', due_to: '', q: '' };
@@ -90,90 +90,106 @@ async function reseller_billing(el, forcedTab = null) {
     ['paid', 'Sudah Lunas', counts.paid || 0, 'muted'],
   ];
 
-  el.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:14px;">
-      <!-- Top Filter Bar -->
-      <div class="card" style="padding:14px 16px;">
-        <div style="display:grid;grid-template-columns:1.1fr 0.9fr 0.9fr 1.3fr auto;gap:10px;align-items:end;">
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">WILAYAH / AREA RESELLER</label>
-            <select id="rbAreaSel" class="input" onchange="Views.applyResellerBillingFilters()">
-              <option value="all" ${_rbFilters.area === 'all' ? 'selected' : ''}>Semua Wilayah / Area</option>
-              ${areas.map(a => `<option value="${esc(a)}" ${_rbFilters.area === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">JATUH TEMPO DARI</label>
-            <input type="date" id="rbFromInp" class="input" value="${esc(_rbFilters.due_from)}" onchange="Views.applyResellerBillingFilters()">
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">SAMPAI DENGAN</label>
-            <input type="date" id="rbToInp" class="input" value="${esc(_rbFilters.due_to)}" onchange="Views.applyResellerBillingFilters()">
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">PENCARIAN CEPAT</label>
-            <input type="text" id="rbQueryInp" class="input" value="${esc(_rbFilters.q)}" placeholder="🔍 Cari reseller, telepon, invoice..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyResellerBillingFilters();}">
-          </div>
-          <div style="display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;">
-            <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openCreateResellerBillModal()">+ Tagihan</button>
-            <a class="btn btn-primary btn-sm" href="${esc(buildPrintQuery(false))}" target="_blank">🖨 Print Penagihan</a>
-            <a class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(244,63,94,0.35);" href="${esc(buildPrintQuery(true))}" target="_blank">📄 PDF</a>
-          </div>
-        </div>
-        ${(_rbFilters.area !== 'all' || _rbFilters.due_from || _rbFilters.due_to || _rbFilters.q) ? `
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:8px;border-top:1px dashed var(--border);font-size:11.5px;">
-            <span class="text-muted">Filter aktif • Sisa Kasbon Terbuka: <b class="mono" style="color:var(--gold);">${fmtRp(summary.unpaid_total || 0)}</b> • Tertagih Hari Ini: <b class="mono" style="color:var(--emerald);">${fmtRp(summary.collected_today || 0)}</b></span>
-            <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 9px;font-size:11px;" onclick="Views.resetResellerBillingFilters()">↺ Reset Filter</button>
-          </div>
-        ` : ''}
-      </div>
+  const activeRbCnt = [
+    _rbFilters.area !== 'all',
+    Boolean(_rbFilters.due_from),
+    Boolean(_rbFilters.due_to),
+    Boolean(_rbFilters.q),
+  ].filter(Boolean).length;
+  const rbFilterOpen = isFinFilterOpen('rb');
 
-      <!-- Main Table Card -->
-      <div class="card">
-        <div class="card-header" style="margin-bottom:10px;">
+  el.innerHTML = `
+    <div class="fin-page">
+      <!-- Unified Command & Collapsible Filter Bar -->
+      <div class="fin-cmd-bar">
+        <div class="fin-cmd-top">
           <div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <h3 class="card-title" style="margin:0;">Daftar Tagihan Kasbon Reseller</h3>
-              <span class="badge badge-info" style="font-size:11px;">${esc(TAB_LABELS[_rbTab] || 'Semua')}</span>
+              <b style="font-size:14px;">Penagihan Kasbon &amp; Konsinyasi Reseller</b>
+              <span class="badge badge-info">${esc(TAB_LABELS[_rbTab] || 'Semua')}</span>
             </div>
-            <div class="card-subtitle">Menampilkan kasbon deposit voucher reseller sesuai tab dan filter yang dipilih • Tertagih Hari Ini: <b class="mono" style="color:var(--emerald);">${fmtRp(summary.collected_today || 0)}</b></div>
+            <div class="text-muted" style="font-size:11.5px;">Piutang aktif: <b class="mono" style="color:#0284c7;">${fmtRp(summary.unpaid_total || 0)}</b> • Tertagih hari ini: <b class="mono" style="color:var(--emerald);">${fmtRp(summary.collected_today || 0)}</b></div>
           </div>
-          <div style="text-align:right;">
-            <div style="font-size:11px;color:var(--text-muted);">Total Piutang Aktif</div>
-            <div class="mono" style="font-size:16px;font-weight:900;color:var(--accent);">${fmtRp(summary.unpaid_total || 0)}</div>
+          <div class="fin-cmd-actions">
+            ${renderFinFilterToggle('rb', 'rbFilterPanel', 'rbFilterToggleBtn', 'rbQuickResetBtn', activeRbCnt, 'Views.resetResellerBillingFilters()')}
+            <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openCreateResellerBillModal()">+ Tagihan</button>
+            <a class="btn btn-sm" style="background:#0f172a;color:#fff;" href="${esc(buildPrintQuery(false))}" target="_blank">🖨 Print</a>
+            <a class="btn btn-danger btn-sm" href="${esc(buildPrintQuery(true))}" target="_blank">📄 PDF</a>
           </div>
         </div>
 
-        <!-- Primary & Secondary Pill Tabs -->
-        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
-          <div style="display:flex;gap:6px;flex-wrap:wrap;padding:6px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);">
-            ${primaryTabs.map(([k, lbl, cnt]) => {
-              const active = _rbTab === k;
-              return `
-                <button type="button"
-                  onclick="Views.switchResellerBillingTab('${k}')"
-                  style="display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:9px;border:0;cursor:pointer;font-size:12px;font-weight:${active ? '800' : '600'};transition:all .15s;${active ? 'background:var(--primary,#4f46e5);color:#fff;box-shadow:0 3px 10px rgba(79,70,229,0.28);' : 'background:transparent;color:var(--text-main);'}">
-                  <span>${lbl}</span>
-                  <span style="padding:1px 6px;border-radius:99px;font-size:10.5px;font-weight:800;${active ? 'background:rgba(255,255,255,0.24);color:#fff;' : 'background:rgba(148,163,184,0.16);color:var(--text-muted);'}">${cnt}</span>
-                </button>
-              `;
-            }).join('')}
+        <div id="rbFilterPanel" class="fin-filter-panel ${rbFilterOpen ? '' : 'is-hidden'}">
+          <div class="fin-filter-grid">
+            <div>
+              <label class="fin-filter-lbl">Wilayah / Area Reseller</label>
+              <select id="rbAreaSel" class="input" onchange="Views.applyResellerBillingFilters()">
+                <option value="all" ${_rbFilters.area === 'all' ? 'selected' : ''}>Semua Wilayah / Area</option>
+                ${areas.map(a => `<option value="${esc(a)}" ${_rbFilters.area === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Jatuh Tempo Dari</label>
+              <input type="date" id="rbFromInp" class="input mono" value="${esc(_rbFilters.due_from)}" onchange="Views.applyResellerBillingFilters()">
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Sampai Dengan</label>
+              <input type="date" id="rbToInp" class="input mono" value="${esc(_rbFilters.due_to)}" onchange="Views.applyResellerBillingFilters()">
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Pencarian Cepat</label>
+              <input type="text" id="rbQueryInp" class="input" value="${esc(_rbFilters.q)}" placeholder="🔍 Cari reseller, telepon, invoice..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyResellerBillingFilters();}">
+            </div>
           </div>
+          <div style="display:flex;justify-content:flex-end;gap:6px;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyResellerBillingFilters()">Terapkan</button>
+            ${activeRbCnt > 0 ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetResellerBillingFilters()">↺ Reset</button>` : ''}
+          </div>
+        </div>
+      </div>
 
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button"
-              onclick="Views.switchResellerBillingTab('konsinyasi')"
-              style="display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:10px;cursor:pointer;font-size:12px;font-weight:700;border:1.5px solid ${_rbTab === 'konsinyasi' ? '#d97706' : 'rgba(245,158,11,0.4)'};background:${_rbTab === 'konsinyasi' ? 'rgba(245,158,11,0.22)' : 'rgba(245,158,11,0.09)'};color:#b45309;">
-              <span>🤝 Konsinyasi</span>
-              <span class="mono" style="background:rgba(245,158,11,0.22);padding:1px 7px;border-radius:99px;font-size:11px;">${counts.konsinyasi || 0}</span>
+      <!-- Compact 4 Executive KPIs -->
+      ${renderFinKpis([
+        {
+          key: 'unpaid', tone: 'fin-tone-amber',
+          title: 'Piutang Kasbon Aktif', value: fmtRp(summary.unpaid_total || 0),
+          pill: `${counts.unpaid || 0} tagihan`, meta: `Menunggak: ${counts.overdue || 0} • Jatuh tempo: ${counts.due_today || 0}`,
+          onclick: "Views.switchResellerBillingTab('unpaid')",
+        },
+        {
+          key: 'today', tone: 'fin-tone-emerald',
+          title: 'Tertagih Hari Ini', value: fmtRp(summary.collected_today || 0),
+          pill: 'Masuk', valStyle: 'color:var(--emerald);',
+          meta: `Isi saldo hari ini: ${counts.today || 0} mitra`,
+          onclick: "Views.switchResellerBillingTab('today')",
+        },
+        {
+          key: 'konsinyasi', tone: 'fin-tone-sky',
+          title: 'Konsinyasi Titip Jual', value: `${counts.konsinyasi || 0} Batch`,
+          pill: 'Konsinyasi', meta: `Janji bayar: ${counts.promised || 0} • Sebagian: ${counts.partial || 0}`,
+          onclick: "Views.switchResellerBillingTab('konsinyasi')",
+        },
+        {
+          key: 'paid', tone: 'fin-tone-teal',
+          title: 'Tagihan Lunas & Transaksi', value: `${counts.paid || 0} Lunas`,
+          pill: `${counts.transactions || 0} tx`, meta: 'Riwayat transaksi mitra lengkap',
+          onclick: "Views.switchResellerBillingTab('paid')",
+        },
+      ], _rbTab, 4)}
+
+      <!-- Main Table Card -->
+      <div class="card" style="padding:14px 16px;">
+        <div class="fin-tab-pills" style="margin-bottom:12px;">
+          ${primaryTabs.map(([k, lbl, cnt]) => `
+            <button type="button" class="fin-tab-pill ${_rbTab === k ? 'active' : ''}" onclick="Views.switchResellerBillingTab('${k}')">
+              <span>${lbl.replace(/^•\s*/, '')}</span><span class="fin-tab-cnt">${cnt}</span>
             </button>
-            <button type="button"
-              onclick="Views.switchResellerBillingTab('transactions')"
-              style="display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:10px;cursor:pointer;font-size:12px;font-weight:700;border:1.5px solid ${_rbTab === 'transactions' ? '#4f46e5' : 'rgba(99,102,241,0.35)'};background:${_rbTab === 'transactions' ? 'rgba(99,102,241,0.2)' : 'rgba(99,102,241,0.08)'};color:#4f46e5;">
-              <span>💳 Reseller Transaksi</span>
-              <span class="mono" style="background:rgba(99,102,241,0.18);padding:1px 7px;border-radius:99px;font-size:11px;">${counts.transactions || 0}</span>
-            </button>
-          </div>
+          `).join('')}
+          <button type="button" class="fin-tab-pill ${_rbTab === 'konsinyasi' ? 'active' : ''}" onclick="Views.switchResellerBillingTab('konsinyasi')">
+            <span>Konsinyasi</span><span class="fin-tab-cnt">${counts.konsinyasi || 0}</span>
+          </button>
+          <button type="button" class="fin-tab-pill ${_rbTab === 'transactions' ? 'active' : ''}" onclick="Views.switchResellerBillingTab('transactions')">
+            <span>Transaksi</span><span class="fin-tab-cnt">${counts.transactions || 0}</span>
+          </button>
         </div>
 
         ${_rbTab === 'transactions' ? `
@@ -597,119 +613,130 @@ async function reseller_settlements(el, forcedTab = null) {
     || _rsFilters.date_from || _rsFilters.date_to
   );
 
-  el.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:14px;">
-      <!-- 4 EXECUTIVE TILES -->
-      ${renderExecutiveTiles([
-        {
-          key: 'pending', cls: 'crm-tile-amber', icon: EXEC_ICONS.clock,
-          title: 'Menunggu Validasi', count: fmtRp(s.pending_total || 0), unit: '',
-          pct: 100, pill: `${Number(s.pending_count || 0)} antrean`,
-          meta: `Kasbon: ${Number(s.pending_kasbon_count || 0)} • Konsinyasi: ${Number(s.pending_konsinyasi_count || 0)}`,
-          onclick: "Views.switchResellerSettlementTab('pending')",
-        },
-        {
-          key: 'today', cls: 'crm-tile-sky', icon: EXEC_ICONS.trendUp,
-          title: 'Tervalidasi Hari Ini', count: fmtRp(s.validated_today_total || 0), unit: '',
-          pct: 100, pill: 'Hari Ini',
-          meta: `${Number(s.validated_today_count || 0)} setoran masuk kas`,
-        },
-        {
-          key: 'month', cls: 'crm-tile-violet', icon: EXEC_ICONS.wallet,
-          title: 'Tervalidasi Bulan Ini', count: fmtRp(s.validated_month_total || 0), unit: '',
-          pct: 100, pill: 'Bulan Ini',
-          meta: `${Number(s.validated_month_count || 0)} setoran masuk kas`,
-        },
-        {
-          key: 'validated', cls: 'crm-tile-emerald', icon: EXEC_ICONS.check,
-          title: 'Total Tervalidasi', count: fmtRp(s.validated_all_total || 0), unit: '',
-          pct: 100, pill: `${Number(s.validated_all_count || 0)} masuk kas`,
-          meta: `Kasbon: ${Number(s.validated_kasbon_count || 0)} • Konsinyasi: ${Number(s.validated_konsinyasi_count || 0)}`,
-          onclick: "Views.switchResellerSettlementTab('validated')",
-        },
-      ], _rsTab, 4, 'margin-bottom:0;')}
+  const activeRsCnt = [
+    Boolean(_rsFilters.q),
+    _rsFilters.area !== 'all',
+    _rsFilters.collector !== 'all',
+    _rsFilters.method !== 'all',
+    _rsFilters.bill_type !== 'all',
+    Boolean(_rsFilters.date_from),
+    Boolean(_rsFilters.date_to),
+  ].filter(Boolean).length;
+  const rsFilterOpen = isFinFilterOpen('rs');
 
-      <!-- FILTER PANEL -->
-      <div class="card" style="padding:14px 16px;">
-        <div style="display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr auto;gap:10px;align-items:end;margin-bottom:10px;">
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">PENCARIAN DATA</label>
-            <input id="rsQueryInp" type="text" class="input" value="${esc(_rsFilters.q)}" placeholder="🔍 Cari nama reseller, invoice, penagih..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyResellerSettlementFilters();}">
+  el.innerHTML = `
+    <div class="fin-page">
+      <!-- Unified Command & Collapsible Filter Bar -->
+      <div class="fin-cmd-bar">
+        <div class="fin-cmd-top">
+          <div class="fin-tab-pills">
+            <button type="button" class="fin-tab-pill ${_rsTab === 'pending' ? 'active' : ''}" onclick="Views.switchResellerSettlementTab('pending')">
+              <span>Menunggu Validasi</span><span class="fin-tab-cnt">${tc.pending ?? 0}</span>
+            </button>
+            <button type="button" class="fin-tab-pill ${_rsTab === 'validated' ? 'active' : ''}" onclick="Views.switchResellerSettlementTab('validated')">
+              <span>Sudah Tervalidasi</span><span class="fin-tab-cnt">${tc.validated ?? 0}</span>
+            </button>
+            ${(tc.cancelled || 0) > 0 || _rsTab === 'cancelled' ? `
+              <button type="button" class="fin-tab-pill ${_rsTab === 'cancelled' ? 'active' : ''}" onclick="Views.switchResellerSettlementTab('cancelled')">
+                <span>Dibatalkan</span><span class="fin-tab-cnt">${tc.cancelled ?? 0}</span>
+              </button>
+            ` : ''}
           </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">WILAYAH / AREA</label>
-            <select id="rsAreaSel" class="input" onchange="Views.applyResellerSettlementFilters()">
-              <option value="all" ${_rsFilters.area === 'all' ? 'selected' : ''}>Semua Wilayah</option>
-              ${areas.map(a => `<option value="${esc(a)}" ${_rsFilters.area === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">PETUGAS PENAGIH</label>
-            <select id="rsCollectorSel" class="input" onchange="Views.applyResellerSettlementFilters()">
-              <option value="all" ${_rsFilters.collector === 'all' ? 'selected' : ''}>Semua Petugas Penagih</option>
-              ${collectors.map(c => `<option value="${esc(c)}" ${_rsFilters.collector === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">METODE PEMBAYARAN</label>
-            <select id="rsMethodSel" class="input" onchange="Views.applyResellerSettlementFilters()">
-              <option value="all" ${_rsFilters.method === 'all' ? 'selected' : ''}>Semua Metode</option>
-              ${methods.map(m => `<option value="${esc(m)}" ${_rsFilters.method === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
-            </select>
-          </div>
-          <div style="display:flex;gap:6px;">
-            <button type="button" class="btn btn-primary" onclick="Views.applyResellerSettlementFilters()">⏳ Filter</button>
-            ${hasFilter ? '<button type="button" class="btn btn-ghost" onclick="Views.resetResellerSettlementFilters()" title="Reset Filter">↺</button>' : ''}
+          <div class="fin-cmd-actions">
+            ${renderFinFilterToggle('rs', 'rsFilterPanel', 'rsFilterToggleBtn', 'rsQuickResetBtn', activeRsCnt, 'Views.resetResellerSettlementFilters()')}
+            <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openSubmitResellerSettlementModal()">+ Input Setoran</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('finance')" title="Lihat Buku Kas Umum">📒 Buku Kas</button>
           </div>
         </div>
 
-        <div style="display:grid;grid-template-columns:1.1fr 1fr 1fr auto;gap:10px;align-items:end;">
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">JENIS SETORAN</label>
-            <select id="rsBillTypeSel" class="input" onchange="Views.applyResellerSettlementFilters()">
-              <option value="all" ${_rsFilters.bill_type === 'all' ? 'selected' : ''}>Semua Jenis (Kasbon &amp; Konsinyasi)</option>
-              <option value="kasbon" ${_rsFilters.bill_type === 'kasbon' ? 'selected' : ''}>⏳ Kasbon Voucher</option>
-              <option value="konsinyasi" ${_rsFilters.bill_type === 'konsinyasi' ? 'selected' : ''}>🤝 Konsinyasi Titip Jual</option>
-              <option value="topup_credit" ${_rsFilters.bill_type === 'topup_credit' ? 'selected' : ''}>💳 Isi Saldo Kasbon</option>
-            </select>
+        <div id="rsFilterPanel" class="fin-filter-panel ${rsFilterOpen ? '' : 'is-hidden'}">
+          <div class="fin-filter-grid">
+            <div>
+              <label class="fin-filter-lbl">Pencarian Data</label>
+              <input id="rsQueryInp" type="text" class="input" value="${esc(_rsFilters.q)}" placeholder="🔍 Nama reseller, invoice, penagih..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyResellerSettlementFilters();}">
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Wilayah / Area</label>
+              <select id="rsAreaSel" class="input" onchange="Views.applyResellerSettlementFilters()">
+                <option value="all" ${_rsFilters.area === 'all' ? 'selected' : ''}>Semua Wilayah</option>
+                ${areas.map(a => `<option value="${esc(a)}" ${_rsFilters.area === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Petugas Penagih</label>
+              <select id="rsCollectorSel" class="input" onchange="Views.applyResellerSettlementFilters()">
+                <option value="all" ${_rsFilters.collector === 'all' ? 'selected' : ''}>Semua Petugas Penagih</option>
+                ${collectors.map(c => `<option value="${esc(c)}" ${_rsFilters.collector === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Metode Bayar</label>
+              <select id="rsMethodSel" class="input" onchange="Views.applyResellerSettlementFilters()">
+                <option value="all" ${_rsFilters.method === 'all' ? 'selected' : ''}>Semua Metode</option>
+                ${methods.map(m => `<option value="${esc(m)}" ${_rsFilters.method === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Jenis Setoran</label>
+              <select id="rsBillTypeSel" class="input" onchange="Views.applyResellerSettlementFilters()">
+                <option value="all" ${_rsFilters.bill_type === 'all' ? 'selected' : ''}>Semua Jenis</option>
+                <option value="kasbon" ${_rsFilters.bill_type === 'kasbon' ? 'selected' : ''}>⏳ Kasbon Voucher</option>
+                <option value="konsinyasi" ${_rsFilters.bill_type === 'konsinyasi' ? 'selected' : ''}>🤝 Konsinyasi</option>
+                <option value="topup_credit" ${_rsFilters.bill_type === 'topup_credit' ? 'selected' : ''}>💳 Isi Saldo Kasbon</option>
+              </select>
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Dari Tanggal</label>
+              <input id="rsFromInp" type="date" class="input mono" value="${esc(_rsFilters.date_from)}" onchange="Views.applyResellerSettlementFilters()">
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Sampai Dengan</label>
+              <input id="rsToInp" type="date" class="input mono" value="${esc(_rsFilters.date_to)}" onchange="Views.applyResellerSettlementFilters()">
+            </div>
           </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">TANGGAL TERIMA DARI</label>
-            <input id="rsFromInp" type="date" class="input" value="${esc(_rsFilters.date_from)}" onchange="Views.applyResellerSettlementFilters()">
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">SAMPAI DENGAN TANGGAL</label>
-            <input id="rsToInp" type="date" class="input" value="${esc(_rsFilters.date_to)}" onchange="Views.applyResellerSettlementFilters()">
-          </div>
-          <div style="display:flex;gap:6px;justify-content:flex-end;">
-            <button type="button" class="btn btn-emerald" onclick="Views.openSubmitResellerSettlementModal()">+ Input Setoran</button>
-            <button type="button" class="btn btn-ghost" onclick="App.navigate('finance')" title="Lihat Buku Kas Umum">📒 Buku Kas</button>
+          <div style="display:flex;justify-content:flex-end;gap:6px;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyResellerSettlementFilters()">Terapkan</button>
+            ${hasFilter ? '<button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetResellerSettlementFilters()" title="Reset Filter">↺ Reset</button>' : ''}
           </div>
         </div>
       </div>
 
+      <!-- Compact 4 Executive KPIs -->
+      ${renderFinKpis([
+        {
+          key: 'pending', tone: 'fin-tone-amber',
+          title: 'Menunggu Validasi', value: fmtRp(s.pending_total || 0),
+          pill: `${Number(s.pending_count || 0)} antrean`,
+          meta: `Kasbon: ${Number(s.pending_kasbon_count || 0)} • Konsinyasi: ${Number(s.pending_konsinyasi_count || 0)}`,
+          onclick: "Views.switchResellerSettlementTab('pending')",
+        },
+        {
+          key: 'today', tone: 'fin-tone-sky',
+          title: 'Tervalidasi Hari Ini', value: fmtRp(s.validated_today_total || 0),
+          pill: 'Hari Ini', meta: `${Number(s.validated_today_count || 0)} setoran masuk kas`,
+        },
+        {
+          key: 'month', tone: 'fin-tone-violet',
+          title: 'Tervalidasi Bulan Ini', value: fmtRp(s.validated_month_total || 0),
+          pill: 'Bulan Ini', meta: `${Number(s.validated_month_count || 0)} setoran masuk kas`,
+        },
+        {
+          key: 'validated', tone: 'fin-tone-emerald',
+          title: 'Total Tervalidasi', value: fmtRp(s.validated_all_total || 0),
+          pill: `${Number(s.validated_all_count || 0)} kas`, valStyle: 'color:var(--emerald);',
+          meta: `Kasbon: ${Number(s.validated_kasbon_count || 0)} • Konsinyasi: ${Number(s.validated_konsinyasi_count || 0)}`,
+          onclick: "Views.switchResellerSettlementTab('validated')",
+        },
+      ], _rsTab, 4)}
+
       <!-- VALIDATION QUEUE TABLE CARD -->
-      <div class="card">
+      <div class="card" style="padding:14px 16px;">
         <div class="card-header" style="margin-bottom:10px;align-items:center;flex-wrap:wrap;gap:10px;">
           <div>
             <h3 class="card-title" style="margin:0;">Validasi Setoran Reseller (Kasbon &amp; Konsinyasi)</h3>
-            <div class="card-subtitle">Uang setoran kasbon maupun titip jual konsinyasi diverifikasi di sini sebelum masuk ke Buku Kas Umum.</div>
+            <div class="card-subtitle">Setoran diverifikasi di sini sebelum masuk ke Buku Kas Umum.</div>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <button id="rsBatchValidateBtn" type="button" class="btn btn-emerald btn-sm" style="display:none;" onclick="Views.validateBatchResellerSettlements()">✓ Validasi Terpilih (<span id="rsBatchCnt">0</span>)</button>
-            <div style="display:inline-flex;gap:4px;padding:4px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);">
-              <button type="button" class="btn ${_rsTab === 'pending' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchResellerSettlementTab('pending')">
-                Menunggu Validasi <span class="badge ${_rsTab === 'pending' ? 'badge-warning' : 'badge-muted'}" style="margin-left:4px;font-size:10px;padding:1px 6px;">${tc.pending ?? 0}</span>
-              </button>
-              <button type="button" class="btn ${_rsTab === 'validated' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchResellerSettlementTab('validated')">
-                Sudah Tervalidasi <span class="badge ${_rsTab === 'validated' ? 'badge-success' : 'badge-muted'}" style="margin-left:4px;font-size:10px;padding:1px 6px;">${tc.validated ?? 0}</span>
-              </button>
-              ${(tc.cancelled || 0) > 0 || _rsTab === 'cancelled' ? `
-              <button type="button" class="btn ${_rsTab === 'cancelled' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchResellerSettlementTab('cancelled')">
-                Dibatalkan <span class="badge badge-danger" style="margin-left:4px;font-size:10px;padding:1px 6px;">${tc.cancelled ?? 0}</span>
-              </button>` : ''}
-            </div>
-          </div>
+          <button id="rsBatchValidateBtn" type="button" class="btn btn-emerald btn-sm" style="display:none;" onclick="Views.validateBatchResellerSettlements()">✓ Validasi Terpilih (<span id="rsBatchCnt">0</span>)</button>
         </div>
 
         <div class="table-wrap">

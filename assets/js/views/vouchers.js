@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=10.85';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=10.86';
 
 // =========================================================================
 // 8. HOTSPOT & VOUCHER GENERATOR (SMART MIKHMON-CLASS ENGINE)
@@ -54,68 +54,110 @@ async function vouchers(el, overrideFilter = null) {
   const netSold = Math.max(0, soldRev - commTot);
   const activeTotal = Number(st.active_cnt || 0) + Number(st.used_cnt || 0);
 
+  const activeVcrCnt = [
+    _voucherFilter.batch !== 'all',
+    _voucherFilter.status !== 'all',
+    _voucherFilter.reseller !== 'all',
+    Boolean(_voucherFilter.q),
+  ].filter(Boolean).length;
+  const vcrFilterOpen = isFinFilterOpen('vcr');
+
   el.innerHTML = `
-    <div class="grid-4">
-      <div class="kpi-card">
-        <div class="kpi-label">Voucher Siap Jual</div>
-        <div class="kpi-value" style="color:var(--accent);margin-top:6px;">${Number(st.unused_cnt || 0).toLocaleString('id-ID')}</div>
-        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">Potensi: ${fmtRp(st.potential_revenue || 0)}</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Terjual / Aktif</div>
-        <div class="kpi-value" style="color:var(--emerald);margin-top:6px;">${activeTotal.toLocaleString('id-ID')}</div>
-        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">${st.active_cnt || 0} sedang aktif • ${st.used_cnt || 0} selesai</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Omzet Voucher Terjual</div>
-        <div class="kpi-value" style="color:var(--gold);margin-top:6px;">${fmtRp(soldRev)}</div>
-        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">Net ISP: ${fmtRp(netSold)} ${commTot > 0 ? `(Komisi ${fmtRp(commTot)})` : ''}</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Profil &amp; Penagihan Kasbon</div>
-        <div class="kpi-value" style="color:var(--purple);margin-top:6px;">${profiles.length} <span style="font-size:13px;font-weight:600;color:var(--text-muted);">Profil</span></div>
-        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">${unpaidKasbonCnt > 0 ? `<span style="color:var(--rose);font-weight:700;">⏳ ${unpaidKasbonCnt} Kasbon (${fmtRp(unpaidKasbonSum)})</span>` : `${batches.length} Batch • ${resellers.length} Mitra`}</div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="toolbar" style="flex-wrap:wrap;gap:10px;">
-        <div class="toolbar-group" style="gap:6px;flex-wrap:wrap;">
-          <button class="btn ${_voucherTab === 'list' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchVoucherTab('list')">🎫 Daftar Voucher (${items.length})</button>
-          <button class="btn ${_voucherTab === 'batches' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchVoucherTab('batches')">📦 Batch &amp; Rekap Reseller (${batches.length})</button>
-          <button class="btn ${_voucherTab === 'profiles' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchVoucherTab('profiles')">📄 Profil Voucher (${profiles.length})</button>
-          <button class="btn ${_voucherTab === 'kasbon' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchVoucherTab('kasbon')">⏳ Penagihan Kasbon ${unpaidKasbonCnt > 0 ? `<span class="badge badge-danger" style="margin-left:4px;">${unpaidKasbonCnt}</span>` : ''}</button>
+    <div class="fin-page">
+      <!-- Unified Command & Collapsible Filter Bar -->
+      <div class="fin-cmd-bar">
+        <div class="fin-cmd-top">
+          <div class="fin-tab-pills">
+            <button type="button" class="fin-tab-pill ${_voucherTab === 'list' ? 'active' : ''}" onclick="Views.switchVoucherTab('list')">
+              <span>Daftar Voucher</span><span class="fin-tab-cnt">${items.length}</span>
+            </button>
+            <button type="button" class="fin-tab-pill ${_voucherTab === 'batches' ? 'active' : ''}" onclick="Views.switchVoucherTab('batches')">
+              <span>Batch &amp; Reseller</span><span class="fin-tab-cnt">${batches.length}</span>
+            </button>
+            <button type="button" class="fin-tab-pill ${_voucherTab === 'profiles' ? 'active' : ''}" onclick="Views.switchVoucherTab('profiles')">
+              <span>Profil Voucher</span><span class="fin-tab-cnt">${profiles.length}</span>
+            </button>
+            <button type="button" class="fin-tab-pill ${_voucherTab === 'kasbon' ? 'active' : ''}" style="${_voucherTab !== 'kasbon' && unpaidKasbonCnt > 0 ? 'color:var(--rose);' : ''}" onclick="Views.switchVoucherTab('kasbon')">
+              <span>Kasbon</span><span class="fin-tab-cnt">${unpaidKasbonCnt}</span>
+            </button>
+          </div>
+          <div class="fin-cmd-actions">
+            ${_voucherTab === 'list' ? renderFinFilterToggle('vcr', 'vcrFilterPanel', 'vcrFilterToggleBtn', 'vcrQuickResetBtn', activeVcrCnt, 'Views.resetVoucherFilters()') : ''}
+            <a class="btn btn-ghost btn-sm" href="hotspot_beli.php" target="_blank" title="Portal Beli Voucher Mandiri">🌐 Portal Beli ↗</a>
+            ${latestBatch ? `<a class="btn btn-ghost btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(latestBatch)}&cols=3" target="_blank">🖨 Cetak Terbaru</a>` : ''}
+            <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openVoucherProfileModal()">+ Profil</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="Views.openVoucherModal()">⚡ + Generate Batch</button>
+          </div>
         </div>
-        <div class="toolbar-group" style="gap:8px;flex-wrap:wrap;">
-          <a class="btn btn-ghost btn-sm" href="hotspot_beli.php" target="_blank" title="Portal Beli Voucher Mandiri (/hotspot/beli)">🌐 Portal Beli ↗</a>
-          ${latestBatch ? `
-            <a class="btn btn-gold btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(latestBatch)}&cols=3" target="_blank">🖨 Cetak Terbaru</a>
-          ` : ''}
-          <button class="btn btn-emerald btn-sm" onclick="Views.openVoucherProfileModal()">📄 + Profil Voucher Baru</button>
-          <button class="btn btn-primary btn-sm" onclick="Views.openVoucherModal()">⚡ + Generate Batch Voucher</button>
-        </div>
+
+        ${_voucherTab === 'list' ? `
+          <div id="vcrFilterPanel" class="fin-filter-panel ${vcrFilterOpen ? '' : 'is-hidden'}">
+            <div class="fin-filter-grid">
+              <div>
+                <label class="fin-filter-lbl">Cari Kode / Batch / Agen</label>
+                <input id="vcrFilterQ" class="input" placeholder="🔍 Kode, batch, agen, catatan..." value="${esc(_voucherFilter.q)}" onkeydown="if(event.key==='Enter')Views.applyVoucherFilters()">
+              </div>
+              <div>
+                <label class="fin-filter-lbl">Batch Voucher</label>
+                <select id="vcrFilterBatch" class="input" onchange="Views.applyVoucherFilters()">
+                  <option value="all">Semua Batch (${batches.length})</option>
+                  ${batches.map(b => `<option value="${esc(b.batch_code)}" ${_voucherFilter.batch === b.batch_code ? 'selected' : ''}>${esc(b.batch_code)} (${b.unused_cnt}/${b.total_cnt})</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="fin-filter-lbl">Status Voucher</label>
+                <select id="vcrFilterStatus" class="input" onchange="Views.applyVoucherFilters()">
+                  <option value="all" ${_voucherFilter.status === 'all' ? 'selected' : ''}>Semua Status</option>
+                  <option value="unused" ${_voucherFilter.status === 'unused' ? 'selected' : ''}>Siap Jual</option>
+                  <option value="active" ${_voucherFilter.status === 'active' ? 'selected' : ''}>Aktif / Terjual</option>
+                  <option value="used" ${_voucherFilter.status === 'used' ? 'selected' : ''}>Terpakai</option>
+                </select>
+              </div>
+              <div>
+                <label class="fin-filter-lbl">Mitra Reseller</label>
+                <select id="vcrFilterReseller" class="input" onchange="Views.applyVoucherFilters()">
+                  <option value="all">Semua Reseller</option>
+                  ${resellers.map(r => `<option value="${esc(r)}" ${_voucherFilter.reseller === r ? 'selected' : ''}>🏪 ${esc(r)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:6px;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyVoucherFilters()">Terapkan</button>
+              ${activeVcrCnt > 0 ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetVoucherFilters()">↺ Reset</button>` : ''}
+            </div>
+          </div>
+        ` : ''}
       </div>
 
+      <!-- Compact 4 Executive KPIs -->
+      ${renderFinKpis([
+        {
+          key: 'unused', tone: 'fin-tone-sky',
+          title: 'Voucher Siap Jual', value: Number(st.unused_cnt || 0).toLocaleString('id-ID'),
+          pill: 'Stok', meta: `Potensi: ${fmtRp(st.potential_revenue || 0)}`,
+        },
+        {
+          key: 'active', tone: 'fin-tone-emerald',
+          title: 'Terjual / Aktif', value: activeTotal.toLocaleString('id-ID'),
+          pill: `${st.active_cnt || 0} on`, valStyle: 'color:var(--emerald);',
+          meta: `${st.active_cnt || 0} aktif • ${st.used_cnt || 0} selesai`,
+        },
+        {
+          key: 'rev', tone: 'fin-tone-amber',
+          title: 'Omzet Voucher Terjual', value: fmtRp(soldRev),
+          pill: commTot > 0 ? `Fee ${fmtRp(commTot)}` : 'Nett',
+          meta: `Net ISP: ${fmtRp(netSold)}`,
+        },
+        {
+          key: 'kasbon', tone: unpaidKasbonCnt > 0 ? 'fin-tone-rose' : 'fin-tone-violet',
+          title: 'Profil & Kasbon', value: `${profiles.length} Profil`,
+          pill: `${batches.length} batch`,
+          meta: unpaidKasbonCnt > 0 ? `${unpaidKasbonCnt} kasbon (${fmtRp(unpaidKasbonSum)})` : `${resellers.length} mitra aktif`,
+        },
+      ], null, 4)}
+
+      <div class="card" style="padding:14px 16px;">
       ${_voucherTab === 'list' ? `
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;padding:10px 12px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);">
-          <input id="vcrFilterQ" class="input" style="flex:1;min-width:170px;padding:7px 11px;font-size:12.5px;line-height:1.35;" placeholder="🔍 Cari kode, batch, agen, catatan..." value="${esc(_voucherFilter.q)}" onkeydown="if(event.key==='Enter')Views.applyVoucherFilters()">
-          <select id="vcrFilterBatch" class="input" style="width:auto;min-width:165px;padding:7px 11px;font-size:12.5px;line-height:1.35;" onchange="Views.applyVoucherFilters()">
-            <option value="all">Semua Batch (${batches.length})</option>
-            ${batches.map(b => `<option value="${esc(b.batch_code)}" ${_voucherFilter.batch === b.batch_code ? 'selected' : ''}>${esc(b.batch_code)} (${b.unused_cnt}/${b.total_cnt})</option>`).join('')}
-          </select>
-          <select id="vcrFilterStatus" class="input" style="width:auto;min-width:130px;padding:7px 11px;font-size:12.5px;line-height:1.35;" onchange="Views.applyVoucherFilters()">
-            <option value="all" ${_voucherFilter.status === 'all' ? 'selected' : ''}>Semua Status</option>
-            <option value="unused" ${_voucherFilter.status === 'unused' ? 'selected' : ''}>Siap Jual</option>
-            <option value="active" ${_voucherFilter.status === 'active' ? 'selected' : ''}>Aktif / Terjual</option>
-            <option value="used" ${_voucherFilter.status === 'used' ? 'selected' : ''}>Terpakai</option>
-          </select>
-          <select id="vcrFilterReseller" class="input" style="width:auto;min-width:145px;padding:7px 11px;font-size:12.5px;line-height:1.35;" onchange="Views.applyVoucherFilters()">
-            <option value="all">Semua Reseller</option>
-            ${resellers.map(r => `<option value="${esc(r)}" ${_voucherFilter.reseller === r ? 'selected' : ''}>🏪 ${esc(r)}</option>`).join('')}
-          </select>
-          <button class="btn btn-primary btn-sm" onclick="Views.applyVoucherFilters()">Terapkan</button>
-          ${(_voucherFilter.batch !== 'all' || _voucherFilter.status !== 'all' || _voucherFilter.reseller !== 'all' || _voucherFilter.q) ? `<button class="btn btn-ghost btn-sm" onclick="Views.resetVoucherFilters()">Reset</button>` : ''}
-        </div>
 
         <div class="table-wrap">
           <table class="data-table">

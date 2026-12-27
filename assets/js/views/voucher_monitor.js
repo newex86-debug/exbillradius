@@ -1,7 +1,7 @@
 /**
  * VizBill — Voucher Online & Offline Monitor + RADIUS/MikroTik Action Center
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.85';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=10.86';
 
 let _vmTab = 'online';
 let _vmFilters = { router_id: 'all', batch: 'all', package_id: 'all', reseller: 'all', q: '' };
@@ -81,20 +81,25 @@ export async function voucher_monitor(el, forcedTab = null) {
     }, 15000);
   }
 
-  const hasFilter = Boolean(
-    _vmFilters.router_id !== 'all' || _vmFilters.batch !== 'all'
-    || _vmFilters.package_id !== 'all' || _vmFilters.reseller !== 'all' || _vmFilters.q
-  );
+  const activeVmCnt = [
+    _vmFilters.router_id !== 'all',
+    _vmFilters.batch !== 'all',
+    _vmFilters.package_id !== 'all',
+    _vmFilters.reseller !== 'all',
+    Boolean(_vmFilters.q),
+  ].filter(Boolean).length;
+  const hasFilter = activeVmCnt > 0;
+  const vmFilterOpen = isFinFilterOpen('vm');
 
   el.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:14px;">
+    <div class="fin-page">
       ${alerts.length ? `
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;">
         ${alerts.map(a => `
-          <div style="padding:11px 14px;border-radius:12px;border:1px solid ${a.level === 'danger' ? 'rgba(244,63,94,0.38)' : 'rgba(245,158,11,0.45)'};background:${a.level === 'danger' ? 'rgba(244,63,94,0.06)' : 'rgba(245,158,11,0.07)'};display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div style="padding:9px 13px;border-radius:10px;border:1px solid ${a.level === 'danger' ? 'rgba(244,63,94,0.35)' : 'rgba(245,158,11,0.4)'};background:${a.level === 'danger' ? 'rgba(244,63,94,0.05)' : 'rgba(245,158,11,0.06)'};display:flex;justify-content:space-between;align-items:center;gap:10px;">
             <div>
-              <div style="font-weight:700;font-size:12.5px;color:${a.level === 'danger' ? 'var(--rose)' : '#b45309'};">${esc(a.title)}</div>
-              <div class="text-secondary" style="font-size:11.5px;margin-top:2px;">${esc(a.detail)}</div>
+              <div style="font-weight:700;font-size:12px;color:${a.level === 'danger' ? 'var(--rose)' : '#b45309'};">${esc(a.title)}</div>
+              <div class="text-secondary" style="font-size:11px;margin-top:1px;">${esc(a.detail)}</div>
             </div>
             ${a.action === 'cleanup_expired'
               ? `<button type="button" class="btn btn-danger btn-sm" style="white-space:nowrap;" onclick="Views.cleanupExpiredVouchers()">${esc(a.cta)}</button>`
@@ -103,118 +108,109 @@ export async function voucher_monitor(el, forcedTab = null) {
         `).join('')}
       </div>` : ''}
 
-      <!-- 4 EXECUTIVE TILES -->
-      ${renderExecutiveTiles([
+      <!-- Unified Command & Collapsible Filter Bar -->
+      <div class="fin-cmd-bar">
+        <div class="fin-cmd-top">
+          <div class="fin-tab-pills">
+            <button type="button" class="fin-tab-pill ${_vmTab === 'online' ? 'active' : ''}" onclick="Views.switchVoucherMonitorTab('online')"><span>● Online</span><span class="fin-tab-cnt">${cnt.online ?? 0}</span></button>
+            <button type="button" class="fin-tab-pill ${_vmTab === 'offline' ? 'active' : ''}" onclick="Views.switchVoucherMonitorTab('offline')"><span>○ Offline</span><span class="fin-tab-cnt">${cnt.offline ?? 0}</span></button>
+            <button type="button" class="fin-tab-pill ${_vmTab === 'expired' ? 'active' : ''}" onclick="Views.switchVoucherMonitorTab('expired')"><span>Kadaluarsa</span><span class="fin-tab-cnt">${cnt.expired ?? 0}</span></button>
+            <button type="button" class="fin-tab-pill ${_vmTab === 'disabled' ? 'active' : ''}" onclick="Views.switchVoucherMonitorTab('disabled')"><span>Diblokir</span><span class="fin-tab-cnt">${cnt.disabled ?? 0}</span></button>
+            <button type="button" class="fin-tab-pill ${_vmTab === 'unused' ? 'active' : ''}" onclick="Views.switchVoucherMonitorTab('unused')"><span>Siap Jual</span><span class="fin-tab-cnt">${cnt.unused ?? 0}</span></button>
+            <button type="button" class="fin-tab-pill ${_vmTab === 'all' ? 'active' : ''}" onclick="Views.switchVoucherMonitorTab('all')"><span>Semua</span><span class="fin-tab-cnt">${cnt.all ?? 0}</span></button>
+          </div>
+          <div class="fin-cmd-actions">
+            ${renderFinFilterToggle('vm', 'vmFilterPanel', 'vmFilterToggleBtn', 'vmQuickResetBtn', activeVmCnt, 'Views.resetVoucherMonitorFilters()')}
+            <button type="button" class="btn ${_vmAutoRefresh ? 'btn-emerald' : 'btn-ghost'} btn-sm" onclick="Views.toggleVoucherMonitorAutoRefresh()">${_vmAutoRefresh ? '🔄 Live 15d' : '⏸ Auto 15d'}</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.applyVoucherMonitorFilters()">⟳ Refresh</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.cleanupExpiredVouchers()" title="Putus sesi kadaluarsa">🧹 Cleanup</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('vouchers')">🎫 Generator</button>
+          </div>
+        </div>
+
+        <div id="vmFilterPanel" class="fin-filter-panel ${vmFilterOpen ? '' : 'is-hidden'}">
+          <div class="fin-filter-grid">
+            <div>
+              <label class="fin-filter-lbl">Cari Kode / MAC / IP / NAS</label>
+              <input id="vmQueryInp" class="input" value="${esc(_vmFilters.q)}" placeholder="🔍 Kode voucher, MAC, IP, reseller..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyVoucherMonitorFilters();}">
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Router / NAS</label>
+              <select id="vmRouterSel" class="input" onchange="Views.applyVoucherMonitorFilters()">
+                <option value="all">Semua Router</option>
+                ${routers.map(r => `<option value="${r.id}" ${String(_vmFilters.router_id) === String(r.id) ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Batch Voucher</label>
+              <select id="vmBatchSel" class="input" onchange="Views.applyVoucherMonitorFilters()">
+                <option value="all">Semua Batch</option>
+                ${batches.map(b => `<option value="${esc(b)}" ${_vmFilters.batch === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Profil Paket</label>
+              <select id="vmPkgSel" class="input" onchange="Views.applyVoucherMonitorFilters()">
+                <option value="all">Semua Paket</option>
+                ${pkgs.map(p => `<option value="${p.id}" ${String(_vmFilters.package_id) === String(p.id) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Reseller / Sumber</label>
+              <select id="vmResSel" class="input" onchange="Views.applyVoucherMonitorFilters()">
+                <option value="all">Semua Sumber</option>
+                <option value="__direct__" ${_vmFilters.reseller === '__direct__' ? 'selected' : ''}>Retail / Portal</option>
+                ${resellers.map(r => `<option value="${esc(r)}" ${_vmFilters.reseller === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:6px;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyVoucherMonitorFilters()">Terapkan</button>
+            ${hasFilter ? '<button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetVoucherMonitorFilters()" title="Reset Filter">↺ Reset</button>' : ''}
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact 4 Executive KPIs -->
+      ${renderFinKpis([
         {
-          key: 'online', cls: 'crm-tile-emerald', icon: EXEC_ICONS.pulse,
-          title: 'Voucher Online', count: Number(s.online_count || 0), unit: 'Aktif',
-          pct: Number(s.total_count || 0) > 0 ? Math.round((Number(s.online_count || 0) / Number(s.total_count || 1)) * 100) : 0,
-          pill: `${Number(s.online_live_radius || 0)} RADIUS`,
-          meta: `Sesi live aktif hotspot`,
+          key: 'online', tone: 'fin-tone-emerald',
+          title: 'Voucher Online', value: `${Number(s.online_count || 0)} Aktif`,
+          pill: `${Number(s.online_live_radius || 0)} RADIUS`, valStyle: 'color:var(--emerald);',
+          meta: 'Sesi live aktif hotspot',
           onclick: "Views.switchVoucherMonitorTab('online')",
         },
         {
-          key: 'offline', cls: 'crm-tile-rose', icon: EXEC_ICONS.wifi,
-          title: 'Voucher Offline', count: Number(s.offline_count || 0), unit: 'Putus',
-          pct: Number(s.total_count || 0) > 0 ? Math.round((Number(s.offline_count || 0) / Number(s.total_count || 1)) * 100) : 0,
-          pill: 'Terputus',
-          meta: 'Pernah login / jeda sesi',
+          key: 'offline', tone: 'fin-tone-rose',
+          title: 'Voucher Offline', value: `${Number(s.offline_count || 0)} Putus`,
+          pill: 'Terputus', meta: 'Pernah login / jeda sesi',
           onclick: "Views.switchVoucherMonitorTab('offline')",
         },
         {
-          key: 'unused', cls: 'crm-tile-amber', icon: EXEC_ICONS.ticket,
-          title: 'Stok & Status', count: Number(s.unused_count || 0), unit: 'Siap Jual',
-          pct: Number(s.total_count || 0) > 0 ? Math.round((Number(s.unused_count || 0) / Number(s.total_count || 1)) * 100) : 0,
+          key: 'unused', tone: 'fin-tone-amber',
+          title: 'Stok & Status', value: `${Number(s.unused_count || 0)} Siap Jual`,
           pill: `${Number(s.disabled_count || 0)} blokir`,
           meta: `Kadaluarsa: ${Number(s.expired_count || 0)} • Blokir: ${Number(s.disabled_count || 0)}`,
           onclick: "Views.switchVoucherMonitorTab('unused')",
         },
         {
-          key: 'all', cls: 'crm-tile-indigo', icon: EXEC_ICONS.server,
-          title: 'Traffic Hotspot', count: fmtBytes(Number(s.total_rx_bytes || 0) + Number(s.total_tx_bytes || 0)), unit: '',
-          pct: 100, pill: `${Number(s.total_count || 0)} Total`,
+          key: 'all', tone: 'fin-tone-sky',
+          title: 'Traffic Hotspot', value: fmtBytes(Number(s.total_rx_bytes || 0) + Number(s.total_tx_bytes || 0)),
+          pill: `${Number(s.total_count || 0)} Total`,
           meta: `↓ ${fmtBytes(s.total_tx_bytes || 0)} • ↑ ${fmtBytes(s.total_rx_bytes || 0)}`,
           onclick: "Views.switchVoucherMonitorTab('all')",
         },
-      ], _vmTab, 4, 'margin-bottom:0;')}
+      ], _vmTab, 4)}
 
-      <!-- FILTER & LIVE CONTROL BAR -->
+      <!-- BATCH ACTION BAR + TABLE -->
       <div class="card" style="padding:14px 16px;">
-        <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr 1fr auto;gap:10px;align-items:end;">
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">CARI KODE / MAC / IP / NAS</label>
-            <input id="vmQueryInp" class="input" value="${esc(_vmFilters.q)}" placeholder="🔍 Kode voucher, MAC, IP, reseller..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyVoucherMonitorFilters();}">
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">ROUTER / NAS</label>
-            <select id="vmRouterSel" class="input" onchange="Views.applyVoucherMonitorFilters()">
-              <option value="all">Semua Router</option>
-              ${routers.map(r => `<option value="${r.id}" ${String(_vmFilters.router_id) === String(r.id) ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">BATCH VOUCHER</label>
-            <select id="vmBatchSel" class="input" onchange="Views.applyVoucherMonitorFilters()">
-              <option value="all">Semua Batch</option>
-              ${batches.map(b => `<option value="${esc(b)}" ${_vmFilters.batch === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">PROFIL PAKET</label>
-            <select id="vmPkgSel" class="input" onchange="Views.applyVoucherMonitorFilters()">
-              <option value="all">Semua Paket</option>
-              ${pkgs.map(p => `<option value="${p.id}" ${String(_vmFilters.package_id) === String(p.id) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">RESELLER / SUMBER</label>
-            <select id="vmResSel" class="input" onchange="Views.applyVoucherMonitorFilters()">
-              <option value="all">Semua Sumber</option>
-              <option value="__direct__" ${_vmFilters.reseller === '__direct__' ? 'selected' : ''}>Retail / Portal</option>
-              ${resellers.map(r => `<option value="${esc(r)}" ${_vmFilters.reseller === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}
-            </select>
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary" onclick="Views.applyVoucherMonitorFilters()">Filter</button>
-            ${hasFilter ? '<button type="button" class="btn btn-ghost" onclick="Views.resetVoucherMonitorFilters()" title="Reset Filter">↺</button>' : ''}
-          </div>
-        </div>
-
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            <button type="button" class="btn ${_vmAutoRefresh ? 'btn-emerald' : 'btn-ghost'} btn-sm" onclick="Views.toggleVoucherMonitorAutoRefresh()">
-              ${_vmAutoRefresh ? '🔄 Auto-Refresh 15d: ON' : '⏸ Auto-Refresh: OFF'}
-            </button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.applyVoucherMonitorFilters()">⟳ Refresh Live</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.cleanupExpiredVouchers()">🧹 Putus Kadaluarsa</button>
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('vouchers')">🎫 Generator &amp; Cetak Voucher</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('voucher_finance')">💵 Keuangan Voucher</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- STATUS TABS + BATCH ACTION BAR + TABLE -->
-      <div class="card">
-        <div class="card-header" style="align-items:center;flex-wrap:wrap;gap:10px;">
-          <div class="segmented-tabs">
-            <button type="button" class="segmented-tab ${_vmTab === 'online' ? 'active' : ''}" onclick="Views.switchVoucherMonitorTab('online')">● Online (${cnt.online ?? 0})</button>
-            <button type="button" class="segmented-tab ${_vmTab === 'offline' ? 'active' : ''}" onclick="Views.switchVoucherMonitorTab('offline')">○ Offline (${cnt.offline ?? 0})</button>
-            <button type="button" class="segmented-tab ${_vmTab === 'expired' ? 'active' : ''}" onclick="Views.switchVoucherMonitorTab('expired')">⏰ Kadaluarsa (${cnt.expired ?? 0})</button>
-            <button type="button" class="segmented-tab ${_vmTab === 'disabled' ? 'active' : ''}" onclick="Views.switchVoucherMonitorTab('disabled')">🚫 Diblokir (${cnt.disabled ?? 0})</button>
-            <button type="button" class="segmented-tab ${_vmTab === 'unused' ? 'active' : ''}" onclick="Views.switchVoucherMonitorTab('unused')">🎫 Siap Jual (${cnt.unused ?? 0})</button>
-            <button type="button" class="segmented-tab ${_vmTab === 'all' ? 'active' : ''}" onclick="Views.switchVoucherMonitorTab('all')">Semua (${cnt.all ?? 0})</button>
-          </div>
-
-          <div id="vmBatchBar" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span class="mono" style="font-size:11.5px;font-weight:700;"><span id="vmSelCnt">0</span> dipilih:</span>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runVoucherBatch('kick')">⚡ Kick</button>
-            <button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);" onclick="Views.runVoucherBatch('block')">🚫 Blokir</button>
-            <button type="button" class="btn btn-ghost btn-sm" style="color:var(--emerald);" onclick="Views.runVoucherBatch('unblock')">♻️ Buka Blokir</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runVoucherBatch('reset_mac')">🔓 Reset MAC</button>
-            <button type="button" class="btn btn-danger btn-sm" onclick="Views.runVoucherBatch('delete')">🗑 Hapus</button>
-          </div>
+        <div id="vmBatchBar" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;padding:7px 10px;border-radius:9px;background:var(--bg-elevated);border:1px solid var(--border);">
+          <span class="mono" style="font-size:11.5px;font-weight:700;"><span id="vmSelCnt">0</span> dipilih:</span>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runVoucherBatch('kick')">⚡ Kick</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);" onclick="Views.runVoucherBatch('block')">🚫 Blokir</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="color:var(--emerald);" onclick="Views.runVoucherBatch('unblock')">♻️ Buka Blokir</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="color:var(--amber);" onclick="Views.runVoucherBatch('reset_mac')">🔓 Reset MAC</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="Views.runVoucherBatch('delete')">🗑 Hapus</button>
         </div>
 
         <div class="table-wrap">

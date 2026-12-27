@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=10.85';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=10.86';
 
 // =========================================================================
 // 18. RESELLER VOUCHER & LOKET BILLER HUB (ENTERPRISE POS & DEPOSIT ENGINE)
@@ -101,52 +101,87 @@ async function resellers(el) {
     } catch (_) {}
   }
 
+  const activeRslCnt = [
+    Boolean(_resellerFilter.q),
+    _resellerFilter.type !== 'all',
+    _resellerFilter.tier !== 'all',
+    _resellerFilter.status !== 'all',
+  ].filter(Boolean).length;
+  const activeRslLedgerCnt = [
+    Boolean(_resellerLedgerFilter.q),
+    Boolean(_resellerLedgerFilter.reseller_id),
+    _resellerLedgerFilter.tx_type !== 'all',
+  ].filter(Boolean).length;
+
   el.innerHTML = `
-    <!-- 4 Executive KPI Cards -->
-    <div class="grid-4">
-      <div class="kpi-card">
-        <div class="kpi-label">Mitra Aktif (Reseller &amp; Biller)</div>
-        <div class="kpi-value" style="color:var(--accent);margin-top:6px;">${k.active_agents || 0} <span style="font-size:13px;font-weight:600;color:var(--text-muted);">/ ${k.total_agents || 0}</span></div>
-        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">🎫 ${k.voucher_agents || 0} Reseller • 🧾 ${k.biller_agents || 0} Loket Biller</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Total Saldo Deposit Mitra</div>
-        <div class="kpi-value" style="color:var(--emerald);margin-top:6px;">${fmtRp(k.total_deposit || 0)}</div>
-        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">${Number(k.total_debt || 0) > 0 ? `<span style="color:var(--rose);">Piutang Kasbon: ${fmtRp(k.total_debt)}</span>` : '0 piutang kasbon aktif • Sehat'}</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Omzet Voucher &amp; Tagihan Biller</div>
-        <div class="kpi-value" style="color:var(--gold);margin-top:6px;">${fmtRp((k.voucher_turnover || 0) + (k.biller_turnover || 0))}</div>
-        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">Voucher: ${fmtRp(k.voucher_turnover || 0)} • Biller: ${fmtRp(k.biller_turnover || 0)}</div>
-      </div>
-      <div class="kpi-card" style="cursor:pointer;" onclick="Views.switchResellerTab('${(k.pending_topups || 0) > 0 ? 'topups' : 'ledger'}')">
-        <div class="kpi-label">Total Komisi &amp; Antrean Top-up</div>
-        <div class="kpi-value" style="color:var(--purple);margin-top:6px;">${fmtRp(k.total_commission || 0)}</div>
-        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">${(k.pending_topups || 0) > 0 ? `<b style="color:var(--rose);">🔔 ${k.pending_topups} pengajuan top-up menunggu ACC</b>` : 'Semua permintaan top-up sudah diproses'}</div>
-      </div>
-    </div>
-
-    <!-- Main Navigation Card -->
-    <div class="card">
-      <div class="toolbar" style="flex-wrap:wrap;gap:10px;">
-        <div class="toolbar-group" style="gap:6px;flex-wrap:wrap;">
-          <button class="btn ${_resellerTab === 'agents' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchResellerTab('agents')">🏪 Daftar Mitra (${agents.length})</button>
-          <button class="btn ${_resellerTab === 'biller' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchResellerTab('biller')">🧾 Loket Kasir Biller</button>
-          <button class="btn ${_resellerTab === 'voucher' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchResellerTab('voucher')">🎫 Order Voucher Mitra</button>
-          <button class="btn ${_resellerTab === 'topups' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchResellerTab('topups')">🔔 Approval Top-up ${(k.pending_topups || 0) > 0 ? `<span class="badge badge-danger" style="margin-left:4px;padding:1px 6px;">${k.pending_topups}</span>` : ''}</button>
-          <button class="btn ${_resellerTab === 'ledger' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchResellerTab('ledger')">📒 Buku Besar Mutasi</button>
-        </div>
-        <div class="toolbar-group" style="gap:8px;flex-wrap:wrap;">
-          <a class="btn btn-gold btn-sm" href="reseller.php" target="_blank" title="Buka aplikasi POS khusus Mitra Reseller & Loket Biller">🌐 Portal Mandiri Mitra ↗</a>
-          <button class="btn btn-primary btn-sm" onclick="Views.openResellerModal()">+ Daftar Mitra Baru</button>
+    <div class="fin-page">
+      <!-- Unified Command Bar -->
+      <div class="fin-cmd-bar">
+        <div class="fin-cmd-top">
+          <div class="fin-tab-pills">
+            <button type="button" class="fin-tab-pill ${_resellerTab === 'agents' ? 'active' : ''}" onclick="Views.switchResellerTab('agents')">
+              <span>Daftar Mitra</span><span class="fin-tab-cnt">${agents.length}</span>
+            </button>
+            <button type="button" class="fin-tab-pill ${_resellerTab === 'biller' ? 'active' : ''}" onclick="Views.switchResellerTab('biller')">
+              <span>Kasir Biller</span>
+            </button>
+            <button type="button" class="fin-tab-pill ${_resellerTab === 'voucher' ? 'active' : ''}" onclick="Views.switchResellerTab('voucher')">
+              <span>Order Voucher</span>
+            </button>
+            <button type="button" class="fin-tab-pill ${_resellerTab === 'topups' ? 'active' : ''}" style="${_resellerTab !== 'topups' && (k.pending_topups || 0) > 0 ? 'color:var(--rose);' : ''}" onclick="Views.switchResellerTab('topups')">
+              <span>Approval Top-up</span><span class="fin-tab-cnt">${k.pending_topups || 0}</span>
+            </button>
+            <button type="button" class="fin-tab-pill ${_resellerTab === 'ledger' ? 'active' : ''}" onclick="Views.switchResellerTab('ledger')">
+              <span>Mutasi Ledger</span>
+            </button>
+          </div>
+          <div class="fin-cmd-actions">
+            ${_resellerTab === 'agents' ? renderFinFilterToggle('rsl_agents', 'rslFilterPanel', 'rslFilterToggleBtn', 'rslQuickResetBtn', activeRslCnt, 'Views.resetResellerFilters()') : ''}
+            ${_resellerTab === 'ledger' ? renderFinFilterToggle('rsl_ledger', 'rslLedgerFilterPanel', 'rslLedgerToggleBtn', 'rslLedgerQuickResetBtn', activeRslLedgerCnt, 'Views.resetResellerLedgerFilters()') : ''}
+            <a class="btn btn-ghost btn-sm" href="reseller.php" target="_blank" title="Portal POS khusus Mitra Reseller &amp; Loket Biller">🌐 Portal Mitra ↗</a>
+            <button type="button" class="btn btn-primary btn-sm" onclick="Views.openResellerModal()">+ Daftar Mitra</button>
+          </div>
         </div>
       </div>
 
-      ${_resellerTab === 'agents' ? renderResellerAgentsTab(agents, leaderboard) : ''}
-      ${_resellerTab === 'biller' ? renderResellerBillerTab(activeBillers) : ''}
-      ${_resellerTab === 'voucher' ? renderResellerVoucherTab(activeVoucherAgents) : ''}
-      ${_resellerTab === 'topups' ? renderResellerTopupsTab(topups) : ''}
-      ${_resellerTab === 'ledger' ? renderResellerLedgerTab(ledger, agents) : ''}
+      <!-- Compact 4 Executive KPIs -->
+      ${renderFinKpis([
+        {
+          key: 'agents', tone: 'fin-tone-sky',
+          title: 'Mitra Aktif', value: `${k.active_agents || 0} / ${k.total_agents || 0}`,
+          pill: `${k.voucher_agents || 0} Vch • ${k.biller_agents || 0} Bill`,
+          meta: 'Reseller Voucher & Loket Biller',
+          onclick: "Views.switchResellerTab('agents')",
+        },
+        {
+          key: 'deposit', tone: 'fin-tone-emerald',
+          title: 'Total Deposit Mitra', value: fmtRp(k.total_deposit || 0),
+          pill: Number(k.total_debt || 0) > 0 ? 'Kasbon' : 'Sehat', valStyle: 'color:var(--emerald);',
+          meta: Number(k.total_debt || 0) > 0 ? `Piutang kasbon: ${fmtRp(k.total_debt)}` : '0 piutang kasbon aktif',
+        },
+        {
+          key: 'turnover', tone: 'fin-tone-amber',
+          title: 'Omzet Voucher & Biller', value: fmtRp((k.voucher_turnover || 0) + (k.biller_turnover || 0)),
+          pill: 'Total',
+          meta: `Voucher: ${fmtRp(k.voucher_turnover || 0)} • Biller: ${fmtRp(k.biller_turnover || 0)}`,
+        },
+        {
+          key: 'topups', tone: (k.pending_topups || 0) > 0 ? 'fin-tone-rose' : 'fin-tone-violet',
+          title: 'Komisi & Top-up', value: fmtRp(k.total_commission || 0),
+          pill: `${k.pending_topups || 0} antrean`,
+          meta: (k.pending_topups || 0) > 0 ? `${k.pending_topups} top-up menunggu ACC` : 'Semua top-up telah diproses',
+          onclick: `Views.switchResellerTab('${(k.pending_topups || 0) > 0 ? 'topups' : 'ledger'}')`,
+        },
+      ], null, 4)}
+
+      <!-- Main Workspace Card -->
+      <div class="card" style="padding:14px 16px;">
+        ${_resellerTab === 'agents' ? renderResellerAgentsTab(agents, leaderboard) : ''}
+        ${_resellerTab === 'biller' ? renderResellerBillerTab(activeBillers) : ''}
+        ${_resellerTab === 'voucher' ? renderResellerVoucherTab(activeVoucherAgents) : ''}
+        ${_resellerTab === 'topups' ? renderResellerTopupsTab(topups) : ''}
+        ${_resellerTab === 'ledger' ? renderResellerLedgerTab(ledger, agents) : ''}
+      </div>
     </div>
   `;
 
@@ -159,45 +194,62 @@ async function resellers(el) {
 }
 
 function renderResellerAgentsTab(agents, leaderboard) {
+  const filterOpen = isFinFilterOpen('rsl_agents');
+  const hasRslFilter = Boolean(_resellerFilter.q || _resellerFilter.type !== 'all' || _resellerFilter.tier !== 'all' || _resellerFilter.status !== 'all');
   return `
     ${leaderboard.length ? `
-      <div style="margin-bottom:14px;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,rgba(56,189,248,0.06),rgba(168,85,247,0.06));border:1px solid var(--border);">
-        <div style="font-size:11px;font-weight:800;letter-spacing:0.07em;color:var(--gold);margin-bottom:8px;">🏆 TOP PERFORMING MITRA (OMZET &amp; PROFIT TERTINGGI)</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;">
+      <div style="margin-bottom:10px;padding:9px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span style="font-size:10.5px;font-weight:800;letter-spacing:0.06em;color:var(--text-muted);text-transform:uppercase;">🏆 Top Mitra:</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;flex:1;">
           ${leaderboard.map((a, idx) => `
-            <div style="padding:8px 10px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);display:flex;align-items:center;gap:8px;">
-              <div style="width:26px;height:26px;border-radius:8px;background:${idx === 0 ? 'var(--gold)' : idx === 1 ? 'var(--accent)' : 'rgba(148,163,184,0.2)'};color:${idx === 0 ? '#1c1302' : idx === 1 ? 'var(--btn-primary-color)' : 'var(--text-primary)'};font-weight:900;font-size:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">#${idx + 1}</div>
-              <div style="min-width:0;flex:1;">
-                <div style="font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(a.name)}</div>
-                <div class="mono text-muted" style="font-size:10.5px;">Omzet ${fmtRp(a.total_volume)} • <span style="color:var(--emerald);">+${fmtRp(a.commission_balance)}</span></div>
-              </div>
-            </div>
+            <span style="display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:8px;background:#fff;border:1px solid var(--border);font-size:11.5px;">
+              <b class="mono" style="color:${idx === 0 ? 'var(--gold)' : '#0284c7'};">#${idx + 1}</b>
+              <b>${esc(a.name)}</b>
+              <span class="mono text-muted" style="font-size:10.5px;">${fmtRp(a.total_volume)}</span>
+            </span>
           `).join('')}
         </div>
       </div>
     ` : ''}
 
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;padding:10px 12px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);">
-      <input id="rslFilterQ" class="input" style="flex:1;min-width:180px;padding:7px 11px;font-size:12.5px;line-height:1.35;" placeholder="🔍 Cari kode agen, outlet, pemilik, WA, area..." value="${esc(_resellerFilter.q)}" onkeydown="if(event.key==='Enter')Views.applyResellerFilters()">
-      <select id="rslFilterType" class="input" style="width:auto;padding:7px 11px;font-size:12.5px;line-height:1.35;" onchange="Views.applyResellerFilters()">
-        <option value="all" ${_resellerFilter.type === 'all' ? 'selected' : ''}>Semua Tipe Mitra</option>
-        <option value="both" ${_resellerFilter.type === 'both' ? 'selected' : ''}>🏪 Voucher &amp; Biller</option>
-        <option value="voucher" ${_resellerFilter.type === 'voucher' ? 'selected' : ''}>🎫 Reseller Voucher</option>
-        <option value="biller" ${_resellerFilter.type === 'biller' ? 'selected' : ''}>🧾 Loket Biller</option>
-      </select>
-      <select id="rslFilterTier" class="input" style="width:auto;padding:7px 11px;font-size:12.5px;line-height:1.35;" onchange="Views.applyResellerFilters()">
-        <option value="all" ${_resellerFilter.tier === 'all' ? 'selected' : ''}>Semua Tier</option>
-        <option value="platinum" ${_resellerFilter.tier === 'platinum' ? 'selected' : ''}>💎 Platinum</option>
-        <option value="gold" ${_resellerFilter.tier === 'gold' ? 'selected' : ''}>🏆 Gold</option>
-        <option value="silver" ${_resellerFilter.tier === 'silver' ? 'selected' : ''}>🥈 Silver</option>
-        <option value="bronze" ${_resellerFilter.tier === 'bronze' ? 'selected' : ''}>🥉 Bronze</option>
-      </select>
-      <select id="rslFilterStatus" class="input" style="width:auto;padding:7px 11px;font-size:12.5px;line-height:1.35;" onchange="Views.applyResellerFilters()">
-        <option value="all" ${_resellerFilter.status === 'all' ? 'selected' : ''}>Semua Status</option>
-        <option value="active" ${_resellerFilter.status === 'active' ? 'selected' : ''}>Aktif</option>
-        <option value="suspended" ${_resellerFilter.status === 'suspended' ? 'selected' : ''}>Suspended</option>
-      </select>
-      <button class="btn btn-primary btn-sm" onclick="Views.applyResellerFilters()">Terapkan</button>
+    <div id="rslFilterPanel" class="fin-filter-panel ${filterOpen ? '' : 'is-hidden'}" style="border-top:none;padding-top:0;margin-bottom:12px;">
+      <div class="fin-filter-grid">
+        <div>
+          <label class="fin-filter-lbl">Cari Mitra / Agen</label>
+          <input id="rslFilterQ" class="input" placeholder="🔍 Kode agen, outlet, pemilik, WA, area..." value="${esc(_resellerFilter.q)}" onkeydown="if(event.key==='Enter')Views.applyResellerFilters()">
+        </div>
+        <div>
+          <label class="fin-filter-lbl">Tipe Mitra</label>
+          <select id="rslFilterType" class="input" onchange="Views.applyResellerFilters()">
+            <option value="all" ${_resellerFilter.type === 'all' ? 'selected' : ''}>Semua Tipe Mitra</option>
+            <option value="both" ${_resellerFilter.type === 'both' ? 'selected' : ''}>🏪 Voucher &amp; Biller</option>
+            <option value="voucher" ${_resellerFilter.type === 'voucher' ? 'selected' : ''}>🎫 Reseller Voucher</option>
+            <option value="biller" ${_resellerFilter.type === 'biller' ? 'selected' : ''}>🧾 Loket Biller</option>
+          </select>
+        </div>
+        <div>
+          <label class="fin-filter-lbl">Tier</label>
+          <select id="rslFilterTier" class="input" onchange="Views.applyResellerFilters()">
+            <option value="all" ${_resellerFilter.tier === 'all' ? 'selected' : ''}>Semua Tier</option>
+            <option value="platinum" ${_resellerFilter.tier === 'platinum' ? 'selected' : ''}>💎 Platinum</option>
+            <option value="gold" ${_resellerFilter.tier === 'gold' ? 'selected' : ''}>🏆 Gold</option>
+            <option value="silver" ${_resellerFilter.tier === 'silver' ? 'selected' : ''}>🥈 Silver</option>
+            <option value="bronze" ${_resellerFilter.tier === 'bronze' ? 'selected' : ''}>🥉 Bronze</option>
+          </select>
+        </div>
+        <div>
+          <label class="fin-filter-lbl">Status</label>
+          <select id="rslFilterStatus" class="input" onchange="Views.applyResellerFilters()">
+            <option value="all" ${_resellerFilter.status === 'all' ? 'selected' : ''}>Semua Status</option>
+            <option value="active" ${_resellerFilter.status === 'active' ? 'selected' : ''}>Aktif</option>
+            <option value="suspended" ${_resellerFilter.status === 'suspended' ? 'selected' : ''}>Suspended</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:6px;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyResellerFilters()">Terapkan</button>
+        ${hasRslFilter ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetResellerFilters()">↺ Reset</button>` : ''}
+      </div>
     </div>
 
     <div class="table-wrap">
@@ -732,23 +784,39 @@ function renderResellerTopupsTab(topups) {
 }
 
 function renderResellerLedgerTab(ledger, agents) {
+  const filterOpen = isFinFilterOpen('rsl_ledger');
+  const hasLedgerFilter = Boolean(_resellerLedgerFilter.q || _resellerLedgerFilter.reseller_id || _resellerLedgerFilter.tx_type !== 'all');
   return `
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;padding:10px 12px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);">
-      <input id="rslLedgerQ" class="input" style="flex:1;min-width:170px;padding:7px 11px;font-size:12.5px;line-height:1.35;" placeholder="🔍 Cari No Ref, Invoice, Batch, Pelanggan..." value="${esc(_resellerLedgerFilter.q)}" onkeydown="if(event.key==='Enter')Views.applyResellerLedgerFilters()">
-      <select id="rslLedgerAgent" class="input" style="width:auto;padding:7px 11px;font-size:12.5px;line-height:1.35;" onchange="Views.applyResellerLedgerFilters()">
-        <option value="">Semua Mitra</option>
-        ${agents.map(a => `<option value="${a.id}" ${String(_resellerLedgerFilter.reseller_id) === String(a.id) ? 'selected' : ''}>${esc(a.code)} — ${esc(a.name)}</option>`).join('')}
-      </select>
-      <select id="rslLedgerType" class="input" style="width:auto;padding:7px 11px;font-size:12.5px;line-height:1.35;" onchange="Views.applyResellerLedgerFilters()">
-        <option value="all" ${_resellerLedgerFilter.tx_type === 'all' ? 'selected' : ''}>Semua Jenis Mutasi</option>
-        <option value="topup" ${_resellerLedgerFilter.tx_type === 'topup' ? 'selected' : ''}>💳 Top-up Deposit</option>
-        <option value="voucher_purchase" ${_resellerLedgerFilter.tx_type === 'voucher_purchase' ? 'selected' : ''}>🎫 Order Voucher</option>
-        <option value="bill_payment" ${_resellerLedgerFilter.tx_type === 'bill_payment' ? 'selected' : ''}>🧾 Bayar Tagihan Biller</option>
-        <option value="settlement" ${_resellerLedgerFilter.tx_type === 'settlement' ? 'selected' : ''}>💵 Setoran Kasbon</option>
-        <option value="adjustment" ${_resellerLedgerFilter.tx_type === 'adjustment' ? 'selected' : ''}>⚖ Koreksi Saldo</option>
-      </select>
-      <button class="btn btn-primary btn-sm" onclick="Views.applyResellerLedgerFilters()">Filter</button>
-      <button class="btn btn-gold btn-sm" onclick="Views.exportResellerLedgerCsv()">⬇ Ekspor CSV</button>
+    <div id="rslLedgerFilterPanel" class="fin-filter-panel ${filterOpen ? '' : 'is-hidden'}" style="border-top:none;padding-top:0;margin-bottom:12px;">
+      <div class="fin-filter-grid">
+        <div>
+          <label class="fin-filter-lbl">Cari No Ref / Invoice / Batch</label>
+          <input id="rslLedgerQ" class="input" placeholder="🔍 Cari No Ref, Invoice, Batch, Pelanggan..." value="${esc(_resellerLedgerFilter.q)}" onkeydown="if(event.key==='Enter')Views.applyResellerLedgerFilters()">
+        </div>
+        <div>
+          <label class="fin-filter-lbl">Mitra</label>
+          <select id="rslLedgerAgent" class="input" onchange="Views.applyResellerLedgerFilters()">
+            <option value="">Semua Mitra</option>
+            ${agents.map(a => `<option value="${a.id}" ${String(_resellerLedgerFilter.reseller_id) === String(a.id) ? 'selected' : ''}>${esc(a.code)} — ${esc(a.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="fin-filter-lbl">Jenis Mutasi</label>
+          <select id="rslLedgerType" class="input" onchange="Views.applyResellerLedgerFilters()">
+            <option value="all" ${_resellerLedgerFilter.tx_type === 'all' ? 'selected' : ''}>Semua Jenis Mutasi</option>
+            <option value="topup" ${_resellerLedgerFilter.tx_type === 'topup' ? 'selected' : ''}>💳 Top-up Deposit</option>
+            <option value="voucher_purchase" ${_resellerLedgerFilter.tx_type === 'voucher_purchase' ? 'selected' : ''}>🎫 Order Voucher</option>
+            <option value="bill_payment" ${_resellerLedgerFilter.tx_type === 'bill_payment' ? 'selected' : ''}>🧾 Bayar Tagihan Biller</option>
+            <option value="settlement" ${_resellerLedgerFilter.tx_type === 'settlement' ? 'selected' : ''}>💵 Setoran Kasbon</option>
+            <option value="adjustment" ${_resellerLedgerFilter.tx_type === 'adjustment' ? 'selected' : ''}>⚖ Koreksi Saldo</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyResellerLedgerFilters()">Terapkan</button>
+        ${hasLedgerFilter ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetResellerLedgerFilters()">↺ Reset</button>` : ''}
+        <button type="button" class="btn btn-ghost btn-sm" onclick="Views.exportResellerLedgerCsv()">⬇ Ekspor CSV</button>
+      </div>
     </div>
 
     <div class="table-wrap">
@@ -826,12 +894,24 @@ function applyResellerFilters() {
   if (vc) resellers(vc);
 }
 
+function resetResellerFilters() {
+  _resellerFilter = { type: 'all', tier: 'all', status: 'all', q: '' };
+  const vc = document.getElementById('viewContainer');
+  if (vc) resellers(vc);
+}
+
 function applyResellerLedgerFilters() {
   _resellerLedgerFilter = {
     q: (document.getElementById('rslLedgerQ')?.value || '').trim(),
     reseller_id: document.getElementById('rslLedgerAgent')?.value || '',
     tx_type: document.getElementById('rslLedgerType')?.value || 'all',
   };
+  const vc = document.getElementById('viewContainer');
+  if (vc) resellers(vc);
+}
+
+function resetResellerLedgerFilters() {
+  _resellerLedgerFilter = { reseller_id: '', tx_type: 'all', q: '' };
   const vc = document.getElementById('viewContainer');
   if (vc) resellers(vc);
 }
@@ -1176,7 +1256,9 @@ export const exportsMap = {
   resellers,
   switchResellerTab,
   applyResellerFilters,
+  resetResellerFilters,
   applyResellerLedgerFilters,
+  resetResellerLedgerFilters,
   jumpResellerBiller,
   jumpResellerVoucher,
   jumpResellerLedger,
