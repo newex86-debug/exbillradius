@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.79';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=10.80';
 
 let _dashTxTab = 'all';
 
@@ -35,72 +35,87 @@ async function dashboard(el) {
 
   el.innerHTML = `
     <div style="display:flex;flex-direction:column;gap:16px;">
-      <!-- ROW 1: 4 CLEAN EXECUTIVE KPI CARDS -->
-      <div class="grid-kpi" style="margin-bottom:0;">
-        <div class="kpi-card" style="cursor:pointer;" onclick="App.navigate('finance')">
-          <div class="kpi-top">
-            <span class="kpi-label">Omzet Terkumpul</span>
-            <span class="badge badge-info" style="font-size:10px;">${esc(d.period)}</span>
+      <!-- ROW 1: 4 EXECUTIVE EXRADIUS KPI CARDS -->
+      <div class="crm-tiles-grid" style="margin-bottom:0;">
+        <button type="button" class="crm-tile dash-kpi-tile" style="--tile-accent:#ea580c;--tile-soft:rgba(249,115,22,0.11);" onclick="App.navigate('finance')">
+          <div class="crm-tile-top">
+            <div class="crm-tile-left">
+              <div class="crm-tile-icon">${EXEC_ICONS.wallet}</div>
+              <span class="crm-tile-title">Omzet Terkumpul</span>
+            </div>
+            <span class="crm-tile-pill mono">${esc(d.period)}</span>
           </div>
-          <div class="kpi-value" style="color:var(--text-primary);">${fmtRp(k.collected_month)}</div>
-          <div class="progress-track" style="height:5px;margin:9px 0 7px;">
-            <div class="progress-fill" style="width:${collectPct}%;background:var(--accent);"></div>
+          <div class="crm-tile-val-row">
+            <div class="crm-tile-num">${fmtRp(k.collected_month)}</div>
           </div>
-          <div class="kpi-meta">
-            <span>MRR <b class="mono" style="color:var(--text-primary);">${fmtRp(k.mrr)}</b></span>
-            <span>•</span>
-            <span style="color:var(--emerald);font-weight:700;">${collectPct}% tertagih</span>
+          <div class="crm-tile-track" style="height:4px;">
+            <div class="crm-tile-fill" style="width:${collectPct}%;background:linear-gradient(90deg,#f97316,#ea580c);"></div>
           </div>
-        </div>
+          <div class="crm-tile-meta">MRR <b class="mono" style="color:var(--text-primary);">${fmtRp(k.mrr)}</b> &bull; <b style="color:var(--emerald);">${collectPct}% tertagih</b></div>
+        </button>
 
-        <div class="kpi-card" style="cursor:pointer;" onclick="App.navigate('customer_monitor')">
-          <div class="kpi-top">
-            <span class="kpi-label">Pelanggan Aktif</span>
-            <span class="badge badge-success" style="font-size:10px;">${k.sessions_online} Online</span>
+        <button type="button" class="crm-tile crm-tile-emerald dash-kpi-tile" onclick="App.navigate('customer_monitor')">
+          <div class="crm-tile-top">
+            <div class="crm-tile-left">
+              <div class="crm-tile-icon">${EXEC_ICONS.users}</div>
+              <span class="crm-tile-title">Pelanggan Aktif</span>
+            </div>
+            <span class="crm-tile-pill mono">${k.sessions_online} Online</span>
           </div>
-          <div class="kpi-value">${k.customers_active} <span class="text-muted" style="font-size:14px;font-weight:600;">/ ${k.customers_total}</span></div>
-          <div class="kpi-meta" style="margin-top:12px;">
-            <span style="color:var(--emerald);font-weight:600;">● ${k.sessions_online} Sesi RADIUS</span>
-            <span>•</span>
-            <span style="color:${Number(k.customers_isolated) > 0 ? 'var(--rose)' : 'var(--text-muted)'};font-weight:600;">${k.customers_isolated} Isolir</span>
+          <div class="crm-tile-val-row">
+            <div class="crm-tile-num">${k.customers_active}<span class="crm-tile-unit">/ ${k.customers_total}</span></div>
           </div>
-        </div>
+          <div class="crm-tile-track" style="height:4px;">
+            <div class="crm-tile-fill" style="width:${Math.round(Math.min(100, (Number(k.customers_active || 0) / Math.max(1, Number(k.customers_total || 1))) * 100))}%;"></div>
+          </div>
+          <div class="crm-tile-meta"><span style="color:var(--emerald);font-weight:700;">● ${k.sessions_online} Sesi RADIUS</span> &bull; <span style="color:${Number(k.customers_isolated) > 0 ? 'var(--rose)' : 'var(--text-muted)'};font-weight:700;">${k.customers_isolated} Isolir</span></div>
+        </button>
 
-        <div class="kpi-card" style="cursor:pointer;" onclick="App.navigate('invoices')">
-          <div class="kpi-top">
-            <span class="kpi-label">Tagihan Belum Lunas</span>
-            <span class="badge ${Number(k.overdue_count) > 0 ? 'badge-danger' : 'badge-muted'}" style="font-size:10px;">${k.overdue_count} Jatuh Tempo</span>
+        <button type="button" class="crm-tile crm-tile-rose dash-kpi-tile" onclick="App.navigate('invoices')">
+          <div class="crm-tile-top">
+            <div class="crm-tile-left">
+              <div class="crm-tile-icon">${EXEC_ICONS.clock}</div>
+              <span class="crm-tile-title">Tagihan Belum Lunas</span>
+            </div>
+            <span class="crm-tile-pill mono">${k.overdue_count} Jatuh Tempo</span>
           </div>
-          <div class="kpi-value" style="color:${Number(k.outstanding_month) > 0 ? 'var(--rose)' : 'var(--text-primary)'};">${fmtRp(k.outstanding_month)}</div>
-          <div class="kpi-meta" style="margin-top:12px;">
-            <span>Total piutang aktif periode berjalan</span>
+          <div class="crm-tile-val-row">
+            <div class="crm-tile-num" style="color:${Number(k.outstanding_month) > 0 ? 'var(--rose)' : 'var(--text-primary)'};">${fmtRp(k.outstanding_month)}</div>
           </div>
-        </div>
+          <div class="crm-tile-track" style="height:4px;">
+            <div class="crm-tile-fill" style="width:${Math.max(0, 100 - collectPct)}%;"></div>
+          </div>
+          <div class="crm-tile-meta">Total piutang aktif periode berjalan</div>
+        </button>
 
-        <div class="kpi-card" style="cursor:pointer;" onclick="App.navigate('intelligence')">
-          <div class="kpi-top">
-            <span class="kpi-label">Kesehatan &amp; Profit</span>
-            <span class="badge badge-success" style="font-size:10px;">Skor ${healthPct}%</span>
+        <button type="button" class="crm-tile dash-kpi-tile" style="--tile-accent:#0f172a;--tile-soft:rgba(15,23,42,0.08);" onclick="App.navigate('intelligence')">
+          <div class="crm-tile-top">
+            <div class="crm-tile-left">
+              <div class="crm-tile-icon">${EXEC_ICONS.trendUp}</div>
+              <span class="crm-tile-title">Kesehatan &amp; Profit</span>
+            </div>
+            <span class="crm-tile-pill mono" style="background:var(--emerald-soft);color:var(--emerald);">Skor ${healthPct}%</span>
           </div>
-          <div class="kpi-value" style="color:var(--emerald);">${fmtRp(k.net_profit_month)}</div>
-          <div class="kpi-meta" style="margin-top:12px;">
-            <span>Laba bersih bulan ini</span>
-            <span>•</span>
-            <span>${k.open_tickets} tiket SLA</span>
+          <div class="crm-tile-val-row">
+            <div class="crm-tile-num" style="color:var(--emerald);">${fmtRp(k.net_profit_month)}</div>
           </div>
-        </div>
+          <div class="crm-tile-track" style="height:4px;">
+            <div class="crm-tile-fill" style="width:${healthPct}%;background:linear-gradient(90deg,#0f172a,#059669);"></div>
+          </div>
+          <div class="crm-tile-meta">Laba bersih bulan ini &bull; <b>${k.open_tickets}</b> tiket SLA</div>
+        </button>
       </div>
 
       <!-- ROW 2: REVENUE ANALYTICS + PACKAGE DISTRIBUTION -->
       <div class="grid-12" style="margin-bottom:0;">
-        <div class="card">
+        <div class="card dash-card-accent">
           <div class="card-header" style="margin-bottom:10px;flex-wrap:wrap;">
             <div>
               <h3 class="card-title">Pendapatan &amp; Proyeksi 3 Bulan</h3>
-              <div class="card-subtitle">Realisasi omzet lunas, beban operasional, dan proyeksi bulan depan <b style="color:var(--accent);">${fmtRp(d.ai_highlights?.summary?.projected_next_month_revenue || 0)}</b></div>
+              <div class="card-subtitle">Realisasi omzet lunas, beban operasional &bull; Proyeksi bulan depan <span class="badge mono" style="background:var(--accent-soft);color:var(--accent-hover);font-size:11px;padding:2px 8px;">${fmtRp(d.ai_highlights?.summary?.projected_next_month_revenue || 0)}</span></div>
             </div>
             <div class="exec-legend">
-              <span class="exec-legend-item"><i class="exec-dot" style="background:#4f46e5;"></i>Omzet Lunas</span>
+              <span class="exec-legend-item"><i class="exec-dot" style="background:#ea580c;"></i>Omzet Lunas</span>
               <span class="exec-legend-item"><i class="exec-dot" style="background:#fb7185;"></i>Beban Ops</span>
               <span class="exec-legend-item"><i class="exec-dot" style="background:#eab308;"></i>Proyeksi</span>
             </div>
@@ -114,13 +129,13 @@ async function dashboard(el) {
               <h3 class="card-title">Distribusi Paket</h3>
               <div class="card-subtitle">Sebaran pelanggan per paket layanan</div>
             </div>
-            <span class="badge badge-muted">${pkgDist.length} Paket</span>
+            <span class="badge badge-info mono">${pkgDist.length} Paket</span>
           </div>
           <div style="flex:1;display:flex;align-items:center;">
             <canvas id="dashDonutCanvas"></canvas>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border);font-size:12px;">
-            <span class="text-muted">Total ${k.customers_total} pelanggan terdaftar</span>
+            <span class="text-muted">Total <b style="color:var(--text-primary);">${k.customers_total}</b> pelanggan terdaftar</span>
             <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('packages')">Kelola Paket →</button>
           </div>
         </div>
@@ -154,10 +169,15 @@ async function dashboard(el) {
                 ${filteredPayments.length ? filteredPayments.slice(0, 7).map((p) => `
                   <tr>
                     <td>
-                      <div style="font-weight:600;cursor:pointer;color:var(--text-primary);" onclick="Views.openCustomerDrawer(${p.customer_id || 0})">${esc(p.full_name)}</div>
-                      <div class="text-muted mono" style="font-size:11px;">${esc(p.invoice_no)}</div>
+                      <div style="display:flex;align-items:center;gap:9px;">
+                        <span class="psb-avatar" style="width:30px;height:30px;font-size:11px;">${esc(getInitials(p.full_name))}</span>
+                        <div style="min-width:0;">
+                          <div style="font-weight:700;cursor:pointer;color:var(--text-primary);font-size:12.5px;" onclick="Views.openCustomerDrawer(${p.customer_id || 0})">${esc(p.full_name)}</div>
+                          <div class="text-muted mono" style="font-size:10.5px;">${esc(p.invoice_no)}</div>
+                        </div>
+                      </div>
                     </td>
-                    <td><span class="badge badge-muted">${esc(p.method)}</span></td>
+                    <td><span class="badge badge-muted" style="font-size:10.5px;">${esc(p.method)}</span></td>
                     <td class="text-right mono" style="font-weight:700;color:var(--emerald);">${fmtRp(p.amount)}</td>
                     <td class="text-right"><a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${p.invoice_id}" target="_blank" title="Cetak Struk">🖨</a></td>
                   </tr>
@@ -168,7 +188,7 @@ async function dashboard(el) {
         </div>
 
         <div style="display:flex;flex-direction:column;gap:16px;">
-          <div class="card">
+          <div class="card dash-card-accent">
             <div class="card-header" style="margin-bottom:10px;">
               <div>
                 <h3 class="card-title">Kontrol Cepat Operasional</h3>
@@ -177,19 +197,19 @@ async function dashboard(el) {
             </div>
             <div class="exec-action-list" style="margin-bottom:12px;">
               <button type="button" class="exec-action-row" onclick="App.navigate('bookings_ready')">
-                <span>Antrean Siap Aktivasi PSB</span>
+                <span style="display:inline-flex;align-items:center;gap:8px;"><span>⚡</span><span>Antrean Siap Aktivasi PSB</span></span>
                 <span class="badge badge-info mono">${k.open_bookings || 0}</span>
               </button>
               <button type="button" class="exec-action-row" onclick="App.navigate('customer_settlements')">
-                <span>Validasi Pelunasan Pelanggan</span>
+                <span style="display:inline-flex;align-items:center;gap:8px;"><span>✓</span><span>Validasi Pelunasan Pelanggan</span></span>
                 <span class="badge badge-success mono">Antrean</span>
               </button>
               <button type="button" class="exec-action-row" onclick="App.navigate('invoices')">
-                <span>Tagihan Jatuh Tempo</span>
+                <span style="display:inline-flex;align-items:center;gap:8px;"><span>⏱</span><span>Tagihan Jatuh Tempo</span></span>
                 <span class="badge ${Number(k.overdue_count) > 0 ? 'badge-danger' : 'badge-muted'} mono">${k.overdue_count} Inv</span>
               </button>
               <button type="button" class="exec-action-row" onclick="App.navigate('tickets')">
-                <span>Tiket Gangguan SLA</span>
+                <span style="display:inline-flex;align-items:center;gap:8px;"><span>🛠</span><span>Tiket Gangguan SLA</span></span>
                 <span class="badge ${Number(k.open_tickets) > 0 ? 'badge-warning' : 'badge-muted'} mono">${k.open_tickets}</span>
               </button>
             </div>

@@ -93,8 +93,8 @@ window.NexaCharts = (() => {
     const revPoints = revVals.map((v, i) => v !== null ? { x: xAt(i), y: yAt(v), v } : null).filter(Boolean);
     if (revPoints.length > 1) {
       const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + ch);
-      grad.addColorStop(0, 'rgba(79, 70, 229, 0.18)');
-      grad.addColorStop(1, 'rgba(79, 70, 229, 0.0)');
+      grad.addColorStop(0, 'rgba(249, 115, 22, 0.20)');
+      grad.addColorStop(1, 'rgba(249, 115, 22, 0.0)');
 
       ctx.beginPath();
       ctx.moveTo(revPoints[0].x, pad.top + ch);

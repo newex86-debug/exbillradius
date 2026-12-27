@@ -1,7 +1,7 @@
 /**
  * VizBill — Keuangan & Buku Kas Global (Terpadu: Multi-Akun Kas, Mutasi Saldo Berjalan & Laporan Laba Rugi)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.79';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.80';
 
 let _gcbTab = 'ledger'; // 'ledger' | 'report'
 let _gcbFilters = {

@@ -255,6 +255,23 @@ table.data-table tbody tr:hover {
   border-color: var(--accent);
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
 }
+.dash-kpi-tile {
+  font-family: inherit;
+}
+.dash-kpi-tile .crm-tile-num {
+  font-size: 22px;
+}
+.dash-card-accent {
+  position: relative;
+  overflow: hidden;
+}
+.dash-card-accent::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #0f172a 0%, #ea580c 55%, #f97316 100%);
+}
 
 /* ================= CRM MINIMAL ELEGANT METRIC TILES ================= */
 .crm-tiles-grid {
