@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=10.81';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=10.82';
 
 let _routerSearch = '';
 let _routerAreaFilter = '';

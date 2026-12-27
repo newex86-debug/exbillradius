@@ -1,7 +1,7 @@
 /**
  * VizBill — Pusat Migrasi Billing Sebelah & FreeRADIUS / MikroTik
  */
-import { api, esc, escJs, toast } from './shared.js?v=10.81';
+import { api, esc, escJs, toast } from './shared.js?v=10.82';
 
 let _migState = {
   source_system: 'rlradius',

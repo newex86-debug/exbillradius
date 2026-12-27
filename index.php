@@ -325,8 +325,8 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
   <div id="drawerRoot"></div>
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="assets/js/charts.js?v=10.81"></script>
-  <script src="assets/js/app.js?v=10.81"></script>
-  <script type="module" src="assets/js/views.js?v=10.81"></script>
+  <script src="assets/js/charts.js?v=10.82"></script>
+  <script src="assets/js/app.js?v=10.82"></script>
+  <script type="module" src="assets/js/views.js?v=10.82"></script>
 </body>
 </html>
