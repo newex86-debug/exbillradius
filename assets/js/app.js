@@ -353,7 +353,44 @@ window.App = (() => {
   }
 
   function toggleSidebar() {
-    document.getElementById('sidebar').classList.toggle('open');
+    const sb = document.getElementById('sidebar');
+    const bd = document.getElementById('sidebarBackdrop');
+    if (!sb) return;
+    const isOpen = sb.classList.toggle('open');
+    if (bd) bd.classList.toggle('open', isOpen);
+  }
+
+  let _deferredInstallPrompt = null;
+  function setupPwa() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      _deferredInstallPrompt = e;
+      const btn = document.getElementById('pwaInstallBtn');
+      if (btn) btn.style.display = 'inline-flex';
+    });
+    window.addEventListener('appinstalled', () => {
+      _deferredInstallPrompt = null;
+      const btn = document.getElementById('pwaInstallBtn');
+      if (btn) btn.style.display = 'none';
+      toast('EXRadius berhasil diinstall sebagai aplikasi!', 'success');
+    });
+  }
+
+  async function installPwa() {
+    if (!_deferredInstallPrompt) {
+      toast('Buka menu browser (⋮) lalu pilih "Tambahkan ke Layar Utama / Install App".', 'info');
+      return;
+    }
+    _deferredInstallPrompt.prompt();
+    try {
+      await _deferredInstallPrompt.userChoice;
+    } catch (_) {}
+    _deferredInstallPrompt = null;
+    const btn = document.getElementById('pwaInstallBtn');
+    if (btn) btn.style.display = 'none';
   }
 
   const THEMES = [
@@ -750,6 +787,13 @@ window.App = (() => {
       }
     });
     document.getElementById('sidebar').classList.remove('open');
+    const bd = document.getElementById('sidebarBackdrop');
+    if (bd) bd.classList.remove('open');
+    document.querySelectorAll('#mobileBottomNav .mbn-item[data-route]').forEach(btn => {
+      const r = btn.getAttribute('data-route');
+      const match = r === sidebarRoute || (r === 'bookings_all' && String(sidebarRoute).startsWith('bookings'));
+      btn.classList.toggle('active', match);
+    });
 
     const [title, sub] = ROUTE_META[route] || ['VizBill', ''];
     document.getElementById('pageTitle').textContent = title;
@@ -808,6 +852,7 @@ window.App = (() => {
   async function boot() {
     setTheme('light', { persist: true });
     applySidebarTheme();
+    setupPwa();
 
     document.querySelectorAll('.nav-item[data-route]').forEach(btn => {
       btn.addEventListener('click', () => navigate(btn.getAttribute('data-route')));
@@ -904,6 +949,7 @@ window.App = (() => {
     openDrawer,
     closeDrawer,
     toggleSidebar,
+    installPwa,
     applySidebarTheme,
     toggleSidebarTheme,
     toggleNavGroup,

@@ -12,13 +12,16 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
 <html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f17">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.json">
   <title>Portal Pelanggan — <?= $h($brand['isp_name'] ?? 'VizBill') ?></title>
   <?php if ($favUrl !== ''): ?><link rel="icon" href="<?= $h($favUrl) ?>"><?php endif; ?>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.87">
+  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.88">
   <script>(function(){document.documentElement.setAttribute('data-theme','light');try{localStorage.setItem('nexabill_theme','light');}catch(_){}})();</script>
   <style>
     .portal-wrap { max-width: 1020px; margin: 0 auto; padding: 28px 20px 60px; position: relative; z-index: 1; }

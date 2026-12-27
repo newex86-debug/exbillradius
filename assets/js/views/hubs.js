@@ -1,7 +1,7 @@
 /**
  * VizBill — Unified Tabbed Hub Views (Jaringan & NOC, Master Data, Komunikasi & Sistem)
  */
-import { esc } from './shared.js?v=10.87';
+import { esc } from './shared.js?v=10.88';
 
 const HUB_DEFS = {
   network_hub: {

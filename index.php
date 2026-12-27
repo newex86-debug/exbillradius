@@ -13,7 +13,14 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
 <html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f17">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="EXRadius">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
   <title><?= $h($brand['isp_name'] ?? 'VizBill') ?> — <?= $h($brand['isp_tagline'] ?? 'Smart Enterprise Multi-POP RADIUS Billing & NOC') ?></title>
   <?php if ($favHref !== ''): ?>
     <link id="appFavicon" rel="icon" href="<?= $h($favHref) ?>">
@@ -24,7 +31,7 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
-  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.87">
+  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.88">
 </head>
 <body>
 
@@ -66,6 +73,7 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
 
   <!-- MAIN APP SHELL -->
   <div id="appShell" class="app-shell" style="display:none;">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="App.toggleSidebar()"></div>
     <aside id="sidebar" class="sidebar sidebar-dark">
       <div class="sidebar-header">
         <div id="sidebarBrandMark" class="brand-mark" style="min-width:0;overflow:hidden;">
@@ -288,9 +296,10 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
             <div id="userRoleLabel" class="text-muted" style="font-size:11px;text-transform:uppercase;">SUPERADMIN</div>
           </div>
         </div>
-        <div style="display:flex;gap:6px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button id="sidebarThemeBtn" type="button" class="btn btn-ghost btn-sm" onclick="App.toggleSidebarTheme()" title="Ganti mode Gelap / Terang sidebar" style="padding:5px 10px;">☀️ Terang</button>
           <button class="btn btn-danger btn-sm" style="flex:1;" onclick="App.logout()">Keluar</button>
+          <button id="pwaInstallBtn" type="button" class="btn btn-ghost btn-sm" style="display:none;width:100%;margin-top:2px;" onclick="App.installPwa()">📱 Install Aplikasi Android</button>
         </div>
       </div>
     </aside>
@@ -317,6 +326,30 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
       <main id="viewContainer" class="content-wrap">
         <div class="card" style="text-align:center;padding:50px;">Memuat VizBill...</div>
       </main>
+
+      <!-- ANDROID / MOBILE BOTTOM NAVIGATION -->
+      <nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="Navigasi Mobile">
+        <button type="button" class="mbn-item active" data-route="dashboard" onclick="App.navigate('dashboard')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+          <span>Beranda</span>
+        </button>
+        <button type="button" class="mbn-item" data-route="customers" onclick="App.navigate('customers')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Pelanggan</span>
+        </button>
+        <button type="button" class="mbn-item" data-route="customer_billing" onclick="App.navigate('customer_billing')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
+          <span>Tagih</span>
+        </button>
+        <button type="button" class="mbn-item" data-route="bookings_all" onclick="App.navigate('bookings')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span>PSB</span>
+        </button>
+        <button type="button" class="mbn-item" onclick="App.toggleSidebar()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          <span>Menu</span>
+        </button>
+      </nav>
     </div>
   </div>
 
@@ -325,8 +358,8 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
   <div id="drawerRoot"></div>
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="assets/js/charts.js?v=10.87"></script>
-  <script src="assets/js/app.js?v=10.87"></script>
-  <script type="module" src="assets/js/views.js?v=10.87"></script>
+  <script src="assets/js/charts.js?v=10.88"></script>
+  <script src="assets/js/app.js?v=10.88"></script>
+  <script type="module" src="assets/js/views.js?v=10.88"></script>
 </body>
 </html>
