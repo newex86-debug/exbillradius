@@ -461,8 +461,7 @@ class PaymentGatewayService
              ORDER BY CASE WHEN i.status = 'overdue' THEN 0 WHEN i.status = 'partial' THEN 1 ELSE 2 END, i.id DESC LIMIT 40"
         );
 
-        $host = $_SERVER['HTTP_HOST'] ?? '10.44.180.61';
-        $baseUrl = "http://{$host}/billing";
+        $baseUrl = app_base_url();
         $totalTx = (int) ($statsRow['total_tx'] ?? 0);
         $paidCnt = (int) ($statsRow['paid_cnt'] ?? 0);
 

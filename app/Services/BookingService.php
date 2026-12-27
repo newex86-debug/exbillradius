@@ -1943,12 +1943,12 @@ class BookingService
 
         // Send WhatsApp activation notification
         if (!isset($in['notify_wa']) || !empty($in['notify_wa'])) {
-            $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+            $baseUrl = app_base_url();
             $invText = '';
             if ($firstInvoiceNo) {
                 $invText = $mode === 'paid_now'
                     ? "• Invoice Awal: {$firstInvoiceNo} (LUNAS Rp " . number_format($firstInvoiceTotal, 0, ',', '.') . ")\n"
-                    : "• Tagihan Awal: {$firstInvoiceNo} — *Rp " . number_format($firstInvoiceTotal, 0, ',', '.') . "*\n• Bayar via QRIS/VA: http://{$host}/billing/pay.php?invoice_id={$firstInvoiceId}\n";
+                    : "• Tagihan Awal: {$firstInvoiceNo} — *Rp " . number_format($firstInvoiceTotal, 0, ',', '.') . "*\n• Bayar via QRIS/VA: {$baseUrl}/pay.php?invoice_id={$firstInvoiceId}\n";
             }
             $msg = $this->notifier->renderTemplate('BOOKING_ACTIVATED', [
                 'nama' => $b['full_name'],

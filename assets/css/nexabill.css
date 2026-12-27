@@ -2491,6 +2491,21 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   color: var(--text-secondary);
   white-space: nowrap;
 }
+.psb-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+table.psb-table th,
+table.psb-table td {
+  padding: 10px 9px;
+}
+table.psb-table .psb-addr {
+  font-size: 10.5px;
+  max-width: 175px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 @media (max-width: 1200px) {
   .psb-stage-bar, .psb-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

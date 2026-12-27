@@ -15,3 +15,20 @@ spl_autoload_register(function (string $class): void {
         require_once $file;
     }
 });
+
+if (!function_exists('app_base_url')) {
+    function app_base_url(): string
+    {
+        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https')
+            || ((int) ($_SERVER['SERVER_PORT'] ?? 80) === 443);
+        $scheme = $https ? 'https' : 'http';
+        $host = trim((string) ($_SERVER['HTTP_HOST'] ?? 'localhost')) ?: 'localhost';
+        $scriptDir = str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php')));
+        $basePath = ($scriptDir === '/' || $scriptDir === '.' || $scriptDir === '') ? '' : rtrim($scriptDir, '/');
+        if (str_ends_with($basePath, '/app/Core') || str_ends_with($basePath, '/app/Controllers')) {
+            $basePath = '';
+        }
+        return "{$scheme}://{$host}{$basePath}";
+    }
+}

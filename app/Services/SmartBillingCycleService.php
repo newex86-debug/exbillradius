@@ -616,7 +616,7 @@ class SmartBillingCycleService
             // STAGE 3 & 4: Smart Reminders (H-3 and H-0)
             $remStage = (int) ($inv['reminder_stage'] ?? 0);
             if ($rules['cycle_auto_reminder_enabled'] && !empty($inv['phone'])) {
-                $payLink = "http://{$host}/billing/pay.php?invoice_id={$inv['id']}";
+                $payLink = app_base_url() . "/pay.php?invoice_id={$inv['id']}";
                 if ($inv['due_date'] > $today && $inv['due_date'] <= $h3Date && $remStage < 1) {
                     if (!$dryRun) {
                         $msg = $this->notifier->renderTemplate('REMINDER_DUE', [

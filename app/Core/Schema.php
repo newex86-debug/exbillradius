@@ -3,7 +3,7 @@ namespace App\Core;
 
 class Schema
 {
-    public const SCHEMA_VERSION = '2026_12_27_010_customer_radar_tikor';
+    public const SCHEMA_VERSION = '2026_12_27_011_psb_package_validity_fix';
     /** @var array<string, bool> */
     private static array $initializedDbs = [];
 
@@ -983,8 +983,11 @@ class Schema
         self::ensureColumnExists($db, 'packages', 'biller_fee', $isMysql ? 'DECIMAL(15,2) DEFAULT 0' : 'REAL DEFAULT 0');
         self::ensureColumnExists($db, 'packages', 'mitra_sales_fee', $isMysql ? 'DECIMAL(15,2) DEFAULT 0' : 'REAL DEFAULT 0');
         try {
+            $castInt = $isMysql ? 'SIGNED' : 'INTEGER';
             $db->execute("UPDATE packages SET access_type = 'static_ip' WHERE category = 'dedicated' AND (access_type IS NULL OR access_type = '' OR access_type = 'pppoe')");
-            $db->execute("UPDATE packages SET access_type = 'hotspot' WHERE category = 'hotspot' AND (access_type IS NULL OR access_type = '' OR access_type = 'pppoe')");
+            $db->execute("UPDATE packages SET access_type = CASE WHEN UPPER(code) LIKE 'VCR%' OR reseller_margin > 0 OR LOWER(name) LIKE '%voucher%' THEN 'voucher' ELSE 'hotspot' END WHERE category = 'hotspot' AND (access_type IS NULL OR access_type = '' OR access_type = 'pppoe')");
+            $db->execute("UPDATE packages SET validity_unit = 'months', validity_value = CAST(ROUND(validity_days / 30.0) AS {$castInt}) WHERE category != 'hotspot' AND validity_unit = 'days' AND COALESCE(validity_value, 1) <= 1 AND validity_days >= 28");
+            $db->execute("UPDATE packages SET validity_value = validity_days WHERE validity_unit = 'days' AND COALESCE(validity_value, 1) <= 1 AND validity_days > 1 AND validity_days < 28");
             $db->execute(
                 "UPDATE odp_nodes SET used_ports = (
                     SELECT COUNT(*) FROM (

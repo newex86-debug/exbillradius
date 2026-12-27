@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=10.72';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=10.73';
 
 // =========================================================================
 // 3. MANAJEMEN PELANGGAN & CRM
@@ -478,11 +478,22 @@ async function openCustomerModal(existing = null, opts = {}) {
   const initPopId = Number(c.pop_id || state.selectedPopId || (allPops[0] && allPops[0].id) || 1);
 
   const fmtPkgPeriod = (p) => {
-    const u = String(p.validity_unit || 'days').toLowerCase();
+    let u = String(p.validity_unit || 'days').toLowerCase();
+    let val = Number(p.validity_value || 0);
+    const days = Math.max(1, Number(p.validity_days || 30));
+    if (val <= 0 || (u === 'days' && val <= 1 && days > 1)) {
+      if (days >= 360 && (days % 365) <= 5) {
+        u = 'years';
+        val = Math.max(1, Math.round(days / 365));
+      } else if (days >= 28 && (days % 30) <= 2) {
+        u = 'months';
+        val = Math.max(1, Math.round(days / 30));
+      } else {
+        u = 'days';
+        val = days;
+      }
+    }
     const ul = { months: 'bln', days: 'hr', hours: 'jam', weeks: 'mgg', years: 'thn' }[u] || 'hr';
-    const val = Number(p.validity_value || 0) > 0
-      ? Number(p.validity_value)
-      : (u === 'months' ? Math.max(1, Math.round(Number(p.validity_days || 30) / 30)) : Math.max(1, Number(p.validity_days || 30)));
     return val === 1 && u === 'months' ? '1 bln' : `${val} ${ul}`;
   };
 

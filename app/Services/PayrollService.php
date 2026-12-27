@@ -366,8 +366,8 @@ class PayrollService
 
             // Send WhatsApp Payslip Notification
             if (!empty($p['phone'])) {
-                $host = $_SERVER['HTTP_HOST'] ?? '10.44.180.61';
-                $msg = "Halo *{$p['full_name']}*,\n\nGaji periode *{$p['period']}* ({$p['slip_no']}) sebesar *Rp " . number_format((float) $p['net_salary'], 0, ',', '.') . "* telah ditransfer ke rekening *{$p['bank_name']} {$p['bank_account']}*.\n\nLihat/unduh Slip Gaji A4:\nhttp://{$host}/billing/print.php?type=payslip&payroll_id={$payrollId}\n\nTerima kasih atas dedikasi Anda di VizBill!";
+                $baseUrl = app_base_url();
+                $msg = "Halo *{$p['full_name']}*,\n\nGaji periode *{$p['period']}* ({$p['slip_no']}) sebesar *Rp " . number_format((float) $p['net_salary'], 0, ',', '.') . "* telah ditransfer ke rekening *{$p['bank_name']} {$p['bank_account']}*.\n\nLihat/unduh Slip Gaji A4:\n{$baseUrl}/print.php?type=payslip&payroll_id={$payrollId}\n\nTerima kasih atas dedikasi Anda di VizBill!";
                 $this->notifier->sendWhatsApp(null, $p['full_name'], $p['phone'], $msg, 'PAYROLL_SLIP');
             }
 

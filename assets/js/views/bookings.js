@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.72';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.73';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
@@ -257,8 +257,8 @@ function renderBookingTable(items) {
           <div class="card-subtitle">Monitor progres booking masuk, penjadwalan teknisi, pemasangan FO, hingga aktivasi pelanggan</div>
         </div>
       </div>
-      <div class="table-wrap">
-        <table class="data-table">
+      <div class="table-wrap psb-table-wrap">
+        <table class="data-table psb-table">
           <thead>
             <tr>
               <th>Kode &amp; Mode</th>
@@ -278,55 +278,55 @@ function renderBookingTable(items) {
               const dateTxt = _fmtShortDate(b.scheduled_date || b.preferred_date);
               return `
               <tr>
-                <td style="white-space:nowrap;">
-                  <div style="display:flex;align-items:center;gap:6px;">
-                    <span class="mono" style="font-weight:800;color:var(--accent);font-size:12.5px;">${esc(b.booking_code)}</span>
+                <td>
+                  <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                    <span class="mono" style="font-weight:800;color:var(--accent);font-size:12px;white-space:nowrap;">${esc(b.booking_code)}</span>
                     ${modePill(b.service_type)}
-                    ${isSlaLate ? '<span class="badge badge-danger" style="font-size:10px;padding:1.5px 6px;">SLA!</span>' : ''}
+                    ${isSlaLate ? '<span class="badge badge-danger" style="font-size:9.5px;padding:1px 5px;">SLA!</span>' : ''}
                   </div>
-                  <div style="display:flex;align-items:center;gap:6px;margin-top:5px;">
+                  <div style="display:flex;align-items:center;gap:5px;margin-top:4px;flex-wrap:wrap;">
                     <span class="psb-slot-pill">${esc(b.tracking_token)}</span>
-                    <span class="text-muted" style="font-size:11px;">${esc(psbSourceLabel(b.source_channel))}</span>
+                    <span class="text-muted" style="font-size:10.5px;">${esc(psbSourceLabel(b.source_channel))}</span>
                   </div>
                 </td>
                 <td>
-                  <div style="display:flex;align-items:center;gap:10px;">
+                  <div style="display:flex;align-items:center;gap:8px;">
                     <span class="psb-avatar">${esc(_initials(b.full_name))}</span>
                     <div style="min-width:0;">
-                      <div style="font-weight:700;font-size:13px;">${esc(b.full_name)}</div>
-                      <div class="text-muted mono" style="font-size:11px;margin-top:1px;">${esc(b.phone)} &bull; ${esc(b.area || b.pop_city || '-')}</div>
-                      <div class="text-muted" style="font-size:11px;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(b.address || '')}">${esc(b.address || '-')}</div>
+                      <div style="font-weight:700;font-size:12.5px;line-height:1.25;">${esc(b.full_name)}</div>
+                      <div class="text-muted mono" style="font-size:10.5px;margin-top:1px;">${esc(b.phone)} &bull; ${esc(b.area || b.pop_city || '-')}</div>
+                      <div class="text-muted psb-addr" title="${esc(b.address || '')}">${esc(b.address || '-')}</div>
                     </div>
                   </div>
                 </td>
                 <td>
-                  <div style="font-weight:700;font-size:12.5px;">${esc(b.package_name || '-')}</div>
-                  <div style="margin-top:5px;">
+                  <div style="font-weight:700;font-size:12px;line-height:1.3;">${esc(b.package_name || '-')}</div>
+                  <div style="margin-top:4px;">
                     ${Number(b.installation_fee) > 0
-                      ? `<span class="badge badge-gold mono" style="font-size:10.5px;">PSB: ${fmtRp(b.installation_fee)}</span>`
-                      : `<span class="badge badge-success" style="font-size:10.5px;">PSB: Gratis</span>`}
+                      ? `<span class="badge badge-gold mono" style="font-size:10px;">PSB: ${fmtRp(b.installation_fee)}</span>`
+                      : `<span class="badge badge-success" style="font-size:10px;">PSB: Gratis</span>`}
                   </div>
                 </td>
-                <td style="max-width:230px;">
-                  <div style="display:flex;align-items:flex-start;gap:5px;flex-wrap:wrap;line-height:1.35;">${b.technician_name
-                    ? `<span style="font-weight:700;">👷 ${esc(b.technician_name)}</span>${Array.isArray(b.technician_ids) && b.technician_ids.length > 1 ? `<span class="badge badge-info" style="font-size:9.5px;padding:1px 6px;">Tim ${b.technician_ids.length}</span>` : ''}`
-                    : '<span class="badge badge-muted" style="font-size:10.5px;">Menunggu Penjadwalan</span>'}</div>
-                  <div style="display:flex;align-items:center;gap:6px;margin-top:5px;">
-                    <span class="mono text-secondary" style="font-size:11px;">${esc(dateTxt)}</span>
+                <td>
+                  <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;line-height:1.3;">${b.technician_name
+                    ? `<span style="font-weight:700;font-size:12px;">👷 ${esc(b.technician_name)}</span>${Array.isArray(b.technician_ids) && b.technician_ids.length > 1 ? `<span class="badge badge-info" style="font-size:9.5px;padding:1px 5px;">Tim ${b.technician_ids.length}</span>` : ''}`
+                    : '<span class="badge badge-muted" style="font-size:10px;">Menunggu Penjadwalan</span>'}</div>
+                  <div style="display:flex;align-items:center;gap:5px;margin-top:4px;flex-wrap:wrap;">
+                    <span class="mono text-secondary" style="font-size:10.5px;white-space:nowrap;">${esc(dateTxt)}</span>
                     <span class="psb-slot-pill">${esc(slotTxt)}</span>
                   </div>
                 </td>
                 <td>
-                  <div class="mono" style="font-size:11.5px;font-weight:600;">${b.odp_code ? `🔌 ${esc(b.odp_code)} #${b.odp_port || '-'}` : '<span class="text-muted">Belum alokasi ODP</span>'}</div>
-                  <div style="display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap;">
+                  <div class="mono" style="font-size:11px;font-weight:600;">${b.odp_code ? `🔌 ${esc(b.odp_code)} #${b.odp_port || '-'}` : '<span class="text-muted">Belum alokasi ODP</span>'}</div>
+                  <div style="display:flex;gap:5px;align-items:center;margin-top:4px;flex-wrap:wrap;">
                     ${b.installed_at && (b.odp_code || Number(b.rx_power_dbm || 0) < 0) ? opticalBadge(b.rx_power_dbm) : ''}
-                    ${b.ont_name ? `<span class="badge badge-muted" style="font-size:10px;padding:1.5px 6px;">📡 ${esc(b.ont_name)}</span>` : ''}
-                    ${b.pppoe_username ? `<span class="mono text-muted" style="font-size:11px;">${esc(b.pppoe_username)}</span>` : ''}
+                    ${b.ont_name ? `<span class="badge badge-muted" style="font-size:9.5px;padding:1px 5px;">📡 ${esc(b.ont_name)}</span>` : ''}
+                    ${b.pppoe_username ? `<span class="mono text-muted" style="font-size:10.5px;">${esc(b.pppoe_username)}</span>` : ''}
                   </div>
                 </td>
                 <td>${statusBadge(b.status)}</td>
                 <td class="text-right">
-                  <div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:nowrap;">
+                  <div style="display:flex;gap:5px;justify-content:flex-end;flex-wrap:wrap;">
                     ${renderBookingCardAction(b)}
                     <button class="btn btn-ghost btn-sm" onclick="Views.openBookingDrawer(${b.id})">Detail</button>
                   </div>
@@ -563,11 +563,22 @@ async function openBookingModal() {
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 
   const fmtPkgPeriod = (p) => {
-    const u = String(p.validity_unit || 'days').toLowerCase();
+    let u = String(p.validity_unit || 'days').toLowerCase();
+    let val = Number(p.validity_value || 0);
+    const days = Math.max(1, Number(p.validity_days || 30));
+    if (val <= 0 || (u === 'days' && val <= 1 && days > 1)) {
+      if (days >= 360 && (days % 365) <= 5) {
+        u = 'years';
+        val = Math.max(1, Math.round(days / 365));
+      } else if (days >= 28 && (days % 30) <= 2) {
+        u = 'months';
+        val = Math.max(1, Math.round(days / 30));
+      } else {
+        u = 'days';
+        val = days;
+      }
+    }
     const ul = { months: 'bln', days: 'hr', hours: 'jam', weeks: 'mgg', years: 'thn' }[u] || 'hr';
-    const val = Number(p.validity_value || 0) > 0
-      ? Number(p.validity_value)
-      : (u === 'months' ? Math.max(1, Math.round(Number(p.validity_days || 30) / 30)) : Math.max(1, Number(p.validity_days || 30)));
     return val === 1 && u === 'months' ? '1 bln' : `${val} ${ul}`;
   };
 
@@ -1386,8 +1397,8 @@ async function openBookingCompleteModal(id) {
     const btn = document.getElementById('btnCompleteSubmit');
     const fd = new FormData(e.target);
     const body = Object.fromEntries(fd.entries());
-    const snOn = !cmpSnTog || cmpSnTog.checked;
-    const macOn = !cmpMacTog || cmpMacTog.checked;
+    const snOn = b.ont_serial_enabled === undefined || b.ont_serial_enabled === null || Number(b.ont_serial_enabled) === 1;
+    const macOn = b.mac_address_enabled === undefined || b.mac_address_enabled === null || Number(b.mac_address_enabled) === 1;
     body.ont_serial_enabled = snOn ? 1 : 0;
     body.mac_address_enabled = macOn ? 1 : 0;
     if (!snOn) body.ont_serial = '';
@@ -2269,8 +2280,8 @@ async function openBookingActivateModal(id) {
     }
     const fd = new FormData(e.target);
     const body = Object.fromEntries(fd.entries());
-    const snOn = !cmpSnTog || cmpSnTog.checked;
-    const macOn = !cmpMacTog || cmpMacTog.checked;
+    const snOn = b.ont_serial_enabled === undefined || b.ont_serial_enabled === null || Number(b.ont_serial_enabled) === 1;
+    const macOn = b.mac_address_enabled === undefined || b.mac_address_enabled === null || Number(b.mac_address_enabled) === 1;
     body.ont_serial_enabled = snOn ? 1 : 0;
     body.mac_address_enabled = macOn ? 1 : 0;
     if (!snOn) body.ont_serial = '';

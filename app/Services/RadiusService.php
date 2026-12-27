@@ -269,8 +269,10 @@ class RadiusService
                 ? self::parseMikrotikDurationToSeconds((string) $pkg['session_duration'])
                 : null;
             if ($durSec === null) {
-                $valNum = max(1, (int) ($pkg['validity_days'] ?? 1));
-                $unit = ($pkg['validity_unit'] ?? 'days') === 'hours' ? 'hours' : 'days';
+                $unit = strtolower((string) ($pkg['validity_unit'] ?? 'days'));
+                $valNum = $unit === 'hours'
+                    ? max(1, (int) ($pkg['validity_value'] ?? ($pkg['validity_days'] ?? 1)))
+                    : max(1, (int) ($pkg['validity_days'] ?? 1));
                 $durSec = $unit === 'hours' ? ($valNum * 3600) : ($valNum * 86400);
             }
             if ($durSec > 0) {

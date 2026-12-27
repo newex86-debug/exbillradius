@@ -942,9 +942,20 @@ class CustomerController
             $r['access_type'] = $rawAt;
             $r['accent_color'] = ($r['accent_color'] ?? '') ?: '#4f46e5';
             $r['validity_unit'] = ($r['validity_unit'] ?? '') ?: 'days';
-            $r['validity_value'] = (int) ($r['validity_value'] ?? 0) > 0
-                ? (int) $r['validity_value']
-                : ($r['validity_unit'] === 'months' ? max(1, (int) round(((int) $r['validity_days']) / 30)) : max(1, (int) ($r['validity_days'] ?? 30)));
+            $r['validity_value'] = (int) ($r['validity_value'] ?? 0);
+            $rawDays = max(1, (int) ($r['validity_days'] ?? 30));
+            if ($r['validity_value'] <= 0 || ($r['validity_unit'] === 'days' && $r['validity_value'] <= 1 && $rawDays > 1)) {
+                if ($rawDays >= 360 && ($rawDays % 365) <= 5) {
+                    $r['validity_unit'] = 'years';
+                    $r['validity_value'] = max(1, (int) round($rawDays / 365));
+                } elseif ($rawDays >= 28 && ($rawDays % 30) <= 2) {
+                    $r['validity_unit'] = 'months';
+                    $r['validity_value'] = max(1, (int) round($rawDays / 30));
+                } else {
+                    $r['validity_unit'] = 'days';
+                    $r['validity_value'] = $rawDays;
+                }
+            }
             $r['mikrotik_rate_limit'] = RadiusService::buildRateLimitString($r);
         }
         Response::ok($rows);

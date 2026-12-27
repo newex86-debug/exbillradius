@@ -886,8 +886,8 @@ class BillingService
         }
 
         if (!empty($inv['phone'])) {
-            $host = $_SERVER['HTTP_HOST'] ?? '10.44.180.61';
-            $waMsg = "Halo *{$inv['full_name']}*,\n\n*Surat Janji Bayar ({$letterNo})* untuk tagihan *{$inv['invoice_no']}* sebesar *Rp " . number_format($remaining, 0, ',', '.') . "* telah diterbitkan.\n• Tanggal Janji Pelunasan: *{$promisedDate}*\n" . ($unisolated ? "• Status Layanan: *AKTIF SEMENTARA (Auto Un-Isolir)*\n" : '') . "\nLihat/cetak Surat Janji Resmi:\nhttp://{$host}/billing/print.php?type=promise&promise_id={$promiseId}\n\nMohon lunasi tepat waktu agar layanan tidak terisolir otomatis.";
+            $baseUrl = app_base_url();
+            $waMsg = "Halo *{$inv['full_name']}*,\n\n*Surat Janji Bayar ({$letterNo})* untuk tagihan *{$inv['invoice_no']}* sebesar *Rp " . number_format($remaining, 0, ',', '.') . "* telah diterbitkan.\n• Tanggal Janji Pelunasan: *{$promisedDate}*\n" . ($unisolated ? "• Status Layanan: *AKTIF SEMENTARA (Auto Un-Isolir)*\n" : '') . "\nLihat/cetak Surat Janji Resmi:\n{$baseUrl}/print.php?type=promise&promise_id={$promiseId}\n\nMohon lunasi tepat waktu agar layanan tidak terisolir otomatis.";
             $this->notifier->sendWhatsApp((int) $inv['customer_id'], $inv['full_name'], $inv['phone'], $waMsg, 'PROMISE_LETTER');
         }
 

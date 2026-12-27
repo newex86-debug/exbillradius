@@ -29,8 +29,7 @@ class NotificationService
 
         $settings = $this->getSettings();
         $vars['isp'] = $vars['isp'] ?? ($settings['isp_name'] ?? 'VizBill');
-        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-        $vars['link_portal'] = $vars['link_portal'] ?? "http://{$host}/billing/portal.php";
+        $vars['link_portal'] = $vars['link_portal'] ?? (app_base_url() . '/portal.php');
 
         foreach ($vars as $k => $v) {
             $body = str_replace('{' . $k . '}', (string) $v, $body);

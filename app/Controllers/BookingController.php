@@ -28,12 +28,38 @@ class BookingController
         }
         $packages = $this->db->query(
             "SELECT id, code, name, category, access_type, accent_color, speed_down_mbps, speed_up_mbps, price, ppn_included,
+                    validity_days, validity_value, validity_unit,
                     installation_fee, free_installation, promo_badge, ratio_label, sla_percent, description,
                     mitra_sales_fee, biller_fee, reseller_margin
              FROM packages
-             WHERE is_active = 1 AND category != 'hotspot' AND COALESCE(show_in_portal, 1) = 1
+             WHERE is_active = 1
+               AND COALESCE(show_in_portal, 1) = 1
+               AND COALESCE(is_free_customer_profile, 0) = 0
+               AND COALESCE(is_unlimited_free, 0) = 0
+               AND COALESCE(NULLIF(access_type, ''), category) != 'voucher'
+               AND UPPER(code) NOT LIKE 'VCR%'
              ORDER BY price ASC"
         );
+        foreach ($packages as &$pkg) {
+            $unit = strtolower((string) ($pkg['validity_unit'] ?? 'days')) ?: 'days';
+            $val = (int) ($pkg['validity_value'] ?? 0);
+            $days = max(1, (int) ($pkg['validity_days'] ?? 30));
+            if ($val <= 0 || ($unit === 'days' && $val <= 1 && $days > 1)) {
+                if ($days >= 360 && ($days % 365) <= 5) {
+                    $unit = 'years';
+                    $val = max(1, (int) round($days / 365));
+                } elseif ($days >= 28 && ($days % 30) <= 2) {
+                    $unit = 'months';
+                    $val = max(1, (int) round($days / 30));
+                } else {
+                    $unit = 'days';
+                    $val = $days;
+                }
+            }
+            $pkg['validity_unit'] = $unit;
+            $pkg['validity_value'] = $val;
+        }
+        unset($pkg);
         $slots = [];
         foreach (BookingService::SLOTS as $k => $lbl) {
             $slots[] = ['code' => $k, 'label' => $lbl];

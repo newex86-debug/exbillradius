@@ -498,6 +498,12 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
           const { pops, packages, slots } = json.data;
           _catalogLoaded = true;
           const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+          const fmtPkgPeriod = (p) => {
+            const u = String(p.validity_unit || 'months').toLowerCase();
+            const val = Math.max(1, Number(p.validity_value || 1));
+            const ul = { months: 'bln', days: 'hr', hours: 'jam', weeks: 'mgg', years: 'thn' }[u] || 'bln';
+            return (val === 1 && u === 'months') ? 'bln' : `${val} ${ul}`;
+          };
           box.innerHTML = `
             <form id="portalBookingForm">
               <div class="form-grid" style="gap:10px;">
@@ -516,9 +522,13 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
                   </select>
                 </div>
                 <div class="form-group" style="margin:0;">
+                  <label class="form-label">Area / Cluster</label>
+                  <input class="input" name="area" placeholder="Contoh: Kemang / Dago / BSD">
+                </div>
+                <div class="form-group full" style="margin:0;">
                   <label class="form-label">Paket Internet *</label>
                   <select class="input" name="package_id" id="pbPkgSel">
-                    ${packages.map(p => `<option value="${p.id}" data-psb="${p.installation_fee || 0}" data-free="${p.free_installation || 0}">${esc(p.name)} — ${fmtRp(p.price)}/bln (${p.speed_down_mbps}M)${Number(p.free_installation) === 1 ? ' ★ GRATIS PASANG' : ''}</option>`).join('')}
+                    ${packages.map(p => `<option value="${p.id}" data-psb="${p.installation_fee || 0}" data-free="${p.free_installation || 0}">${esc(p.name)} — ${fmtRp(p.price)}/${esc(fmtPkgPeriod(p))} (${p.speed_down_mbps}M)${Number(p.free_installation) === 1 ? ' ★ GRATIS PASANG' : ''}</option>`).join('')}
                   </select>
                 </div>
                 <div class="form-group full" style="margin:0;">
@@ -559,7 +569,9 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
           document.getElementById('portalBookingForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const errBox = document.getElementById('pbErr');
+            const subBtn = e.target.querySelector('button[type="submit"]');
             errBox.style.display = 'none';
+            if (subBtn) { subBtn.disabled = true; subBtn.textContent = 'Mengirim Booking...'; }
             try {
               const res = await api('booking_public_create', Object.fromEntries(new FormData(e.target).entries()));
               const d = res.data;
@@ -580,6 +592,7 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
             } catch (err) {
               errBox.textContent = err.message;
               errBox.style.display = 'block';
+              if (subBtn) { subBtn.disabled = false; subBtn.textContent = 'Kirim Booking Pemasangan →'; }
             }
           });
         } catch (err) {
@@ -618,7 +631,7 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
               </div>
               <div style="font-weight:700;font-size:14px;">${esc(b.full_name)} <span class="text-muted mono" style="font-size:11.5px;">(${esc(b.phone_masked || '')})</span></div>
               <div class="text-secondary" style="font-size:12px;margin-top:3px;">Paket: <b>${esc(b.package_name)}</b> • ${esc(b.pop_city || b.area || '-')}</div>
-              ${b.technician_name ? `<div class="text-secondary" style="font-size:12px;margin-top:3px;">👷 Teknisi: <b>${esc(b.technician_name)}</b> • Jadwal: <b class="mono">${esc(b.scheduled_date || b.preferred_date || '-')}</b></div>` : ''}
+              ${b.technician_name ? `<div class="text-secondary" style="font-size:12px;margin-top:3px;">👷 Teknisi: <b>${esc(b.technician_name)}</b> • Jadwal: <b class="mono">${esc(b.scheduled_date || b.preferred_date || '-')}</b> (${esc(b.scheduled_slot || b.preferred_slot || 'pagi')})</div>` : ''}
               ${b.customer_code ? `<div style="font-size:12px;color:var(--emerald);font-weight:700;margin-top:5px;">✓ ID Pelanggan Anda: ${esc(b.customer_code)}</div>` : ''}
 
               ${b.status !== 'cancelled' ? `
