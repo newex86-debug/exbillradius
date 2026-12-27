@@ -1,7 +1,7 @@
 /**
  * VizBill — Penagihan Pelanggan (Menu Penagih / Kolektor Tagihan Internet)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=10.84';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=10.85';
 
 let _cbScope = 'global';
 let _cbTab = 'unpaid';
@@ -272,7 +272,7 @@ async function customer_billing(el, forcedTab = null) {
           title: `Hari Ini (${_cbScope === 'mine' ? 'Saya' : 'Global'})`, value: fmtRp(s.today_collected_amount || 0),
           pill: fmtIdDate(todayIso, true), meta: `${Number(s.today_collected_count || 0)} lunas • Validasi: ${Number(s.pending_settlement_count || 0)}`,
         },
-      ], _cbTab, 3)}
+      ], _cbTab, 6)}
 
       <!-- Invoice List Card -->
       <div class="card" style="padding:16px 18px;">
