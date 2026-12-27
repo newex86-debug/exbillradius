@@ -112,3 +112,75 @@ export function renderExecutiveTiles(tiles = [], activeKey = null, cols = 4, ext
     </div>
   `;
 }
+
+export function isFinFilterOpen(key) {
+  try {
+    return localStorage.getItem(`vizbill_fin_filter_${key}`) !== '0';
+  } catch (_) {
+    return true;
+  }
+}
+
+export function toggleFinFilterPanel(key, panelId, btnId, resetBtnId = '') {
+  const next = !isFinFilterOpen(key);
+  try {
+    localStorage.setItem(`vizbill_fin_filter_${key}`, next ? '1' : '0');
+  } catch (_) {}
+  const panel = document.getElementById(panelId);
+  const btn = document.getElementById(btnId);
+  const resetBtn = resetBtnId ? document.getElementById(resetBtnId) : null;
+  if (panel) panel.classList.toggle('is-hidden', !next);
+  if (btn) {
+    const cnt = Number(btn.dataset.activeCnt || 0);
+    btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+    btn.classList.toggle('is-active', next || cnt > 0);
+    btn.textContent = next
+      ? `🔍 Sembunyikan Filter${cnt > 0 ? ` (${cnt})` : ''} ▴`
+      : `🔍 Tampilkan Filter${cnt > 0 ? ` (${cnt} Aktif)` : ''} ▾`;
+  }
+  if (resetBtn) {
+    const cnt = Number(btn?.dataset?.activeCnt || 0);
+    resetBtn.classList.toggle('is-hidden', next || cnt === 0);
+  }
+  if (next && panel) {
+    const inp = panel.querySelector('input:not([type="hidden"]), select');
+    if (inp) inp.focus();
+  }
+}
+
+export function renderFinFilterToggle(key, panelId, btnId, resetBtnId, activeCount = 0, resetOnclick = '') {
+  const isOpen = isFinFilterOpen(key);
+  const cnt = Number(activeCount || 0);
+  const label = isOpen
+    ? `🔍 Sembunyikan Filter${cnt > 0 ? ` (${cnt})` : ''} ▴`
+    : `🔍 Tampilkan Filter${cnt > 0 ? ` (${cnt} Aktif)` : ''} ▾`;
+  return `
+    <button id="${esc(btnId)}" type="button" class="btn btn-sm fin-filter-toggle ${(isOpen || cnt > 0) ? 'is-active' : ''}" data-active-cnt="${cnt}" aria-expanded="${isOpen ? 'true' : 'false'}" onclick="Views.toggleFinFilterPanel('${escJs(key)}','${escJs(panelId)}','${escJs(btnId)}','${escJs(resetBtnId)}')" title="Tampilkan atau sembunyikan panel filter">
+      ${label}
+    </button>
+    ${resetOnclick ? `<button id="${esc(resetBtnId)}" type="button" class="btn btn-ghost btn-sm fin-quick-reset ${(cnt > 0 && !isOpen) ? '' : 'is-hidden'}" onclick="${resetOnclick}" title="Reset semua filter aktif">↺ Reset</button>` : ''}
+  `;
+}
+
+export function renderFinKpis(cards = [], activeKey = null, cols = 4) {
+  const gridCls = cols === 3 ? 'fin-kpi-grid fin-kpi-grid--3' : (cols === 6 ? 'fin-kpi-grid fin-kpi-grid--6' : 'fin-kpi-grid');
+  return `
+    <div class="${gridCls}">
+      ${cards.map(c => {
+        const isAct = activeKey !== null && activeKey !== '' && activeKey === c.key;
+        const tag = c.onclick ? 'button' : 'div';
+        const attr = c.onclick ? `type="button" onclick="${c.onclick}"` : '';
+        return `
+          <${tag} class="fin-kpi ${c.tone || 'fin-tone-slate'} ${c.onclick ? 'is-clickable' : ''} ${isAct ? 'active' : ''}" ${attr}>
+            <div class="fin-kpi-top">
+              <span class="fin-kpi-title"><span class="fin-kpi-dot"></span><span>${esc(c.title || '')}</span></span>
+              ${c.pill ? `<span class="fin-kpi-pill">${esc(c.pill)}</span>` : ''}
+            </div>
+            <div class="fin-kpi-val" ${c.valStyle ? `style="${c.valStyle}"` : ''}>${esc(String(c.value ?? '0'))}</div>
+            <div class="fin-kpi-meta">${c.metaHtml || esc(c.meta || '')}</div>
+          </${tag}>
+        `;
+      }).join('')}
+    </div>
+  `;
+}

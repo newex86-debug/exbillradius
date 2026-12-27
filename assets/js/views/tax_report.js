@@ -1,7 +1,7 @@
 /**
  * VizBill — Laporan PPN, BHP Telekomunikasi & Kontribusi USO / KPU
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.83';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=10.84';
 
 let _taxTab = 'summary'; // 'summary' | 'ppn_detail' | 'bhp_uso' | 'settings'
 let _taxFilters = {
@@ -429,103 +429,114 @@ export async function tax_report(el) {
     `;
   }
 
+  const activeTaxCnt = [
+    _taxFilters.scope !== 'month',
+    _taxFilters.pop_filter !== 'all',
+    Boolean(_taxFilters.basis),
+    Boolean(_taxFilters.q),
+    Boolean(_taxFilters.date_from),
+    Boolean(_taxFilters.date_to),
+  ].filter(Boolean).length;
+  const taxFilterOpen = isFinFilterOpen('tax');
+
   el.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:14px;">
-      <!-- HEADER CONTROLS -->
-      <div class="card" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-        <div class="segmented-tabs">
-          <button type="button" class="segmented-tab ${_taxTab === 'summary' ? 'active' : ''}" onclick="Views.switchTaxTab('summary')">Ringkasan &amp; Rekap Tahunan</button>
-          <button type="button" class="segmented-tab ${_taxTab === 'ppn_detail' ? 'active' : ''}" onclick="Views.switchTaxTab('ppn_detail')">PPN Keluaran &amp; Masukan</button>
-          <button type="button" class="segmented-tab ${_taxTab === 'bhp_uso' ? 'active' : ''}" onclick="Views.switchTaxTab('bhp_uso')">BHP, USO &amp; Bukti Setor</button>
-          <button type="button" class="segmented-tab ${_taxTab === 'settings' ? 'active' : ''}" onclick="Views.switchTaxTab('settings')">Tarif &amp; Aturan</button>
+    <div class="fin-page">
+      <!-- HEADER CONTROLS + COLLAPSIBLE FILTER BAR -->
+      <div class="fin-cmd-bar">
+        <div class="fin-cmd-top">
+          <div class="segmented-tabs">
+            <button type="button" class="segmented-tab ${_taxTab === 'summary' ? 'active' : ''}" onclick="Views.switchTaxTab('summary')">Ringkasan &amp; Rekap</button>
+            <button type="button" class="segmented-tab ${_taxTab === 'ppn_detail' ? 'active' : ''}" onclick="Views.switchTaxTab('ppn_detail')">PPN Keluaran/Masukan</button>
+            <button type="button" class="segmented-tab ${_taxTab === 'bhp_uso' ? 'active' : ''}" onclick="Views.switchTaxTab('bhp_uso')">BHP, USO &amp; Setoran</button>
+            <button type="button" class="segmented-tab ${_taxTab === 'settings' ? 'active' : ''}" onclick="Views.switchTaxTab('settings')">Tarif &amp; Aturan</button>
+          </div>
+          <div class="fin-cmd-actions">
+            ${renderFinFilterToggle('tax', 'taxFilterPanel', 'taxFilterToggleBtn', 'taxQuickResetBtn', activeTaxCnt, 'Views.resetTaxFilters()')}
+            <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openTaxEntryModal('ppn_masukan')">+ PPN Masukan</button>
+            <button type="button" class="btn btn-gold btn-sm" onclick="Views.openTaxEntryModal('bhp_deduction')">- Pengurang BHP</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="Views.openTaxEntryModal('payment_ppn')">🏛 Setor</button>
+            <a class="btn btn-ghost btn-sm" href="${escJs(buildTaxQueryUrl('api.php?action=tax_report_csv&'))}">⬇ CSV</a>
+            <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="window.open('${escJs(buildTaxQueryUrl('print.php?type=tax_report&'))}','_blank','noopener')">🖨 Print / PDF</button>
+          </div>
         </div>
-        <div style="display:flex;gap:7px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openTaxEntryModal('ppn_masukan')">+ PPN Masukan</button>
-          <button type="button" class="btn btn-gold btn-sm" onclick="Views.openTaxEntryModal('bhp_deduction')">- Pengurang BHP</button>
-          <button type="button" class="btn btn-primary btn-sm" onclick="Views.openTaxEntryModal('payment_ppn')">🏛 Catat Setoran</button>
-          <a class="btn btn-ghost btn-sm" href="${escJs(buildTaxQueryUrl('api.php?action=tax_report_csv&'))}">⬇ CSV</a>
-          <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="window.open('${escJs(buildTaxQueryUrl('print.php?type=tax_report&'))}','_blank','noopener')">🖨 Print / PDF</button>
+
+        <div id="taxFilterPanel" class="fin-filter-panel ${taxFilterOpen ? '' : 'is-hidden'}">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="taxScopeSel" class="input" style="max-width:155px;padding:7px 10px;font-size:12px;" onchange="Views.applyTaxFilters()">
+              <option value="month" ${_taxFilters.scope === 'month' ? 'selected' : ''}>Bulanan</option>
+              <option value="quarter" ${_taxFilters.scope === 'quarter' ? 'selected' : ''}>Triwulanan (Q1–Q4)</option>
+              <option value="year" ${_taxFilters.scope === 'year' ? 'selected' : ''}>Tahunan Penuh</option>
+              <option value="custom" ${_taxFilters.scope === 'custom' ? 'selected' : ''}>Rentang Tanggal</option>
+            </select>
+            ${_taxFilters.scope === 'month' ? `
+              <input type="month" id="taxPeriodInp" class="input mono" style="max-width:155px;padding:7px 10px;font-size:12px;" value="${esc(_taxFilters.period)}" onchange="Views.applyTaxFilters()">
+            ` : ''}
+            ${_taxFilters.scope === 'quarter' ? `
+              <select id="taxQuarterSel" class="input mono" style="max-width:130px;padding:7px 10px;font-size:12px;" onchange="Views.applyTaxFilters()">
+                ${[1, 2, 3, 4].map(q => `<option value="${q}" ${Number(_taxFilters.quarter) === q ? 'selected' : ''}>Triwulan Q${q}</option>`).join('')}
+              </select>
+              <select id="taxYearSel" class="input mono" style="max-width:110px;padding:7px 10px;font-size:12px;" onchange="Views.applyTaxFilters()">
+                ${yearOpts.map(y => `<option value="${y}" ${String(_taxFilters.year) === String(y) ? 'selected' : ''}>${y}</option>`).join('')}
+              </select>
+            ` : ''}
+            ${_taxFilters.scope === 'year' ? `
+              <select id="taxYearSel" class="input mono" style="max-width:120px;padding:7px 10px;font-size:12px;" onchange="Views.applyTaxFilters()">
+                ${yearOpts.map(y => `<option value="${y}" ${String(_taxFilters.year) === String(y) ? 'selected' : ''}>Tahun ${y}</option>`).join('')}
+              </select>
+            ` : ''}
+            ${_taxFilters.scope === 'custom' ? `
+              <input type="date" id="taxFromInp" class="input mono" style="max-width:145px;padding:7px 10px;font-size:12px;" value="${esc(_taxFilters.date_from || win.date_from || '')}" onchange="Views.applyTaxFilters()">
+              <input type="date" id="taxToInp" class="input mono" style="max-width:145px;padding:7px 10px;font-size:12px;" value="${esc(_taxFilters.date_to || win.date_to || '')}" onchange="Views.applyTaxFilters()">
+            ` : ''}
+            <select id="taxBasisSel" class="input" style="max-width:190px;padding:7px 10px;font-size:12px;" onchange="Views.applyTaxFilters()">
+              <option value="cash" ${basis === 'cash' ? 'selected' : ''}>Basis: Cash (Dana Lunas)</option>
+              <option value="accrual" ${basis === 'accrual' ? 'selected' : ''}>Basis: Accrual (Invoice Terbit)</option>
+            </select>
+            ${pops.length > 1 ? `
+              <select id="taxPopSel" class="input" style="max-width:160px;padding:7px 10px;font-size:12px;" onchange="Views.applyTaxFilters()">
+                <option value="all" ${_taxFilters.pop_filter === 'all' ? 'selected' : ''}>Semua Cabang POP</option>
+                ${pops.map(p => `<option value="${p.id}" ${String(_taxFilters.pop_filter) === String(p.id) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+              </select>
+            ` : ''}
+            <input id="taxSearchInp" class="input" style="max-width:210px;padding:7px 10px;font-size:12px;" value="${esc(_taxFilters.q)}" placeholder="🔍 Cari faktur / pelanggan / NTPN..." onkeydown="if(event.key==='Enter')Views.applyTaxFilters()">
+            <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyTaxFilters()">Terapkan</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetTaxFilters()">↺ Reset</button>
+          </div>
         </div>
       </div>
 
-      <!-- 4 EXECUTIVE TILES -->
-      ${renderExecutiveTiles([
+      <!-- Compact 4 Executive KPIs -->
+      ${renderFinKpis([
         {
-          key: 'ppn', cls: 'crm-tile-indigo', icon: EXEC_ICONS.wallet,
+          key: 'ppn', tone: 'fin-tone-slate',
           title: Number(s.ppn_net_due || 0) >= 0 ? 'PPN Kurang Bayar' : 'PPN Lebih Bayar',
-          count: fmtRp(Math.abs(Number(s.ppn_net_due || 0))), unit: '',
-          pct: 100, pill: `PPN ${cfg.effective_ppn_rate || 11}%`,
+          value: fmtRp(Math.abs(Number(s.ppn_net_due || 0))),
+          pill: `PPN ${cfg.effective_ppn_rate || 11}%`,
           meta: `Keluaran ${fmtRp(s.ppn_keluaran || 0)} − Masukan ${fmtRp(s.ppn_masukan || 0)}`,
         },
         {
-          key: 'bhp', cls: 'crm-tile-sky', icon: EXEC_ICONS.pulse,
+          key: 'bhp', tone: 'fin-tone-sky',
           title: `BHP Telekomunikasi (${cfg.bhp_rate ?? 0.5}%)`,
-          count: fmtRp(s.bhp_due || 0), unit: '',
-          pct: Number(s.bhp_due || 0) > 0 ? Math.round((Number(s.bhp_paid || 0) / Number(s.bhp_due || 1)) * 100) : 100,
+          value: fmtRp(s.bhp_due || 0),
           pill: Number(s.bhp_unpaid || 0) <= 0 ? 'Lunas' : 'Komdigi',
           meta: `Dasar: ${fmtRp(s.bhp_uso_base || 0)} • Setor: ${fmtRp(s.bhp_paid || 0)}`,
         },
         {
-          key: 'uso', cls: 'crm-tile-emerald', icon: EXEC_ICONS.trendUp,
+          key: 'uso', tone: 'fin-tone-emerald',
           title: `Kontribusi USO / KPU (${cfg.uso_rate ?? 1.25}%)`,
-          count: fmtRp(s.uso_due || 0), unit: '',
-          pct: Number(s.uso_due || 0) > 0 ? Math.round((Number(s.uso_paid || 0) / Number(s.uso_due || 1)) * 100) : 100,
+          value: fmtRp(s.uso_due || 0),
           pill: 'BAKTI 1,25%',
           meta: `Sisa blm setor: ${fmtRp(s.uso_unpaid || 0)}`,
         },
         {
-          key: 'rem', cls: Number(s.total_remaining_all || 0) > 0 ? 'crm-tile-amber' : 'crm-tile-teal', icon: EXEC_ICONS.check,
+          key: 'rem', tone: Number(s.total_remaining_all || 0) > 0 ? 'fin-tone-rose' : 'fin-tone-teal',
           title: 'Total Sisa Wajib Setor',
-          count: fmtRp(s.total_remaining_all || 0), unit: '',
-          pct: Number(s.total_all_obligations || 0) > 0 ? Math.round((Number(s.total_paid_all || 0) / Number(s.total_all_obligations || 1)) * 100) : 100,
+          value: fmtRp(s.total_remaining_all || 0),
           pill: `Setor ${fmtRp(s.total_paid_all || 0)}`,
-          numStyle: Number(s.total_remaining_all || 0) > 0 ? 'color:var(--rose);' : 'color:var(--emerald);',
+          valStyle: Number(s.total_remaining_all || 0) > 0 ? 'color:var(--rose);' : 'color:var(--emerald);',
           meta: `Total Kewajiban: ${fmtRp(s.total_all_obligations || 0)}`,
         },
-      ], null, 4, 'margin-bottom:0;')}
-
-      <!-- FILTER BAR -->
-      <div class="toolbar" style="gap:8px;flex-wrap:wrap;">
-        <select id="taxScopeSel" class="input" style="max-width:155px;" onchange="Views.applyTaxFilters()">
-          <option value="month" ${_taxFilters.scope === 'month' ? 'selected' : ''}>Bulanan</option>
-          <option value="quarter" ${_taxFilters.scope === 'quarter' ? 'selected' : ''}>Triwulanan (Q1–Q4)</option>
-          <option value="year" ${_taxFilters.scope === 'year' ? 'selected' : ''}>Tahunan Penuh</option>
-          <option value="custom" ${_taxFilters.scope === 'custom' ? 'selected' : ''}>Rentang Tanggal</option>
-        </select>
-        ${_taxFilters.scope === 'month' ? `
-          <input type="month" id="taxPeriodInp" class="input mono" style="max-width:160px;" value="${esc(_taxFilters.period)}" onchange="Views.applyTaxFilters()">
-        ` : ''}
-        ${_taxFilters.scope === 'quarter' ? `
-          <select id="taxQuarterSel" class="input mono" style="max-width:130px;" onchange="Views.applyTaxFilters()">
-            ${[1, 2, 3, 4].map(q => `<option value="${q}" ${Number(_taxFilters.quarter) === q ? 'selected' : ''}>Triwulan Q${q}</option>`).join('')}
-          </select>
-          <select id="taxYearSel" class="input mono" style="max-width:110px;" onchange="Views.applyTaxFilters()">
-            ${yearOpts.map(y => `<option value="${y}" ${String(_taxFilters.year) === String(y) ? 'selected' : ''}>${y}</option>`).join('')}
-          </select>
-        ` : ''}
-        ${_taxFilters.scope === 'year' ? `
-          <select id="taxYearSel" class="input mono" style="max-width:120px;" onchange="Views.applyTaxFilters()">
-            ${yearOpts.map(y => `<option value="${y}" ${String(_taxFilters.year) === String(y) ? 'selected' : ''}>Tahun ${y}</option>`).join('')}
-          </select>
-        ` : ''}
-        ${_taxFilters.scope === 'custom' ? `
-          <input type="date" id="taxFromInp" class="input mono" style="max-width:150px;" value="${esc(_taxFilters.date_from || win.date_from || '')}" onchange="Views.applyTaxFilters()">
-          <input type="date" id="taxToInp" class="input mono" style="max-width:150px;" value="${esc(_taxFilters.date_to || win.date_to || '')}" onchange="Views.applyTaxFilters()">
-        ` : ''}
-        <select id="taxBasisSel" class="input" style="max-width:195px;" onchange="Views.applyTaxFilters()">
-          <option value="cash" ${basis === 'cash' ? 'selected' : ''}>Basis: Cash (Dana Lunas)</option>
-          <option value="accrual" ${basis === 'accrual' ? 'selected' : ''}>Basis: Accrual (Invoice Terbit)</option>
-        </select>
-        ${pops.length > 1 ? `
-          <select id="taxPopSel" class="input" style="max-width:160px;" onchange="Views.applyTaxFilters()">
-            <option value="all" ${_taxFilters.pop_filter === 'all' ? 'selected' : ''}>Semua Cabang POP</option>
-            ${pops.map(p => `<option value="${p.id}" ${String(_taxFilters.pop_filter) === String(p.id) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
-          </select>
-        ` : ''}
-        <input id="taxSearchInp" class="input" style="max-width:210px;" value="${esc(_taxFilters.q)}" placeholder="🔍 Cari faktur / pelanggan / NTPN..." onkeydown="if(event.key==='Enter')Views.applyTaxFilters()">
-        <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyTaxFilters()">Terapkan</button>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetTaxFilters()">Reset</button>
-      </div>
+      ], null, 4)}
 
       ${tabContent}
     </div>

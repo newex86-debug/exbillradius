@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=10.83';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=10.84';
 
 // =========================================================================
 // 5. TAGIHAN, PEMBAYARAN, SURAT JANJI BAYAR & BAYAR SEBAGIAN
@@ -140,8 +140,8 @@ async function invoices(el, filters = null) {
   const sum = res.data.summary || {};
   _invCashAccountsCache = res.data.cash_accounts || [];
 
-  const tabBtn = (id, label) =>
-    `<button class="btn ${_invTab === id ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchInvoiceTab('${id}')">${label}</button>`;
+  const tabBtn = (id, label, cnt) =>
+    `<button type="button" class="fin-tab-pill ${_invTab === id ? 'active' : ''}" onclick="Views.switchInvoiceTab('${id}')"><span>${label}</span><span class="fin-tab-cnt">${cnt ?? 0}</span></button>`;
 
   const csvParams = new URLSearchParams({ action: 'export_csv', type: 'invoices', tab: _invTab });
   if (state.selectedPopId) csvParams.set('pop_id', state.selectedPopId);
@@ -338,149 +338,164 @@ async function invoices(el, filters = null) {
     `;
   }
 
+  const invFilterOpen = isFinFilterOpen('inv');
+  const activeInvCnt = activeFilterTags.length;
+
   el.innerHTML = `
-    <div class="grid-kpi">
-      <div class="kpi-card" style="cursor:pointer;" onclick="Views.switchInvoiceTab('paid')" title="Klik untuk lihat tab Sudah Lunas">
-        <div class="kpi-label">Sudah Lunas / Terbayar</div>
-        <div class="kpi-value" style="color:var(--emerald);margin-top:6px;">${fmtRp(sum.total_paid)}</div>
-        <div class="kpi-meta">${sum.cnt_paid || 0} invoice lunas penuh${f.area && f.area !== 'all' ? ' • 📍 ' + esc(f.area) : ''}</div>
-      </div>
-      <div class="kpi-card" style="cursor:pointer;" onclick="Views.switchInvoiceTab('unpaid')" title="Klik untuk lihat tab Belum Lunas (Belum JT)">
-        <div class="kpi-label">Belum Lunas (Belum JT)</div>
-        <div class="kpi-value" style="color:var(--amber);margin-top:6px;">${fmtRp(sum.total_unpaid)}</div>
-        <div class="kpi-meta">${sum.cnt_unpaid || 0} tagihan aktif menunggu</div>
-      </div>
-      <div class="kpi-card" style="cursor:pointer;border-color:${Number(sum.cnt_overdue || 0) > 0 ? 'rgba(244,63,94,0.38)' : 'var(--border)'};" onclick="Views.switchInvoiceTab('overdue')" title="Klik untuk lihat tab Menunggak">
-        <div class="kpi-label">Menunggak (Lewat JT)</div>
-        <div class="kpi-value" style="color:var(--rose);margin-top:6px;">${fmtRp(sum.total_overdue)}</div>
-        <div class="kpi-meta">${sum.cnt_overdue || 0} tagihan menunggak • Siap ditindak</div>
-      </div>
-      <div class="kpi-card" style="cursor:pointer;" onclick="Views.switchInvoiceTab('promise')" title="Klik untuk lihat tab Janji Bayar">
-        <div class="kpi-label">Janji Bayar &amp; Sebagian</div>
-        <div class="kpi-value" style="color:var(--purple);margin-top:6px;">${sum.cnt_promise || 0} <span style="font-size:14px;color:var(--text-muted);">Janji</span> / ${sum.cnt_partial || 0} <span style="font-size:14px;color:var(--text-muted);">Cicil</span></div>
-        <div class="kpi-meta">Sisa Cicilan: <b>${fmtRp(sum.total_partial_remaining || 0)}</b></div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="toolbar" style="border-bottom:1px solid var(--border);padding-bottom:14px;margin-bottom:14px;">
-        <div class="toolbar-group">
-          ${tabBtn('all', `📋 Semua (${sum.cnt_all || 0})`)}
-          ${tabBtn('paid', `✓ Sudah Lunas (${sum.cnt_paid || 0})`)}
-          ${tabBtn('unpaid', `◷ Belum Lunas (${sum.cnt_unpaid || 0})`)}
-          <button class="btn ${_invTab === 'overdue' ? 'btn-danger' : 'btn-ghost'} btn-sm" style="${_invTab !== 'overdue' && Number(sum.cnt_overdue || 0) > 0 ? 'border-color:rgba(244,63,94,0.45);color:var(--rose);' : ''}" onclick="Views.switchInvoiceTab('overdue')">! Menunggak (${sum.cnt_overdue || 0})</button>
-          ${tabBtn('promise', `🤝 Janji Bayar / Surat Janji (${sum.cnt_promise || 0})`)}
-          ${tabBtn('partial', `◐ Bayar Sebagian (${sum.cnt_partial || 0})`)}
-          ${tabBtn('terminated', `⛔ Stop Permanen (${sum.cnt_terminated || 0})`)}
+    <div class="fin-page">
+      <!-- Unified Command & Collapsible Filter Bar -->
+      <div class="fin-cmd-bar">
+        <div class="fin-cmd-top">
+          <div class="fin-tab-pills">
+            ${tabBtn('all', 'Semua', sum.cnt_all || 0)}
+            ${tabBtn('paid', 'Sudah Lunas', sum.cnt_paid || 0)}
+            ${tabBtn('unpaid', 'Belum Lunas', sum.cnt_unpaid || 0)}
+            <button type="button" class="fin-tab-pill ${_invTab === 'overdue' ? 'active' : ''}" style="${_invTab !== 'overdue' && Number(sum.cnt_overdue || 0) > 0 ? 'color:var(--rose);' : ''}" onclick="Views.switchInvoiceTab('overdue')">
+              <span>Menunggak</span><span class="fin-tab-cnt">${sum.cnt_overdue || 0}</span>
+            </button>
+            ${tabBtn('promise', 'Janji Bayar', sum.cnt_promise || 0)}
+            ${tabBtn('partial', 'Sebagian', sum.cnt_partial || 0)}
+            ${tabBtn('terminated', 'Stop', sum.cnt_terminated || 0)}
+          </div>
+          <div class="fin-cmd-actions">
+            ${renderFinFilterToggle('inv', 'invFilterPanel', 'invFilterToggleBtn', 'invQuickResetBtn', activeInvCnt, 'Views.resetInvoiceFilters()')}
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.switchCycleTab('rules')" title="Atur siklus invoice, prorata &amp; jatuh tempo">⚙ Siklus</button>
+            <a class="btn btn-ghost btn-sm" href="${csvHref}" title="Ekspor CSV sesuai filter aktif">⬇ CSV</a>
+            <button type="button" class="btn btn-danger btn-sm" onclick="Views.runAutoIsolir()">⚡ Auto-Isolir</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="Views.openGenerateInvoicesModal()">+ Generate Tagihan</button>
+          </div>
         </div>
-        <div class="toolbar-group">
-          <button class="btn btn-ghost btn-sm" onclick="Views.switchCycleTab('rules')" title="Atur siklus invoice, prorata & jatuh tempo">⚙ Pengaturan Invoice</button>
-          <a class="btn btn-ghost btn-sm" href="${csvHref}" title="Ekspor CSV sesuai filter aktif">⬇ CSV</a>
-          <button class="btn btn-danger btn-sm" onclick="Views.runAutoIsolir()">⚡ Auto-Isolir</button>
-          <button class="btn btn-primary btn-sm" onclick="Views.openGenerateInvoicesModal()">+ Generate Tagihan</button>
-        </div>
-      </div>
 
-      <!-- SMART FILTER BAR: AREA DROPDOWN, PERIODE & RENTANG TANGGAL -->
-      <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:14px;padding:13px 14px;margin-bottom:14px;">
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          <input id="invSearch" class="input" style="width:205px;padding:8px 11px;font-size:12.5px;" placeholder="🔍 Cari invoice / nama / area..." value="${esc(f.q || '')}">
+        <div id="invFilterPanel" class="fin-filter-panel ${invFilterOpen ? '' : 'is-hidden'}">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <input id="invSearch" class="input" style="width:205px;padding:7px 10px;font-size:12px;" placeholder="🔍 Cari invoice / nama / area..." value="${esc(f.q || '')}">
 
-          <!-- SMART SEARCHABLE AREA DROPDOWN -->
-          ${(() => {
-            const selAreaObj = areas.find(a => a.area === f.area);
-            const totalUnpaidAreas = areas.filter(a => a.unpaid_cnt > 0).length;
-            const btnLabel = selAreaObj
-              ? `📍 ${esc(selAreaObj.area)}`
-              : `📍 Semua Area (${areas.length})`;
-            const btnPill = selAreaObj
-              ? (selAreaObj.unpaid_cnt > 0
-                  ? `<span class="badge badge-danger mono" style="padding:2px 6px;font-size:10px;">${selAreaObj.unpaid_cnt} belum</span>`
-                  : `<span class="badge badge-success mono" style="padding:2px 6px;font-size:10px;">${selAreaObj.total_cnt} inv</span>`)
-              : (totalUnpaidAreas > 0
-                  ? `<span class="mono text-muted" style="font-size:10.5px;">▾</span>`
-                  : `<span class="mono text-muted" style="font-size:10.5px;">▾</span>`);
-            return `
-              <div id="invAreaDropdown" class="smart-dd">
-                <button type="button" class="smart-dd-btn" style="border-color:${selAreaObj ? 'var(--accent)' : 'var(--border-strong)'};" onclick="Views.toggleAreaDropdown(event)">
-                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${btnLabel}</span>
-                  <span style="display:inline-flex;align-items:center;gap:5px;flex-shrink:0;">${btnPill}${selAreaObj ? '<span style="font-size:10px;opacity:0.7;">▾</span>' : ''}</span>
-                </button>
-                <div class="smart-dd-menu" onclick="event.stopPropagation()">
-                  <div class="smart-dd-search">
-                    <input id="invAreaSearchInput" class="input" style="width:100%;padding:6px 10px;font-size:12px;" placeholder="🔍 Cari nama area wilayah..." oninput="Views.filterAreaDropdownList(this.value)">
-                  </div>
-                  <div id="invAreaDropdownList" class="smart-dd-list">
-                    <button type="button" class="smart-dd-item ${!selAreaObj ? 'active' : ''}" data-area-label="semua area" onclick="Views.applyInvoiceAreaChip('all')">
-                      <span>🌐 Semua Area Wilayah</span>
-                      <span class="badge badge-info mono" style="padding:2px 7px;font-size:10.5px;">${areas.length} area</span>
-                    </button>
-                    ${areas.map(a => {
-                      const isAct = f.area === a.area;
-                      return `
-                        <button type="button" class="smart-dd-item ${isAct ? 'active' : ''}" data-area-label="${esc(a.area)}" onclick="Views.applyInvoiceAreaChip('${escJs(a.area)}')">
-                          <div style="min-width:0;">
-                            <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📍 ${esc(a.area)}</div>
-                            ${a.unpaid_cnt > 0 ? `<div class="mono text-muted" style="font-size:10px;">Tunggakan ${fmtRp(a.unpaid_amount)}</div>` : `<div class="mono text-muted" style="font-size:10px;">Semua lunas</div>`}
-                          </div>
-                          <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
-                            ${a.unpaid_cnt > 0 ? `<span class="badge badge-danger mono" style="padding:2px 6px;font-size:10px;">${a.unpaid_cnt} belum</span>` : ''}
-                            <span class="badge badge-muted mono" style="padding:2px 6px;font-size:10px;">${a.total_cnt}</span>
-                          </div>
-                        </button>
-                      `;
-                    }).join('')}
+            <!-- SMART SEARCHABLE AREA DROPDOWN -->
+            ${(() => {
+              const selAreaObj = areas.find(a => a.area === f.area);
+              const btnLabel = selAreaObj
+                ? `📍 ${esc(selAreaObj.area)}`
+                : `📍 Semua Area (${areas.length})`;
+              const btnPill = selAreaObj
+                ? (selAreaObj.unpaid_cnt > 0
+                    ? `<span class="badge badge-danger mono" style="padding:2px 6px;font-size:10px;">${selAreaObj.unpaid_cnt} belum</span>`
+                    : `<span class="badge badge-success mono" style="padding:2px 6px;font-size:10px;">${selAreaObj.total_cnt} inv</span>`)
+                : `<span class="mono text-muted" style="font-size:10.5px;">▾</span>`;
+              return `
+                <div id="invAreaDropdown" class="smart-dd">
+                  <button type="button" class="smart-dd-btn" style="border-color:${selAreaObj ? '#0284c7' : 'var(--border-strong)'};" onclick="Views.toggleAreaDropdown(event)">
+                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${btnLabel}</span>
+                    <span style="display:inline-flex;align-items:center;gap:5px;flex-shrink:0;">${btnPill}${selAreaObj ? '<span style="font-size:10px;opacity:0.7;">▾</span>' : ''}</span>
+                  </button>
+                  <div class="smart-dd-menu" onclick="event.stopPropagation()">
+                    <div class="smart-dd-search">
+                      <input id="invAreaSearchInput" class="input" style="width:100%;padding:6px 10px;font-size:12px;" placeholder="🔍 Cari nama area wilayah..." oninput="Views.filterAreaDropdownList(this.value)">
+                    </div>
+                    <div id="invAreaDropdownList" class="smart-dd-list">
+                      <button type="button" class="smart-dd-item ${!selAreaObj ? 'active' : ''}" data-area-label="semua area" onclick="Views.applyInvoiceAreaChip('all')">
+                        <span>🌐 Semua Area Wilayah</span>
+                        <span class="badge badge-info mono" style="padding:2px 7px;font-size:10.5px;">${areas.length} area</span>
+                      </button>
+                      ${areas.map(a => {
+                        const isAct = f.area === a.area;
+                        return `
+                          <button type="button" class="smart-dd-item ${isAct ? 'active' : ''}" data-area-label="${esc(a.area)}" onclick="Views.applyInvoiceAreaChip('${escJs(a.area)}')">
+                            <div style="min-width:0;">
+                              <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📍 ${esc(a.area)}</div>
+                              ${a.unpaid_cnt > 0 ? `<div class="mono text-muted" style="font-size:10px;">Tunggakan ${fmtRp(a.unpaid_amount)}</div>` : `<div class="mono text-muted" style="font-size:10px;">Semua lunas</div>`}
+                            </div>
+                            <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+                              ${a.unpaid_cnt > 0 ? `<span class="badge badge-danger mono" style="padding:2px 6px;font-size:10px;">${a.unpaid_cnt} belum</span>` : ''}
+                              <span class="badge badge-muted mono" style="padding:2px 6px;font-size:10px;">${a.total_cnt}</span>
+                            </div>
+                          </button>
+                        `;
+                      }).join('')}
+                    </div>
                   </div>
                 </div>
-              </div>
-            `;
-          })()}
+              `;
+            })()}
 
-          <select id="invPeriod" class="input" style="width:162px;padding:8px 10px;font-size:12.5px;">
-            <option value="all">📆 Semua Periode</option>
-            ${periods.map(p => `<option value="${esc(p)}" ${f.period === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
-          </select>
+            <select id="invPeriod" class="input" style="width:155px;padding:7px 10px;font-size:12px;">
+              <option value="all">📆 Semua Periode</option>
+              ${periods.map(p => `<option value="${esc(p)}" ${f.period === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+            </select>
 
-          <select id="invDateField" class="input" style="width:160px;padding:8px 10px;font-size:12.5px;">
-            <option value="due_date" ${(f.date_field || 'due_date') === 'due_date' ? 'selected' : ''}>🗓 Tgl Jatuh Tempo</option>
-            <option value="issue_date" ${f.date_field === 'issue_date' ? 'selected' : ''}>🗓 Tgl Terbit</option>
-            <option value="paid_at" ${f.date_field === 'paid_at' ? 'selected' : ''}>🗓 Tgl Bayar / Lunas</option>
-            <option value="promised_date" ${f.date_field === 'promised_date' ? 'selected' : ''}>🗓 Tgl Janji Bayar</option>
-          </select>
+            <select id="invDateField" class="input" style="width:155px;padding:7px 10px;font-size:12px;">
+              <option value="due_date" ${(f.date_field || 'due_date') === 'due_date' ? 'selected' : ''}>🗓 Tgl Jatuh Tempo</option>
+              <option value="issue_date" ${f.date_field === 'issue_date' ? 'selected' : ''}>🗓 Tgl Terbit</option>
+              <option value="paid_at" ${f.date_field === 'paid_at' ? 'selected' : ''}>🗓 Tgl Bayar / Lunas</option>
+              <option value="promised_date" ${f.date_field === 'promised_date' ? 'selected' : ''}>🗓 Tgl Janji Bayar</option>
+            </select>
 
-          <div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <input id="invDateFrom" type="date" class="input mono" style="width:142px;padding:7px 9px;font-size:12px;" value="${esc(f.date_from || '')}" title="Dari Tanggal">
-            <span class="text-muted" style="font-size:11.5px;font-weight:700;">s/d</span>
-            <input id="invDateTo" type="date" class="input mono" style="width:142px;padding:7px 9px;font-size:12px;" value="${esc(f.date_to || '')}" title="Sampai Tanggal">
+            <div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <input id="invDateFrom" type="date" class="input mono" style="width:138px;padding:7px 9px;font-size:12px;" value="${esc(f.date_from || '')}" title="Dari Tanggal">
+              <span class="text-muted" style="font-size:11.5px;font-weight:700;">s/d</span>
+              <input id="invDateTo" type="date" class="input mono" style="width:138px;padding:7px 9px;font-size:12px;" value="${esc(f.date_to || '')}" title="Sampai Tanggal">
+            </div>
+
+            <button class="btn btn-primary btn-sm" id="btnInvFilter">Terapkan</button>
+            ${hasActiveFilter ? `<button class="btn btn-ghost btn-sm" onclick="Views.resetInvoiceFilters()">↺ Reset</button>` : ''}
           </div>
 
-          <button class="btn btn-primary btn-sm" id="btnInvFilter">Terapkan</button>
-          ${hasActiveFilter ? `<button class="btn btn-ghost btn-sm" onclick="Views.resetInvoiceFilters()">↺ Reset</button>` : ''}
-        </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:8px;border-top:1px dashed var(--border);">
+            <span class="text-muted" style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;margin-right:2px;">⚡ Cepat:</span>
+            ${presetBtn('today', 'Hari Ini')}
+            ${presetBtn('last7', '7 Hari')}
+            ${presetBtn('this_month', 'Bulan Ini')}
+            ${presetBtn('last_month', 'Bulan Lalu')}
+            ${presetBtn('overdue_before_today', 'Lewat JT')}
+            ${presetBtn('next7_due', 'JT +7 Hari')}
+            ${(f.date_from || f.date_to) ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:4px 9px;font-size:11px;color:var(--rose);" onclick="Views.applyInvoiceDatePreset('')">✕ Hapus Tanggal</button>` : ''}
+          </div>
 
-        <!-- QUICK DATE PRESETS -->
-        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);">
-          <span class="text-muted" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;margin-right:2px;">⚡ Cepat Tanggal:</span>
-          ${presetBtn('today', 'Hari Ini')}
-          ${presetBtn('last7', '7 Hari Terakhir')}
-          ${presetBtn('this_month', 'Bulan Ini')}
-          ${presetBtn('last_month', 'Bulan Lalu')}
-          ${presetBtn('overdue_before_today', 'Lewat JT (< Hari Ini)')}
-          ${presetBtn('next7_due', 'JT 7 Hari Ke Depan')}
-          ${(f.date_from || f.date_to) ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:4px 9px;font-size:11px;color:var(--rose);" onclick="Views.applyInvoiceDatePreset('')">✕ Hapus Tanggal</button>` : ''}
+          ${hasActiveFilter ? `
+            <div class="fin-active-bar">
+              <div>✦ <b>Filter Aktif:</b> ${activeFilterTags.join(' &nbsp;•&nbsp; ')} &nbsp;—&nbsp; <b>${_invTab === 'promise' ? promises.length : items.length}</b> data</div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <a class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" href="${csvHref}">⬇ CSV Filter</a>
+                <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" onclick="Views.resetInvoiceFilters()">✕ Reset</button>
+              </div>
+            </div>
+          ` : ''}
         </div>
       </div>
 
-      ${hasActiveFilter ? `
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:9px 14px;border-radius:11px;background:var(--accent-soft);border:1px solid rgba(0,212,255,0.28);margin-bottom:14px;font-size:12px;">
-        <div>✦ <b>Filter Aktif:</b> ${activeFilterTags.join(' &nbsp;•&nbsp; ')} &nbsp;—&nbsp; Menampilkan <b>${_invTab === 'promise' ? promises.length : items.length}</b> data</div>
-        <div style="display:flex;gap:8px;align-items:center;">
-          <a class="btn btn-ghost btn-sm" style="padding:4px 10px;font-size:11.5px;" href="${csvHref}">⬇ Unduh CSV Filter Ini</a>
-          <button type="button" class="btn btn-ghost btn-sm" style="padding:4px 10px;font-size:11.5px;" onclick="Views.resetInvoiceFilters()">✕ Reset Semua</button>
-        </div>
-      </div>` : ''}
+      <!-- Compact 4 Executive KPIs -->
+      ${renderFinKpis([
+        {
+          key: 'paid', tone: 'fin-tone-emerald',
+          title: 'Sudah Lunas', value: fmtRp(sum.total_paid || 0),
+          pill: `${sum.cnt_paid || 0} inv`, valStyle: 'color:var(--emerald);',
+          meta: `${sum.cnt_paid || 0} invoice lunas penuh${f.area && f.area !== 'all' ? ' • 📍 ' + esc(f.area) : ''}`,
+          onclick: "Views.switchInvoiceTab('paid')",
+        },
+        {
+          key: 'unpaid', tone: 'fin-tone-amber',
+          title: 'Belum Lunas (Aktif)', value: fmtRp(sum.total_unpaid || 0),
+          pill: `${sum.cnt_unpaid || 0} inv`,
+          meta: `${sum.cnt_unpaid || 0} tagihan aktif menunggu`,
+          onclick: "Views.switchInvoiceTab('unpaid')",
+        },
+        {
+          key: 'overdue', tone: 'fin-tone-rose',
+          title: 'Menunggak (Lewat JT)', value: fmtRp(sum.total_overdue || 0),
+          pill: `${sum.cnt_overdue || 0} inv`, valStyle: Number(sum.cnt_overdue || 0) > 0 ? 'color:var(--rose);' : '',
+          meta: `${sum.cnt_overdue || 0} tagihan siap ditindak`,
+          onclick: "Views.switchInvoiceTab('overdue')",
+        },
+        {
+          key: 'promise', tone: 'fin-tone-violet',
+          title: 'Janji & Sebagian', value: `${sum.cnt_promise || 0} Janji / ${sum.cnt_partial || 0} Cicil`,
+          pill: 'Monitoring', meta: `Sisa cicilan: ${fmtRp(sum.total_partial_remaining || 0)}`,
+          onclick: "Views.switchInvoiceTab('promise')",
+        },
+      ], _invTab, 4)}
 
-      ${mainTableHtml}
+      <div class="card" style="padding:16px 18px;">
+        ${mainTableHtml}
+      </div>
     </div>
   `;
 

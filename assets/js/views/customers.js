@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=10.83';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=10.84';
 
 // =========================================================================
 // 3. MANAJEMEN PELANGGAN & CRM

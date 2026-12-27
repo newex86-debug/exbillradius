@@ -1,7 +1,7 @@
 /**
  * VizBill — Penagihan Pelanggan (Menu Penagih / Kolektor Tagihan Internet)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.83';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=10.84';
 
 let _cbScope = 'global';
 let _cbTab = 'unpaid';
@@ -151,150 +151,150 @@ async function customer_billing(el, forcedTab = null) {
     ? 'Semua'
     : fmtYmLabel(_cbFilters.period === 'current' ? curPeriod : _cbFilters.period);
 
-  const hasFilter = Boolean(
-    _cbFilters.period !== 'current' || _cbFilters.area !== 'all' || _cbFilters.pop_filter !== 'all'
-    || _cbFilters.due_from || _cbFilters.due_to || _cbFilters.q
-  );
+  const activeCbCount = [
+    _cbFilters.period !== 'current',
+    _cbFilters.area !== 'all',
+    _cbFilters.pop_filter !== 'all',
+    Boolean(_cbFilters.due_from),
+    Boolean(_cbFilters.due_to),
+    Boolean(_cbFilters.q),
+  ].filter(Boolean).length;
+  const hasFilter = activeCbCount > 0;
+  const cbFilterOpen = isFinFilterOpen('cb');
 
   el.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:14px;">
-      <!-- Top Scope Header & Toggle -->
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-        <div style="font-size:11.5px;font-weight:800;color:var(--text-secondary);letter-spacing:0.05em;">
-          ${_cbScope === 'mine'
-            ? `👤 RINGKASAN SETORAN SAYA (${esc(d.actor_name || 'Penagih')})`
-            : '🏢 RINGKASAN TAGIHAN GLOBAL PERUSAHAAN'}
+    <div class="fin-page">
+      <!-- Unified Command & Collapsible Filter Bar -->
+      <div class="fin-cmd-bar">
+        <div class="fin-cmd-top">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div class="segmented-tabs">
+              <button type="button" class="segmented-tab ${_cbScope === 'global' ? 'active' : ''}" onclick="Views.switchCustomerBillingScope('global')">🏢 Global Perusahaan</button>
+              <button type="button" class="segmented-tab ${_cbScope === 'mine' ? 'active' : ''}" onclick="Views.switchCustomerBillingScope('mine')">👤 Setoran Saya (${esc(d.actor_name || 'Penagih')})</button>
+            </div>
+          </div>
+          <div class="fin-cmd-actions">
+            ${renderFinFilterToggle('cb', 'cbFilterPanel', 'cbFilterToggleBtn', 'cbQuickResetBtn', activeCbCount, 'Views.resetCustomerBillingFilters()')}
+            <select id="cbPrintScopeSel" class="input" style="width:auto;min-width:190px;padding:6px 10px;font-size:12px;" onchange="Views.applyCustomerBillingFilters()">
+              <option value="tab" ${_cbPrintScope === 'tab' ? 'selected' : ''}>📄 Cetak: Tab Aktif</option>
+              <option value="all_open" ${_cbPrintScope === 'all_open' ? 'selected' : ''}>⚠ Cetak: Semua Belum Lunas</option>
+            </select>
+            <a class="btn btn-sm" style="background:#0f172a;color:#fff;" href="${esc(buildPrintUrl(false))}" target="_blank">🖨 Print</a>
+            <a class="btn btn-danger btn-sm" href="${esc(buildPrintUrl(true))}" target="_blank">📄 PDF</a>
+          </div>
         </div>
-        <div class="segmented-tabs">
-          <button type="button" class="segmented-tab ${_cbScope === 'global' ? 'active' : ''}" onclick="Views.switchCustomerBillingScope('global')">Global Perusahaan</button>
-          <button type="button" class="segmented-tab ${_cbScope === 'mine' ? 'active' : ''}" onclick="Views.switchCustomerBillingScope('mine')">Setoran Saya</button>
+
+        <div id="cbFilterPanel" class="fin-filter-panel ${cbFilterOpen ? '' : 'is-hidden'}">
+          <div class="fin-filter-grid">
+            <div>
+              <label class="fin-filter-lbl">Bulan / Periode</label>
+              <select id="cbPeriodSel" class="input" onchange="Views.applyCustomerBillingFilters()">
+                <option value="current" ${_cbFilters.period === 'current' ? 'selected' : ''}>Bulan Ini (Lunas ${esc(fmtYmLabel(curPeriod))})</option>
+                <option value="all" ${_cbFilters.period === 'all' ? 'selected' : ''}>Semua Periode</option>
+                ${periods.map(p => `<option value="${esc(p)}" ${_cbFilters.period === p ? 'selected' : ''}>Periode ${esc(fmtYmLabel(p))}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Wilayah / Area</label>
+              <select id="cbAreaSel" class="input" onchange="Views.applyCustomerBillingFilters()">
+                <option value="all" ${_cbFilters.area === 'all' ? 'selected' : ''}>Semua Wilayah / Area</option>
+                ${areas.map(a => `<option value="${esc(a)}" ${_cbFilters.area === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Cabang / POP</label>
+              <select id="cbPopSel" class="input" onchange="Views.applyCustomerBillingFilters()">
+                <option value="all" ${_cbFilters.pop_filter === 'all' ? 'selected' : ''}>Semua Cabang / POP</option>
+                ${pops.map(p => `<option value="${p.id}" ${String(_cbFilters.pop_filter) === String(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.city || p.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Jatuh Tempo Dari</label>
+              <input id="cbFromInp" type="date" class="input mono" value="${esc(_cbFilters.due_from)}" onchange="Views.applyCustomerBillingFilters()">
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Sampai Dengan</label>
+              <input id="cbToInp" type="date" class="input mono" value="${esc(_cbFilters.due_to)}" onchange="Views.applyCustomerBillingFilters()">
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Pencarian Cepat</label>
+              <input id="cbQueryInp" type="text" class="input" value="${esc(_cbFilters.q)}" placeholder="🔍 Nama, telp, alamat, invoice..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyCustomerBillingFilters();}">
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div class="text-muted" style="font-size:11.5px;">
+              ${hasFilter ? `Menampilkan hasil sesuai <b>${activeCbCount}</b> filter aktif • Cetak &amp; PDF otomatis mengikuti filter ini.` : 'Gunakan filter di atas untuk menyaring tagihan per bulan, area, cabang, atau rentang jatuh tempo.'}
+            </div>
+            <div class="fin-filter-actions">
+              <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyCustomerBillingFilters()">Terapkan</button>
+              ${hasFilter ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetCustomerBillingFilters()">↺ Reset</button>` : ''}
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- 6 EXECUTIVE TILES (3x2) -->
-      ${renderExecutiveTiles([
+      <!-- Compact 6 Executive KPIs -->
+      ${renderFinKpis([
         {
-          key: 'unpaid', cls: 'crm-tile-amber', icon: EXEC_ICONS.clock,
-          title: 'Total Belum Lunas', count: fmtRp(s.total_unpaid || 0), unit: '',
-          pct: 100, pill: 'Aktif',
-          meta: `${Number(s.cnt_unpaid_open || 0)} Tagihan belum lunas`,
+          key: 'unpaid', tone: 'fin-tone-amber',
+          title: 'Total Belum Lunas', value: fmtRp(s.total_unpaid || 0),
+          pill: 'Aktif', meta: `${Number(s.cnt_unpaid_open || 0)} tagihan belum lunas`,
           onclick: "Views.switchCustomerBillingTab('unpaid')",
         },
         {
-          key: 'partial', cls: 'crm-tile-sky', icon: EXEC_ICONS.wallet,
-          title: 'Bayar Sebagian', count: fmtRp(s.total_partial || 0), unit: '',
-          pct: Number(s.total_unpaid || 0) > 0 ? Math.round((Number(s.total_partial || 0) / Number(s.total_unpaid || 1)) * 100) : 0,
-          pill: `${Number(s.cnt_partial || 0)} inv`,
-          meta: `${Number(s.cnt_partial || 0)} Tagihan cicilan / sebagian`,
+          key: 'partial', tone: 'fin-tone-sky',
+          title: 'Bayar Sebagian', value: fmtRp(s.total_partial || 0),
+          pill: `${Number(s.cnt_partial || 0)} inv`, meta: `${Number(s.cnt_partial || 0)} tagihan cicilan`,
           onclick: "Views.switchCustomerBillingTab('partial')",
         },
         {
-          key: 'promise', cls: 'crm-tile-violet', icon: EXEC_ICONS.shield,
-          title: 'Janji Bayar', count: fmtRp(s.total_promise || 0), unit: '',
-          pct: Number(s.total_unpaid || 0) > 0 ? Math.round((Number(s.total_promise || 0) / Number(s.total_unpaid || 1)) * 100) : 0,
-          pill: `${Number(s.cnt_promise || 0)} plg`,
-          meta: `${Number(s.cnt_promise || 0)} Pelanggan janji bayar`,
+          key: 'promise', tone: 'fin-tone-violet',
+          title: 'Janji Bayar', value: fmtRp(s.total_promise || 0),
+          pill: `${Number(s.cnt_promise || 0)} plg`, meta: `${Number(s.cnt_promise || 0)} pelanggan janji bayar`,
           onclick: "Views.switchCustomerBillingTab('promise')",
         },
         {
-          key: 'overdue', cls: 'crm-tile-rose', icon: EXEC_ICONS.pulse,
-          title: 'Jatuh Tempo (Nunggak)', count: fmtRp(s.total_overdue || 0), unit: '',
-          pct: Number(s.total_unpaid || 0) > 0 ? Math.round((Number(s.total_overdue || 0) / Number(s.total_unpaid || 1)) * 100) : 0,
-          pill: `${Number(s.cnt_overdue || 0)} inv`,
-          meta: `${Number(s.cnt_overdue || 0)} Tagihan lewat jatuh tempo`,
+          key: 'overdue', tone: 'fin-tone-rose',
+          title: 'Jatuh Tempo', value: fmtRp(s.total_overdue || 0),
+          pill: `${Number(s.cnt_overdue || 0)} inv`, meta: `${Number(s.cnt_overdue || 0)} lewat jatuh tempo`,
+          valStyle: Number(s.cnt_overdue || 0) > 0 ? 'color:var(--rose);' : '',
           onclick: "Views.switchCustomerBillingTab('overdue')",
         },
         {
-          key: 'paid', cls: 'crm-tile-emerald', icon: EXEC_ICONS.check,
-          title: 'Sudah Lunas', count: fmtRp(s.total_paid || 0), unit: '',
-          pct: 100, pill: paidBadgeLbl,
-          meta: `${Number(s.cnt_paid || 0)} Tagihan tervalidasi lunas`,
+          key: 'paid', tone: 'fin-tone-emerald',
+          title: 'Sudah Lunas', value: fmtRp(s.total_paid || 0),
+          pill: paidBadgeLbl, meta: `${Number(s.cnt_paid || 0)} tagihan tervalidasi`,
+          valStyle: 'color:var(--emerald);',
           onclick: "Views.switchCustomerBillingTab('paid')",
         },
         {
-          key: 'today', cls: 'crm-tile-indigo', icon: EXEC_ICONS.trendUp,
-          title: `Hari Ini (${_cbScope === 'mine' ? 'Saya' : 'Global'})`, count: fmtRp(s.today_collected_amount || 0), unit: '',
-          pct: 100, pill: fmtIdDate(todayIso, true),
-          meta: `${Number(s.today_collected_count || 0)} Lunas • Antrean Validasi: ${Number(s.pending_settlement_count || 0)}`,
+          key: 'today', tone: 'fin-tone-teal',
+          title: `Hari Ini (${_cbScope === 'mine' ? 'Saya' : 'Global'})`, value: fmtRp(s.today_collected_amount || 0),
+          pill: fmtIdDate(todayIso, true), meta: `${Number(s.today_collected_count || 0)} lunas • Validasi: ${Number(s.pending_settlement_count || 0)}`,
         },
-      ], _cbTab, 3, 'margin-bottom:0;')}
-
-      <!-- Filter & Print/PDF Card -->
-      <div class="card" style="padding:14px 16px;">
-        <div style="display:grid;grid-template-columns:1.1fr 1fr 1fr 0.9fr 0.9fr 1.25fr;gap:10px;align-items:end;">
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">BULAN / PERIODE</label>
-            <select id="cbPeriodSel" class="input" onchange="Views.applyCustomerBillingFilters()">
-              <option value="current" ${_cbFilters.period === 'current' ? 'selected' : ''}>Bulan Ini (Lunas ${esc(fmtYmLabel(curPeriod))})</option>
-              <option value="all" ${_cbFilters.period === 'all' ? 'selected' : ''}>Semua Periode</option>
-              ${periods.map(p => `<option value="${esc(p)}" ${_cbFilters.period === p ? 'selected' : ''}>Periode ${esc(fmtYmLabel(p))}</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">WILAYAH / AREA</label>
-            <select id="cbAreaSel" class="input" onchange="Views.applyCustomerBillingFilters()">
-              <option value="all" ${_cbFilters.area === 'all' ? 'selected' : ''}>Semua Wilayah / Area</option>
-              ${areas.map(a => `<option value="${esc(a)}" ${_cbFilters.area === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">CABANG / POP</label>
-            <select id="cbPopSel" class="input" onchange="Views.applyCustomerBillingFilters()">
-              <option value="all" ${_cbFilters.pop_filter === 'all' ? 'selected' : ''}>Semua Cabang / POP</option>
-              ${pops.map(p => `<option value="${p.id}" ${String(_cbFilters.pop_filter) === String(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.city || p.name)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">JATUH TEMPO DARI</label>
-            <input id="cbFromInp" type="date" class="input" value="${esc(_cbFilters.due_from)}" onchange="Views.applyCustomerBillingFilters()">
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">SAMPAI DENGAN</label>
-            <input id="cbToInp" type="date" class="input" value="${esc(_cbFilters.due_to)}" onchange="Views.applyCustomerBillingFilters()">
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">PENCARIAN CEPAT</label>
-            <input id="cbQueryInp" type="text" class="input" value="${esc(_cbFilters.q)}" placeholder="🔍 Cari nama, telp, alamat, invoice..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyCustomerBillingFilters();}">
-          </div>
-        </div>
-
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:11px;border-top:1px dashed var(--border);">
-          <div style="font-size:12px;color:var(--text-secondary);">
-            🖨 <b>Cetak &amp; Export PDF Penagihan:</b> Otomatis mengikuti bulan, wilayah, tanggal &amp; tab aktif
-            ${hasFilter ? `<button type="button" class="btn btn-ghost btn-sm" style="margin-left:8px;padding:2px 8px;font-size:11px;" onclick="Views.resetCustomerBillingFilters()">↺ Reset Filter</button>` : ''}
-          </div>
-          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
-            <select id="cbPrintScopeSel" class="input" style="width:240px;font-size:12px;padding:6px 10px;" onchange="Views.applyCustomerBillingFilters()">
-              <option value="tab" ${_cbPrintScope === 'tab' ? 'selected' : ''}>📄 Daftar Tagihan (Tab Aktif Saat Ini)</option>
-              <option value="all_open" ${_cbPrintScope === 'all_open' ? 'selected' : ''}>⚠ Semua Belum Lunas &amp; Menunggak</option>
-            </select>
-            <a class="btn btn-primary btn-sm" href="${esc(buildPrintUrl(false))}" target="_blank">🖨 Print</a>
-            <a class="btn btn-danger btn-sm" href="${esc(buildPrintUrl(true))}" target="_blank">📄 Download PDF</a>
-          </div>
-        </div>
-      </div>
+      ], _cbTab, 3)}
 
       <!-- Invoice List Card -->
-      <div class="card">
-        <div class="card-header" style="margin-bottom:10px;align-items:center;flex-wrap:wrap;gap:10px;">
+      <div class="card" style="padding:16px 18px;">
+        <div class="card-header" style="margin-bottom:12px;align-items:center;flex-wrap:wrap;gap:10px;">
           <div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <h3 class="card-title" style="margin:0;">Daftar Tagihan Pelanggan</h3>
-              <span class="badge badge-warning" style="font-size:11px;">${esc(CB_TAB_LABELS[_cbTab] || 'Belum Lunas')}</span>
+              <span class="badge badge-info mono">${d.total_items || rows.length} Invoice</span>
             </div>
-            <div class="card-subtitle">Menampilkan data invoice sesuai tab dan filter yang aktif (${d.total_items || rows.length} invoice)</div>
+            <div class="card-subtitle">Kategori aktif: <b>${esc(CB_TAB_LABELS[_cbTab] || 'Belum Lunas')}</b></div>
           </div>
 
-          <div style="display:inline-flex;gap:4px;flex-wrap:wrap;padding:4px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);">
+          <div class="fin-tab-pills">
             ${[
-              ['unpaid', 'Belum Lunas', tc.unpaid || 0, 'badge-warning'],
-              ['partial', 'Bayar Sebagian', tc.partial || 0, 'badge-info'],
-              ['promise', 'Janji Bayar', tc.promise || 0, 'badge-purple'],
-              ['overdue', 'Jatuh Tempo', tc.overdue || 0, 'badge-danger'],
-              ['paid', 'Sudah Lunas', tc.paid || 0, 'badge-success'],
-            ].map(([k, lbl, cnt, cls]) => `
-              <button type="button" class="btn ${_cbTab === k ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchCustomerBillingTab('${k}')">
-                ${lbl} <span class="badge ${_cbTab === k ? cls : 'badge-muted'}" style="margin-left:4px;font-size:10px;padding:1px 6px;">${cnt}</span>
+              ['unpaid', 'Belum Lunas', tc.unpaid || 0],
+              ['partial', 'Sebagian', tc.partial || 0],
+              ['promise', 'Janji Bayar', tc.promise || 0],
+              ['overdue', 'Jatuh Tempo', tc.overdue || 0],
+              ['paid', 'Sudah Lunas', tc.paid || 0],
+            ].map(([k, lbl, cnt]) => `
+              <button type="button" class="fin-tab-pill ${_cbTab === k ? 'active' : ''}" onclick="Views.switchCustomerBillingTab('${k}')">
+                <span>${lbl}</span><span class="fin-tab-cnt">${cnt}</span>
               </button>
             `).join('')}
           </div>
@@ -592,13 +592,19 @@ export async function customer_settlements(el, forcedTab = null) {
   const startIdx = (_csPage - 1) * _csPageSize;
   const rows = allRows.slice(startIdx, startIdx + _csPageSize);
 
-  const hasFilter = Boolean(
-    _csFilters.q || _csFilters.collector !== 'all' || _csFilters.method !== 'all'
-    || _csFilters.has_proof !== 'all' || _csFilters.date_from || _csFilters.date_to
-  );
+  const activeCsCount = [
+    Boolean(_csFilters.q),
+    _csFilters.collector !== 'all',
+    _csFilters.method !== 'all',
+    _csFilters.has_proof !== 'all',
+    Boolean(_csFilters.date_from),
+    Boolean(_csFilters.date_to),
+  ].filter(Boolean).length;
+  const hasFilter = activeCsCount > 0;
+  const csFilterOpen = isFinFilterOpen('cs');
 
   el.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:14px;">
+    <div class="fin-page">
       ${_csLastSyncBanner ? `
         <div style="padding:12px 16px;border-radius:14px;background:rgba(16,185,129,0.09);border:1px solid rgba(16,185,129,0.38);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
           <div>
@@ -612,123 +618,129 @@ export async function customer_settlements(el, forcedTab = null) {
           </div>
         </div>
       ` : ''}
-      <!-- 4 EXECUTIVE TILES -->
-      ${renderExecutiveTiles([
-        {
-          key: 'pending', cls: 'crm-tile-amber', icon: EXEC_ICONS.clock,
-          title: 'Menunggu Validasi', count: fmtRp(s.pending_amount || 0), unit: '',
-          pct: 100, pill: `${Number(s.pending_count || 0)} antrean`,
-          meta: `Kolektor: ${Number(s.pending_collector_count || 0)} • Client Area: ${Number(s.pending_client_count || 0)}`,
-          onclick: "Views.switchCustomerSettlementTab('pending')",
-        },
-        {
-          key: 'today', cls: 'crm-tile-sky', icon: EXEC_ICONS.trendUp,
-          title: 'Tervalidasi Hari Ini', count: fmtRp(s.validated_today_amount || 0), unit: '',
-          pct: 100, pill: 'Hari Ini',
-          meta: `${Number(s.validated_today_count || 0)} setoran masuk kas`,
-        },
-        {
-          key: 'month', cls: 'crm-tile-violet', icon: EXEC_ICONS.wallet,
-          title: 'Tervalidasi Bulan Ini', count: fmtRp(s.validated_month_amount || 0), unit: '',
-          pct: 100, pill: 'Bulan Ini',
-          meta: `${Number(s.validated_month_count || 0)} setoran masuk kas`,
-        },
-        {
-          key: 'validated', cls: 'crm-tile-emerald', icon: EXEC_ICONS.check,
-          title: 'Total Tervalidasi', count: fmtRp(s.validated_total_amount || 0), unit: '',
-          pct: 100, pill: `${Number(s.validated_total_count || 0)} masuk kas`,
-          meta: 'Seluruh setoran terkonfirmasi kas global',
-          onclick: "Views.switchCustomerSettlementTab('validated')",
-        },
-      ], _csTab, 4, 'margin-bottom:0;')}
 
-      <!-- FILTER & EXPORT TOOLBAR -->
-      <div class="card" style="padding:14px 16px;">
-        <div style="display:grid;grid-template-columns:1.5fr 1fr 0.9fr 0.95fr auto;gap:10px;align-items:end;margin-bottom:10px;">
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">PENCARIAN DATA</label>
-            <input id="csQueryInp" type="text" class="input" value="${esc(_csFilters.q)}" placeholder="🔍 Cari nama, ID, HP, invoice, rekening, catatan..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyCustomerSettlementFilters();}">
+      <!-- Unified Command & Collapsible Filter Bar -->
+      <div class="fin-cmd-bar">
+        <div class="fin-cmd-top">
+          <div class="fin-tab-pills">
+            <button type="button" class="fin-tab-pill ${_csTab === 'pending' ? 'active' : ''}" onclick="Views.switchCustomerSettlementTab('pending')">
+              <span>Menunggu Validasi</span><span class="fin-tab-cnt">${tc.pending ?? 0}</span>
+            </button>
+            <button type="button" class="fin-tab-pill ${_csTab === 'validated' ? 'active' : ''}" onclick="Views.switchCustomerSettlementTab('validated')">
+              <span>Sudah Tervalidasi</span><span class="fin-tab-cnt">${tc.validated ?? 0}</span>
+            </button>
+            ${(tc.cancelled || 0) > 0 || _csTab === 'cancelled' ? `
+              <button type="button" class="fin-tab-pill ${_csTab === 'cancelled' ? 'active' : ''}" onclick="Views.switchCustomerSettlementTab('cancelled')">
+                <span>Dibatalkan</span><span class="fin-tab-cnt">${tc.cancelled ?? 0}</span>
+              </button>
+            ` : ''}
           </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">PETUGAS / SUMBER SETORAN</label>
-            <select id="csCollectorSel" class="input" onchange="Views.applyCustomerSettlementFilters()">
-              <option value="all" ${_csFilters.collector === 'all' ? 'selected' : ''}>Semua Petugas &amp; Sumber</option>
-              <option value="__client_area__" ${_csFilters.collector === '__client_area__' ? 'selected' : ''}>📤 Client Area (Upload Bukti)</option>
-              <option value="__gateway__" ${_csFilters.collector === '__gateway__' ? 'selected' : ''}>⚡ Payment Gateway</option>
-              ${collectors.filter(c => c !== 'Client Area').map(c => `<option value="${esc(c)}" ${_csFilters.collector === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+          <div class="fin-cmd-actions">
+            ${renderFinFilterToggle('cs', 'csFilterPanel', 'csFilterToggleBtn', 'csQuickResetBtn', activeCsCount, 'Views.resetCustomerSettlementFilters()')}
+            <select id="csPrintScopeSel" class="input" style="width:auto;min-width:155px;padding:6px 10px;font-size:12px;" onchange="Views.changeCustomerSettlementPrintScope(this.value)">
+              <option value="tab" ${_csPrintScope === 'tab' ? 'selected' : ''}>Cetak: Tab Aktif</option>
+              <option value="all_pending" ${_csPrintScope === 'all_pending' ? 'selected' : ''}>Cetak: Semua Pending</option>
             </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">METODE BAYAR</label>
-            <select id="csMethodSel" class="input" onchange="Views.applyCustomerSettlementFilters()">
-              <option value="all" ${_csFilters.method === 'all' ? 'selected' : ''}>Semua Metode</option>
-              ${methods.map(m => `<option value="${esc(m)}" ${_csFilters.method === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">LAMPIRAN BUKTI</label>
-            <select id="csProofSel" class="input" onchange="Views.applyCustomerSettlementFilters()">
-              <option value="all" ${_csFilters.has_proof === 'all' ? 'selected' : ''}>Semua Setoran</option>
-              <option value="with_proof" ${_csFilters.has_proof === 'with_proof' ? 'selected' : ''}>📷 Ada Bukti Transfer</option>
-              <option value="without_proof" ${_csFilters.has_proof === 'without_proof' ? 'selected' : ''}>Tanpa Bukti</option>
-            </select>
-          </div>
-          <div style="display:flex;gap:6px;">
-            <button type="button" class="btn btn-primary" onclick="Views.applyCustomerSettlementFilters()" title="Terapkan Filter">⏳</button>
-            ${hasFilter ? '<button type="button" class="btn btn-ghost" onclick="Views.resetCustomerSettlementFilters()" title="Reset Filter">↺</button>' : ''}
+            <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="Views.openCustomerSettlementPrint(false)">🖨 Print</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="Views.openCustomerSettlementPrint(true)">📄 PDF</button>
+            <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openSubmitCustSettlementModal()">+ Input Setoran</button>
           </div>
         </div>
 
-        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:end;justify-content:space-between;">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:340px;flex:0 1 430px;">
-            <div class="form-group" style="margin:0;">
-              <label class="form-label" style="font-size:10.5px;">TANGGAL TERIMA DARI</label>
-              <input id="csFromInp" type="date" class="input" value="${esc(_csFilters.date_from)}" onchange="Views.applyCustomerSettlementFilters()">
+        <div id="csFilterPanel" class="fin-filter-panel ${csFilterOpen ? '' : 'is-hidden'}">
+          <div class="fin-filter-grid">
+            <div>
+              <label class="fin-filter-lbl">Pencarian Data</label>
+              <input id="csQueryInp" type="text" class="input" value="${esc(_csFilters.q)}" placeholder="🔍 Nama, ID, HP, invoice, rekening..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyCustomerSettlementFilters();}">
             </div>
-            <div class="form-group" style="margin:0;">
-              <label class="form-label" style="font-size:10.5px;">SAMPAI DENGAN TANGGAL</label>
-              <input id="csToInp" type="date" class="input" value="${esc(_csFilters.date_to)}" onchange="Views.applyCustomerSettlementFilters()">
+            <div>
+              <label class="fin-filter-lbl">Petugas / Sumber</label>
+              <select id="csCollectorSel" class="input" onchange="Views.applyCustomerSettlementFilters()">
+                <option value="all" ${_csFilters.collector === 'all' ? 'selected' : ''}>Semua Petugas &amp; Sumber</option>
+                <option value="__client_area__" ${_csFilters.collector === '__client_area__' ? 'selected' : ''}>📤 Client Area (Upload Bukti)</option>
+                <option value="__gateway__" ${_csFilters.collector === '__gateway__' ? 'selected' : ''}>⚡ Payment Gateway</option>
+                ${collectors.filter(c => c !== 'Client Area').map(c => `<option value="${esc(c)}" ${_csFilters.collector === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Metode Bayar</label>
+              <select id="csMethodSel" class="input" onchange="Views.applyCustomerSettlementFilters()">
+                <option value="all" ${_csFilters.method === 'all' ? 'selected' : ''}>Semua Metode</option>
+                ${methods.map(m => `<option value="${esc(m)}" ${_csFilters.method === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Lampiran Bukti</label>
+              <select id="csProofSel" class="input" onchange="Views.applyCustomerSettlementFilters()">
+                <option value="all" ${_csFilters.has_proof === 'all' ? 'selected' : ''}>Semua Setoran</option>
+                <option value="with_proof" ${_csFilters.has_proof === 'with_proof' ? 'selected' : ''}>📷 Ada Bukti Transfer</option>
+                <option value="without_proof" ${_csFilters.has_proof === 'without_proof' ? 'selected' : ''}>Tanpa Bukti</option>
+              </select>
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Tanggal Terima Dari</label>
+              <input id="csFromInp" type="date" class="input mono" value="${esc(_csFilters.date_from)}" onchange="Views.applyCustomerSettlementFilters()">
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Sampai Dengan</label>
+              <input id="csToInp" type="date" class="input mono" value="${esc(_csFilters.date_to)}" onchange="Views.applyCustomerSettlementFilters()">
             </div>
           </div>
-
-          <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
-            <select id="csPageSizeSel" class="input" style="width:auto;min-width:95px;" onchange="Views.changeCustomerSettlementPageSize(this.value)">
-              <option value="10" ${_csPageSize === 10 ? 'selected' : ''}>10 / hal</option>
-              <option value="25" ${_csPageSize === 25 ? 'selected' : ''}>25 / hal</option>
-              <option value="50" ${_csPageSize === 50 ? 'selected' : ''}>50 / hal</option>
-            </select>
-            <select id="csPrintScopeSel" class="input" style="width:auto;min-width:170px;" onchange="Views.changeCustomerSettlementPrintScope(this.value)">
-              <option value="tab" ${_csPrintScope === 'tab' ? 'selected' : ''}>Tab Aktif Saat Ini</option>
-              <option value="all_pending" ${_csPrintScope === 'all_pending' ? 'selected' : ''}>Semua Menunggu Validasi</option>
-            </select>
-            <button type="button" class="btn" style="background:#0f172a;color:#fff;" onclick="Views.openCustomerSettlementPrint(false)">🖨 Print</button>
-            <button type="button" class="btn btn-danger" onclick="Views.openCustomerSettlementPrint(true)">📄 PDF</button>
-            <button type="button" class="btn btn-emerald" onclick="Views.openSubmitCustSettlementModal()">+ Input Setoran</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div class="text-muted" style="font-size:11.5px;">
+              ${hasFilter ? `Menampilkan hasil sesuai <b>${activeCsCount}</b> filter aktif.` : 'Filter setoran berdasarkan nama, kolektor, metode pembayaran, atau tanggal terima.'}
+            </div>
+            <div class="fin-filter-actions">
+              <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyCustomerSettlementFilters()">Terapkan</button>
+              ${hasFilter ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetCustomerSettlementFilters()">↺ Reset</button>` : ''}
+            </div>
           </div>
         </div>
       </div>
 
+      <!-- Compact 4 Executive KPIs -->
+      ${renderFinKpis([
+        {
+          key: 'pending', tone: 'fin-tone-amber',
+          title: 'Menunggu Validasi', value: fmtRp(s.pending_amount || 0),
+          pill: `${Number(s.pending_count || 0)} antrean`,
+          meta: `Kolektor: ${Number(s.pending_collector_count || 0)} • Client Area: ${Number(s.pending_client_count || 0)}`,
+          onclick: "Views.switchCustomerSettlementTab('pending')",
+        },
+        {
+          key: 'today', tone: 'fin-tone-sky',
+          title: 'Tervalidasi Hari Ini', value: fmtRp(s.validated_today_amount || 0),
+          pill: 'Hari Ini', meta: `${Number(s.validated_today_count || 0)} setoran masuk kas`,
+        },
+        {
+          key: 'month', tone: 'fin-tone-violet',
+          title: 'Tervalidasi Bulan Ini', value: fmtRp(s.validated_month_amount || 0),
+          pill: 'Bulan Ini', meta: `${Number(s.validated_month_count || 0)} setoran masuk kas`,
+        },
+        {
+          key: 'validated', tone: 'fin-tone-emerald',
+          title: 'Total Tervalidasi', value: fmtRp(s.validated_total_amount || 0),
+          pill: `${Number(s.validated_total_count || 0)} kas`,
+          valStyle: 'color:var(--emerald);',
+          meta: 'Seluruh setoran terkonfirmasi kas global',
+          onclick: "Views.switchCustomerSettlementTab('validated')",
+        },
+      ], _csTab, 4)}
+
       <!-- MAIN TABLE CARD -->
-      <div class="card">
-        <div class="card-header" style="margin-bottom:10px;align-items:center;flex-wrap:wrap;gap:10px;">
+      <div class="card" style="padding:16px 18px;">
+        <div class="card-header" style="margin-bottom:12px;align-items:center;flex-wrap:wrap;gap:10px;">
           <div>
             <h3 class="card-title" style="margin:0;">Validasi Setoran &amp; Bukti Transfer Pelanggan</h3>
-            <div class="card-subtitle">Setoran penagih lapangan &amp; unggahan bukti transfer mandiri pelanggan (Client Area) diverifikasi di sini.</div>
+            <div class="card-subtitle">Setoran penagih lapangan &amp; unggahan bukti transfer mandiri pelanggan diverifikasi di sini.</div>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <button id="csBatchValidateBtn" type="button" class="btn btn-emerald btn-sm" style="display:none;" onclick="Views.validateBatchCustSettlements()">✓ Validasi Terpilih (<span id="csBatchCnt">0</span>)</button>
-            <div style="display:inline-flex;gap:4px;padding:4px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);">
-              <button type="button" class="btn ${_csTab === 'pending' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchCustomerSettlementTab('pending')">
-                Menunggu Validasi <span class="badge ${_csTab === 'pending' ? 'badge-warning' : 'badge-muted'}" style="margin-left:4px;font-size:10px;padding:1px 6px;">${tc.pending ?? 0}</span>
-              </button>
-              <button type="button" class="btn ${_csTab === 'validated' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchCustomerSettlementTab('validated')">
-                Sudah Tervalidasi <span class="badge ${_csTab === 'validated' ? 'badge-success' : 'badge-muted'}" style="margin-left:4px;font-size:10px;padding:1px 6px;">${tc.validated ?? 0}</span>
-              </button>
-              ${(tc.cancelled || 0) > 0 || _csTab === 'cancelled' ? `
-              <button type="button" class="btn ${_csTab === 'cancelled' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchCustomerSettlementTab('cancelled')">
-                Dibatalkan <span class="badge badge-danger" style="margin-left:4px;font-size:10px;padding:1px 6px;">${tc.cancelled ?? 0}</span>
-              </button>` : ''}
-            </div>
+            <select id="csPageSizeSel" class="input" style="width:auto;min-width:95px;padding:6px 9px;font-size:12px;" onchange="Views.changeCustomerSettlementPageSize(this.value)">
+              <option value="10" ${_csPageSize === 10 ? 'selected' : ''}>10 / hal</option>
+              <option value="25" ${_csPageSize === 25 ? 'selected' : ''}>25 / hal</option>
+              <option value="50" ${_csPageSize === 50 ? 'selected' : ''}>50 / hal</option>
+            </select>
           </div>
         </div>
 

@@ -1,7 +1,7 @@
 /**
  * VizBill — Menu Insentif & Potongan (Manual & Auto Engine)
  */
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=10.83';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, getInitials, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=10.84';
 
 let _incTab = 'adjustments';
 let _incPeriod = new Date().toISOString().slice(0, 7);
@@ -56,41 +56,42 @@ async function incentives_deductions(el, forcedTab = null) {
   const net = Number(s.net_adjustment || 0);
   const activeTile = _incTab === 'rules' ? 'rules' : (_incFilters.adj_type !== 'all' ? _incFilters.adj_type : 'all');
 
-  const tiles = [
+  const activeIncCnt = [
+    Boolean(_incFilters.q),
+    _incFilters.adj_type !== 'all',
+    _incFilters.source_mode !== 'all',
+    _incFilters.department !== 'all',
+    _incFilters.employee_id !== 'all',
+  ].filter(Boolean).length;
+  const incFilterOpen = isFinFilterOpen('inc');
+
+  const kpiCards = [
     {
-      key: 'incentive', cls: 'crm-tile-emerald', icon: EXEC_ICONS.trendUp,
-      title: 'Total Insentif', count: '+' + fmtRp(s.total_incentives || 0), unit: '',
-      pct: (Number(s.total_incentives || 0) + Number(s.total_deductions || 0)) > 0
-        ? Math.round((Number(s.total_incentives || 0) / (Number(s.total_incentives || 0) + Number(s.total_deductions || 0))) * 100)
-        : 100,
-      pill: 'Masuk Slip', numStyle: 'color:var(--emerald);',
-      meta: `Manual: ${fmtRp(s.manual_incentives || 0)} • Auto: ${fmtRp(s.auto_incentives || 0)} • PSB: ${fmtRp(s.psb_incentives || 0)}`,
+      key: 'incentive', tone: 'fin-tone-emerald',
+      title: 'Total Insentif', value: '+' + fmtRp(s.total_incentives || 0),
+      pill: 'Masuk Slip', valStyle: 'color:var(--emerald);',
+      meta: `Manual: ${fmtRp(s.manual_incentives || 0)} • Auto: ${fmtRp(s.auto_incentives || 0)}`,
       onclick: "Views.applyIncTileFilter('incentive')",
     },
     {
-      key: 'deduction', cls: 'crm-tile-rose', icon: EXEC_ICONS.trendDown,
-      title: 'Total Potongan', count: '-' + fmtRp(s.total_deductions || 0), unit: '',
-      pct: (Number(s.total_incentives || 0) + Number(s.total_deductions || 0)) > 0
-        ? Math.round((Number(s.total_deductions || 0) / (Number(s.total_incentives || 0) + Number(s.total_deductions || 0))) * 100)
-        : 0,
-      pill: 'Kurangi Slip', numStyle: 'color:var(--rose);',
-      meta: `Manual: ${fmtRp(s.manual_deductions || 0)} • Auto Engine: ${fmtRp(s.auto_deductions || 0)}`,
+      key: 'deduction', tone: 'fin-tone-rose',
+      title: 'Total Potongan', value: '-' + fmtRp(s.total_deductions || 0),
+      pill: 'Kurangi Slip', valStyle: 'color:var(--rose);',
+      meta: `Manual: ${fmtRp(s.manual_deductions || 0)} • Auto: ${fmtRp(s.auto_deductions || 0)}`,
       onclick: "Views.applyIncTileFilter('deduction')",
     },
     {
-      key: 'all', cls: 'crm-tile-indigo', icon: EXEC_ICONS.wallet,
-      title: 'Dampak Netto Payroll', count: (net >= 0 ? '+' : '') + fmtRp(net), unit: '',
-      pct: 100, pill: `${s.items_count || 0} item`,
-      numStyle: `color:${net >= 0 ? 'var(--accent)' : 'var(--rose)'};`,
-      meta: `${s.employees_with_adj || 0} karyawan punya penyesuaian periode ${esc(d.period)}`,
+      key: 'all', tone: 'fin-tone-sky',
+      title: 'Dampak Netto Payroll', value: (net >= 0 ? '+' : '') + fmtRp(net),
+      pill: `${s.items_count || 0} item`, valStyle: `color:${net >= 0 ? '#0284c7' : 'var(--rose)'};`,
+      meta: `${s.employees_with_adj || 0} karyawan • Periode ${esc(d.period)}`,
       onclick: "Views.applyIncTileFilter('all')",
     },
     {
-      key: 'rules', cls: 'crm-tile-amber', icon: EXEC_ICONS.pulse,
-      title: 'Aturan Auto Engine', count: `${s.active_rules_count || 0} / ${s.total_rules_count || 0}`, unit: 'Aktif',
-      pct: Number(s.total_rules_count || 0) > 0 ? Math.round((Number(s.active_rules_count || 0) / Number(s.total_rules_count || 1)) * 100) : 0,
+      key: 'rules', tone: 'fin-tone-amber',
+      title: 'Aturan Auto Engine', value: `${s.active_rules_count || 0} / ${s.total_rules_count || 0} Aktif`,
       pill: `${s.preview_ready_count || 0} terhitung`,
-      meta: `Estimasi Auto: ${fmtRp(s.preview_total_amount || 0)} • Klik atur rule`,
+      meta: `Estimasi Auto: ${fmtRp(s.preview_total_amount || 0)}`,
       onclick: "Views.switchIncentiveTab('rules')",
     },
   ];
@@ -99,32 +100,6 @@ async function incentives_deductions(el, forcedTab = null) {
 
   if (_incTab === 'adjustments') {
     tabContent = `
-      <div class="toolbar" style="margin-bottom:12px;">
-        <div class="toolbar-group" style="flex:1;">
-          <input id="incSearchInp" class="input" style="width:230px;" placeholder="🔍 Cari karyawan, judul, rule..." value="${esc(_incFilters.q)}" onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyIncentiveFilters();}">
-          <select id="incTypeSel" class="input" style="width:155px;" onchange="Views.applyIncentiveFilters()">
-            <option value="all" ${_incFilters.adj_type === 'all' ? 'selected' : ''}>Semua Tipe</option>
-            <option value="incentive" ${_incFilters.adj_type === 'incentive' ? 'selected' : ''}>+ Insentif</option>
-            <option value="deduction" ${_incFilters.adj_type === 'deduction' ? 'selected' : ''}>- Potongan</option>
-          </select>
-          <select id="incSrcSel" class="input" style="width:165px;" onchange="Views.applyIncentiveFilters()">
-            <option value="all" ${_incFilters.source_mode === 'all' ? 'selected' : ''}>Semua Sumber</option>
-            <option value="manual" ${_incFilters.source_mode === 'manual' ? 'selected' : ''}>✍ Manual</option>
-            <option value="auto_rule" ${_incFilters.source_mode === 'auto_rule' ? 'selected' : ''}>⚡ Auto Engine</option>
-            <option value="psb_fee" ${_incFilters.source_mode === 'psb_fee' ? 'selected' : ''}>🔧 Fee PSB Aktivasi</option>
-          </select>
-          <select id="incDeptSel" class="input" style="width:170px;" onchange="Views.applyIncentiveFilters()">
-            <option value="all">Semua Departemen</option>
-            ${departments.map(dep => `<option value="${esc(dep)}" ${_incFilters.department === dep ? 'selected' : ''}>${esc(dep)}</option>`).join('')}
-          </select>
-          <select id="incEmpSel" class="input" style="width:190px;" onchange="Views.applyIncentiveFilters()">
-            <option value="all">Semua Karyawan</option>
-            ${employees.map(e => `<option value="${e.id}" ${String(_incFilters.employee_id) === String(e.id) ? 'selected' : ''}>${esc(e.full_name)}</option>`).join('')}
-          </select>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.applyIncentiveFilters()">Filter</button>
-        </div>
-      </div>
-
       <div class="table-wrap">
         <table class="data-table">
           <thead>
@@ -358,30 +333,78 @@ async function incentives_deductions(el, forcedTab = null) {
   }
 
   el.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:14px;">
-      <!-- PERIOD & QUICK CONTROLS BAR -->
-      <div class="card" style="padding:13px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <label class="text-secondary" style="font-size:12.5px;font-weight:600;">Periode:</label>
-          <input id="incPeriodInput" type="month" class="input mono" style="width:160px;padding:6px 10px;" value="${esc(d.period)}" onchange="Views.changeIncentivePeriod(this.value)">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.syncIncentiveAutoRules()">⚡ Hitung &amp; Sync Auto (${s.preview_ready_count || 0})</button>
+    <div class="fin-page">
+      <!-- PERIOD, ACTIONS & COLLAPSIBLE FILTER BAR -->
+      <div class="fin-cmd-bar">
+        <div class="fin-cmd-top">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <input id="incPeriodInput" type="month" class="input mono" style="width:155px;padding:6px 10px;font-size:12px;" value="${esc(d.period)}" onchange="Views.changeIncentivePeriod(this.value)">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.syncIncentiveAutoRules()">⚡ Sync Auto (${s.preview_ready_count || 0})</button>
+          </div>
+          <div class="fin-cmd-actions">
+            ${_incTab === 'adjustments' ? renderFinFilterToggle('inc', 'incFilterPanel', 'incFilterToggleBtn', 'incQuickResetBtn', activeIncCnt, 'Views.resetIncentiveFilters()') : ''}
+            <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openManualAdjModal('incentive')">+ Insentif</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="Views.openManualAdjModal('deduction')">- Potongan</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="Views.openAutoRuleModal()">⚙ + Aturan Auto</button>
+          </div>
         </div>
-        <div style="display:flex;gap:7px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openManualAdjModal('incentive')">+ Insentif Manual</button>
-          <button type="button" class="btn btn-danger btn-sm" onclick="Views.openManualAdjModal('deduction')">- Potongan Manual</button>
-          <button type="button" class="btn btn-primary btn-sm" onclick="Views.openAutoRuleModal()">⚙ + Aturan Auto</button>
-        </div>
+
+        ${_incTab === 'adjustments' ? `
+          <div id="incFilterPanel" class="fin-filter-panel ${incFilterOpen ? '' : 'is-hidden'}">
+            <div class="fin-filter-grid">
+              <div>
+                <label class="fin-filter-lbl">Cari Karyawan / Judul</label>
+                <input id="incSearchInp" class="input" placeholder="🔍 Cari karyawan, judul, rule..." value="${esc(_incFilters.q)}" onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyIncentiveFilters();}">
+              </div>
+              <div>
+                <label class="fin-filter-lbl">Tipe Item</label>
+                <select id="incTypeSel" class="input" onchange="Views.applyIncentiveFilters()">
+                  <option value="all" ${_incFilters.adj_type === 'all' ? 'selected' : ''}>Semua Tipe</option>
+                  <option value="incentive" ${_incFilters.adj_type === 'incentive' ? 'selected' : ''}>+ Insentif</option>
+                  <option value="deduction" ${_incFilters.adj_type === 'deduction' ? 'selected' : ''}>- Potongan</option>
+                </select>
+              </div>
+              <div>
+                <label class="fin-filter-lbl">Sumber</label>
+                <select id="incSrcSel" class="input" onchange="Views.applyIncentiveFilters()">
+                  <option value="all" ${_incFilters.source_mode === 'all' ? 'selected' : ''}>Semua Sumber</option>
+                  <option value="manual" ${_incFilters.source_mode === 'manual' ? 'selected' : ''}>✍ Manual</option>
+                  <option value="auto_rule" ${_incFilters.source_mode === 'auto_rule' ? 'selected' : ''}>⚡ Auto Engine</option>
+                  <option value="psb_fee" ${_incFilters.source_mode === 'psb_fee' ? 'selected' : ''}>🔧 Fee PSB Aktivasi</option>
+                </select>
+              </div>
+              <div>
+                <label class="fin-filter-lbl">Departemen</label>
+                <select id="incDeptSel" class="input" onchange="Views.applyIncentiveFilters()">
+                  <option value="all">Semua Departemen</option>
+                  ${departments.map(dep => `<option value="${esc(dep)}" ${_incFilters.department === dep ? 'selected' : ''}>${esc(dep)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="fin-filter-lbl">Karyawan</label>
+                <select id="incEmpSel" class="input" onchange="Views.applyIncentiveFilters()">
+                  <option value="all">Semua Karyawan</option>
+                  ${employees.map(e => `<option value="${e.id}" ${String(_incFilters.employee_id) === String(e.id) ? 'selected' : ''}>${esc(e.full_name)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:6px;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyIncentiveFilters()">Terapkan</button>
+              ${activeIncCnt > 0 ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetIncentiveFilters()">↺ Reset</button>` : ''}
+            </div>
+          </div>
+        ` : ''}
       </div>
 
-      <!-- 4 EXECUTIVE TILES -->
-      ${renderExecutiveTiles(tiles, activeTile, 4, 'margin-bottom:0;')}
+      <!-- Compact 4 Executive KPIs -->
+      ${renderFinKpis(kpiCards, activeTile, 4)}
 
       <!-- MAIN CARD WITH SEGMENTED TABS -->
-      <div class="card">
+      <div class="card" style="padding:16px 18px;">
         <div class="card-header" style="margin-bottom:14px;flex-wrap:wrap;gap:10px;">
           <div class="segmented-tabs">
             <button type="button" class="segmented-tab ${_incTab === 'adjustments' ? 'active' : ''}" onclick="Views.switchIncentiveTab('adjustments')">Daftar Insentif &amp; Potongan (${items.length})</button>
-            <button type="button" class="segmented-tab ${_incTab === 'rules' ? 'active' : ''}" onclick="Views.switchIncentiveTab('rules')">Aturan Otomatis &amp; Preview (${rules.length})</button>
+            <button type="button" class="segmented-tab ${_incTab === 'rules' ? 'active' : ''}" onclick="Views.switchIncentiveTab('rules')">Aturan Otomatis (${rules.length})</button>
             <button type="button" class="segmented-tab ${_incTab === 'summary' ? 'active' : ''}" onclick="Views.switchIncentiveTab('summary')">Rekap per Karyawan (${empMatrix.length})</button>
           </div>
           <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('payroll')">Slip Gaji &amp; Payroll →</button>
@@ -419,6 +442,12 @@ function applyIncentiveFilters() {
     department: document.getElementById('incDeptSel')?.value || 'all',
     employee_id: document.getElementById('incEmpSel')?.value || 'all',
   };
+  const el = document.getElementById('viewContainer');
+  if (el) incentives_deductions(el);
+}
+
+function resetIncentiveFilters() {
+  _incFilters = { adj_type: 'all', source_mode: 'all', employee_id: 'all', department: 'all', q: '' };
   const el = document.getElementById('viewContainer');
   if (el) incentives_deductions(el);
 }
@@ -766,6 +795,7 @@ export const exportsMap = {
   applyIncTileFilter,
   changeIncentivePeriod,
   applyIncentiveFilters,
+  resetIncentiveFilters,
   openManualAdjModal,
   openManualAdjModalById,
   deleteIncentiveAdj,

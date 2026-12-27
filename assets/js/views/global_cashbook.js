@@ -1,7 +1,7 @@
 /**
  * VizBill — Keuangan & Buku Kas Global (Terpadu: Multi-Akun Kas, Mutasi Saldo Berjalan & Laporan Laba Rugi)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=10.83';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=10.84';
 
 let _gcbTab = 'ledger'; // 'ledger' | 'report'
 let _gcbFilters = {
@@ -123,8 +123,18 @@ export async function global_cashbook(el, forcedTab = null) {
   const netVal = Number(s.net_cashflow || 0);
   const marginPct = Number(s.margin_pct || 0);
 
+  const activeGcbCnt = [
+    Boolean(_gcbFilters.date_from),
+    Boolean(_gcbFilters.date_to),
+    _gcbFilters.account_id !== 'all',
+    _gcbFilters.direction !== 'all',
+    _gcbFilters.source !== 'all',
+    Boolean(_gcbFilters.q),
+  ].filter(Boolean).length;
+  const gcbFilterOpen = isFinFilterOpen('gcb');
+
   el.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:14px;">
+    <div class="fin-page">
       <!-- PENDING RECONCILIATION NOTICE -->
       ${Number(s.pending_in_cnt || 0) > 0 ? `
       <div style="padding:11px 14px;border-radius:12px;border:1px solid rgba(245,158,11,0.45);background:rgba(245,158,11,0.07);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
@@ -143,51 +153,113 @@ export async function global_cashbook(el, forcedTab = null) {
         </div>
       </div>` : ''}
 
-      <!-- TOP BAR: SIMPLE MODE TABS + PRIMARY ACTIONS -->
-      <div class="card" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-        <div class="segmented-tabs">
-          <button type="button" class="segmented-tab ${_gcbTab === 'ledger' ? 'active' : ''}" onclick="Views.switchUnifiedFinanceTab('ledger')">Buku Kas &amp; Mutasi</button>
-          <button type="button" class="segmented-tab ${_gcbTab === 'report' ? 'active' : ''}" onclick="Views.switchUnifiedFinanceTab('report')">Laporan Laba Rugi &amp; Ekspor</button>
+      <!-- TOP BAR: MODE TABS + ACTIONS + COLLAPSIBLE FILTER -->
+      <div class="fin-cmd-bar">
+        <div class="fin-cmd-top">
+          <div class="segmented-tabs">
+            <button type="button" class="segmented-tab ${_gcbTab === 'ledger' ? 'active' : ''}" onclick="Views.switchUnifiedFinanceTab('ledger')">Buku Kas &amp; Mutasi</button>
+            <button type="button" class="segmented-tab ${_gcbTab === 'report' ? 'active' : ''}" onclick="Views.switchUnifiedFinanceTab('report')">Laporan Laba Rugi &amp; Ekspor</button>
+          </div>
+
+          <div class="fin-cmd-actions">
+            ${renderFinFilterToggle('gcb', 'gcbFilterPanel', 'gcbFilterToggleBtn', 'gcbQuickResetBtn', activeGcbCnt, 'Views.resetGlobalCashbookFilters()')}
+            <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openCashbookEntryModal('in')">+ Pemasukan</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(244,63,94,0.35);" onclick="Views.openExpenseModal()">- Pengeluaran</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="color:#0369a1;border-color:rgba(2,132,199,0.32);" onclick="Views.openCashbookEntryModal('transfer')">⇄ Transfer</button>
+            <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="window.open('${escJs(buildGcbUrl('print.php?type=global_cashbook&'))}','_blank','noopener')">🖨 Print / PDF</button>
+          </div>
         </div>
 
-        <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
-          <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openCashbookEntryModal('in')">+ Pemasukan Lain</button>
-          <button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(244,63,94,0.35);" onclick="Views.openExpenseModal()">- Catat Pengeluaran</button>
-          <button type="button" class="btn btn-ghost btn-sm" style="color:var(--accent);border-color:rgba(79,70,229,0.35);" onclick="Views.openCashbookEntryModal('transfer')">⇄ Transfer Antar Kas</button>
-          <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="window.open('${escJs(buildGcbUrl('print.php?type=global_cashbook&'))}','_blank','noopener')">🖨 Print / PDF</button>
+        <div id="gcbFilterPanel" class="fin-filter-panel ${gcbFilterOpen ? '' : 'is-hidden'}">
+          <div class="fin-filter-grid">
+            <div>
+              <label class="fin-filter-lbl">Bulan</label>
+              <select id="gcbPeriodSel" class="input" onchange="Views.applyGlobalCashbookFilters()">
+                <option value="all" ${_gcbFilters.period === 'all' ? 'selected' : ''}>Semua Bulan</option>
+                ${periods.map(p => `<option value="${esc(p)}" ${_gcbFilters.period === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Rekening / Akun</label>
+              <select id="gcbAccSel" class="input" onchange="Views.applyGlobalCashbookFilters()">
+                <option value="all" ${_gcbFilters.account_id === 'all' ? 'selected' : ''}>Semua Akun</option>
+                ${accounts.map(a => `<option value="${a.id}" ${String(_gcbFilters.account_id) === String(a.id) ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Jenis Mutasi</label>
+              <select id="gcbDirSel" class="input" onchange="Views.applyGlobalCashbookFilters()">
+                <option value="all" ${_gcbFilters.direction === 'all' ? 'selected' : ''}>Masuk &amp; Keluar</option>
+                <option value="in" ${_gcbFilters.direction === 'in' ? 'selected' : ''}>📥 Uang Masuk</option>
+                <option value="out" ${_gcbFilters.direction === 'out' ? 'selected' : ''}>📤 Uang Keluar</option>
+                <option value="transfer" ${_gcbFilters.direction === 'transfer' ? 'selected' : ''}>⇄ Transfer Kas</option>
+              </select>
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Sumber Dana</label>
+              <select id="gcbSrcSel" class="input" onchange="Views.applyGlobalCashbookFilters()">
+                <option value="all" ${_gcbFilters.source === 'all' ? 'selected' : ''}>Semua Sumber</option>
+                <option value="customer_invoice" ${_gcbFilters.source === 'customer_invoice' ? 'selected' : ''}>Tagihan Pelanggan</option>
+                <option value="customer_topup" ${_gcbFilters.source === 'customer_topup' ? 'selected' : ''}>Top-Up Saldo Pelanggan</option>
+                <option value="reseller_settlement" ${_gcbFilters.source === 'reseller_settlement' ? 'selected' : ''}>Pelunasan Reseller</option>
+                <option value="reseller_topup" ${_gcbFilters.source === 'reseller_topup' ? 'selected' : ''}>Top-Up Reseller</option>
+                <option value="voucher_sale" ${_gcbFilters.source === 'voucher_sale' ? 'selected' : ''}>Penjualan Voucher</option>
+                <option value="expense" ${_gcbFilters.source === 'expense' ? 'selected' : ''}>Pengeluaran Ops</option>
+                <option value="payroll" ${_gcbFilters.source === 'payroll' ? 'selected' : ''}>Payroll Gaji</option>
+                <option value="psb_fee" ${_gcbFilters.source === 'psb_fee' ? 'selected' : ''}>Fee PSB Karyawan</option>
+                <option value="voucher_expense" ${_gcbFilters.source === 'voucher_expense' ? 'selected' : ''}>Biaya Voucher</option>
+                <option value="manual_in" ${_gcbFilters.source === 'manual_in' ? 'selected' : ''}>Kas Masuk Manual</option>
+                <option value="manual_out" ${_gcbFilters.source === 'manual_out' ? 'selected' : ''}>Kas Keluar Manual</option>
+                <option value="transfer" ${_gcbFilters.source === 'transfer' ? 'selected' : ''}>Transfer Antar Kas</option>
+              </select>
+            </div>
+            <div>
+              <label class="fin-filter-lbl">Cari Transaksi</label>
+              <input id="gcbQueryInp" class="input" value="${esc(_gcbFilters.q)}" placeholder="🔍 Pelanggan, keterangan, no ref..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyGlobalCashbookFilters();}">
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:11.5px;">
+              <span class="text-muted">Rentang Tanggal:</span>
+              <input id="gcbFromInp" type="date" class="input mono" style="width:auto;padding:5px 8px;font-size:12px;" value="${esc(_gcbFilters.date_from)}" onchange="Views.applyGlobalCashbookFilters()">
+              <span class="text-muted">s/d</span>
+              <input id="gcbToInp" type="date" class="input mono" style="width:auto;padding:5px 8px;font-size:12px;" value="${esc(_gcbFilters.date_to)}" onchange="Views.applyGlobalCashbookFilters()">
+            </div>
+            <div class="fin-filter-actions">
+              <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyGlobalCashbookFilters()">Terapkan</button>
+              ${hasFilter ? '<button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetGlobalCashbookFilters()" title="Reset Filter">↺ Reset</button>' : ''}
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- 4 EXECUTIVE TILES -->
-      ${renderExecutiveTiles([
+      <!-- Compact 4 Executive KPIs -->
+      ${renderFinKpis([
         {
-          key: 'balance', cls: 'crm-tile-indigo', icon: EXEC_ICONS.wallet,
-          title: 'Total Saldo Kas & Bank', count: fmtRp(totalAllAccountsLive), unit: '',
-          pct: 100, pill: `${accounts.length} Akun`,
-          meta: `Saldo Awal Periode: ${fmtRp(s.opening_balance || 0)}`,
+          key: 'balance', tone: 'fin-tone-slate',
+          title: 'Total Saldo Kas & Bank', value: fmtRp(totalAllAccountsLive),
+          pill: `${accounts.length} Akun`, meta: `Saldo Awal Periode: ${fmtRp(s.opening_balance || 0)}`,
         },
         {
-          key: 'in', cls: 'crm-tile-emerald', icon: EXEC_ICONS.trendUp,
-          title: 'Total Pemasukan', count: '+' + fmtRp(s.total_in || 0), unit: '',
-          pct: (Number(s.total_in || 0) + Number(s.total_out || 0)) > 0 ? Math.round((Number(s.total_in || 0) / (Number(s.total_in || 0) + Number(s.total_out || 0))) * 100) : 100,
-          pill: 'Masuk', numStyle: 'color:var(--emerald);',
+          key: 'in', tone: 'fin-tone-emerald',
+          title: 'Total Pemasukan', value: '+' + fmtRp(s.total_in || 0),
+          pill: 'Masuk', valStyle: 'color:var(--emerald);',
           meta: `Hari Ini: +${fmtRp(s.today_in || 0)}`,
         },
         {
-          key: 'out', cls: 'crm-tile-rose', icon: EXEC_ICONS.trendDown,
-          title: 'Total Pengeluaran', count: '-' + fmtRp(s.total_out || 0), unit: '',
-          pct: (Number(s.total_in || 0) + Number(s.total_out || 0)) > 0 ? Math.round((Number(s.total_out || 0) / (Number(s.total_in || 0) + Number(s.total_out || 0))) * 100) : 0,
-          pill: 'Keluar', numStyle: 'color:var(--rose);',
+          key: 'out', tone: 'fin-tone-rose',
+          title: 'Total Pengeluaran', value: '-' + fmtRp(s.total_out || 0),
+          pill: 'Keluar', valStyle: 'color:var(--rose);',
           meta: `Hari Ini: -${fmtRp(s.today_out || 0)}`,
         },
         {
-          key: 'net', cls: netVal >= 0 ? 'crm-tile-teal' : 'crm-tile-amber', icon: EXEC_ICONS.pulse,
-          title: 'Surplus / Laba Periode', count: (netVal >= 0 ? '+' : '') + fmtRp(netVal), unit: '',
-          pct: Math.max(0, Math.min(100, marginPct)), pill: `Margin ${marginPct}%`,
-          numStyle: `color:${netVal >= 0 ? 'var(--emerald)' : 'var(--rose)'};`,
+          key: 'net', tone: netVal >= 0 ? 'fin-tone-teal' : 'fin-tone-amber',
+          title: 'Surplus / Laba Periode', value: (netVal >= 0 ? '+' : '') + fmtRp(netVal),
+          pill: `Margin ${marginPct}%`, valStyle: `color:${netVal >= 0 ? 'var(--emerald)' : 'var(--rose)'};`,
           meta: `Saldo Akhir: ${fmtRp(s.closing_balance || 0)} (${s.tx_count || 0} mutasi)`,
         },
-      ], null, 4, 'margin-bottom:0;')}
+      ], null, 4)}
 
       <!-- COMPACT MULTI-ACCOUNT CASH / BANK SELECTOR -->
       <div class="card" style="padding:12px 16px;">
@@ -196,15 +268,15 @@ export async function global_cashbook(el, forcedTab = null) {
           <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openCashAccountModal()">+ Tambah / Atur Akun Kas</button>
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:9px;">
-          <div style="padding:10px 12px;border-radius:11px;cursor:pointer;border:1.5px solid ${_gcbFilters.account_id === 'all' ? 'var(--accent)' : 'var(--border)'};background:${_gcbFilters.account_id === 'all' ? 'var(--accent-soft)' : 'var(--bg-elevated)'};" onclick="Views.selectCashbookAccount('all')">
-            <div style="font-size:10.5px;font-weight:700;color:var(--accent);">🌐 SEMUA REKENING</div>
+          <div class="fin-acct-card ${_gcbFilters.account_id === 'all' ? 'active' : ''}" onclick="Views.selectCashbookAccount('all')">
+            <div style="font-size:10.5px;font-weight:700;color:#0284c7;">🌐 SEMUA REKENING</div>
             <div class="mono" style="font-size:16px;font-weight:800;margin-top:3px;">${fmtRp(totalAllAccountsLive)}</div>
           </div>
           ${accounts.map(a => {
             const active = String(_gcbFilters.account_id) === String(a.id);
             const icon = a.account_type === 'bank' ? '🏦' : (a.account_type === 'gateway' ? '📱' : '💵');
             return `
-              <div style="padding:10px 12px;border-radius:11px;cursor:pointer;border:1.5px solid ${active ? 'var(--accent)' : 'var(--border)'};background:${active ? 'var(--accent-soft)' : 'var(--bg-elevated)'};" onclick="Views.selectCashbookAccount('${a.id}')">
+              <div class="fin-acct-card ${active ? 'active' : ''}" onclick="Views.selectCashbookAccount('${a.id}')">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                   <span style="font-size:11px;font-weight:700;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${icon} ${esc(a.name)}</span>
                   <button type="button" class="btn btn-ghost btn-sm" style="padding:0 5px;font-size:10px;" onclick="event.stopPropagation();Views.openCashAccountModalById(${a.id})" title="Edit Akun Kas">✏️</button>
@@ -215,84 +287,23 @@ export async function global_cashbook(el, forcedTab = null) {
         </div>
       </div>
 
-      <!-- SHARED SIMPLE FILTER BAR -->
-      <div class="card" style="padding:12px 16px;">
-        <div style="display:grid;grid-template-columns:0.9fr 1fr 0.9fr 1.1fr 1.3fr auto;gap:9px;align-items:end;">
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">BULAN</label>
-            <select id="gcbPeriodSel" class="input" onchange="Views.applyGlobalCashbookFilters()">
-              <option value="all" ${_gcbFilters.period === 'all' ? 'selected' : ''}>Semua Bulan</option>
-              ${periods.map(p => `<option value="${esc(p)}" ${_gcbFilters.period === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">REKENING / AKUN</label>
-            <select id="gcbAccSel" class="input" onchange="Views.applyGlobalCashbookFilters()">
-              <option value="all" ${_gcbFilters.account_id === 'all' ? 'selected' : ''}>Semua Akun</option>
-              ${accounts.map(a => `<option value="${a.id}" ${String(_gcbFilters.account_id) === String(a.id) ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">JENIS MUTASI</label>
-            <select id="gcbDirSel" class="input" onchange="Views.applyGlobalCashbookFilters()">
-              <option value="all" ${_gcbFilters.direction === 'all' ? 'selected' : ''}>Masuk &amp; Keluar</option>
-              <option value="in" ${_gcbFilters.direction === 'in' ? 'selected' : ''}>📥 Uang Masuk</option>
-              <option value="out" ${_gcbFilters.direction === 'out' ? 'selected' : ''}>📤 Uang Keluar</option>
-              <option value="transfer" ${_gcbFilters.direction === 'transfer' ? 'selected' : ''}>⇄ Transfer Kas</option>
-            </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">SUMBER DANA</label>
-            <select id="gcbSrcSel" class="input" onchange="Views.applyGlobalCashbookFilters()">
-              <option value="all" ${_gcbFilters.source === 'all' ? 'selected' : ''}>Semua Sumber</option>
-              <option value="customer_invoice" ${_gcbFilters.source === 'customer_invoice' ? 'selected' : ''}>Tagihan Pelanggan</option>
-              <option value="customer_topup" ${_gcbFilters.source === 'customer_topup' ? 'selected' : ''}>Top-Up Saldo Pelanggan</option>
-              <option value="reseller_settlement" ${_gcbFilters.source === 'reseller_settlement' ? 'selected' : ''}>Pelunasan Reseller</option>
-              <option value="reseller_topup" ${_gcbFilters.source === 'reseller_topup' ? 'selected' : ''}>Top-Up Reseller</option>
-              <option value="voucher_sale" ${_gcbFilters.source === 'voucher_sale' ? 'selected' : ''}>Penjualan Voucher</option>
-              <option value="expense" ${_gcbFilters.source === 'expense' ? 'selected' : ''}>Pengeluaran Ops</option>
-              <option value="payroll" ${_gcbFilters.source === 'payroll' ? 'selected' : ''}>Payroll Gaji</option>
-              <option value="psb_fee" ${_gcbFilters.source === 'psb_fee' ? 'selected' : ''}>Fee PSB Karyawan</option>
-              <option value="voucher_expense" ${_gcbFilters.source === 'voucher_expense' ? 'selected' : ''}>Biaya Voucher</option>
-              <option value="manual_in" ${_gcbFilters.source === 'manual_in' ? 'selected' : ''}>Kas Masuk Manual</option>
-              <option value="manual_out" ${_gcbFilters.source === 'manual_out' ? 'selected' : ''}>Kas Keluar Manual</option>
-              <option value="transfer" ${_gcbFilters.source === 'transfer' ? 'selected' : ''}>Transfer Antar Kas</option>
-            </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">CARI TRANSAKSI</label>
-            <input id="gcbQueryInp" class="input" value="${esc(_gcbFilters.q)}" placeholder="🔍 Pelanggan, keterangan, no ref..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyGlobalCashbookFilters();}">
-          </div>
-          <div style="display:flex;gap:6px;">
-            <button type="button" class="btn btn-primary" onclick="Views.applyGlobalCashbookFilters()">Filter</button>
-            ${hasFilter ? '<button type="button" class="btn btn-ghost" onclick="Views.resetGlobalCashbookFilters()" title="Reset Filter">↺</button>' : ''}
-          </div>
-        </div>
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:9px;padding-top:9px;border-top:1px solid var(--border);font-size:11.5px;">
-          <span class="text-muted">Rentang Tanggal:</span>
-          <input id="gcbFromInp" type="date" class="input" style="width:auto;padding:4px 8px;font-size:12px;" value="${esc(_gcbFilters.date_from)}" onchange="Views.applyGlobalCashbookFilters()">
-          <span class="text-muted">s/d</span>
-          <input id="gcbToInp" type="date" class="input" style="width:auto;padding:4px 8px;font-size:12px;" value="${esc(_gcbFilters.date_to)}" onchange="Views.applyGlobalCashbookFilters()">
-          <select id="gcbPageSizeSel" class="input" style="width:auto;padding:4px 8px;font-size:12px;margin-left:auto;" onchange="Views.changeGlobalCashbookPageSize(this.value)">
-            <option value="15" ${_gcbPageSize === 15 ? 'selected' : ''}>15 baris/hal</option>
-            <option value="25" ${_gcbPageSize === 25 ? 'selected' : ''}>25 baris/hal</option>
-            <option value="50" ${_gcbPageSize === 50 ? 'selected' : ''}>50 baris/hal</option>
-          </select>
-        </div>
-      </div>
-
       ${_gcbTab === 'ledger' ? `
       <!-- TAB 1: BUKU KAS & MUTASI -->
-      <div class="card">
-        <div class="card-header" style="align-items:center;flex-wrap:wrap;gap:8px;">
+      <div class="card" style="padding:16px 18px;">
+        <div class="card-header" style="align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
           <div>
             <h3 class="card-title" style="margin:0;">Catatan Mutasi Keuangan &amp; Saldo Berjalan</h3>
             <div class="card-subtitle">Semua uang masuk &amp; keluar yang sudah tervalidasi tercatat berurutan di sini.</div>
           </div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-            <a class="btn btn-ghost btn-sm" href="${esc(buildGcbUrl('api.php?action=global_cashbook_csv&'))}">⬇ Export CSV Kas</a>
+            <select id="gcbPageSizeSel" class="input" style="width:auto;padding:5px 8px;font-size:12px;" onchange="Views.changeGlobalCashbookPageSize(this.value)">
+              <option value="15" ${_gcbPageSize === 15 ? 'selected' : ''}>15 / hal</option>
+              <option value="25" ${_gcbPageSize === 25 ? 'selected' : ''}>25 / hal</option>
+              <option value="50" ${_gcbPageSize === 50 ? 'selected' : ''}>50 / hal</option>
+            </select>
+            <a class="btn btn-ghost btn-sm" href="${esc(buildGcbUrl('api.php?action=global_cashbook_csv&'))}">⬇ CSV Kas</a>
             <div class="mono" style="font-size:12px;font-weight:700;padding:5px 11px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border);">
-              Awal: ${fmtRp(s.opening_balance || 0)} → Akhir: <span style="color:var(--accent);">${fmtRp(s.closing_balance || 0)}</span>
+              Awal: ${fmtRp(s.opening_balance || 0)} → Akhir: <span style="color:#0284c7;">${fmtRp(s.closing_balance || 0)}</span>
             </div>
           </div>
         </div>

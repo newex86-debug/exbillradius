@@ -1,7 +1,7 @@
 /**
  * VizBill — Pelanggan Online & Offline Monitor (PPPoE, Hotspot/Member & Bonus Hotspot)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=10.83';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=10.84';
 
 let _cmTab = 'online';
 let _cmMode = 'all';
