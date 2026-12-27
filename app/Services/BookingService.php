@@ -97,7 +97,9 @@ class BookingService
             $params[':pid'] = $popId;
         }
         $status = trim((string) ($filters['status'] ?? ''));
-        if ($status !== '' && $status !== 'all' && in_array($status, self::STATUSES, true)) {
+        if ($status === 'ready_group') {
+            $where[] = "b.status IN ('installed_pending_activation', 'activated')";
+        } elseif ($status !== '' && $status !== 'all' && in_array($status, self::STATUSES, true)) {
             $where[] = 'b.status = :st';
             $params[':st'] = $status;
         }

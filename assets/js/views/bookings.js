@@ -1,10 +1,11 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.78';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.79';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
 // =========================================================================
 let _bookingViewMode = 'table';
 let _bookingStageFilter = 'all';
+let _readySubTab = 'pending'; // pending | activated | both
 let _bookingTechFilter = '';
 let _bookingQuery = '';
 let _bookingSlaOnly = false;
@@ -40,8 +41,9 @@ const BOOKING_STAGE_LABELS = {
   booked: '1. Booking Masuk',
   survey_scheduled: '2. Terjadwal Survey & ODP',
   installing: '3. Proses Instalasi',
-  installed_pending_activation: '4. Siap Aktivasi',
-  activated: '5. Aktif & Online',
+  ready_group: '4. Aktivasi & Aktif',
+  installed_pending_activation: '4. Aktivasi & Aktif',
+  activated: '4. Aktivasi & Aktif',
   cancelled: 'Dibatalkan',
 };
 
@@ -66,91 +68,83 @@ async function bookings(el, forcedStage = null) {
   updateBookingBadge(st);
 
   const nowTs = Date.now();
-  const items = _bookingSlaOnly
-    ? rawItems.filter(b => !['activated', 'cancelled'].includes(b.status) && b.sla_deadline && Date.parse(b.sla_deadline.replace(' ', 'T')) < nowTs)
-    : rawItems;
+  const isReadyGroup = _bookingStageFilter === 'ready_group' || _bookingStageFilter === 'installed_pending_activation' || _bookingStageFilter === 'activated';
+  const pendingReadyItems = isReadyGroup ? rawItems.filter(b => b.status === 'installed_pending_activation') : [];
+  const activatedItems = isReadyGroup ? rawItems.filter(b => b.status === 'activated') : [];
+
+  let items = rawItems;
+  if (isReadyGroup) {
+    if (_readySubTab === 'pending') items = pendingReadyItems;
+    else if (_readySubTab === 'activated') items = activatedItems;
+  }
+  if (_bookingSlaOnly) {
+    items = items.filter(b => !['activated', 'cancelled'].includes(b.status) && b.sla_deadline && Date.parse(b.sla_deadline.replace(' ', 'T')) < nowTs);
+  }
 
   const publicBookingUrl = new URL('portal.php?mode=booking', window.location.href).toString();
-  const isAllStage = _bookingStageFilter === 'all';
   const hasFilters = Boolean(_bookingQuery || _bookingTechFilter || _bookingSlaOnly);
+  const readyTotalCount = Number(st.installed_pending_activation || 0) + Number(st.activated || 0);
+  const stageNav = [
+    { key: 'all', label: 'Semua', cnt: st.total || 0 },
+    { key: 'booked', label: '1. Booking', cnt: st.booked || 0 },
+    { key: 'survey_scheduled', label: '2. Terjadwal', cnt: st.survey_scheduled || 0 },
+    { key: 'installing', label: '3. Instalasi', cnt: st.installing || 0 },
+    { key: 'ready_group', label: '4. Aktivasi & Aktif', cnt: readyTotalCount },
+    { key: 'cancelled', label: 'Dibatalkan', cnt: st.cancelled || 0 },
+  ];
 
   el.innerHTML = `
-    <div class="psb-hero-card">
-      <div style="min-width:0;flex:1;">
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:7px;">
-          <span class="badge badge-info">✦ SMART PSB INTAKE</span>
-          <span class="badge badge-success">Zero Port Collision &bull; Auto FreeRADIUS + Pro-Rata</span>
+    <div class="psb-cmd-bar">
+      <div class="psb-cmd-top">
+        <div class="psb-nav-pills">
+          ${stageNav.map(s => {
+            const isAct = _bookingStageFilter === s.key || (s.key === 'ready_group' && isReadyGroup);
+            return `<button type="button" class="psb-nav-pill ${isAct ? 'active' : ''}" onclick="Views.setBookingStageFilter('${s.key}')"><span>${esc(s.label)}</span><span class="psb-nav-cnt">${s.cnt}</span></button>`;
+          }).join('')}
         </div>
+        <div class="psb-cmd-actions">
+          ${Number(st.sla_overdue || 0) > 0 || _bookingSlaOnly ? `<button type="button" class="btn ${_bookingSlaOnly ? 'btn-danger' : 'btn-ghost'} btn-sm" onclick="Views.toggleBookingSlaFilter()">⏱ SLA (${st.sla_overdue || 0})</button>` : ''}
+          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyBookingPortalLink('${escJs(publicBookingUrl)}')" title="${esc(publicBookingUrl)}">📋 Link Portal</button>
+          <a class="btn btn-ghost btn-sm" href="portal.php?mode=booking" target="_blank">Portal ↗</a>
+          <button type="button" class="btn btn-primary btn-sm" onclick="Views.openBookingModal()">+ Booking PSB</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:16px 18px;">
+      <div class="psb-toolbar-row">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <span style="font-size:13px;font-weight:700;color:var(--text-primary);">Portal Pendaftaran &amp; Lacak Mandiri:</span>
-          <div class="psb-link-chip">
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:290px;" title="${esc(publicBookingUrl)}">${esc(publicBookingUrl)}</span>
-            <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:10.5px;" onclick="Views.copyBookingPortalLink('${escJs(publicBookingUrl)}')">📋 Salin</button>
+          <div>
+            <div class="card-title" style="display:flex;align-items:center;gap:8px;">
+              <span>📋 ${esc(BOOKING_STAGE_LABELS[_bookingStageFilter] || 'Antrean PSB')}</span>
+              <span class="badge badge-info mono">${items.length} Data</span>
+            </div>
+            <div class="card-subtitle">Antrean aktif: <b>${st.open_pipeline || 0}</b> &bull; Jadwal hari ini: <b>${st.today_schedule || 0}</b> &bull; Siap aktivasi: <b>${st.installed_pending_activation || 0}</b></div>
           </div>
+          ${isReadyGroup ? `
+            <div class="psb-ready-tabs">
+              <button type="button" class="psb-ready-tab ${_readySubTab === 'pending' ? 'active' : ''}" onclick="Views.setReadySubTab('pending')">⚡ Siap Aktivasi <span class="mono">(${pendingReadyItems.length})</span></button>
+              <button type="button" class="psb-ready-tab ${_readySubTab === 'activated' ? 'active' : ''}" onclick="Views.setReadySubTab('activated')">✓ Sudah Aktif <span class="mono">(${activatedItems.length})</span></button>
+              <button type="button" class="psb-ready-tab ${_readySubTab === 'both' ? 'active' : ''}" onclick="Views.setReadySubTab('both')">Semua <span class="mono">(${rawItems.length})</span></button>
+            </div>
+          ` : ''}
         </div>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-        <a class="btn btn-ghost btn-sm" href="portal.php?mode=booking" target="_blank">Buka Portal ↗</a>
-        <button class="btn btn-primary btn-sm" onclick="Views.openBookingModal()">+ Booking PSB Baru</button>
-      </div>
-    </div>
-
-    <div class="psb-kpi-grid">
-      <div class="psb-kpi-card" style="--kpi-bar-color:#0ea5a4;">
-        <div class="kpi-top"><span class="kpi-label">Antrean Aktif</span><div class="kpi-icon" style="width:28px;height:28px;font-size:13px;">📋</div></div>
-        <div class="kpi-value" style="font-size:25px;">${st.open_pipeline || 0}</div>
-        <div class="kpi-meta">Booking baru: <b>${st.booked || 0}</b></div>
-      </div>
-      <div class="psb-kpi-card" style="--kpi-bar-color:#3b82f6;">
-        <div class="kpi-top"><span class="kpi-label">Jadwal Hari Ini</span><div class="kpi-icon" style="width:28px;height:28px;font-size:13px;background:var(--accent-soft);color:var(--accent);">📅</div></div>
-        <div class="kpi-value" style="font-size:25px;color:var(--accent);">${st.today_schedule || 0}</div>
-        <div class="kpi-meta">Terjadwal: <b>${st.survey_scheduled || 0}</b></div>
-      </div>
-      <div class="psb-kpi-card" style="--kpi-bar-color:#a855f7;">
-        <div class="kpi-top"><span class="kpi-label">On-Site Teknisi</span><div class="kpi-icon" style="width:28px;height:28px;font-size:13px;background:var(--purple-soft);color:var(--purple);">🔧</div></div>
-        <div class="kpi-value" style="font-size:25px;color:var(--purple);">${st.installing || 0}</div>
-        <div class="kpi-meta">Penarikan &amp; splicing</div>
-      </div>
-      <div class="psb-kpi-card" style="--kpi-bar-color:#eab308;">
-        <div class="kpi-top"><span class="kpi-label">Siap Aktivasi</span><div class="kpi-icon" style="width:28px;height:28px;font-size:13px;background:var(--gold-soft);color:var(--gold);">⚡</div></div>
-        <div class="kpi-value" style="font-size:25px;color:var(--gold);">${st.installed_pending_activation || 0}</div>
-        <div class="kpi-meta">Menunggu aktivasi</div>
-      </div>
-      <div class="psb-kpi-card" style="--kpi-bar-color:#10b981;">
-        <div class="kpi-top"><span class="kpi-label">Aktif Bulan Ini</span><div class="kpi-icon" style="width:28px;height:28px;font-size:13px;background:var(--emerald-soft);color:var(--emerald);">✓</div></div>
-        <div class="kpi-value" style="font-size:25px;color:var(--emerald);">${st.activated_month || 0}</div>
-        <div class="kpi-meta">Total aktif: <b>${st.activated || 0}</b></div>
-      </div>
-      <div class="psb-kpi-card clickable" onclick="Views.toggleBookingSlaFilter()" title="Klik untuk filter antrean SLA terlambat" style="--kpi-bar-color:${Number(st.sla_overdue || 0) > 0 ? 'var(--rose)' : 'var(--emerald)'};${_bookingSlaOnly ? 'box-shadow:0 0 0 2px var(--rose);' : ''}">
-        <div class="kpi-top"><span class="kpi-label">SLA Terlambat</span><div class="kpi-icon" style="width:28px;height:28px;font-size:13px;background:var(--rose-soft);color:var(--rose);">!</div></div>
-        <div class="kpi-value" style="font-size:25px;color:${Number(st.sla_overdue || 0) > 0 ? 'var(--rose)' : 'var(--emerald)'};">${st.sla_overdue || 0}</div>
-        <div class="kpi-meta">${_bookingSlaOnly ? '<b style="color:var(--rose);">Filter SLA Aktif</b>' : 'Target SLA 24 jam'}</div>
-      </div>
-    </div>
-
-    <div class="card" style="margin-bottom:14px;padding:12px 15px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
           <div style="position:relative;">
-            <input id="bookingSearchInput" class="input" style="width:255px;padding:7.5px 11px 7.5px 30px;font-size:12.5px;" placeholder="Cari kode PSB, nama, WA, area..." value="${esc(_bookingQuery)}" onkeydown="if(event.key==='Enter')Views.applyBookingFilters()">
-            <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:12px;opacity:.6;pointer-events:none;">🔍</span>
+            <input id="bookingSearchInput" class="input" style="width:225px;padding:7px 10px 7px 29px;font-size:12px;" placeholder="Cari kode, nama, WA, area..." value="${esc(_bookingQuery)}" onkeydown="if(event.key==='Enter')Views.applyBookingFilters()">
+            <span style="position:absolute;left:9px;top:50%;transform:translateY(-50%);font-size:12px;opacity:.6;pointer-events:none;">🔍</span>
           </div>
-          <select id="bookingTechFilterSel" class="input" style="width:195px;padding:7.5px 11px;font-size:12.5px;" onchange="Views.applyBookingFilters()">
+          <select id="bookingTechFilterSel" class="input" style="width:175px;padding:7px 10px;font-size:12px;" onchange="Views.applyBookingFilters()">
             <option value="">👷 Semua Teknisi</option>
-            ${techs.map(t => `<option value="${t.id}" ${String(_bookingTechFilter) === String(t.id) ? 'selected' : ''}>${esc(t.full_name)} (${t.date_load_total || 0} job)</option>`).join('')}
+            ${techs.map(t => `<option value="${t.id}" ${String(_bookingTechFilter) === String(t.id) ? 'selected' : ''}>${esc(t.full_name)} (${t.date_load_total || 0})</option>`).join('')}
           </select>
-          <button class="btn ${_bookingSlaOnly ? 'btn-danger' : 'btn-ghost'} btn-sm" onclick="Views.toggleBookingSlaFilter()">${_bookingSlaOnly ? '🔥 Filter SLA Aktif' : '⏱ SLA Terlambat'}</button>
-          <button class="btn btn-ghost btn-sm" onclick="Views.applyBookingFilters()">Terapkan</button>
-          ${hasFilters ? `<button class="btn btn-ghost btn-sm" onclick="Views.resetBookingFilters()" title="Reset Filter">↺ Reset</button>` : ''}
-        </div>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <span class="badge badge-info">${esc(BOOKING_STAGE_LABELS[_bookingStageFilter] || _bookingStageFilter)} (${items.length})</span>
-          ${!isAllStage ? `<button class="btn btn-ghost btn-sm" onclick="Views.setBookingStageFilter('all')">← Semua Antrean</button>` : ''}
+          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.applyBookingFilters()">Terapkan</button>
+          ${hasFilters ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetBookingFilters()" title="Reset Filter">↺ Reset</button>` : ''}
         </div>
       </div>
-    </div>
 
-    ${renderBookingTable(items)}
+      ${renderBookingTable(items)}
+    </div>
   `;
 }
 
@@ -158,8 +152,8 @@ const bookings_all = (el) => bookings(el, 'all');
 const bookings_booked = (el) => bookings(el, 'booked');
 const bookings_scheduled = (el) => bookings(el, 'survey_scheduled');
 const bookings_installing = (el) => bookings(el, 'installing');
-const bookings_ready = (el) => bookings(el, 'installed_pending_activation');
-const bookings_activated = (el) => bookings(el, 'activated');
+const bookings_ready = (el) => bookings(el, 'ready_group');
+const bookings_activated = (el) => { _readySubTab = 'activated'; return bookings(el, 'ready_group'); };
 const bookings_cancelled = (el) => bookings(el, 'cancelled');
 
 function renderBookingCardAction(b) {
@@ -247,16 +241,6 @@ function renderBookingTable(items) {
   }[String(m || 'pppoe').toLowerCase()] || '<span class="badge badge-muted" style="font-size:10px;padding:1.5px 6px;">PPPoE</span>');
 
   return `
-    <div class="card" style="padding:16px 18px;">
-      <div class="card-header" style="margin-bottom:12px;">
-        <div>
-          <div class="card-title" style="display:flex;align-items:center;gap:8px;">
-            <span>📋 Daftar Antrean Booking PSB</span>
-            <span class="badge badge-info mono">${items.length} Data</span>
-          </div>
-          <div class="card-subtitle">Monitor progres booking masuk, penjadwalan teknisi, pemasangan FO, hingga aktivasi pelanggan</div>
-        </div>
-      </div>
       <div class="table-wrap psb-table-wrap">
         <table class="data-table psb-table">
           <thead>
@@ -322,6 +306,8 @@ function renderBookingTable(items) {
                     ${b.installed_at && (b.odp_code || Number(b.rx_power_dbm || 0) < 0) ? opticalBadge(b.rx_power_dbm) : ''}
                     ${b.ont_name ? `<span class="badge badge-muted" style="font-size:9.5px;padding:1px 5px;">📡 ${esc(b.ont_name)}</span>` : ''}
                     ${b.pppoe_username ? `<span class="mono text-muted" style="font-size:10.5px;">${esc(b.pppoe_username)}</span>` : ''}
+                    ${b.customer_code ? `<span class="badge badge-success mono" style="font-size:9.5px;padding:1px 5px;">✓ ${esc(b.customer_code)}</span>` : ''}
+                    ${b.status === 'cancelled' && b.cancel_reason ? `<span class="text-muted" style="font-size:10px;max-width:165px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(b.cancel_reason)}">${esc(b.cancel_reason)}</span>` : ''}
                   </div>
                 </td>
                 <td>${statusBadge(b.status)}</td>
@@ -337,7 +323,6 @@ function renderBookingTable(items) {
           </tbody>
         </table>
       </div>
-    </div>
   `;
 }
 
@@ -360,11 +345,18 @@ function setBookingStageFilter(st) {
     booked: 'bookings_booked',
     survey_scheduled: 'bookings_scheduled',
     installing: 'bookings_installing',
+    ready_group: 'bookings_ready',
     installed_pending_activation: 'bookings_ready',
     activated: 'bookings_activated',
     cancelled: 'bookings_cancelled',
   };
+  if (st === 'ready_group' || st === 'installed_pending_activation') _readySubTab = 'pending';
   navigate(routeMap[st] || 'bookings_all');
+}
+
+function setReadySubTab(tab) {
+  _readySubTab = ['pending', 'activated', 'both'].includes(tab) ? tab : 'pending';
+  navigate('bookings_ready');
 }
 
 function applyBookingFilters() {
@@ -2405,6 +2397,7 @@ export const exportsMap = {
   copyBookingPortalLink,
   setBookingViewMode,
   setBookingStageFilter,
+  setReadySubTab,
   applyBookingFilters,
   toggleBookingSlaFilter,
   resetBookingFilters,

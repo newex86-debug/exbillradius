@@ -43,8 +43,8 @@ window.App = (() => {
     bookings_booked:    ['PSB • 1. Booking Masuk', 'Verifikasi Permintaan Pasang Baru & Penjadwalan Teknisi'],
     bookings_scheduled: ['PSB • 2. Terjadwal Survey & ODP', 'Penugasan Teknisi Lapangan, Cetak SPK & Reservasi Port ODP'],
     bookings_installing:['PSB • 3. Proses Instalasi Lapangan', 'Pemantauan Teknisi On-Site, Penarikan Dropcore & Input QA Optik'],
-    bookings_ready:     ['PSB • 4. Siap Aktivasi & Provisioning', 'Provisioning Kredensial PPPoE, Fee Booking/Instalasi, Pro-Rata & Aktivasi 1-Klik'],
-    bookings_activated: ['PSB • 5. Aktif & Terpasang', 'Arsip Pelanggan Baru Teraktivasi, Cetak BAST & Invoice Awal'],
+    bookings_ready:     ['PSB • 4. Aktivasi & Aktif', 'Aktivasi 1-Klik, Kredensial FreeRADIUS, BAST & Pelanggan Teraktivasi'],
+    bookings_activated: ['PSB • 4. Aktivasi & Aktif', 'Aktivasi 1-Klik, Kredensial FreeRADIUS, BAST & Pelanggan Teraktivasi'],
     bookings_cancelled: ['PSB • Booking Dibatalkan', 'Riwayat Pembatalan & Pemulihan Antrean Booking'],
     free_customers: ['Pelanggan Gratis (Bebas Invoice)', 'Manajemen Akun Gratis, Barter Lahan/ODP, Karyawan, CSR & VIP — Bebas Tagihan & Bebas Isolir'],
     packages:      ['Paket Internet & Layanan', 'Konfigurasi Kecepatan Bandwidth, Burst Limit & Mapping Profile MikroTik'],
@@ -728,7 +728,7 @@ window.App = (() => {
     }
     const hubMapping = ROUTE_TO_HUB[route] || null;
     const isDirectHub = route === 'network_hub' || route === 'master_hub' || route === 'system_hub';
-    const sidebarRoute = hubMapping ? hubMapping[0] : route;
+    const sidebarRoute = hubMapping ? hubMapping[0] : (route === 'bookings_activated' ? 'bookings_ready' : route);
 
     state.route = route;
     if (route.startsWith('bookings_')) {

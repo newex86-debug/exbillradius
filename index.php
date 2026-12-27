@@ -24,7 +24,7 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
-  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.78">
+  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.79">
 </head>
 <body>
 
@@ -141,15 +141,10 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
                   <span class="nav-text">3. Instalasi</span>
                   <span id="badgeBkInstalling" class="nav-pill" style="display:none;">0</span>
                 </button>
-                <button class="nav-item nav-subitem" data-route="bookings_ready" data-stage="installed_pending_activation" data-search="4 siap aktivasi provisioning radius">
+                <button class="nav-item nav-subitem" data-route="bookings_ready" data-stage="ready_group" data-search="4 siap aktivasi aktif online selesai provisioning radius bast">
                   <span class="sub-dot" style="background:var(--gold);"></span>
-                  <span class="nav-text">4. Siap Aktivasi</span>
+                  <span class="nav-text">4. Aktivasi &amp; Aktif</span>
                   <span id="badgeBkReady" class="nav-pill gold" style="display:none;">0</span>
-                </button>
-                <button class="nav-item nav-subitem" data-route="bookings_activated" data-stage="activated" data-search="5 aktif online selesai bast">
-                  <span class="sub-dot" style="background:var(--emerald);"></span>
-                  <span class="nav-text">5. Aktif</span>
-                  <span id="badgeBkActivated" class="nav-pill" style="display:none;">0</span>
                 </button>
                 <button class="nav-item nav-subitem" data-route="bookings_cancelled" data-stage="cancelled" data-search="dibatalkan cancel batal">
                   <span class="sub-dot" style="background:var(--rose);"></span>
@@ -330,8 +325,8 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
   <div id="drawerRoot"></div>
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="assets/js/charts.js?v=10.78"></script>
-  <script src="assets/js/app.js?v=10.78"></script>
-  <script type="module" src="assets/js/views.js?v=10.78"></script>
+  <script src="assets/js/charts.js?v=10.79"></script>
+  <script src="assets/js/app.js?v=10.79"></script>
+  <script type="module" src="assets/js/views.js?v=10.79"></script>
 </body>
 </html>
