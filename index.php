@@ -24,7 +24,7 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
-  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.82">
+  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.83">
 </head>
 <body>
 
@@ -122,7 +122,7 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
               </button>
               <div class="nav-submenu-items" id="bookingSubmenuItems">
                 <button class="nav-item nav-subitem" data-route="bookings_all" data-stage="all" data-search="semua booking instalasi psb kanban pipeline">
-                  <span class="sub-dot" style="background:var(--accent);"></span>
+                  <span class="sub-dot" style="background:#38bdf8;"></span>
                   <span class="nav-text">Semua Antrean</span>
                   <span id="badgeBkAll" class="nav-pill">0</span>
                 </button>
@@ -132,7 +132,7 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
                   <span id="badgeBkBooked" class="nav-pill" style="display:none;">0</span>
                 </button>
                 <button class="nav-item nav-subitem" data-route="bookings_scheduled" data-stage="survey_scheduled" data-search="2 terjadwal survey teknisi odp">
-                  <span class="sub-dot" style="background:var(--accent);"></span>
+                  <span class="sub-dot" style="background:#06b6d4;"></span>
                   <span class="nav-text">2. Terjadwal</span>
                   <span id="badgeBkScheduled" class="nav-pill" style="display:none;">0</span>
                 </button>
@@ -325,8 +325,8 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
   <div id="drawerRoot"></div>
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="assets/js/charts.js?v=10.82"></script>
-  <script src="assets/js/app.js?v=10.82"></script>
-  <script type="module" src="assets/js/views.js?v=10.82"></script>
+  <script src="assets/js/charts.js?v=10.83"></script>
+  <script src="assets/js/app.js?v=10.83"></script>
+  <script type="module" src="assets/js/views.js?v=10.83"></script>
 </body>
 </html>
