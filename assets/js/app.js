@@ -430,7 +430,7 @@ window.App = (() => {
       document.getElementById('userRoleLabel').textContent = state.user.role;
       const av = document.getElementById('userAvatar');
       av.textContent = (state.user.full_name || 'A')[0].toUpperCase();
-      av.style.background = (state.user.avatar_color && state.user.avatar_color !== '#00d4ff') ? state.user.avatar_color : '#ea580c';
+      av.style.background = (state.user.avatar_color && !['#00d4ff', '#ea580c'].includes(state.user.avatar_color)) ? state.user.avatar_color : '#1e293b';
       av.style.color = '#ffffff';
     }
     applyBranding(state.branding);

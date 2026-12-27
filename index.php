@@ -24,7 +24,7 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
-  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.86">
+  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.87">
 </head>
 <body>
 
@@ -111,7 +111,7 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
             <button class="nav-item" data-route="customer_monitor" data-search="pelanggan online offline pppoe hotspot member sesi radius kick isolir cuti mac coa">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
               <span class="nav-text">Pelanggan Online / Offline</span>
-              <span id="badgeCustomerOnline" class="nav-pill" style="background:rgba(16,185,129,0.16);color:#059669;display:none;">0</span>
+              <span id="badgeCustomerOnline" class="nav-pill" style="display:none;">0</span>
             </button>
             <div class="nav-submenu" id="bookingSubmenuWrap">
               <button type="button" class="nav-item nav-submenu-trigger" id="bookingSubmenuToggle" onclick="App.toggleBookingSubmenu()" data-search="booking instalasi aktivasi psb pasang baru survey teknisi odp spk bast">
@@ -161,7 +161,7 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
             <button class="nav-item" data-route="radar_tikor" data-search="radar tikor gps peta koordinat odp pelanggan belum bayar menunggak terdekat radius maps lokasi">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
               <span class="nav-text">Radar Tikor GPS</span>
-              <span class="nav-pill" style="background:rgba(6,182,212,0.16);color:#0e7490;">RADAR</span>
+              <span class="nav-pill">RADAR</span>
             </button>
           </div>
         </div>
@@ -220,7 +220,7 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
             <button class="nav-item" data-route="voucher_monitor" data-search="voucher online offline radius sesi aktif kick blokir mac coa">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
               <span class="nav-text">Voucher Online / Offline</span>
-              <span id="badgeVoucherOnline" class="nav-pill" style="background:rgba(16,185,129,0.16);color:#059669;display:none;">0</span>
+              <span id="badgeVoucherOnline" class="nav-pill" style="display:none;">0</span>
             </button>
             <button class="nav-item" data-route="voucher_sales" data-search="penjualan voucher penjualan reseller kantor system kasir pos transfer qris portal">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
@@ -282,7 +282,7 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
 
       <div class="sidebar-footer">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-          <div id="userAvatar" style="width:36px;height:36px;border-radius:10px;background:#ea580c;color:#ffffff;font-weight:800;display:flex;align-items:center;justify-content:center;">R</div>
+          <div id="userAvatar" style="width:36px;height:36px;border-radius:10px;background:#1e293b;border:1px solid rgba(148,163,184,0.28);color:#f8fafc;font-weight:800;display:flex;align-items:center;justify-content:center;">R</div>
           <div style="min-width:0;flex:1;">
             <div id="userFullName" style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Admin</div>
             <div id="userRoleLabel" class="text-muted" style="font-size:11px;text-transform:uppercase;">SUPERADMIN</div>
@@ -325,8 +325,8 @@ $favHref = $favUrl !== '' ? $favUrl . (($brand['app_logo_version'] ?? '') !== ''
   <div id="drawerRoot"></div>
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="assets/js/charts.js?v=10.86"></script>
-  <script src="assets/js/app.js?v=10.86"></script>
-  <script type="module" src="assets/js/views.js?v=10.86"></script>
+  <script src="assets/js/charts.js?v=10.87"></script>
+  <script src="assets/js/app.js?v=10.87"></script>
+  <script type="module" src="assets/js/views.js?v=10.87"></script>
 </body>
 </html>
