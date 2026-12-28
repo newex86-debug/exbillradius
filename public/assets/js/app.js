@@ -355,12 +355,30 @@ window.App = (() => {
     document.getElementById('drawerRoot').innerHTML = '';
   }
 
-  function toggleSidebar() {
+  let sidebarOpener;
+
+  function setSidebarOpen(isOpen) {
     const sb = document.getElementById('sidebar');
     const bd = document.getElementById('sidebarBackdrop');
     if (!sb) return;
-    const isOpen = sb.classList.toggle('open');
+    const wasOpen = sb.classList.contains('open');
+    sb.classList.toggle('open', isOpen);
     if (bd) bd.classList.toggle('open', isOpen);
+    document.querySelectorAll('button[aria-controls="sidebar"]').forEach(button => {
+      button.setAttribute('aria-expanded', String(isOpen));
+    });
+    if (isOpen && !wasOpen) {
+      sidebarOpener = document.activeElement;
+      sb.querySelector('.sidebar-header button')?.focus();
+    } else if (!isOpen && wasOpen) {
+      sidebarOpener?.focus();
+      sidebarOpener = null;
+    }
+  }
+
+  function toggleSidebar() {
+    const sidebar = document.getElementById('sidebar');
+    setSidebarOpen(!sidebar?.classList.contains('open'));
   }
 
   let _deferredInstallPrompt = null;
@@ -815,9 +833,7 @@ window.App = (() => {
         saveNavGroupState(map);
       }
     });
-    document.getElementById('sidebar').classList.remove('open');
-    const bd = document.getElementById('sidebarBackdrop');
-    if (bd) bd.classList.remove('open');
+    setSidebarOpen(false);
     document.querySelectorAll('#mobileBottomNav .mbn-item[data-route]').forEach(btn => {
       const r = btn.getAttribute('data-route');
       const match = r === sidebarRoute || (r === 'bookings_all' && String(sidebarRoute).startsWith('bookings'));
@@ -939,6 +955,7 @@ window.App = (() => {
       if (e.key === 'Escape') {
         if (document.getElementById('activeModalBackdrop')) closeModal();
         else if (document.getElementById('activeDrawerBackdrop')) closeDrawer();
+        else if (document.getElementById('sidebar')?.classList.contains('open')) setSidebarOpen(false);
       }
     }, { signal });
 

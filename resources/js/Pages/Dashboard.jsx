@@ -34,7 +34,9 @@ function MenuSearch() {
                     {query && <button className="sidebar-search-clear" type="button" onClick={clear} aria-label="Hapus pencarian">×</button>}
                 </div>
                 <button id="sidebarExpandToggleBtn" type="button" className="sidebar-collapse-all-btn" onClick={() => window.App.toggleAllNavGroups()}
-                    aria-label="Buka atau tutup semua grup menu" title="Buka atau tutup semua grup menu">⇅</button>
+                    aria-label="Buka atau tutup semua grup menu" title="Buka atau tutup semua grup menu">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m7 8 5-5 5 5M7 16l5 5 5-5"/></svg>
+                </button>
             </div>
             {!hasResults && <p className="sidebar-search-empty" role="status">Tidak ada menu yang cocok.</p>}
         </div>
@@ -54,7 +56,7 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
         async function startDashboard() {
             await Promise.all([
                 import(/* @vite-ignore */ assets + '/charts.js?v=10.88-react-ui'),
-                import(/* @vite-ignore */ assets + '/app.js?v=10.88-react-ui'),
+                import(/* @vite-ignore */ assets + '/app.js?v=10.89-sidebar'),
             ]);
             await import(/* @vite-ignore */ assets + '/views.js?v=10.88');
 
@@ -86,20 +88,20 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
               <div id="sidebarBackdrop" className="sidebar-backdrop" onClick={() => window.App.toggleSidebar()}></div>
               <aside id="sidebar" className="sidebar sidebar-dark">
                 <div className="sidebar-header">
-                  <div id="sidebarBrandMark" className="brand-mark" style={{ minWidth: '0', overflow: 'hidden' }} dangerouslySetInnerHTML={{ __html: sidebarBrand }} />
-                  <button className="btn btn-ghost btn-icon mobile-menu-btn" onClick={() => window.App.toggleSidebar()}>✕</button>
+                  <div id="sidebarBrandMark" className="brand-mark" dangerouslySetInnerHTML={{ __html: sidebarBrand }} />
+                  <button type="button" className="btn btn-ghost btn-icon mobile-menu-btn" aria-label="Tutup menu" onClick={() => window.App.toggleSidebar()}>×</button>
                 </div>
 
                 <div className="sidebar-cta-wrap">
                   <button type="button" className="sidebar-cta-btn" onClick={() => window.Views.openCustomerModal()}>
-                    <span style={{ fontSize: '15px', lineHeight: '1' }}>⊕</span>
-                    <span>+ Tambah Pelanggan</span>
+                    <span className="sidebar-cta-icon" aria-hidden="true">+</span>
+                    <span>Tambah Pelanggan</span>
                   </button>
                 </div>
 
                 <MenuSearch />
 
-                <nav className="sidebar-nav" id="sidebarNav">
+                <nav className="sidebar-nav" id="sidebarNav" aria-label="Navigasi utama">
                   {/* Pinned Primary Dashboard */}
                   <button className="nav-item active" data-route="dashboard" data-search="command center dashboard beranda utama">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
@@ -171,7 +173,6 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                       <button className="nav-item" data-route="radar_tikor" data-search="radar tikor gps peta koordinat odp pelanggan belum bayar menunggak terdekat radius maps lokasi">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
                         <span className="nav-text">Radar Tikor GPS</span>
-                        <span className="nav-pill">RADAR</span>
                       </button>
                     </div>
                   </div>
@@ -201,17 +202,14 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                       <button className="nav-item" data-route="finance" data-search="keuangan laporan buku kas global bank saldo berjalan mutasi debet kredit transfer internal laba rugi pengeluaran">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
                         <span className="nav-text">Keuangan &amp; Buku Kas</span>
-                        <span className="nav-pill">KAS &amp; P&amp;L</span>
                       </button>
                       <button className="nav-item" data-route="tax_report" data-search="laporan pajak ppn keluaran masukan kurang bayar bhp telekomunikasi uso kpu komdigi bakti pnbp simfoni ntpn djp">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 6-6"/><path d="M17 8h4v4"/></svg>
                         <span className="nav-text">Laporan PPN, BHP &amp; USO</span>
-                        <span className="nav-pill">PAJAK</span>
                       </button>
                       <button className="nav-item" data-route="incentives_deductions" data-search="insentif potongan manual auto payroll gaji bonus komisi kolektor kasbon cicilan lembur psb sla">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
                         <span className="nav-text">Insentif &amp; Potongan</span>
-                        <span className="nav-pill">AUTO/MAN</span>
                       </button>
                     </div>
                   </div>
@@ -255,7 +253,6 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                       <button className="nav-item" data-route="voucher_finance" data-search="keuangan voucher profitabilitas komisi kasbon konsinyasi arus kas hotspot">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
                         <span className="nav-text">Keuangan Voucher</span>
-                        <span className="nav-pill">P&amp;L</span>
                       </button>
                     </div>
                   </div>
@@ -264,44 +261,41 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                   <button className="nav-item" data-route="network_hub" data-search="jaringan noc radius nas server aaa coa pod freeradius data router mikrotik winbox backup failover live router traffic sesi pppoe data jaringan odp peta ftth olt socket port fisik vlan redaman optik radar tikor gps pelanggan belum bayar terdekat remote ont ip proxy modem webui tunnel nat">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>
                     <span className="nav-text">Jaringan &amp; NOC</span>
-                    <span className="nav-pill">6 TAB</span>
                   </button>
 
                   <button className="nav-item" data-route="master_hub" data-search="master data wilayah area desa ont cpe paket internet bandwidth speed profil pop cabang karyawan payroll gaji hr bpjs pph jabatan pengaturan invoice siklus prorata jatuh tempo payment gateway qris virtual account tripay midtrans xendit">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 6h16M4 12h16M4 18h7"/><circle cx="17" cy="18" r="3"/></svg>
                     <span className="nav-text">Master Data</span>
-                    <span className="nav-pill">6 TAB</span>
                   </button>
 
                   <button className="nav-item" data-route="system_hub" data-search="komunikasi sistem smart ai insights churn proyeksi anomali whatsapp wa gateway broadcast template pengaturan audit logo branding tema user saas sewa tenant penyewa langganan siklus penagihan payment gateway tripay midtrans xendit duitku transfer manual kalkulator modal margin bep migrasi import csv rsc sql rlradius mixradius mikhmon freeradius sebelah">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                     <span className="nav-text">Komunikasi &amp; Sistem</span>
-                    <span className="nav-pill">5 TAB</span>
                   </button>
 
                   {/* Compact Portal Shortcuts */}
                   <div className="portal-links-wrap" id="sidebarPortalsWrap">
                     <div className="portal-links-title">Portal Mandiri</div>
                     <div className="portal-links-grid">
-                      <a className="portal-link-pill" href="portal.php" target="_blank" title="Buka Portal Pelanggan">👤 Pelanggan ↗</a>
-                      <a className="portal-link-pill accent" href="reseller.php" target="_blank" title="Buka Portal POS Mitra Reseller &amp; Biller">🏪 Mitra POS ↗</a>
-                      <a className="portal-link-pill" href="saas.php" target="_blank" title="Buka Portal Daftar Sewa Billing SaaS" style={{ gridColumn: '1/-1' }}>💼 Portal Sewa Billing (SaaS) ↗</a>
+                      <a className="portal-link-pill" href="portal.php" target="_blank" rel="noopener" title="Buka Portal Pelanggan">Pelanggan <span aria-hidden="true">↗</span></a>
+                      <a className="portal-link-pill" href="reseller.php" target="_blank" rel="noopener" title="Buka Portal POS Mitra Reseller &amp; Biller">Mitra POS <span aria-hidden="true">↗</span></a>
+                      <a className="portal-link-pill portal-link-wide" href="saas.php" target="_blank" rel="noopener" title="Buka Portal Daftar Sewa Billing SaaS">Sewa Billing (SaaS) <span aria-hidden="true">↗</span></a>
                     </div>
                   </div>
                 </nav>
 
                 <div className="sidebar-footer">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
-                    <div id="userAvatar" style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#1e293b', border: '1px solid rgba(148,163,184,0.28)', color: '#f8fafc', fontWeight: '800', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>R</div>
-                    <div style={{ minWidth: '0', flex: '1' }}>
-                      <div id="userFullName" style={{ fontWeight: '700', fontSize: '13px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Admin</div>
-                      <div id="userRoleLabel" className="text-muted" style={{ fontSize: '11px', textTransform: 'uppercase' }}>SUPERADMIN</div>
+                  <div className="sidebar-profile">
+                    <div id="userAvatar" className="sidebar-avatar" aria-hidden="true">R</div>
+                    <div className="sidebar-profile-details">
+                      <div id="userFullName">Admin</div>
+                      <div id="userRoleLabel" className="text-muted">SUPERADMIN</div>
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                    <button id="sidebarThemeBtn" type="button" className="btn btn-ghost btn-sm" onClick={() => window.App.toggleSidebarTheme()} title="Ganti mode Gelap / Terang sidebar" style={{ padding: '5px 10px' }}>☀️ Terang</button>
-                    <button className="btn btn-danger btn-sm" style={{ flex: '1' }} onClick={() => window.App.logout()}>Keluar</button>
-                    <button id="pwaInstallBtn" type="button" className="btn btn-ghost btn-sm" style={{ display: 'none', width: '100%', marginTop: '2px' }} onClick={() => window.App.installPwa()}>📱 Install Aplikasi Android</button>
+                  <div className="sidebar-footer-actions">
+                    <button id="sidebarThemeBtn" type="button" className="btn btn-ghost btn-sm" onClick={() => window.App.toggleSidebarTheme()} title="Ganti mode Gelap / Terang sidebar">☀️ Terang</button>
+                    <button type="button" className="btn btn-danger btn-sm" onClick={() => window.App.logout()}>Keluar</button>
+                    <button id="pwaInstallBtn" type="button" className="btn btn-ghost btn-sm" style={{ display: 'none' }} onClick={() => window.App.installPwa()}>📱 Install Aplikasi Android</button>
                   </div>
                 </div>
               </aside>
@@ -309,7 +303,7 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
               <div className="main-area">
                 <header className="topbar">
                   <div className="topbar-left">
-                    <button className="btn btn-ghost btn-icon mobile-menu-btn" type="button" aria-label="Buka menu" aria-controls="sidebar" onClick={() => window.App.toggleSidebar()}>☰</button>
+                    <button className="btn btn-ghost btn-icon mobile-menu-btn" type="button" aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false" onClick={() => window.App.toggleSidebar()}>☰</button>
                     <div className="topbar-heading">
                       <h1 id="pageTitle" className="page-heading">Executive Command Center</h1>
                       <div id="pageSubtitle" className="page-breadcrumb">Ringkasan Bisnis ISP, Billing &amp; Kesehatan Jaringan Real-Time</div>
@@ -345,7 +339,7 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
                     <span>PSB</span>
                   </button>
-                  <button type="button" className="mbn-item" onClick={() => window.App.toggleSidebar()}>
+                  <button type="button" className="mbn-item" aria-controls="sidebar" aria-expanded="false" onClick={() => window.App.toggleSidebar()}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
                     <span>Menu</span>
                   </button>
