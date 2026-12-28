@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.88';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.89';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
@@ -115,12 +115,20 @@ async function bookings(el, forcedStage = null) {
     { key: 'cancelled', label: 'Dibatalkan', cnt: st.cancelled || 0 },
   ];
 
+  const isAllMenu = state.route === 'bookings_all';
+  const visibleStageNav = isAllMenu
+    ? stageNav
+    : stageNav.filter(s => _bookingStageFilter === s.key || (s.key === 'ready_group' && isReadyGroup));
+
   el.innerHTML = `
     <div class="psb-cmd-bar">
       <div class="psb-cmd-top">
         <div class="psb-nav-pills">
-          ${stageNav.map(s => {
+          ${visibleStageNav.map(s => {
             const isAct = _bookingStageFilter === s.key || (s.key === 'ready_group' && isReadyGroup);
+            if (!isAllMenu) {
+              return `<span class="psb-nav-pill active" style="cursor:default;"><span>${esc(s.label)}</span><span class="psb-nav-cnt">${s.cnt}</span></span>`;
+            }
             return `<button type="button" class="psb-nav-pill ${isAct ? 'active' : ''}" onclick="Views.setBookingStageFilter('${s.key}')"><span>${esc(s.label)}</span><span class="psb-nav-cnt">${s.cnt}</span></button>`;
           }).join('')}
         </div>
@@ -392,29 +400,32 @@ function copyBookingPortalLink(url) {
   }
 }
 
+function refreshCurrentBookingView() {
+  const vc = document.getElementById('viewContainer');
+  if (vc && String(state.route || '').startsWith('bookings')) {
+    return bookings(vc, null);
+  }
+  return navigate('bookings');
+}
+
 function setBookingViewMode(mode) {
   _bookingViewMode = mode;
-  navigate('bookings');
+  refreshCurrentBookingView();
 }
 
 function setBookingStageFilter(st) {
-  const routeMap = {
-    all: 'bookings_all',
-    booked: 'bookings_booked',
-    survey_scheduled: 'bookings_scheduled',
-    installing: 'bookings_installing',
-    ready_group: 'bookings_ready',
-    installed_pending_activation: 'bookings_ready',
-    activated: 'bookings_activated',
-    cancelled: 'bookings_cancelled',
-  };
-  if (st === 'ready_group' || st === 'installed_pending_activation') _readySubTab = 'pending';
-  navigate(routeMap[st] || 'bookings_all');
+  // Never switch sidebar menu from stage pills; only filter in-place inside Semua Antrean
+  if (state.route !== 'bookings_all') return;
+  _bookingStageFilter = st || 'all';
+  if (_bookingStageFilter === 'ready_group' || _bookingStageFilter === 'installed_pending_activation') {
+    _readySubTab = 'pending';
+  }
+  refreshCurrentBookingView();
 }
 
 function setReadySubTab(tab) {
   _readySubTab = ['pending', 'activated', 'both'].includes(tab) ? tab : 'pending';
-  navigate('bookings_ready');
+  refreshCurrentBookingView();
 }
 
 function applyBookingFilters() {
@@ -426,7 +437,7 @@ function applyBookingFilters() {
   _bookingTechFilter = tEl ? tEl.value : '';
   _bookingServiceFilter = sEl ? sEl.value : '';
   _bookingSourceFilter = srcEl ? srcEl.value : '';
-  navigate('bookings');
+  refreshCurrentBookingView();
 }
 
 function toggleBookingFiltersPanel() {
@@ -453,12 +464,12 @@ function toggleBookingFiltersPanel() {
     }
     return;
   }
-  navigate('bookings');
+  refreshCurrentBookingView();
 }
 
 function toggleBookingSlaFilter() {
   _bookingSlaOnly = !_bookingSlaOnly;
-  navigate('bookings');
+  refreshCurrentBookingView();
 }
 
 function clearSingleBookingFilter(key) {
@@ -467,7 +478,7 @@ function clearSingleBookingFilter(key) {
   else if (key === 'service') _bookingServiceFilter = '';
   else if (key === 'source') _bookingSourceFilter = '';
   else if (key === 'sla') _bookingSlaOnly = false;
-  navigate('bookings');
+  refreshCurrentBookingView();
 }
 
 function resetBookingFilters() {
@@ -476,7 +487,7 @@ function resetBookingFilters() {
   _bookingServiceFilter = '';
   _bookingSourceFilter = '';
   _bookingSlaOnly = false;
-  navigate('bookings');
+  refreshCurrentBookingView();
 }
 
 async function openBookingDrawer(id) {
@@ -968,7 +979,7 @@ async function openBookingModal() {
       const res = await api('booking_create', { method: 'POST', body });
       closeModal();
       toast(res.message, 'success');
-      navigate(state.route === 'bookings_all' ? 'bookings_all' : 'bookings_booked');
+      refreshCurrentBookingView();
     } catch (err) {
       toast(err.message, 'error');
       if (submitBtn) {
@@ -1197,7 +1208,7 @@ async function openBookingScheduleModal(id) {
       await App.prefetchReferenceData();
       const hasWarn = Array.isArray(res.data?.warnings) && res.data.warnings.length > 0;
       toast(res.message, hasWarn ? 'warning' : 'success');
-      navigate('bookings');
+      refreshCurrentBookingView();
     } catch (err) {
       toast(err.message, 'error');
       _schedSubmitting = false;
@@ -1211,7 +1222,7 @@ async function startBookingInstall(id) {
     const res = await api('booking_install_start', { method: 'POST', body: { id } });
     toast(res.message, 'success');
     closeDrawer();
-    navigate('bookings');
+    refreshCurrentBookingView();
   } catch (err) {
     toast(err.message, 'error');
     if (String(err.message).toLowerCase().includes('teknisi')) {
@@ -1530,7 +1541,7 @@ async function openBookingCompleteModal(id) {
       await App.prefetchReferenceData();
       const hasWarn = Array.isArray(res.data?.warnings) && res.data.warnings.length > 0;
       toast(res.message, hasWarn ? 'warning' : 'success');
-      navigate('bookings');
+      refreshCurrentBookingView();
     } catch (err) {
       toast(err.message, 'error');
       _cmpSubmitting = false;
@@ -2426,7 +2437,7 @@ async function openBookingActivateModal(id) {
       const d = res.data;
       await App.prefetchReferenceData();
       toast(res.message, 'success');
-      navigate('bookings');
+      refreshCurrentBookingView();
       const im = d.invoice_model || {};
       const empIncs = d.employee_incentives || [];
       openModal('🎉 Aktivasi Layanan Berhasil!', `
@@ -2472,7 +2483,7 @@ async function cancelBookingPrompt(id, code) {
     closeDrawer();
     await App.prefetchReferenceData();
     toast(res.message, 'warning');
-    navigate('bookings');
+    refreshCurrentBookingView();
   } catch (err) { toast(err.message, 'error'); }
 }
 
@@ -2481,7 +2492,7 @@ async function reopenBookingAction(id) {
     const res = await api('booking_reopen', { method: 'POST', body: { id } });
     closeDrawer();
     toast(res.message, 'success');
-    navigate('bookings');
+    refreshCurrentBookingView();
   } catch (err) { toast(err.message, 'error'); }
 }
 
