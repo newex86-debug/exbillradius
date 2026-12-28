@@ -380,7 +380,10 @@ class NetworkController
         $cfg = $this->radius ? $this->radius->getServerConnectionConfig() : [];
         $secret = $nas['secret'] ?? ($cfg['default_secret'] ?? 'NexaRadiusSecret2026!');
         $isVpn = ($router['connection_type'] ?? 'public_ip') === 'vpn';
-        $radIp = $isVpn ? ($cfg['vpn_ip'] ?? '10.88.0.1') : ($cfg['public_ip'] ?? ($cfg['active_server_ip'] ?? '103.145.22.10'));
+        $vpnType = ($router['vpn_type'] ?? '') ?: 'wireguard';
+        $radIp = $isVpn
+            ? ($cfg['vpn_ips'][$vpnType] ?? $cfg['vpn_ip'] ?? '10.88.0.1')
+            : ($cfg['public_ip'] ?? $cfg['active_server_ip'] ?? '103.145.22.10');
         $srcIp = (string) ($router['host'] ?? '');
         $apiPort = (int) ($router['api_port'] ?? 8728);
         $winboxPort = (int) ($router['winbox_port'] ?? 8291) ?: 8291;
@@ -388,7 +391,7 @@ class NetworkController
         $acctPort = (int) ($cfg['acct_port'] ?? 1813);
         $coaPort = (int) ($cfg['coa_port'] ?? 3799);
         $apiUser = trim((string) ($router['username'] ?? 'api_vizbill')) ?: 'api_vizbill';
-        $connBadge = $isVpn ? ('VPN TUNNEL (' . strtoupper((string) ($router['vpn_type'] ?: 'wireguard')) . ')') : 'IP PUBLIC LANGSUNG';
+        $connBadge = $isVpn ? ('VPN TUNNEL (' . strtoupper($vpnType) . ')') : 'IP PUBLIC LANGSUNG';
 
         $script = <<<RSC
 # ============================================================

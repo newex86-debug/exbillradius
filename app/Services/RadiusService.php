@@ -940,13 +940,13 @@ class RadiusService
         }
         $sampleNasVpnIp = '';
         foreach ($nas as $nr) {
-            if (($nr['connection_type'] ?? '') === 'vpn' && !empty($nr['vpn_ip'])) {
+            if (($nr['connection_type'] ?? '') === 'vpn' && ($nr['vpn_type'] ?? '') === $cfg['vpn_type'] && !empty($nr['vpn_ip'])) {
                 $sampleNasVpnIp = (string) $nr['vpn_ip'];
                 break;
             }
         }
         if ($sampleNasVpnIp === '') {
-            $sampleNasVpnIp = '10.88.0.11';
+            $sampleNasVpnIp = $this->getSetting('radius_' . $cfg['vpn_type'] . '_sample_nas_ip', 'IP_TUNNEL_ROUTER');
         }
 
         return [
@@ -996,19 +996,29 @@ class RadiusService
         $vpnType = trim($this->getSetting('radius_vpn_type', 'wireguard')) ?: 'wireguard';
         $vpnSubnet = trim($this->getSetting('radius_vpn_subnet', '10.88.0.0/24')) ?: '10.88.0.0/24';
         $vpnPort = max(1, min(65535, (int) $this->getSetting('radius_vpn_port', '51820')));
+        $vpnIps = [
+            'sstp' => $this->getSetting('radius_sstp_vpn_ip', $vpnIp) ?: $vpnIp,
+            'openvpn' => $this->getSetting('radius_openvpn_vpn_ip', $vpnIp) ?: $vpnIp,
+        ];
         $authPort = max(1, min(65535, (int) $this->getSetting('radius_auth_port', '1812')));
         $acctPort = max(1, min(65535, (int) $this->getSetting('radius_acct_port', '1813')));
         $coaPort = max(1, min(65535, (int) $this->getSetting('radius_coa_port', '3799')));
         $defaultSecret = $this->getSetting('radius_default_secret', 'NexaRadiusSecret2026!');
 
-        $activeIp = $mode === 'vpn' ? ($vpnIp ?: $publicIp) : ($publicIp ?: $vpnIp);
+        $activeIp = $mode === 'vpn' ? ($vpnIps[$vpnType] ?? $vpnIp) : $publicIp;
 
         return [
             'connection_mode' => $mode,
             'active_server_ip' => $activeIp,
             'public_ip' => $publicIp,
+            'vpn_host' => $this->getSetting('radius_vpn_host', $publicIp) ?: $publicIp,
             'vpn_ip' => $vpnIp,
             'vpn_type' => $vpnType,
+            'vpn_ips' => $vpnIps,
+            'vpn_ports' => [
+                'sstp' => (int) $this->getSetting('radius_sstp_vpn_port', '443'),
+                'openvpn' => (int) $this->getSetting('radius_openvpn_vpn_port', '1194'),
+            ],
             'vpn_subnet' => $vpnSubnet,
             'vpn_port' => $vpnPort,
             'auth_port' => $authPort,
@@ -1193,9 +1203,11 @@ RSC;
     public function generateVpnMikrotikScript(array $cfg, string $secret, string $popTag = '', string $sampleNasVpnIp = '10.88.0.11'): string
     {
         $pubIp = $cfg['public_ip'] ?: 'IP_PUBLIC_VPS_ANDA';
-        $vpnIp = $cfg['vpn_ip'] ?: '10.88.0.1';
-        $vpnType = strtoupper((string) ($cfg['vpn_type'] ?? 'wireguard'));
-        $vpnPort = (int) ($cfg['vpn_port'] ?? 51820);
+        $vpnHost = $cfg['vpn_host'] ?? $pubIp;
+        $vpnProtocol = (string) ($cfg['vpn_type'] ?? 'wireguard');
+        $vpnType = strtoupper($vpnProtocol);
+        $vpnIp = $cfg['vpn_ips'][$vpnProtocol] ?? ($cfg['vpn_ip'] ?: '10.88.0.1');
+        $vpnPort = $cfg['vpn_ports'][$vpnProtocol] ?? (int) ($cfg['vpn_port'] ?? 51820);
         $vpnSub = $cfg['vpn_subnet'] ?: '10.88.0.0/24';
         $authP = (int) ($cfg['auth_port'] ?? 1812);
         $acctP = (int) ($cfg['acct_port'] ?? 1813);
@@ -1203,11 +1215,11 @@ RSC;
 
         $tunnelSnippet = match ($vpnType) {
             'WIREGUARD' => <<<WG
-# 1. Buat Interface WireGuard Client di MikroTik (RouterOS v7) menuju VPS ({$pubIp}:{$vpnPort})
+# 1. Buat Interface WireGuard Client di MikroTik (RouterOS v7) menuju VPS ({$vpnHost}:{$vpnPort})
 /interface wireguard add name=wg-radius listen-port={$vpnPort} comment="Tunnel VPN ke VPS VizBill RADIUS"
 /ip address add address={$sampleNasVpnIp}/24 interface=wg-radius comment="IP VPN Router NAS ini (daftarkan di menu NAS!)"
 # Ganti PUBLIC_KEY_VPS_DI_SINI dengan Public Key WireGuard VPS Anda:
-/interface wireguard peers add interface=wg-radius public-key="PUBLIC_KEY_VPS_DI_SINI" endpoint-address={$pubIp} endpoint-port={$vpnPort} allowed-address={$vpnSub} persistent-keepalive=25s
+/interface wireguard peers add interface=wg-radius public-key="PUBLIC_KEY_VPS_DI_SINI" endpoint-address={$vpnHost} endpoint-port={$vpnPort} allowed-address={$vpnSub} persistent-keepalive=25s
 WG,
             'L2TP' => <<<L2TP
 # 1. Buat L2TP Client Tunnel di MikroTik menuju VPS ({$pubIp})
@@ -1215,13 +1227,19 @@ WG,
 # Pastikan VPS memberi IP static VPN {$sampleNasVpnIp} & Gateway VPS {$vpnIp}
 L2TP,
             'SSTP' => <<<SSTP
-# 1. Buat SSTP Client Tunnel di MikroTik menuju VPS ({$pubIp})
-/interface sstp-client add name=sstp-radius connect-to={$pubIp}:443 user="nas-pop1" password="GANTI_PASSWORD_VPN" verify-server-certificate=no disabled=no comment="VPN SSTP RADIUS ke VPS"
+# 1. Pastikan CA sertifikat VPS dipercaya oleh MikroTik, lalu masukkan akun VPN router.
+/interface sstp-client add name=sstp-radius connect-to={$vpnHost}:{$vpnPort} user="USER_VPN_ROUTER" password="PASSWORD_VPN_ROUTER" verify-server-certificate=yes verify-server-address-from-certificate=yes add-default-route=no disabled=no
+/ip route add dst-address={$vpnIp}/32 gateway=sstp-radius
 SSTP,
-            default => <<<OVPN
-# 1. Buat OpenVPN / Tunnel Client ({$vpnType}) menuju VPS ({$pubIp})
-# Pastikan IP interface tunnel di MikroTik mendapat IP {$sampleNasVpnIp} dan dapat ping ke {$vpnIp}
+            'OPENVPN' => <<<OVPN
+# 1. Pastikan CA sertifikat VPS dipercaya oleh MikroTik, lalu masukkan akun VPN router.
+/interface ovpn-client add name=ovpn-radius connect-to={$vpnHost} port={$vpnPort} protocol=tcp mode=ip user="USER_VPN_ROUTER" password="PASSWORD_VPN_ROUTER" auth=sha256 cipher=aes128-cbc verify-server-certificate=yes add-default-route=no route-nopull=yes disabled=no
+/ip route add dst-address={$vpnIp}/32 gateway=ovpn-radius
 OVPN,
+            default => <<<TUNNEL
+# 1. Buat Tunnel Client ({$vpnType}) menuju VPS ({$vpnHost})
+# Pastikan IP interface tunnel di MikroTik mendapat IP {$sampleNasVpnIp} dan dapat ping ke {$vpnIp}
+TUNNEL,
         };
 
         return <<<RSC
