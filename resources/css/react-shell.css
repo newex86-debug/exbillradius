@@ -1,4 +1,4 @@
-html[data-frontend="react"] { --app-zoom: 1; }
+html[data-frontend="react"] { --app-zoom: 0.8; }
 
 .login-screen {
     position: fixed;
@@ -166,6 +166,7 @@ html[data-frontend="react"] { --app-zoom: 1; }
 }
 
 @media (max-width: 900px) {
+    html[data-frontend="react"] { --app-zoom: 1; }
     .topbar-right #globalPopSelect { min-height: 36px; }
     .topbar-right .btn { min-height: 36px; }
 }
