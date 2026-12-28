@@ -802,6 +802,36 @@ window.App = (() => {
     else button.removeAttribute('aria-current');
   }
 
+  const ROUTE_STORAGE_KEY = 'vizbill_active_route';
+
+  function parseRouteFromHash() {
+    const raw = String(window.location.hash || '').replace(/^#\/?/, '').trim();
+    if (!raw) return '';
+    return Object.prototype.hasOwnProperty.call(ROUTE_META, raw) ? raw : '';
+  }
+
+  function getSavedRoute() {
+    const fromHash = parseRouteFromHash();
+    if (fromHash) return fromHash;
+    try {
+      const saved = sessionStorage.getItem(ROUTE_STORAGE_KEY) || localStorage.getItem(ROUTE_STORAGE_KEY) || '';
+      if (saved && Object.prototype.hasOwnProperty.call(ROUTE_META, saved)) return saved;
+    } catch (_) {}
+    return 'dashboard';
+  }
+
+  function persistRoute(route) {
+    if (!route || !Object.prototype.hasOwnProperty.call(ROUTE_META, route)) return;
+    try { sessionStorage.setItem(ROUTE_STORAGE_KEY, route); } catch (_) {}
+    try { localStorage.setItem(ROUTE_STORAGE_KEY, route); } catch (_) {}
+    const targetHash = '#/' + route;
+    if (window.location.hash !== targetHash && window.history && typeof window.history.replaceState === 'function') {
+      try {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search + targetHash);
+      } catch (_) {}
+    }
+  }
+
   async function navigate(route) {
     const host = document.getElementById('dashboardMain');
     if (!host || !state.user) return;
@@ -818,6 +848,7 @@ window.App = (() => {
     if (route.startsWith('bookings_')) {
       state.lastBookingRoute = route;
     }
+    persistRoute(route);
     document.querySelectorAll('.nav-item[data-route]').forEach(btn => {
       markCurrent(btn, btn.getAttribute('data-route') === sidebarRoute);
     });
@@ -870,6 +901,7 @@ window.App = (() => {
             const remembered = window.Views.getActiveHubTab(hubKey);
             if (remembered) {
               state.route = remembered;
+              persistRoute(remembered);
               const [subTitle, subDesc] = ROUTE_META[remembered] || [title, sub];
               document.getElementById('pageTitle').textContent = subTitle;
               document.getElementById('pageSubtitle').textContent = subDesc;
@@ -906,6 +938,13 @@ window.App = (() => {
     logoutPending = true;
     try {
       await api('auth_logout', { method: 'POST' });
+      try { sessionStorage.removeItem(ROUTE_STORAGE_KEY); } catch (_) {}
+      try { localStorage.removeItem(ROUTE_STORAGE_KEY); } catch (_) {}
+      if (window.history && typeof window.history.replaceState === 'function') {
+        try {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        } catch (_) {}
+      }
       showAuthOverlay();
       toast('Anda telah keluar dari sesi.', 'info');
     } catch (error) {
@@ -924,7 +963,7 @@ window.App = (() => {
       return;
     }
     await prefetchReferenceData();
-    if (!signal.aborted && initialNavigation === navigationRevision) await navigate('dashboard');
+    if (!signal.aborted && initialNavigation === navigationRevision) await navigate(getSavedRoute());
   }
 
   async function login(credentials, signal) {
@@ -957,6 +996,11 @@ window.App = (() => {
         else if (document.getElementById('activeDrawerBackdrop')) closeDrawer();
         else if (document.getElementById('sidebar')?.classList.contains('open')) setSidebarOpen(false);
       }
+    }, { signal });
+    window.addEventListener('hashchange', () => {
+      if (!state.user) return;
+      const h = parseRouteFromHash();
+      if (h && h !== state.route) navigate(h);
     }, { signal });
 
     try {
