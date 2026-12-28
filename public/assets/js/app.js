@@ -79,7 +79,7 @@ window.App = (() => {
     migration:    ['Migrasi Billing Sebelah & FreeRADIUS', 'Impor Pelanggan, Paket, Voucher & ODP dari RLRadius, MixRadius, Mikhmon, .rsc & SQL'],
   };
 
-  async function api(action, { method = 'GET', body = null, params = {} } = {}) {
+  async function api(action, { method = 'GET', body = null, params = {}, signal } = {}) {
     const url = new URL('api.php', window.location.href);
     url.searchParams.set('action', action);
     if (state.selectedPopId && !('pop_id' in params) && !action.startsWith('auth_')) {
@@ -89,13 +89,16 @@ window.App = (() => {
       if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v);
     });
 
-    const opts = { method, headers: {} };
+    const opts = { method, headers: {}, signal };
     if (body !== null) {
       opts.headers['Content-Type'] = 'application/json';
       opts.body = JSON.stringify(body);
     }
 
-    const res = await fetch(url.toString(), opts);
+    const res = await fetch(url.toString(), opts).catch(error => {
+      if (error.name === 'AbortError') throw error;
+      throw new Error('Tidak dapat terhubung ke server. Periksa koneksi dan coba lagi.');
+    });
     const json = await res.json().catch(() => ({ success: false, message: 'Respons server tidak valid.' }));
     if (!res.ok || !json.success) {
       if (res.status === 401 && action !== 'auth_login') {
@@ -361,7 +364,7 @@ window.App = (() => {
   }
 
   let _deferredInstallPrompt = null;
-  function setupPwa() {
+  function setupPwa(signal) {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
@@ -370,13 +373,13 @@ window.App = (() => {
       _deferredInstallPrompt = e;
       const btn = document.getElementById('pwaInstallBtn');
       if (btn) btn.style.display = 'inline-flex';
-    });
+    }, { signal });
     window.addEventListener('appinstalled', () => {
       _deferredInstallPrompt = null;
       const btn = document.getElementById('pwaInstallBtn');
       if (btn) btn.style.display = 'none';
       toast('EXRadius berhasil diinstall sebagai aplikasi!', 'success');
-    });
+    }, { signal });
   }
 
   async function installPwa() {
@@ -454,14 +457,22 @@ window.App = (() => {
   }
 
   function showAuthOverlay() {
-    document.getElementById('authOverlay').style.display = 'flex';
-    document.getElementById('appShell').style.display = 'none';
+    const overlay = document.getElementById('authOverlay');
+    const shell = document.getElementById('appShell');
+    if (!overlay || !shell) return;
+    navigationRevision++;
+    state.user = null;
+    overlay.style.display = 'flex';
+    shell.style.display = 'none';
+    document.getElementById('dashboardMain').replaceChildren();
     if (state.telemetryTimer) clearInterval(state.telemetryTimer);
   }
 
   function showAppShell() {
     document.getElementById('authOverlay').style.display = 'none';
     document.getElementById('appShell').style.display = 'flex';
+    const host = document.getElementById('dashboardMain');
+    if (!host.firstElementChild) showViewLoading(host, 'Menyiapkan dashboard…');
     if (state.user) {
       document.getElementById('userFullName').textContent = state.user.full_name;
       document.getElementById('userRoleLabel').textContent = state.user.role;
@@ -719,7 +730,7 @@ window.App = (() => {
       document.querySelectorAll('#sidebarNav .nav-group').forEach(g => { g.style.display = ''; });
       applyNavGroupState();
       applyBookingSubmenuState();
-      return;
+      return true;
     }
     const trigMatch = subTrig && ((subTrig.textContent || '').toLowerCase().includes(q) || (subTrig.getAttribute('data-search') || '').toLowerCase().includes(q));
     items.forEach(btn => {
@@ -731,6 +742,7 @@ window.App = (() => {
     if (subWrap) {
       const anySubVisible = [...subWrap.querySelectorAll('.nav-subitem')].some(b => b.style.display !== 'none');
       subWrap.style.display = (anySubVisible || trigMatch) ? '' : 'none';
+      if (subTrig) subTrig.style.display = subWrap.style.display;
       if (anySubVisible || trigMatch) subWrap.classList.add('open');
     }
     document.querySelectorAll('#sidebarNav .nav-group').forEach(grp => {
@@ -738,6 +750,7 @@ window.App = (() => {
       grp.style.display = visible ? '' : 'none';
       if (visible) grp.classList.remove('collapsed');
     });
+    return [...items].some(btn => btn.style.display !== 'none');
   }
 
   const ROUTE_TO_HUB = {
@@ -759,7 +772,22 @@ window.App = (() => {
     migration:    ['system_hub',  'migration'],
   };
 
+  let navigationRevision = 0;
+
+  function showViewLoading(host, message) {
+    host.innerHTML = `<div class="view-loading" role="status"><p>${esc(message)}</p><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span></div>`;
+  }
+
+  function markCurrent(button, active) {
+    button.classList.toggle('active', active);
+    if (active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+
   async function navigate(route) {
+    const host = document.getElementById('dashboardMain');
+    if (!host || !state.user) return;
+    const revision = ++navigationRevision;
     if (route === 'bookings') {
       route = state.lastBookingRoute || 'bookings_all';
     }
@@ -767,12 +795,13 @@ window.App = (() => {
     const isDirectHub = route === 'network_hub' || route === 'master_hub' || route === 'system_hub';
     const sidebarRoute = hubMapping ? hubMapping[0] : (route === 'bookings_activated' ? 'bookings_ready' : route);
 
+    const changedRoute = state.route !== route;
     state.route = route;
     if (route.startsWith('bookings_')) {
       state.lastBookingRoute = route;
     }
     document.querySelectorAll('.nav-item[data-route]').forEach(btn => {
-      btn.classList.toggle('active', btn.getAttribute('data-route') === sidebarRoute);
+      markCurrent(btn, btn.getAttribute('data-route') === sidebarRoute);
     });
     applyBookingSubmenuState();
     // Auto-expand the group containing the active route & highlight active dot
@@ -792,25 +821,33 @@ window.App = (() => {
     document.querySelectorAll('#mobileBottomNav .mbn-item[data-route]').forEach(btn => {
       const r = btn.getAttribute('data-route');
       const match = r === sidebarRoute || (r === 'bookings_all' && String(sidebarRoute).startsWith('bookings'));
-      btn.classList.toggle('active', match);
+      markCurrent(btn, match);
     });
 
     const [title, sub] = ROUTE_META[route] || ['VizBill', ''];
     document.getElementById('pageTitle').textContent = title;
     document.getElementById('pageSubtitle').textContent = sub;
 
-    const container = document.getElementById('viewContainer');
     const hubKey = hubMapping ? hubMapping[0] : (isDirectHub ? route : null);
-    const keepHubShell = Boolean(hubKey && container.querySelector(`.hub-shell[data-hub="${hubKey}"]`));
+    let container = document.getElementById('viewContainer');
+    const keepHubShell = hubKey && host.getAttribute('aria-busy') !== 'true'
+      && container?.querySelector(`.hub-shell[data-hub="${hubKey}"]`);
     if (!keepHubShell) {
-      container.innerHTML = `<div class="card" style="text-align:center;padding:48px;color:var(--text-secondary);">Memuat modul ${esc(title)}...</div>`;
+      // An older request can only finish rendering into its detached container.
+      container = document.createElement('div');
+      container.id = 'viewContainer';
+      showViewLoading(container, `Memuat ${title}…`);
+      host.replaceChildren(container);
     }
+    host.setAttribute('aria-busy', 'true');
+    if (changedRoute) window.scrollTo(0, 0);
 
     try {
       if (hubKey) {
         if (window.Views && typeof window.Views.ensureRoute === 'function') {
           await window.Views.ensureRoute(hubKey);
         }
+        if (revision !== navigationRevision || !container.isConnected) return;
         if (window.Views && typeof window.Views[hubKey] === 'function') {
           const activeSub = hubMapping ? hubMapping[1] : null;
           if (!hubMapping && typeof window.Views.getActiveHubTab === 'function') {
@@ -832,30 +869,67 @@ window.App = (() => {
       if (window.Views && typeof window.Views.ensureRoute === 'function') {
         await window.Views.ensureRoute(route);
       }
+      if (revision !== navigationRevision || !container.isConnected) return;
       if (window.Views && typeof window.Views[route] === 'function') {
         await window.Views[route](container);
       } else {
         container.innerHTML = `<div class="card">Modul tidak ditemukan.</div>`;
       }
     } catch (err) {
-      container.innerHTML = `<div class="card" style="border-color:var(--rose);"><b style="color:var(--rose);">Gagal memuat data:</b> ${esc(err.message)}</div>`;
+      if (revision !== navigationRevision || !container.isConnected) return;
+      container.innerHTML = `<div class="card view-error" role="alert"><b>Gagal memuat data</b><p>${esc(err.message)}</p><button class="btn btn-ghost" type="button">Coba lagi</button></div>`;
+      container.querySelector('button').addEventListener('click', () => navigate(route), { once: true });
+    } finally {
+      if (revision === navigationRevision) host.setAttribute('aria-busy', 'false');
     }
   }
 
+  let logoutPending = false;
   async function logout() {
-    try { await api('auth_logout', { method: 'POST' }); } catch (_) {}
-    state.user = null;
-    showAuthOverlay();
-    toast('Anda telah keluar dari sesi.', 'info');
+    if (logoutPending) return;
+    logoutPending = true;
+    try {
+      await api('auth_logout', { method: 'POST' });
+      showAuthOverlay();
+      toast('Anda telah keluar dari sesi.', 'info');
+    } catch (error) {
+      toast(`Gagal keluar. ${error.message}`, 'warning');
+    } finally {
+      logoutPending = false;
+    }
   }
 
-  async function boot() {
+  async function openWorkspace(signal) {
+    const initialNavigation = navigationRevision;
+    showAppShell();
+    if (state.tenantInfo?.suspended) {
+      toast(state.tenantInfo.suspend_reason || 'Masa sewa berakhir. Perpanjang paket untuk mengaktifkan kembali.', 'warning');
+      await navigate('saas_manager');
+      return;
+    }
+    await prefetchReferenceData();
+    if (!signal.aborted && initialNavigation === navigationRevision) await navigate('dashboard');
+  }
+
+  async function login(credentials, signal) {
+    const response = await api('auth_login', { method: 'POST', body: credentials, signal });
+    if (signal.aborted) return;
+    state.user = response.data;
+    toast(`Selamat datang kembali, ${state.user.full_name}!`, 'success');
+    await openWorkspace(signal);
+  }
+
+  async function boot(signal) {
     setTheme('light', { persist: true });
     applySidebarTheme();
-    setupPwa();
+    setupPwa(signal);
+    signal.addEventListener('abort', () => {
+      navigationRevision++;
+      clearInterval(state.telemetryTimer);
+    }, { once: true });
 
     document.querySelectorAll('.nav-item[data-route]').forEach(btn => {
-      btn.addEventListener('click', () => navigate(btn.getAttribute('data-route')));
+      btn.addEventListener('click', () => navigate(btn.getAttribute('data-route')), { signal });
     });
     applyNavGroupState();
     applyBookingSubmenuState();
@@ -866,31 +940,11 @@ window.App = (() => {
         if (document.getElementById('activeModalBackdrop')) closeModal();
         else if (document.getElementById('activeDrawerBackdrop')) closeDrawer();
       }
-    });
-
-    document.getElementById('loginForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const errBox = document.getElementById('loginError');
-      errBox.style.display = 'none';
-      const fd = new FormData(e.target);
-      try {
-        const res = await api('auth_login', {
-          method: 'POST',
-          body: { username: fd.get('username'), password: fd.get('password') },
-        });
-        state.user = res.data;
-        showAppShell();
-        await prefetchReferenceData();
-        toast(`Selamat datang kembali, ${state.user.full_name}!`, 'success');
-        navigate(state.tenantInfo?.suspended ? 'saas_manager' : 'dashboard');
-      } catch (err) {
-        errBox.textContent = err.message;
-        errBox.style.display = 'block';
-      }
-    });
+    }, { signal });
 
     try {
-      const me = await api('auth_me');
+      const me = await api('auth_me', { signal });
+      if (signal.aborted) return;
       state.ispName = me.data.isp_name || state.ispName;
       state.dbDriver = me.data.db_driver || state.dbDriver;
       if (me.data.branding) applyBranding(me.data.branding);
@@ -913,25 +967,18 @@ window.App = (() => {
       }
       if (me.data.authenticated && me.data.user) {
         state.user = me.data.user;
-        showAppShell();
-        if (state.tenantInfo.suspended) {
-          toast(state.tenantInfo.suspend_reason || 'Masa sewa berakhir. Silakan bayar atau perpanjang paket untuk mengaktifkan kembali.', 'warning');
-          navigate('saas_manager');
-        } else {
-          await prefetchReferenceData();
-          navigate('dashboard');
-        }
+        await openWorkspace(signal);
       } else {
         showAuthOverlay();
       }
     } catch (_) {
-      showAuthOverlay();
+      if (!signal.aborted) showAuthOverlay();
     }
   }
 
-  document.addEventListener('DOMContentLoaded', boot);
-
   return {
+    boot,
+    login,
     state,
     api,
     uploadFile,

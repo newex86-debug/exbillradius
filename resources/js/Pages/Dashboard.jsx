@@ -1,0 +1,362 @@
+import { Head } from '@inertiajs/react';
+import { useEffect, useRef, useState } from 'react';
+import LoginScreen from '../Components/LoginScreen';
+
+const defaultFavicon = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%230ea5a4'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Arial' font-size='34' font-weight='800' fill='%23ffffff'>V</text></svg>";
+
+function MenuSearch() {
+    const [query, setQuery] = useState('');
+    const [hasResults, setHasResults] = useState(true);
+    const input = useRef(null);
+
+    function search(value) {
+        setQuery(value);
+        setHasResults(window.App.filterSidebarMenu(value));
+    }
+
+    function clear() {
+        search('');
+        input.current.focus();
+    }
+
+    return (
+        <div role="search" aria-label="Cari menu dashboard">
+            <div className="sidebar-search-wrap">
+                <div className="sidebar-search-box">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input ref={input} id="sidebarSearchInput" type="search" aria-label="Cari menu" placeholder="Cari menu…" value={query} autoComplete="off"
+                        onChange={event => search(event.target.value)} onKeyDown={event => {
+                            if (event.key === 'Escape' && query) {
+                                event.stopPropagation();
+                                clear();
+                            }
+                        }} />
+                    {query && <button className="sidebar-search-clear" type="button" onClick={clear} aria-label="Hapus pencarian">×</button>}
+                </div>
+                <button id="sidebarExpandToggleBtn" type="button" className="sidebar-collapse-all-btn" onClick={() => window.App.toggleAllNavGroups()}
+                    aria-label="Buka atau tutup semua grup menu" title="Buka atau tutup semua grup menu">⇅</button>
+            </div>
+            {!hasResults && <p className="sidebar-search-empty" role="status">Tidak ada menu yang cocok.</p>}
+        </div>
+    );
+}
+
+export default function Dashboard({ basePath, title, faviconUrl, authBrand, sidebarBrand }) {
+    const [status, setStatus] = useState('starting');
+    const lifecycle = useRef(null);
+
+    useEffect(() => {
+        const runtime = new AbortController();
+        lifecycle.current = runtime;
+        setStatus('starting');
+        const assets = basePath + '/assets/js';
+
+        async function startDashboard() {
+            await Promise.all([
+                import(/* @vite-ignore */ assets + '/charts.js?v=10.88-react-ui'),
+                import(/* @vite-ignore */ assets + '/app.js?v=10.88-react-ui'),
+            ]);
+            await import(/* @vite-ignore */ assets + '/views.js?v=10.88');
+
+            if (!runtime.signal.aborted) {
+                await window.App.boot(runtime.signal);
+                if (!runtime.signal.aborted) setStatus('ready');
+            }
+        }
+
+        startDashboard().catch(error => {
+            if (runtime.signal.aborted) return;
+            setStatus('failed');
+            console.error(error);
+        });
+
+        return () => runtime.abort();
+    }, [basePath]);
+
+    return (
+        <>
+            <Head title={title}>
+                <link head-key="app-favicon" id="appFavicon" rel="icon" href={faviconUrl || defaultFavicon} />
+            </Head>
+            <LoginScreen authBrand={authBrand} basePath={basePath}
+                status={status} onLogin={credentials => window.App.login(credentials, lifecycle.current.signal)} />
+
+            {/* MAIN APP SHELL */}
+            <div id="appShell" className="app-shell" style={{ display: 'none' }}>
+              <div id="sidebarBackdrop" className="sidebar-backdrop" onClick={() => window.App.toggleSidebar()}></div>
+              <aside id="sidebar" className="sidebar sidebar-dark">
+                <div className="sidebar-header">
+                  <div id="sidebarBrandMark" className="brand-mark" style={{ minWidth: '0', overflow: 'hidden' }} dangerouslySetInnerHTML={{ __html: sidebarBrand }} />
+                  <button className="btn btn-ghost btn-icon mobile-menu-btn" onClick={() => window.App.toggleSidebar()}>✕</button>
+                </div>
+
+                <div className="sidebar-cta-wrap">
+                  <button type="button" className="sidebar-cta-btn" onClick={() => window.Views.openCustomerModal()}>
+                    <span style={{ fontSize: '15px', lineHeight: '1' }}>⊕</span>
+                    <span>+ Tambah Pelanggan</span>
+                  </button>
+                </div>
+
+                <MenuSearch />
+
+                <nav className="sidebar-nav" id="sidebarNav">
+                  {/* Pinned Primary Dashboard */}
+                  <button className="nav-item active" data-route="dashboard" data-search="command center dashboard beranda utama">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+                    <span className="nav-text">Command Center</span>
+                  </button>
+
+                  {/* Group 1: Pelanggan & Layanan */}
+                  <div className="nav-group" data-group="crm">
+                    <button type="button" className="nav-group-toggle" onClick={() => window.App.toggleNavGroup('crm')}>
+                      <span className="nav-group-title"><span className="nav-group-dot"></span>Pelanggan &amp; Layanan</span>
+                      <svg className="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
+                    <div className="nav-group-items">
+                      <button className="nav-item" data-route="customers" data-search="pelanggan crm pppoe hotspot static dedicated pelanggan gratis free kompensasi barter lahan odp karyawan csr vip tanpa invoice">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                        <span className="nav-text">Pelanggan &amp; CRM</span>
+                        <span id="badgeCustTotal" className="nav-pill">0</span>
+                      </button>
+                      <button className="nav-item" data-route="customer_monitor" data-search="pelanggan online offline pppoe hotspot member sesi radius kick isolir cuti mac coa">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+                        <span className="nav-text">Pelanggan Online / Offline</span>
+                        <span id="badgeCustomerOnline" className="nav-pill" style={{ display: 'none' }}>0</span>
+                      </button>
+                      <div className="nav-submenu" id="bookingSubmenuWrap">
+                        <button type="button" className="nav-item nav-submenu-trigger" id="bookingSubmenuToggle" onClick={() => window.App.toggleBookingSubmenu()} data-search="booking instalasi aktivasi psb pasang baru survey teknisi odp spk bast">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                          <span className="nav-text">Booking &amp; Instalasi PSB</span>
+                          <span id="badgeBookings" className="nav-pill gold" style={{ display: 'none' }}>0</span>
+                          <svg className="nav-sub-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+                        </button>
+                        <div className="nav-submenu-items" id="bookingSubmenuItems">
+                          <button className="nav-item nav-subitem" data-route="bookings_all" data-stage="all" data-search="semua booking instalasi psb kanban pipeline">
+                            <span className="sub-dot" style={{ background: '#38bdf8' }}></span>
+                            <span className="nav-text">Semua Antrean</span>
+                            <span id="badgeBkAll" className="nav-pill">0</span>
+                          </button>
+                          <button className="nav-item nav-subitem" data-route="bookings_booked" data-stage="booked" data-search="1 booking masuk baru psb">
+                            <span className="sub-dot" style={{ background: 'var(--amber)' }}></span>
+                            <span className="nav-text">1. Booking</span>
+                            <span id="badgeBkBooked" className="nav-pill" style={{ display: 'none' }}>0</span>
+                          </button>
+                          <button className="nav-item nav-subitem" data-route="bookings_scheduled" data-stage="survey_scheduled" data-search="2 terjadwal survey teknisi odp">
+                            <span className="sub-dot" style={{ background: '#06b6d4' }}></span>
+                            <span className="nav-text">2. Terjadwal</span>
+                            <span id="badgeBkScheduled" className="nav-pill" style={{ display: 'none' }}>0</span>
+                          </button>
+                          <button className="nav-item nav-subitem" data-route="bookings_installing" data-stage="installing" data-search="3 proses instalasi pasang kabel ont">
+                            <span className="sub-dot" style={{ background: 'var(--purple)' }}></span>
+                            <span className="nav-text">3. Instalasi</span>
+                            <span id="badgeBkInstalling" className="nav-pill" style={{ display: 'none' }}>0</span>
+                          </button>
+                          <button className="nav-item nav-subitem" data-route="bookings_ready" data-stage="ready_group" data-search="4 siap aktivasi aktif online selesai provisioning radius bast">
+                            <span className="sub-dot" style={{ background: 'var(--gold)' }}></span>
+                            <span className="nav-text">4. Aktivasi &amp; Aktif</span>
+                            <span id="badgeBkReady" className="nav-pill gold" style={{ display: 'none' }}>0</span>
+                          </button>
+                          <button className="nav-item nav-subitem" data-route="bookings_cancelled" data-stage="cancelled" data-search="dibatalkan cancel batal">
+                            <span className="sub-dot" style={{ background: 'var(--rose)' }}></span>
+                            <span className="nav-text">Dibatalkan</span>
+                            <span id="badgeBkCancelled" className="nav-pill danger" style={{ display: 'none' }}>0</span>
+                          </button>
+                        </div>
+                      </div>
+                      <button className="nav-item" data-route="tickets" data-search="tiket gangguan sla teknisi helpdesk">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                        <span className="nav-text">Tiket Gangguan SLA</span>
+                        <span id="badgeTickets" className="nav-pill" style={{ display: 'none' }}>0</span>
+                      </button>
+                      <button className="nav-item" data-route="radar_tikor" data-search="radar tikor gps peta koordinat odp pelanggan belum bayar menunggak terdekat radius maps lokasi">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
+                        <span className="nav-text">Radar Tikor GPS</span>
+                        <span className="nav-pill">RADAR</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Group 2: Billing & Keuangan */}
+                  <div className="nav-group" data-group="billing">
+                    <button type="button" className="nav-group-toggle" onClick={() => window.App.toggleNavGroup('billing')}>
+                      <span className="nav-group-title"><span className="nav-group-dot"></span>Billing &amp; Keuangan</span>
+                      <svg className="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
+                    <div className="nav-group-items">
+                      <button className="nav-item" data-route="customer_billing" data-search="penagihan pelanggan tagih lapangan terima uang janji bayar nota pdf">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
+                        <span className="nav-text">Penagihan Pelanggan</span>
+                        <span id="badgeCustomerBilling" className="nav-pill gold" style={{ display: 'none' }}>0</span>
+                      </button>
+                      <button className="nav-item" data-route="customer_settlements" data-search="pelunasan pelanggan validasi setoran bukti transfer client area kas">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                        <span className="nav-text">Pelunasan Pelanggan</span>
+                        <span id="badgeCustomerSettlements" className="nav-pill gold" style={{ display: 'none' }}>0</span>
+                      </button>
+                      <button className="nav-item" data-route="invoices" data-search="tagihan invoice auto isolir menunggak janji bayar">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                        <span className="nav-text">Tagihan &amp; Auto-Isolir</span>
+                        <span id="badgeOverdue" className="nav-pill danger" style={{ display: 'none' }}>0</span>
+                      </button>
+                      <button className="nav-item" data-route="finance" data-search="keuangan laporan buku kas global bank saldo berjalan mutasi debet kredit transfer internal laba rugi pengeluaran">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                        <span className="nav-text">Keuangan &amp; Buku Kas</span>
+                        <span className="nav-pill">KAS &amp; P&amp;L</span>
+                      </button>
+                      <button className="nav-item" data-route="tax_report" data-search="laporan pajak ppn keluaran masukan kurang bayar bhp telekomunikasi uso kpu komdigi bakti pnbp simfoni ntpn djp">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 6-6"/><path d="M17 8h4v4"/></svg>
+                        <span className="nav-text">Laporan PPN, BHP &amp; USO</span>
+                        <span className="nav-pill">PAJAK</span>
+                      </button>
+                      <button className="nav-item" data-route="incentives_deductions" data-search="insentif potongan manual auto payroll gaji bonus komisi kolektor kasbon cicilan lembur psb sla">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                        <span className="nav-text">Insentif &amp; Potongan</span>
+                        <span className="nav-pill">AUTO/MAN</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Group 3: Hotspot & Reseller */}
+                  <div className="nav-group" data-group="reseller">
+                    <button type="button" className="nav-group-toggle" onClick={() => window.App.toggleNavGroup('reseller')}>
+                      <span className="nav-group-title"><span className="nav-group-dot"></span>Hotspot &amp; Reseller</span>
+                      <svg className="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
+                    <div className="nav-group-items">
+                      <button className="nav-item" data-route="vouchers" data-search="hotspot voucher wifi batch cetak kartu">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
+                        <span className="nav-text">Hotspot &amp; Voucher</span>
+                      </button>
+                      <button className="nav-item" data-route="voucher_monitor" data-search="voucher online offline radius sesi aktif kick blokir mac coa">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+                        <span className="nav-text">Voucher Online / Offline</span>
+                        <span id="badgeVoucherOnline" className="nav-pill" style={{ display: 'none' }}>0</span>
+                      </button>
+                      <button className="nav-item" data-route="voucher_sales" data-search="penjualan voucher penjualan reseller kantor system kasir pos transfer qris portal">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                        <span className="nav-text">Penjualan Voucher</span>
+                        <span id="badgeVoucherSalesToday" className="nav-pill gold">POS</span>
+                      </button>
+                      <button className="nav-item" data-route="resellers" data-search="reseller loket biller mitra agen ppob deposit">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 9l2-4h14l2 4"/><path d="M3 9h18v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9z"/><path d="M9 22V12h6v10"/></svg>
+                        <span className="nav-text">Reseller &amp; Loket Biller</span>
+                        <span id="badgePendingTopup" className="nav-pill gold">MITRA</span>
+                      </button>
+                      <button className="nav-item" data-route="reseller_billing" data-search="penagihan reseller voucher kasbon konsinyasi terima uang janji bayar">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><path d="M7 15h3"/></svg>
+                        <span className="nav-text">Penagihan Reseller</span>
+                        <span id="badgeResellerBilling" className="nav-pill danger" style={{ display: 'none' }}>0</span>
+                      </button>
+                      <button className="nav-item" data-route="reseller_settlements" data-search="pelunasan reseller validasi setoran kasbon konsinyasi buku kas">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                        <span className="nav-text">Pelunasan Reseller</span>
+                        <span id="badgeResellerSettlements" className="nav-pill gold" style={{ display: 'none' }}>0</span>
+                      </button>
+                      <button className="nav-item" data-route="voucher_finance" data-search="keuangan voucher profitabilitas komisi kasbon konsinyasi arus kas hotspot">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                        <span className="nav-text">Keuangan Voucher</span>
+                        <span className="nav-pill">P&amp;L</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Unified Tabbed Hubs */}
+                  <button className="nav-item" data-route="network_hub" data-search="jaringan noc radius nas server aaa coa pod freeradius data router mikrotik winbox backup failover live router traffic sesi pppoe data jaringan odp peta ftth olt socket port fisik vlan redaman optik radar tikor gps pelanggan belum bayar terdekat remote ont ip proxy modem webui tunnel nat">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>
+                    <span className="nav-text">Jaringan &amp; NOC</span>
+                    <span className="nav-pill">6 TAB</span>
+                  </button>
+
+                  <button className="nav-item" data-route="master_hub" data-search="master data wilayah area desa ont cpe paket internet bandwidth speed profil pop cabang karyawan payroll gaji hr bpjs pph jabatan pengaturan invoice siklus prorata jatuh tempo payment gateway qris virtual account tripay midtrans xendit">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 6h16M4 12h16M4 18h7"/><circle cx="17" cy="18" r="3"/></svg>
+                    <span className="nav-text">Master Data</span>
+                    <span className="nav-pill">6 TAB</span>
+                  </button>
+
+                  <button className="nav-item" data-route="system_hub" data-search="komunikasi sistem smart ai insights churn proyeksi anomali whatsapp wa gateway broadcast template pengaturan audit logo branding tema user saas sewa tenant penyewa langganan siklus penagihan payment gateway tripay midtrans xendit duitku transfer manual kalkulator modal margin bep migrasi import csv rsc sql rlradius mixradius mikhmon freeradius sebelah">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                    <span className="nav-text">Komunikasi &amp; Sistem</span>
+                    <span className="nav-pill">5 TAB</span>
+                  </button>
+
+                  {/* Compact Portal Shortcuts */}
+                  <div className="portal-links-wrap" id="sidebarPortalsWrap">
+                    <div className="portal-links-title">Portal Mandiri</div>
+                    <div className="portal-links-grid">
+                      <a className="portal-link-pill" href="portal.php" target="_blank" title="Buka Portal Pelanggan">👤 Pelanggan ↗</a>
+                      <a className="portal-link-pill accent" href="reseller.php" target="_blank" title="Buka Portal POS Mitra Reseller &amp; Biller">🏪 Mitra POS ↗</a>
+                      <a className="portal-link-pill" href="saas.php" target="_blank" title="Buka Portal Daftar Sewa Billing SaaS" style={{ gridColumn: '1/-1' }}>💼 Portal Sewa Billing (SaaS) ↗</a>
+                    </div>
+                  </div>
+                </nav>
+
+                <div className="sidebar-footer">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
+                    <div id="userAvatar" style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#1e293b', border: '1px solid rgba(148,163,184,0.28)', color: '#f8fafc', fontWeight: '800', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>R</div>
+                    <div style={{ minWidth: '0', flex: '1' }}>
+                      <div id="userFullName" style={{ fontWeight: '700', fontSize: '13px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Admin</div>
+                      <div id="userRoleLabel" className="text-muted" style={{ fontSize: '11px', textTransform: 'uppercase' }}>SUPERADMIN</div>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                    <button id="sidebarThemeBtn" type="button" className="btn btn-ghost btn-sm" onClick={() => window.App.toggleSidebarTheme()} title="Ganti mode Gelap / Terang sidebar" style={{ padding: '5px 10px' }}>☀️ Terang</button>
+                    <button className="btn btn-danger btn-sm" style={{ flex: '1' }} onClick={() => window.App.logout()}>Keluar</button>
+                    <button id="pwaInstallBtn" type="button" className="btn btn-ghost btn-sm" style={{ display: 'none', width: '100%', marginTop: '2px' }} onClick={() => window.App.installPwa()}>📱 Install Aplikasi Android</button>
+                  </div>
+                </div>
+              </aside>
+
+              <div className="main-area">
+                <header className="topbar">
+                  <div className="topbar-left">
+                    <button className="btn btn-ghost btn-icon mobile-menu-btn" type="button" aria-label="Buka menu" aria-controls="sidebar" onClick={() => window.App.toggleSidebar()}>☰</button>
+                    <div className="topbar-heading">
+                      <h1 id="pageTitle" className="page-heading">Executive Command Center</h1>
+                      <div id="pageSubtitle" className="page-breadcrumb">Ringkasan Bisnis ISP, Billing &amp; Kesehatan Jaringan Real-Time</div>
+                    </div>
+                  </div>
+                  <div className="topbar-right">
+                    <select id="globalPopSelect" className="input" aria-label="Pilih cabang" onChange={event => window.App.setGlobalPop(event.currentTarget.value)}>
+                      <option value="">🌐 Semua POP (Nasional)</option>
+                    </select>
+                    <button id="tenantSubBadge" type="button" className="badge badge-info" style={{ display: 'none', cursor: 'pointer' }} onClick={() => window.App.navigate('saas_manager')} title="Lihat paket sewa"></button>
+                    <span id="dbDriverBadge" className="badge badge-muted mono" title="Database yang sedang dipakai">DB</span>
+                    <button className="btn btn-primary btn-sm" onClick={() => window.Views.openCustomerModal()}>+ Pelanggan</button>
+                  </div>
+                </header>
+
+                <main id="dashboardMain" className="content-wrap" aria-label="Isi dashboard" aria-busy="false" />
+
+                {/* ANDROID / MOBILE BOTTOM NAVIGATION */}
+                <nav id="mobileBottomNav" className="mobile-bottom-nav" aria-label="Navigasi Mobile">
+                  <button type="button" className="mbn-item active" data-route="dashboard" onClick={() => window.App.navigate('dashboard')}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+                    <span>Beranda</span>
+                  </button>
+                  <button type="button" className="mbn-item" data-route="customers" onClick={() => window.App.navigate('customers')}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    <span>Pelanggan</span>
+                  </button>
+                  <button type="button" className="mbn-item" data-route="customer_billing" onClick={() => window.App.navigate('customer_billing')}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
+                    <span>Tagih</span>
+                  </button>
+                  <button type="button" className="mbn-item" data-route="bookings_all" onClick={() => window.App.navigate('bookings')}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                    <span>PSB</span>
+                  </button>
+                  <button type="button" className="mbn-item" onClick={() => window.App.toggleSidebar()}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                    <span>Menu</span>
+                  </button>
+                </nav>
+              </div>
+            </div>
+
+            {/* MODAL & DRAWER ROOTS */}
+            <div id="modalRoot"></div>
+            <div id="drawerRoot"></div>
+            <div id="toastStack" className="toast-stack"></div>
+        </>
+    );
+}

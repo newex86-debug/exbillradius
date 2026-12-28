@@ -2,7 +2,7 @@
 /**
  * VizBill — Exclusive Customer Self-Service Portal
  */
-require_once __DIR__ . '/app/Core/Bootstrap.php';
+require_once __DIR__ . '/../app/Core/Bootstrap.php';
 $db = \App\Core\Database::getInstance();
 $brand = (new \App\Services\BrandingService($db))->getConfig();
 $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');

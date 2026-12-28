@@ -1,8 +1,18 @@
 Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    # Protect internal folders
-    RewriteRule ^(app|config|storage)/ - [F,L]
-    # Friendly route for Portal Beli Voucher (/hotspot/beli)
-    RewriteRule ^hotspot/beli/?$ hotspot_beli.php [L,QSA]
+
+    # Keep existing URLs when installed beneath the XAMPP document root.
+    RewriteRule ^$ index.php [END]
+    RewriteRule ^index\.php$ - [END]
+    RewriteRule ^(?:api\.php|hotspot_beli\.php|hotspot/beli/?)$ index.php [END]
+    RewriteRule ^((?:ont_proxy|pay|portal|print|reseller|saas|webhook)\.php|manifest\.json|sw\.js)$ public/$1 [END]
+    RewriteRule (^|/)\. - [F]
+    RewriteRule ^(?:assets|uploads)/.*\.(?:php[0-9]*|phtml|phar|cgi|pl|sh)(?:\.|/|$) - [F,NC]
+    RewriteRule ^(build/assets/[\w-]+\.(?:js|css))$ public/$1 [END]
+    RewriteRule ^(assets/[\w/.-]+\.(?:css|js|png|jpe?g|gif|webp|svg|ico)|uploads/[\w/.-]+\.(?:png|jpe?g|gif|webp|pdf))$ public/$1 [END,NC]
+    RewriteRule ^ - [F]
+</IfModule>
+<IfModule !mod_rewrite.c>
+    Require all denied
 </IfModule>

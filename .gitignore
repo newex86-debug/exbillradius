@@ -13,8 +13,11 @@
 *.tmp
 
 # Uploaded Proofs & Media
-/uploads/saas_proofs/*
-!/uploads/saas_proofs/.gitkeep
+/public/assets/uploads/branding/*
+!/public/assets/uploads/branding/.htaccess
+/public/uploads/saas_proofs/*
+!/public/uploads/saas_proofs/.gitkeep
+/public/uploads/payment_proofs/
 
 # Keep empty folder structure
 !/storage/database/.gitkeep
@@ -33,3 +36,5 @@ desktop.ini
 .idea/
 node_modules/
 vendor/
+/public/build/
+/public/hot

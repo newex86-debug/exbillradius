@@ -1341,7 +1341,7 @@ class OperationsController
         }
 
         $relDir = 'uploads/payment_proofs';
-        $absDir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relDir);
+        $absDir = dirname(__DIR__, 2) . '/public/' . $relDir;
         if (!is_dir($absDir) && !@mkdir($absDir, 0755, true) && !is_dir($absDir)) {
             Response::error('Gagal menyiapkan direktori penyimpanan bukti transfer.', 500);
         }

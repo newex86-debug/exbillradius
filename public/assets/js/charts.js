@@ -13,9 +13,9 @@ window.NexaCharts = (() => {
 
   function setupCanvas(canvas, heightPx = 250) {
     const dpr = window.devicePixelRatio || 1;
-    const width = canvas.parentElement ? canvas.parentElement.clientWidth : 600;
-    canvas.style.width = width + 'px';
+    canvas.style.width = '100%';
     canvas.style.height = heightPx + 'px';
+    const width = canvas.clientWidth || 600;
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(heightPx * dpr);
     const ctx = canvas.getContext('2d');
@@ -149,7 +149,9 @@ window.NexaCharts = (() => {
     ctx.fillStyle = light ? '#64748b' : '#94a3b8';
     labels.forEach((lbl, i) => {
       const txt = compactLbl ? String(lbl).replace(/\s+20\d{2}/, '').replace(/\s+\*/, '*') : String(lbl);
-      ctx.fillText(txt, xAt(i), pad.top + ch + 10);
+      const halfLabel = ctx.measureText(txt).width / 2;
+      const labelX = Math.max(halfLabel, Math.min(xAt(i), width - halfLabel));
+      ctx.fillText(txt, labelX, pad.top + ch + 10);
     });
   }
 

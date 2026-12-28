@@ -1,0 +1,10 @@
+Options -Indexes -MultiViews
+DirectoryIndex index.php
+
+RewriteEngine On
+
+RewriteRule (^|/)\. - [F]
+RewriteRule ^(?:uploads|assets/uploads)/.*\.(?:php[0-9]*|phtml|phar|cgi|pl|sh)(?:\.|/|$) - [F,NC]
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [END]

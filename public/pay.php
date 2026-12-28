@@ -5,7 +5,7 @@
  *   pay.php?ref=NXPG-...        (Open existing QRIS / VA checkout)
  *   pay.php?invoice_id=ID       (Let customer choose channel & generate VA/QRIS)
  */
-require_once __DIR__ . '/app/Core/Bootstrap.php';
+require_once __DIR__ . '/../app/Core/Bootstrap.php';
 
 use App\Core\Auth;
 use App\Core\Database;

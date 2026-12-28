@@ -1091,7 +1091,7 @@ class SaasService
             IMAGETYPE_GIF => 'gif',
             default => 'jpg',
         };
-        $dir = __DIR__ . '/../../uploads/saas_proofs';
+        $dir = __DIR__ . '/../../public/uploads/saas_proofs';
         if (!is_dir($dir)) {
             mkdir($dir, 0775, true);
         }

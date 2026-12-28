@@ -7,7 +7,7 @@
  *   POST /billing/webhook.php?provider=xendit
  *   POST /billing/webhook.php?provider=duitku
  */
-require_once __DIR__ . '/app/Core/Bootstrap.php';
+require_once __DIR__ . '/../app/Core/Bootstrap.php';
 
 use App\Core\Auth;
 use App\Core\Database;

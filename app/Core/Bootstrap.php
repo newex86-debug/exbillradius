@@ -25,6 +25,10 @@ if (!function_exists('app_base_url')) {
         $scheme = $https ? 'https' : 'http';
         $host = trim((string) ($_SERVER['HTTP_HOST'] ?? 'localhost')) ?: 'localhost';
         $scriptDir = str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php')));
+        $requestPath = parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
+        if (is_string($requestPath) && str_ends_with($scriptDir, '/public') && !str_starts_with($requestPath, $scriptDir . '/')) {
+            $scriptDir = substr($scriptDir, 0, -strlen('/public'));
+        }
         $basePath = ($scriptDir === '/' || $scriptDir === '.' || $scriptDir === '') ? '' : rtrim($scriptDir, '/');
         if (str_ends_with($basePath, '/app/Core') || str_ends_with($basePath, '/app/Controllers')) {
             $basePath = '';

@@ -26,8 +26,10 @@ class Auth
         }
 
         $this->db->update('users', ['last_login' => date('Y-m-d H:i:s')], 'id = :id', [':id' => $user['id']]);
+        session_regenerate_id(true);
         $_SESSION['user_id'] = (int) $user['id'];
         $_SESSION['role'] = $user['role'];
+        $_SESSION['staff_auth_stamp'] = self::credentialStamp($user);
 
         $this->audit((int) $user['id'], $user['full_name'], 'AUTH_LOGIN', 'Login berhasil ke VizBill Console');
         unset($user['password_hash']);
@@ -54,14 +56,31 @@ class Auth
             return null;
         }
         $user = $this->db->queryOne(
-            'SELECT u.id, u.username, u.full_name, u.email, u.role, u.phone, u.avatar_color, u.pop_id, u.is_active, u.last_login, u.created_at,
+            'SELECT u.id, u.username, u.full_name, u.email, u.role, u.phone, u.avatar_color, u.pop_id, u.is_active, u.last_login, u.created_at, u.password_hash,
                     p.code AS pop_code, p.name AS pop_name
              FROM users u
              LEFT JOIN pops p ON p.id = u.pop_id
              WHERE u.id = :id AND u.is_active = 1',
             [':id' => (int) $_SESSION['user_id']]
         );
+        if (!$user) {
+            return null;
+        }
+
+        $stamp = $_SESSION['staff_auth_stamp'] ?? null;
+        if (($user['role'] === 'superadmin' || $stamp !== null)
+            && (!is_string($stamp) || !hash_equals(self::credentialStamp($user), $stamp))) {
+            unset($_SESSION['user_id'], $_SESSION['role'], $_SESSION['staff_auth_stamp']);
+            return null;
+        }
+
+        unset($user['password_hash']);
         return $user;
+    }
+
+    private static function credentialStamp(array $user): string
+    {
+        return hash('sha256', $user['username'] . "\n" . $user['password_hash']);
     }
 
     /**
