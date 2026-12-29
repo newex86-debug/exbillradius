@@ -1233,12 +1233,30 @@ class OperationsController
         );
         $tickets = $this->db->query('SELECT * FROM tickets WHERE customer_id = :id ORDER BY id DESC LIMIT 10', [':id' => $cid]);
         $settings = $this->notifier->getSettings();
+        $effPayMode = (!empty($customer['payment_mode']) && $customer['payment_mode'] !== 'inherit')
+            ? (string) $customer['payment_mode']
+            : (string) ($settings['cycle_default_payment_mode'] ?? 'prepaid');
+        $effCycleType = (!empty($customer['billing_cycle_type']) && $customer['billing_cycle_type'] !== 'inherit')
+            ? (string) $customer['billing_cycle_type']
+            : (string) ($settings['cycle_default_type'] ?? 'fixed_date');
+        $effPayMethod = (!empty($customer['default_payment_method']) && $customer['default_payment_method'] !== 'inherit')
+            ? (string) $customer['default_payment_method']
+            : (string) ($settings['cycle_default_payment_method'] ?? 'gateway_qris');
+        $effIsolirTime = !empty($customer['isolir_time']) ? (string) $customer['isolir_time'] : (string) ($settings['cycle_isolir_time'] ?? '23:59');
 
         Response::ok([
             'customer' => $customer,
             'invoices' => $invoices,
             'payment_submissions' => $paymentSubmissions,
             'tickets' => $tickets,
+            'billing_rule' => [
+                'cycle_type' => $effCycleType,
+                'payment_mode' => $effPayMode,
+                'payment_method' => $effPayMethod,
+                'payment_method_label' => \App\Services\SmartBillingCycleService::paymentMethodLabel($effPayMethod),
+                'preferred_gateway_channel' => \App\Services\SmartBillingCycleService::defaultGatewayChannelForMethod($effPayMethod),
+                'isolir_time' => $effIsolirTime,
+            ],
             'isp' => [
                 'name' => $settings['isp_name'] ?? 'VizBill',
                 'phone' => $settings['isp_phone'] ?? '',
@@ -1346,7 +1364,7 @@ class OperationsController
         }
 
         $relDir = 'uploads/payment_proofs';
-        $absDir = dirname(__DIR__, 2) . '/public/' . $relDir;
+        $absDir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relDir);
         if (!is_dir($absDir) && !@mkdir($absDir, 0755, true) && !is_dir($absDir)) {
             Response::error('Gagal menyiapkan direktori penyimpanan bukti transfer.', 500);
         }

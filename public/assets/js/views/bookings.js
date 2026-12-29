@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair } from './shared.js?v=10.96';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=10.97';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
@@ -1884,6 +1884,7 @@ async function openBookingActivateModal(id) {
   const bp = detail.billing_preview || {};
   const gr = detail.global_rules || {};
   const emps = detail.employees || [];
+  const cashAccounts = detail.cash_accounts || [];
   const assignedTechSet = new Set((Array.isArray(b.technician_ids) ? b.technician_ids : (b.technician_id ? [b.technician_id] : [])).map(x => Number(x)));
   const empOpts = (selId) => '<option value="">-- Pilih Karyawan Penerima --</option>' +
     emps.map(e => `<option value="${e.id}" ${Number(selId) === Number(e.id) ? 'selected' : ''}>${assignedTechSet.has(Number(e.id)) ? '★ ' : ''}${esc(e.full_name)} (${esc(e.position || e.department || 'Karyawan')})</option>`).join('');
@@ -1899,25 +1900,32 @@ async function openBookingActivateModal(id) {
   const popRouters = (state.cache.routers || []).filter(r => !b.pop_id || Number(r.pop_id) === Number(b.pop_id));
   const allRouters = popRouters.length ? popRouters : (state.cache.routers || []);
 
-  const gCycleLbl = gr.cycle_default_type === 'anniversary' ? 'Sesuai Tanggal Aktivasi' : 'Tanggal Serentak (Kalender)';
+  const gCycleLbl = gr.cycle_default_type === 'anniversary' ? 'Sesuai Tanggal Aktivasi' : `Tanggal Serentak (Terbit Tgl ${gr.cycle_issue_day || 1})`;
   const gPayLbl = gr.cycle_default_payment_mode === 'postpaid' ? 'Pasca Bayar' : 'Prabayar';
+  const gPayMethLbl = formatPayMethodLabel(gr.cycle_default_payment_method || 'gateway_qris');
   const gProrataLbl = gr.cycle_default_type === 'anniversary'
     ? 'Tanpa Prorata (Anniversary)'
-    : (gr.cycle_prorata_enabled ? `Prorata (${gr.cycle_prorata_mode === 'daily_30' ? '30 Hari' : (gr.cycle_prorata_mode === 'half_month' ? 'Paruh Bulan' : 'Sangat Akurat')})` : 'Tanpa Prorata');
+    : (gr.cycle_prorata_enabled ? `Prorata (${formatProrataModeLabel(gr.cycle_prorata_mode || 'daily_exact')})` : 'Tanpa Prorata');
   const gDueLbl = gr.cycle_due_mode === 'relative_days'
     ? `H+${gr.cycle_due_days_after || 7} Hari • ${gr.cycle_isolir_time || '23:59'} WIB`
     : `Tgl ${gr.cycle_due_day || 12} Tiap Bulan • ${gr.cycle_isolir_time || '23:59'} WIB`;
 
-  const initCustom = (b.billing_cycle_type && b.billing_cycle_type !== 'inherit') || (b.payment_mode && b.payment_mode !== 'inherit') || (b.due_mode && b.due_mode !== 'inherit');
+  const initCustom = (b.billing_cycle_type && b.billing_cycle_type !== 'inherit')
+    || (b.payment_mode && b.payment_mode !== 'inherit')
+    || (b.due_mode && b.due_mode !== 'inherit')
+    || (b.prorata_mode && b.prorata_mode !== 'inherit')
+    || (b.default_payment_method && b.default_payment_method !== 'inherit');
   const initScope = initCustom ? 'custom' : 'inherit';
   const initCycleType = (b.billing_cycle_type && b.billing_cycle_type !== 'inherit') ? b.billing_cycle_type : (gr.cycle_default_type === 'anniversary' ? 'anniversary' : 'fixed_date');
   const initPayMode = (b.payment_mode && b.payment_mode !== 'inherit') ? b.payment_mode : (gr.cycle_default_payment_mode === 'postpaid' ? 'postpaid' : 'prepaid');
+  const initDefPayMethod = (b.default_payment_method && b.default_payment_method !== 'inherit') ? b.default_payment_method : 'inherit';
   const initProrataOn = initCycleType === 'anniversary'
     ? (b.prorata_mode && !['inherit', 'full_no_prorata'].includes(b.prorata_mode))
     : (b.prorata_mode && b.prorata_mode !== 'inherit' ? b.prorata_mode !== 'full_no_prorata' : !!gr.cycle_prorata_enabled);
-  const initProrataMode = ['daily_exact', 'daily_30', 'half_month'].includes(b.prorata_mode)
+  const validProKeys = Object.keys(PRORATA_MODE_LABELS).filter(k => k !== 'full_no_prorata');
+  const initProrataMode = validProKeys.includes(b.prorata_mode)
     ? b.prorata_mode
-    : (['daily_exact', 'daily_30', 'half_month'].includes(gr.cycle_prorata_mode) ? gr.cycle_prorata_mode : 'daily_exact');
+    : (validProKeys.includes(gr.cycle_prorata_mode) ? gr.cycle_prorata_mode : 'daily_exact');
   const initDueMode = (b.due_mode && b.due_mode !== 'inherit') ? b.due_mode : (gr.cycle_due_mode === 'relative_days' ? 'relative_days' : 'fixed_day');
   const initDueDay = Number(b.billing_day || gr.cycle_due_day || 12);
   const initDueDaysAfter = Number(b.due_days_after || gr.cycle_due_days_after || 7);
@@ -2064,7 +2072,7 @@ async function openBookingActivateModal(id) {
               <b style="font-size:12.5px;">🌐 Ikut Default Sistem</b>
               <span class="badge badge-success" style="font-size:9.5px;padding:2px 6px;">Otomatis</span>
             </div>
-            <div class="text-secondary" style="font-size:11px;line-height:1.4;">${esc(gCycleLbl)} • <b>${esc(gPayLbl)}</b><br>${esc(gProrataLbl)} • ${esc(gDueLbl)}</div>
+            <div class="text-secondary" style="font-size:11px;line-height:1.45;">${esc(gCycleLbl)} • <b>${esc(gPayLbl)}</b><br>${esc(gProrataLbl)} • ${esc(gDueLbl)}<br><span style="color:var(--accent);font-weight:600;">💳 ${esc(gPayMethLbl)}</span></div>
           </div>
           <span class="inv-radio-dot">✓</span>
         </button>
@@ -2106,7 +2114,7 @@ async function openBookingActivateModal(id) {
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
             <div>
               <div style="font-weight:700;font-size:12px;color:var(--accent);">C. Prorata Tagihan Pertama</div>
-              <div id="actProrataHint" class="text-muted" style="font-size:11px;">${initCycleType === 'anniversary' ? 'Otomatis nonaktif untuk siklus Anniversary (tarif penuh).' : 'Berlaku 1x di bulan aktivasi (bulan berikutnya tarif normal).'}</div>
+              <div id="actProrataHint" class="text-muted" style="font-size:11px;">${initCycleType === 'anniversary' ? 'Otomatis nonaktif untuk siklus Anniversary (tarif penuh).' : '✓ Aktif untuk Prabayar / Pasca Bayar dengan Tanggal Serentak (bulan berikutnya normal).'}</div>
             </div>
             <label class="inv-switch">
               <input type="checkbox" id="actProrataToggle" ${initProrataOn && initCycleType !== 'anniversary' ? 'checked' : ''} ${initCycleType === 'anniversary' ? 'disabled' : ''}>
@@ -2127,6 +2135,14 @@ async function openBookingActivateModal(id) {
                 <div><b style="font-size:12px;">Paruh Bulan (Cut-Off Tengah)</b><div class="text-muted" style="font-size:10.5px;">Tgl 1–15: Penuh • Tgl 16–31: Diskon 50%</div></div>
                 <span class="inv-radio-dot">✓</span>
               </button>
+              <button type="button" class="inv-radio-card ${initProrataMode === 'weekly_tier' ? 'active' : ''}" data-val="weekly_tier" style="padding:8px 11px;">
+                <div><b style="font-size:12px;">Mingguan / 4 Tier (100% / 75% / 50% / 25%)</b><div class="text-muted" style="font-size:10.5px;">Otomatis sesuai minggu tanggal pasang</div></div>
+                <span class="inv-radio-dot">✓</span>
+              </button>
+              <button type="button" class="inv-radio-card ${initProrataMode === 'round_up_5000' ? 'active' : ''}" data-val="round_up_5000" style="padding:8px 11px;">
+                <div><b style="font-size:12px;">Harian Presisi + Pembulatan Rp 5.000</b><div class="text-muted" style="font-size:10.5px;">Hasil prorata dibulatkan ke atas kelipatan Rp 5.000</div></div>
+                <span class="inv-radio-dot">✓</span>
+              </button>
             </div>
           </div>
         </div>
@@ -2142,7 +2158,7 @@ async function openBookingActivateModal(id) {
             <span class="inv-radio-dot">✓</span>
           </button>
         </div>
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
           <div id="actDueRelWrap" class="inv-addon-group" style="display:${initDueMode === 'relative_days' ? 'inline-flex' : 'none'};">
             <span class="inv-addon-unit" style="border-left:none;border-right:1px solid var(--border);">H+</span>
             <input id="actDueDaysAfterInput" name="due_days_after" type="number" min="1" max="60" value="${initDueDaysAfter}" style="width:62px;">
@@ -2156,30 +2172,40 @@ async function openBookingActivateModal(id) {
           <input id="actIsolirTimeInput" class="input mono" type="time" name="isolir_time" value="${esc(initIsolirTime)}" style="width:120px;">
           <span class="text-muted" style="font-size:11.5px;font-weight:700;">WIB</span>
         </div>
+
+        <div style="font-weight:700;font-size:12px;margin-bottom:6px;">E. Metode Pembayaran Tagihan (Sesuai Aturan):</div>
+        <select id="actDefPayMethodSel" name="default_payment_method" class="input" style="font-size:12px;">
+          <option value="inherit" ${initDefPayMethod === 'inherit' ? 'selected' : ''}>🌐 Ikuti Aturan Default Sistem (${esc(gPayMethLbl)})</option>
+          ${Object.entries(BILLING_PAY_METHOD_LABELS).map(([k, lbl]) => `<option value="${esc(k)}" ${initDefPayMethod === k ? 'selected' : ''}>${esc(lbl)}</option>`).join('')}
+        </select>
       </div>
 
       <div class="form-grid">
-        <!-- 3. BIAYA PSB PELANGGAN (DITAGIHKAN KE PELANGGAN) -->
+        <!-- 3. BIAYA TAGIHAN AWAL KE PELANGGAN (BIAYA PSB) -->
         <div class="form-group full" id="actPsbFeeCard" style="margin-bottom:4px;">
-          <div style="font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">3. Biaya Tagihan Awal ke Pelanggan (Biaya PSB)</div>
+          <div style="font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">3. Biaya Pasang Baru (PSB) — Bayar Setelah Aktivasi / Saat Aktivasi</div>
           <div style="padding:11px 13px;border-radius:11px;background:var(--bg-elevated);border:1px solid rgba(0,212,255,0.35);">
-            <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;margin-bottom:8px;">
+            <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;margin-bottom:8px;flex-wrap:wrap;">
               <span style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;">
                 <input type="checkbox" id="actPsbFeeChk" ${!isFree && (bp.psb_fee_enabled ?? bp.installation_fee_enabled) ? 'checked' : ''} ${isFree ? 'disabled' : ''}>
                 <span>🧾 Biaya PSB (Pasang Baru Pelanggan)</span>
               </span>
               <span id="actPsbFeeBadge" class="badge ${!isFree && (bp.psb_fee_enabled ?? bp.installation_fee_enabled) ? 'badge-info' : 'badge-success'}" style="font-size:10px;">
-                ${!isFree && (bp.psb_fee_enabled ?? bp.installation_fee_enabled) ? 'Ditagihkan ke Pelanggan' : 'Gratis / Promo PSB'}
+                ${!isFree && (bp.psb_fee_enabled ?? bp.installation_fee_enabled) ? 'Bayar Setelah Aktivasi (Invoice Awal)' : 'Gratis / Promo PSB'}
               </span>
             </label>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span class="mono text-muted" style="font-size:12px;font-weight:700;">Rp</span>
-              <input id="actPsbFeeAmt" class="input mono" type="number" min="0" step="1000" style="max-width:240px;${(!isFree && (bp.psb_fee_enabled ?? bp.installation_fee_enabled)) ? '' : 'opacity:0.55;'}"
+              <input id="actPsbFeeAmt" class="input mono" type="number" min="0" step="1000" style="max-width:220px;${(!isFree && (bp.psb_fee_enabled ?? bp.installation_fee_enabled)) ? '' : 'opacity:0.55;'}"
                      value="${Math.round(Number((bp.psb_fee_input ?? bp.installation_fee_input) > 0 ? (bp.psb_fee_input ?? bp.installation_fee_input) : (bp.suggested_psb_fee ?? bp.suggested_installation_fee ?? 250000)))}"
                      data-suggested="${Math.round(Number(bp.suggested_psb_fee ?? bp.suggested_installation_fee ?? 250000))}"
                      ${(!isFree && (bp.psb_fee_enabled ?? bp.installation_fee_enabled)) ? '' : 'readonly'}>
-              <span class="text-muted" style="font-size:11px;">Masuk ke Invoice Awal pelanggan (+ PPN jika berlaku).</span>
+              <span id="actPsbTimingHint" class="text-muted" style="font-size:11px;">Pelanggan langsung aktif; Biaya PSB masuk Invoice Awal &amp; dibayar setelah aktivasi sesuai JT (+PPN).</span>
             </div>
+            <label id="actPsbDeferWrap" style="display:none;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);font-size:11.5px;cursor:pointer;">
+              <input type="checkbox" id="actPsbDeferChk" value="1">
+              <span>🗓 <b>Tagih Biaya PSB di siklus invoice rutin berikutnya</b> (pelanggan aktif sekarang, belum terbit invoice hari ini)</span>
+            </label>
           </div>
         </div>
 
@@ -2292,9 +2318,14 @@ async function openBookingActivateModal(id) {
               <div style="font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;" id="bpProrataTitle">Kalkulasi Tagihan Awal Pelanggan (${esc(bp.prorata_note || '-')})</div>
               <span class="badge badge-info mono" id="bpModelSummary" style="font-size:10px;">JT: ${esc(bp.computed_first_due_date || '-')}</span>
             </div>
+            <div id="bpPayRuleBanner" style="padding:7px 10px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border);font-size:11.5px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span>💳 Aturan Pembayaran: <b id="bpPayMethodTxt">${esc(bp.effective_payment_method_label || gPayMethLbl)}</b></span>
+              <span class="badge badge-muted mono" id="bpScheduleTxt" style="font-size:10px;">Terbit Rutin Tgl ${esc(bp.effective_issue_day || gr.cycle_issue_day || 1)}</span>
+            </div>
             <div style="display:flex;justify-content:space-between;font-size:12.5px;"><span>Tagihan Paket</span><b class="mono" id="bpPkgSub">${fmtRp(bp.package_subtotal || 0)}</b></div>
             <div style="display:flex;justify-content:space-between;font-size:12.5px;"><span>Biaya PSB (Pasang Baru)</span><b class="mono" id="bpPsb">${fmtRp(bp.psb_fee ?? bp.installation_fee ?? 0)}</b></div>
             <div style="display:flex;justify-content:space-between;font-size:12.5px;"><span>PPN (${bp.ppn_rate || 0}%)</span><b class="mono" id="bpTax">${fmtRp(bp.tax_amount || 0)}</b></div>
+            <div id="bpUniqueRow" style="display:${bp.has_unique_code ? 'flex' : 'none'};justify-content:space-between;font-size:12px;" class="text-muted"><span>Kode Unik Transfer Manual</span><b class="mono">+ 3 Digit Acak</b></div>
             <div style="display:flex;justify-content:space-between;font-size:14.5px;font-weight:800;margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);"><span>Estimasi Total Invoice Pelanggan</span><span class="mono" style="color:var(--gold);" id="bpTot">${fmtRp(bp.total_amount || 0)}</span></div>
             <div id="bpEmpFeeNote" style="margin-top:6px;font-size:11.5px;color:var(--emerald);display:${(Number(bp.booking_fee || 0) + Number(bp.tech_install_fee || 0)) > 0 ? 'flex' : 'none'};justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <span id="bpEmpFeeLabel">💼 Fee Karyawan (TIDAK ditagihkan ke pelanggan)</span>
@@ -2304,28 +2335,44 @@ async function openBookingActivateModal(id) {
         </div>
 
         <div class="form-group full">
-          <label class="form-label">Kebijakan Aktivasi &amp; Pembayaran Awal</label>
+          <label class="form-label" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span>Kebijakan Aktivasi &amp; Pembayaran Awal (Sesuai Aturan)</span>
+            <span id="actPolicyRuleBadge" class="badge badge-info" style="font-size:10px;">Prabayar • Bayar Setelah Aktivasi</span>
+          </label>
           <select class="input" id="actModeSel" name="activation_mode" ${isFree ? 'disabled' : ''}>
-            <option value="post_bill">1. Aktifkan Sekarang + Terbitkan Invoice Awal (Sesuai Model &amp; JT)</option>
-            <option value="paid_now">2. Terima Pelunasan Awal Sekarang (Tunai/Transfer) &amp; Aktifkan</option>
+            <option value="post_bill">1. Aktifkan Sekarang + Biaya PSB &amp; Prorata Bayar Setelah Aktivasi (Sesuai JT)</option>
+            <option value="paid_now">2. Terima Pelunasan Awal Sekarang (Saat Aktivasi) &amp; Aktifkan</option>
             <option value="wait_payment">3. Walled-Garden (Terisolir hingga Tagihan Awal Lunas → Auto Un-Isolir)</option>
-            <option value="no_invoice" ${isFree ? 'selected' : ''}>4. Aktifkan Tanpa Invoice Awal (Gratis / Promo)</option>
+            <option value="no_invoice" ${isFree ? 'selected' : ''}>4. Aktifkan Tanpa Invoice Awal (Gratis / Tagih PSB Siklus Berikut)</option>
           </select>
         </div>
 
         <div id="actPaidNowFields" class="form-group full" style="display:none;">
           <div class="form-grid" style="gap:10px;">
             <div class="form-group" style="margin:0;">
-              <label class="form-label">Metode Pembayaran Diterima</label>
-              <select class="input" name="payment_method">
-                <option value="Tunai Teknisi">Tunai ke Teknisi</option>
+              <label class="form-label">Metode Pembayaran Diterima (Sesuai Aturan)</label>
+              <select class="input" id="actPaidMethodSel" name="payment_method">
+                <option value="QRIS">QRIS Instan</option>
+                <option value="BCA Virtual Account">BCA Virtual Account</option>
+                <option value="Mandiri Virtual Account">Mandiri Virtual Account</option>
+                <option value="BRI Virtual Account">BRI Virtual Account</option>
+                <option value="BNI Virtual Account">BNI Virtual Account</option>
+                <option value="E-Wallet (DANA/OVO/ShopeePay)">E-Wallet (DANA/OVO/ShopeePay)</option>
                 <option value="Transfer Bank">Transfer Bank</option>
-                <option value="QRIS">QRIS</option>
+                <option value="Tunai Teknisi">Tunai ke Teknisi / Loket</option>
               </select>
             </div>
             <div class="form-group" style="margin:0;">
-              <label class="form-label">Kanal / Catatan Terima</label>
-              <input class="input" name="payment_channel" value="PSB Lapangan / Loket">
+              <label class="form-label">Masuk ke Akun Kas / Bank (Buku Kas Global)</label>
+              <select class="input" id="actPaidCashAccSel" name="cash_account_id">
+                ${cashAccounts.length
+                  ? cashAccounts.map(a => `<option value="${a.id}" data-type="${esc(a.account_type || 'cash')}" ${Number(a.is_default) === 1 ? 'selected' : ''}>🏦 ${esc(a.name)} (${esc((a.account_type || 'cash').toUpperCase())})</option>`).join('')
+                  : '<option value="">Akun Kas Default</option>'}
+              </select>
+            </div>
+            <div class="form-group full" style="margin:0;">
+              <label class="form-label">Kanal / Catatan Penerimaan</label>
+              <input class="input" id="actPaidChannelInp" name="payment_channel" value="PSB Lapangan / Loket">
             </div>
           </div>
         </div>
@@ -2454,6 +2501,13 @@ async function openBookingActivateModal(id) {
   const dueDayEl = document.getElementById('actDueDayInput');
   const dueAfterEl = document.getElementById('actDueDaysAfterInput');
   const isolirTimeEl = document.getElementById('actIsolirTimeInput');
+  const defPayMethodSel = document.getElementById('actDefPayMethodSel');
+  const psbDeferWrap = document.getElementById('actPsbDeferWrap');
+  const psbDeferChk = document.getElementById('actPsbDeferChk');
+  const psbTimingHint = document.getElementById('actPsbTimingHint');
+  const paidMethodSel = document.getElementById('actPaidMethodSel');
+  const paidCashAccSel = document.getElementById('actPaidCashAccSel');
+  const policyRuleBadge = document.getElementById('actPolicyRuleBadge');
 
   const feePayoutHid = document.getElementById('actFeePayoutModeHid');
   const feePayoutMethodSel = document.getElementById('actFeePayoutMethodSel');
@@ -2476,9 +2530,42 @@ async function openBookingActivateModal(id) {
   let _feeTimer = null;
   const prorataBox = document.getElementById('actProrataBox');
   const prorataHint = document.getElementById('actProrataHint');
+  let _lastEffectivePayMethod = bp.effective_payment_method || gr.cycle_default_payment_method || 'gateway_qris';
+  let _lastDueDate = bp.computed_first_due_date || '-';
+  const syncPaidNowFromRule = (effMethod) => {
+    const methodMap = {
+      gateway_qris: ['QRIS', 'gateway'],
+      gateway_va_bca: ['BCA Virtual Account', 'gateway'],
+      gateway_va_mandiri: ['Mandiri Virtual Account', 'gateway'],
+      gateway_va_bri: ['BRI Virtual Account', 'gateway'],
+      gateway_va_bni: ['BNI Virtual Account', 'gateway'],
+      gateway_ewallet: ['E-Wallet (DANA/OVO/ShopeePay)', 'gateway'],
+      manual_transfer: ['Transfer Bank', 'bank'],
+      collector_cash: ['Tunai Teknisi', 'cash'],
+      auto_deposit: ['Tunai Teknisi', 'cash'],
+    };
+    const [mVal, accType] = methodMap[effMethod] || ['Tunai Teknisi', 'cash'];
+    if (paidMethodSel && paidMethodSel.dataset.userPicked !== '1') {
+      paidMethodSel.value = mVal;
+    }
+    if (paidCashAccSel && paidCashAccSel.dataset.userPicked !== '1') {
+      const optMatch = Array.from(paidCashAccSel.options).find(o => o.getAttribute('data-type') === accType)
+        || (accType === 'gateway' ? Array.from(paidCashAccSel.options).find(o => o.getAttribute('data-type') === 'bank') : null);
+      if (optMatch) paidCashAccSel.value = optMatch.value;
+    }
+  };
+  if (paidMethodSel) paidMethodSel.addEventListener('change', () => { paidMethodSel.dataset.userPicked = '1'; });
+  if (paidCashAccSel) paidCashAccSel.addEventListener('change', () => { paidCashAccSel.dataset.userPicked = '1'; });
+
   const syncModelAndFeeVisuals = () => {
     const isCustom = scopeHid && scopeHid.value === 'custom';
     const isAnniv = cycleHid && cycleHid.value === 'anniversary';
+    const curPayMode = isCustom ? (payModeHid ? payModeHid.value : 'prepaid') : (gr.cycle_default_payment_mode === 'postpaid' ? 'postpaid' : 'prepaid');
+    const curPayMeth = isCustom && defPayMethodSel && defPayMethodSel.value !== 'inherit'
+      ? defPayMethodSel.value
+      : (gr.cycle_default_payment_method || 'gateway_qris');
+    _lastEffectivePayMethod = curPayMeth;
+
     if (customWrap) customWrap.style.display = isCustom ? 'block' : 'none';
     if (prorataTog) {
       if (isAnniv) {
@@ -2492,21 +2579,62 @@ async function openBookingActivateModal(id) {
     if (prorataHint) {
       prorataHint.textContent = isAnniv
         ? 'Otomatis nonaktif untuk siklus Anniversary (tarif penuh).'
-        : 'Berlaku 1x di bulan aktivasi (bulan berikutnya tarif normal).';
+        : `✓ Aktif untuk ${curPayMode === 'postpaid' ? 'Pasca Bayar' : 'Prabayar'} + Tanggal Serentak (bulan berikutnya normal).`;
     }
     if (prorataCardsWrap && prorataTog) prorataCardsWrap.style.display = (!isAnniv && prorataTog.checked) ? 'block' : 'none';
     if (dueRelWrap && dueModeHid) dueRelWrap.style.display = dueModeHid.value === 'relative_days' ? 'inline-flex' : 'none';
     if (dueFixWrap && dueModeHid) dueFixWrap.style.display = dueModeHid.value === 'fixed_day' ? 'inline-flex' : 'none';
 
-    const noInv = isFree || (actModeSel && actModeSel.value === 'no_invoice');
-    if (chkPsb && amtPsb && bdgPsb) {
-      chkPsb.disabled = noInv;
-      const on = !noInv && chkPsb.checked;
-      amtPsb.readOnly = !on;
-      amtPsb.style.opacity = on ? '1' : '0.55';
-      bdgPsb.textContent = noInv ? 'Nonaktif (Tanpa Inv)' : (on ? 'Ditagihkan ke Pelanggan' : 'Gratis / Promo PSB');
-      bdgPsb.className = 'badge ' + (on ? 'badge-info' : 'badge-success');
+    const curActMode = isFree ? 'no_invoice' : (actModeSel ? actModeSel.value : 'post_bill');
+    const noInv = isFree || curActMode === 'no_invoice';
+    const psbDeferOn = !isFree && curActMode === 'no_invoice' && !!(psbDeferChk && psbDeferChk.checked);
+    if (psbDeferWrap && chkPsb) {
+      psbDeferWrap.style.display = (!isFree && curActMode === 'no_invoice' && chkPsb.checked) ? 'flex' : 'none';
     }
+    if (chkPsb && amtPsb && bdgPsb) {
+      chkPsb.disabled = isFree;
+      const on = !isFree && chkPsb.checked && (!noInv || psbDeferOn);
+      amtPsb.readOnly = !(!isFree && chkPsb.checked);
+      amtPsb.style.opacity = (!isFree && chkPsb.checked) ? '1' : '0.55';
+      if (isFree || !chkPsb.checked) {
+        bdgPsb.textContent = 'Gratis / Promo PSB';
+        bdgPsb.className = 'badge badge-success';
+      } else if (curActMode === 'no_invoice') {
+        bdgPsb.textContent = psbDeferOn ? '🗓 Ditagih Siklus Berikutnya' : 'Nonaktif (Tanpa Inv Awal)';
+        bdgPsb.className = 'badge ' + (psbDeferOn ? 'badge-gold' : 'badge-muted');
+      } else if (curActMode === 'paid_now') {
+        bdgPsb.textContent = '💸 Dilunasi Saat Aktivasi';
+        bdgPsb.className = 'badge badge-success';
+      } else if (curActMode === 'wait_payment') {
+        bdgPsb.textContent = '🔒 Wajib Lunas Sebelum Aktif';
+        bdgPsb.className = 'badge badge-warning';
+      } else {
+        bdgPsb.textContent = '🕒 Bayar Setelah Aktivasi (Invoice Awal)';
+        bdgPsb.className = 'badge badge-info';
+      }
+      if (psbTimingHint) {
+        psbTimingHint.textContent = curActMode === 'paid_now'
+          ? 'Ditagihkan dan langsung dilunasi saat aktivasi (+ PPN jika berlaku).'
+          : (curActMode === 'no_invoice'
+            ? (psbDeferOn ? 'Pelanggan langsung aktif; Biaya PSB masuk otomatis ke invoice siklus rutin berikutnya.' : 'Tidak ada invoice awal hari ini.')
+            : (curActMode === 'wait_payment'
+              ? 'Masuk Invoice Awal — koneksi terisolir hingga pelanggan melunasi.'
+              : `Pelanggan langsung aktif; Biaya PSB masuk Invoice Awal & dibayar setelah aktivasi s/d JT ${_lastDueDate}.`));
+      }
+    }
+    if (actModeSel) {
+      const opt1 = actModeSel.querySelector('option[value="post_bill"]');
+      const opt3 = actModeSel.querySelector('option[value="wait_payment"]');
+      const payLbl = formatPayMethodLabel(curPayMeth);
+      if (opt1) opt1.textContent = `1. Aktifkan Sekarang + Biaya PSB & Tagihan Bayar Setelah Aktivasi (JT ${_lastDueDate} • ${payLbl})`;
+      if (opt3) opt3.textContent = `3. Walled-Garden ${curPayMode === 'postpaid' ? 'Pasca Bayar' : 'Prabayar'} (Terisolir hingga Tagihan Lunas → Auto Un-Isolir)`;
+    }
+    if (policyRuleBadge) {
+      const mTxt = curPayMode === 'postpaid' ? 'Pasca Bayar' : 'Prabayar';
+      const pTxt = curActMode === 'paid_now' ? 'Lunas Saat Aktivasi' : (curActMode === 'wait_payment' ? 'Bayar Dulu Baru Aktif' : (curActMode === 'no_invoice' ? (psbDeferOn ? 'PSB Siklus Berikutnya' : 'Tanpa Tagihan Awal') : 'Bayar Setelah Aktivasi'));
+      policyRuleBadge.textContent = `${mTxt} • ${pTxt}`;
+    }
+    syncPaidNowFromRule(curPayMeth);
     const bookMode = payBookSel ? payBookSel.value : 'payroll';
     const techMode = payTechSel ? payTechSel.value : 'payroll';
     if (chkBook && amtBook && bdgBook && empBookSel && payBookSel) {
@@ -2557,13 +2685,23 @@ async function openBookingActivateModal(id) {
 
   const refreshBillingPreview = async () => {
     syncModelAndFeeVisuals();
-    const noInv = isFree || (actModeSel && actModeSel.value === 'no_invoice');
+    const curActMode = isFree ? 'no_invoice' : (actModeSel ? actModeSel.value : 'post_bill');
+    const noInv = isFree || curActMode === 'no_invoice';
+    const psbDeferOn = !isFree && curActMode === 'no_invoice' && !!(psbDeferChk && psbDeferChk.checked) && !!(chkPsb && chkPsb.checked);
+    const uniqueRowEl = document.getElementById('bpUniqueRow');
+    const payMethTxtEl = document.getElementById('bpPayMethodTxt');
+    const schedTxtEl = document.getElementById('bpScheduleTxt');
+    if (payMethTxtEl) payMethTxtEl.textContent = formatPayMethodLabel(_lastEffectivePayMethod);
+    if (schedTxtEl) schedTxtEl.textContent = `Terbit Rutin Tgl ${gr.cycle_issue_day || 1}`;
     if (noInv) {
-      document.getElementById('bpProrataTitle').textContent = 'Kalkulasi Tagihan Awal Pelanggan (Tanpa Invoice Awal)';
-      document.getElementById('bpModelSummary').textContent = 'Gratis / Tanpa Invoice';
+      document.getElementById('bpProrataTitle').textContent = psbDeferOn
+        ? 'Kalkulasi Tagihan Awal (Biaya PSB Ditagih di Siklus Rutin Berikutnya)'
+        : 'Kalkulasi Tagihan Awal Pelanggan (Tanpa Invoice Awal)';
+      document.getElementById('bpModelSummary').textContent = psbDeferOn ? 'PSB Masuk Siklus Berikutnya' : 'Gratis / Tanpa Invoice';
       document.getElementById('bpPkgSub').textContent = fmtRp(0);
-      document.getElementById('bpPsb').textContent = fmtRp(0);
+      document.getElementById('bpPsb').textContent = psbDeferOn ? `${fmtRp(amtPsb ? amtPsb.value : 0)} (Nanti)` : fmtRp(0);
       document.getElementById('bpTax').textContent = fmtRp(0);
+      if (uniqueRowEl) uniqueRowEl.style.display = 'none';
       document.getElementById('bpTot').textContent = fmtRp(0);
       return;
     }
@@ -2593,16 +2731,23 @@ async function openBookingActivateModal(id) {
         params.billing_day = dueDayEl ? Math.max(1, Math.min(31, Number(dueDayEl.value || 12))) : 12;
         params.due_days_after = dueAfterEl ? Math.max(1, Math.min(60, Number(dueAfterEl.value || 7))) : 7;
         params.isolir_time = isolirTimeEl ? (isolirTimeEl.value || '23:59') : '23:59';
+        params.default_payment_method = defPayMethodSel ? defPayMethodSel.value : 'inherit';
       }
       const pRes = await api('booking_billing_preview', { params });
       const d = pRes.data;
-      const mLbl = `${d.effective_cycle_type === 'anniversary' ? 'Anniversary' : 'Kalender'} • ${d.effective_payment_mode === 'postpaid' ? 'Pasca Bayar' : 'Prabayar'} • JT: ${d.computed_first_due_date || '-'} (${d.effective_isolir_time || '23:59'} WIB)`;
+      _lastDueDate = d.computed_first_due_date || '-';
+      _lastEffectivePayMethod = d.effective_payment_method || _lastEffectivePayMethod;
+      const mLbl = `${d.effective_cycle_type === 'anniversary' ? 'Anniversary' : 'Kalender'} • ${d.effective_payment_mode === 'postpaid' ? 'Pasca Bayar' : 'Prabayar'} • JT: ${_lastDueDate} (${d.effective_isolir_time || '23:59'} WIB)`;
       document.getElementById('bpProrataTitle').textContent = `Kalkulasi Tagihan Awal Pelanggan (${d.prorata_note || '-'})`;
       document.getElementById('bpModelSummary').textContent = mLbl;
+      if (payMethTxtEl) payMethTxtEl.textContent = d.effective_payment_method_label || formatPayMethodLabel(_lastEffectivePayMethod);
+      if (schedTxtEl) schedTxtEl.textContent = d.effective_cycle_type === 'anniversary' ? 'Terbit Ikut Tgl Aktivasi' : `Terbit Rutin Tgl ${d.effective_issue_day || gr.cycle_issue_day || 1}`;
       document.getElementById('bpPkgSub').textContent = fmtRp(d.package_subtotal || 0);
       document.getElementById('bpPsb').textContent = fmtRp(d.psb_fee ?? d.installation_fee ?? 0);
       document.getElementById('bpTax').textContent = fmtRp(d.tax_amount || 0);
+      if (uniqueRowEl) uniqueRowEl.style.display = (d.has_unique_code && curActMode !== 'paid_now') ? 'flex' : 'none';
       document.getElementById('bpTot').textContent = fmtRp(d.total_amount || 0);
+      syncModelAndFeeVisuals();
     } catch (err) { toast(err.message, 'error'); }
   };
 
@@ -2653,6 +2798,8 @@ async function openBookingActivateModal(id) {
   if (payTechSel) payTechSel.addEventListener('change', syncTopPayoutCards);
 
   if (prorataTog) prorataTog.addEventListener('change', refreshBillingPreview);
+  if (defPayMethodSel) defPayMethodSel.addEventListener('change', refreshBillingPreview);
+  if (psbDeferChk) psbDeferChk.addEventListener('change', refreshBillingPreview);
   [dueDayEl, dueAfterEl, isolirTimeEl].forEach(el => { if (el) el.addEventListener('input', schedulePreviewRefresh); });
 
   if (chkPsb) {
@@ -2733,6 +2880,7 @@ async function openBookingActivateModal(id) {
     body.bonus_hotspot_package_id = (chkBonusHs && chkBonusHs.checked && selBonusPkg && selBonusPkg.value) ? Number(selBonusPkg.value) : null;
     body.psb_fee_enabled = chkPsb && chkPsb.checked ? 1 : 0;
     body.psb_fee = amtPsb ? Math.max(0, Number(amtPsb.value || 0)) : 0;
+    body.psb_defer_to_cycle = (psbDeferChk && psbDeferChk.checked && body.activation_mode === 'no_invoice') ? 1 : 0;
     body.booking_fee_enabled = chkBook && chkBook.checked ? 1 : 0;
     body.booking_fee = amtBook ? Math.max(0, Number(amtBook.value || 0)) : 0;
     body.booking_fee_employee_id = empBookSel && empBookSel.value ? Number(empBookSel.value) : null;
@@ -2771,8 +2919,8 @@ async function openBookingActivateModal(id) {
           <div>${(d.service_type === 'hotspot' || isHotspot) ? 'Username Hotspot' : 'Username PPPoE'}: <code class="mono">${esc(d.pppoe_username)}</code> &nbsp;•&nbsp; Password: <code class="mono">${esc(d.pppoe_password)}</code></div>
           <div>PIN Portal Pelanggan: <code class="mono">${esc(d.portal_pin)}</code></div>
           ${Number(d.bonus_hotspot_enabled) === 1 && d.bonus_hotspot_username ? `<div style="margin-top:4px;color:var(--emerald);">🎁 Bonus 1 User Hotspot: <code class="mono">${esc(d.bonus_hotspot_username)}</code> / <code class="mono">${esc(d.bonus_hotspot_password)}</code> <span class="badge badge-info" style="font-size:9.5px;padding:1px 6px;">Isolir Ikut Paket Utama</span></div>` : ''}
-          ${im.cycle_type ? `<div style="margin-top:4px;">Model Invoice: <b>${esc(im.cycle_type === 'anniversary' ? 'Sesuai Tanggal Aktivasi' : 'Tanggal Serentak (Kalender)')} • ${esc(im.payment_mode === 'postpaid' ? 'Pasca Bayar' : 'Prabayar')}</b></div>` : ''}
-          ${Number(d.psb_fee || d.installation_fee || 0) > 0 ? `<div style="margin-top:4px;">Biaya PSB Pelanggan: <b class="mono">${fmtRp(d.psb_fee || d.installation_fee || 0)}</b></div>` : '<div style="margin-top:4px;">Biaya PSB Pelanggan: <b style="color:var(--emerald);">Gratis / Promo (Rp 0)</b></div>'}
+          ${im.cycle_type ? `<div style="margin-top:4px;">Model Invoice: <b>${esc(im.cycle_type === 'anniversary' ? 'Sesuai Tanggal Aktivasi' : 'Tanggal Serentak (Kalender)')} • ${esc(im.payment_mode === 'postpaid' ? 'Pasca Bayar' : 'Prabayar')}</b>${im.default_payment_method_label ? ` • 💳 <b>${esc(im.default_payment_method_label)}</b>` : ''}</div>` : ''}
+          ${Number(d.psb_fee || d.installation_fee || 0) > 0 ? `<div style="margin-top:4px;">Biaya PSB Pelanggan: <b class="mono">${fmtRp(d.psb_fee || d.installation_fee || 0)}</b> ${d.psb_defer_to_cycle ? '<span class="badge badge-gold">Ditagih Siklus Berikutnya</span>' : ''}</div>` : '<div style="margin-top:4px;">Biaya PSB Pelanggan: <b style="color:var(--emerald);">Gratis / Promo (Rp 0)</b></div>'}
           ${d.first_invoice_no ? `<div style="margin-top:6px;">Invoice Awal: <b class="mono">${esc(d.first_invoice_no)}</b> (${fmtRp(d.first_invoice_total)} • JT ${esc(d.first_invoice_due_date || '-')})</div>` : ''}
           ${empIncs.length ? `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:3px;">
             ${empIncs.map(x => x.payout_mode === 'instant'

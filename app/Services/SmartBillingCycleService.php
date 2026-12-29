@@ -77,6 +77,35 @@ class SmartBillingCycleService
         ];
     }
 
+    public static function paymentMethodLabel(string $code): string
+    {
+        return match ($code) {
+            'gateway_qris'       => 'QRIS Instan (Payment Gateway)',
+            'gateway_va_bca'     => 'BCA Virtual Account',
+            'gateway_va_mandiri' => 'Mandiri Virtual Account',
+            'gateway_va_bri'     => 'BRI Virtual Account',
+            'gateway_va_bni'     => 'BNI Virtual Account',
+            'gateway_ewallet'    => 'E-Wallet (DANA/OVO/ShopeePay)',
+            'auto_deposit'       => 'Auto-Potong Saldo Deposit',
+            'manual_transfer'    => 'Transfer Bank Manual (+ Kode Unik)',
+            'collector_cash'     => 'Tunai / Tagih Kolektor Lapangan',
+            default              => 'QRIS Instan (Payment Gateway)',
+        };
+    }
+
+    public static function defaultGatewayChannelForMethod(string $code): ?string
+    {
+        return match ($code) {
+            'gateway_qris'       => 'QRIS',
+            'gateway_va_bca'     => 'BCAVA',
+            'gateway_va_mandiri' => 'MANDIRIVA',
+            'gateway_va_bri'     => 'BRIVA',
+            'gateway_va_bni'     => 'BNIVA',
+            'gateway_ewallet'    => 'OVO',
+            default              => null,
+        };
+    }
+
     public function getRules(): array
     {
         $rows = $this->db->query("SELECT setting_key, setting_value FROM settings WHERE setting_group IN ('cycle', 'billing')");
@@ -522,22 +551,28 @@ class SmartBillingCycleService
                 $noteExtra = " (Pro-Rata: {$pr['formula_note']})";
             }
 
-            // Include one-time Biaya Pasang Baru (PSB) on first invoice if unpaid & not free promo
+            // Include one-time Biaya Pasang Baru (PSB) on first invoice if unpaid, not free promo, and NOT already on any active invoice
             $psbFee = 0.0;
             if ((int) ($c['installation_paid'] ?? 1) === 0 && ($c['installation_fee_mode'] ?? 'normal') !== 'free_promo' && (float) ($c['installation_fee'] ?? 0) > 0) {
-                $psbFee = (float) $c['installation_fee'];
-                $noteExtra .= ' + PSB Rp ' . number_format($psbFee, 0, ',', '.');
+                $alreadyBilledPsb = $this->db->queryOne(
+                    "SELECT id FROM invoices WHERE customer_id = :cid AND COALESCE(installation_fee, 0) > 0 AND status NOT IN ('cancelled', 'void', 'written_off') LIMIT 1",
+                    [':cid' => $c['id']]
+                );
+                if (!$alreadyBilledPsb) {
+                    $psbFee = (float) $c['installation_fee'];
+                    $noteExtra .= ' + PSB Rp ' . number_format($psbFee, 0, ',', '.');
+                }
             }
 
             $discount = (float) ($c['monthly_discount'] ?? 0);
             $subtotal = max(0, $basePrice - $discount);
             $tax = !empty($c['ppn_included']) ? 0 : round(($subtotal + $psbFee) * ($rules['ppn_rate'] / 100));
-            $uniqueCode = ($subtotal + $psbFee) > 0 ? rand(101, 599) : 0;
-            $total = $subtotal + $psbFee + $tax + $uniqueCode;
-            $dueDate = $dueInfo['due_date'];
             $defPayMethod = (!empty($c['default_payment_method']) && $c['default_payment_method'] !== 'inherit')
                 ? $c['default_payment_method']
                 : $rules['cycle_default_payment_method'];
+            $uniqueCode = ($defPayMethod === 'manual_transfer' && ($subtotal + $psbFee) > 0) ? rand(101, 599) : 0;
+            $total = $subtotal + $psbFee + $tax + $uniqueCode;
+            $dueDate = $dueInfo['due_date'];
 
             if (!$dryRun) {
                 $seq = ((int) ($this->db->queryOne('SELECT COALESCE(MAX(id), 0) AS m FROM invoices')['m'] ?? 0)) + 1001;
@@ -567,9 +602,6 @@ class SmartBillingCycleService
                     'notes' => "Tagihan {$c['package_name']} Periode {$period}{$noteExtra}",
                     'created_at' => date('Y-m-d H:i:s'),
                 ]);
-                if ($psbFee > 0) {
-                    $this->db->update('customers', ['installation_paid' => 1], 'id = :id', [':id' => $c['id']]);
-                }
             }
             $counts['invoices_generated']++;
             $logItems[] = ['stage' => 'STAGE 1 • TERBIT', 'msg' => "{$c['full_name']} — Rp " . number_format($total, 0, ',', '.') . $noteExtra . " (JT {$dueDate})"];

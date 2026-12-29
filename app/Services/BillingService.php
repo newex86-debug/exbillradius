@@ -28,7 +28,9 @@ class BillingService
         }
 
         $settings = $this->notifier->getSettings();
-        $ppnRate = (float) ($settings['ppn_rate'] ?? 11);
+        $cycleSvc = new SmartBillingCycleService($this->db, $this, $this->notifier, $this->radius ?? new RadiusService($this->db), $this->auth);
+        $rules = $cycleSvc->getRules();
+        $ppnRate = (float) ($rules['ppn_rate'] ?? ($settings['ppn_rate'] ?? 11));
 
         $today = date('Y-m-d');
         $customers = $this->db->query(
@@ -56,45 +58,54 @@ class BillingService
                 continue;
             }
 
-            $basePrice = (float) $c['package_price'];
+            $dueInfo = $cycleSvc->resolveDueDateAndMultiplier($period, $c, $rules);
+            $basePrice = (float) $c['package_price'] * $dueInfo['multiplier'];
+            $isProrata = 0;
+            $noteExtra = $dueInfo['multiplier'] > 1 ? " (Siklus {$dueInfo['multiplier']} Bulan)" : '';
+
+            // Honor customer/global Prorata rule for fixed-calendar cycles (both Prepaid & Postpaid)
+            $rawCustProrata = (string) ($c['prorata_mode'] ?? 'inherit');
+            $prMode = ($rawCustProrata !== '' && $rawCustProrata !== 'inherit')
+                ? $rawCustProrata
+                : ($dueInfo['mode'] === 'anniversary' ? 'full_no_prorata' : ($rules['cycle_prorata_enabled'] ? $rules['cycle_prorata_mode'] : 'full_no_prorata'));
+            if ($prMode !== 'full_no_prorata' && !empty($c['join_date']) && str_starts_with((string) $c['join_date'], $period) && (int) date('j', strtotime((string) $c['join_date'])) > 1) {
+                $pr = $cycleSvc->calculateProrata((float) $c['package_price'], (string) $c['join_date'], 0, $prMode, (int) ($rules['cycle_prorata_cutoff_day'] ?? 25));
+                $basePrice = (float) ($pr['prorata_subtotal'] ?? $basePrice);
+                $isProrata = 1;
+                $noteExtra = " (Pro-Rata: {$pr['formula_note']})";
+            }
+
+            // Include deferred/unpaid Biaya PSB if not yet billed on any active invoice
+            $psbFee = 0.0;
+            if ((int) ($c['installation_paid'] ?? 1) === 0 && ($c['installation_fee_mode'] ?? 'normal') !== 'free_promo' && (float) ($c['installation_fee'] ?? 0) > 0) {
+                $alreadyPsb = $this->db->queryOne(
+                    "SELECT id FROM invoices WHERE customer_id = :cid AND COALESCE(installation_fee, 0) > 0 AND status NOT IN ('cancelled', 'void', 'written_off') LIMIT 1",
+                    [':cid' => $c['id']]
+                );
+                if (!$alreadyPsb) {
+                    $psbFee = (float) $c['installation_fee'];
+                    $noteExtra .= ' + PSB Rp ' . number_format($psbFee, 0, ',', '.');
+                }
+            }
+
             $discount = (float) ($c['monthly_discount'] ?? 0);
             $subtotal = max(0, $basePrice - $discount);
-            $tax = !empty($c['ppn_included']) ? 0 : round($subtotal * ($ppnRate / 100));
-            $uniqueCode = rand(101, 599);
-            $total = $subtotal + $tax + $uniqueCode;
+            $tax = !empty($c['ppn_included']) ? 0 : round(($subtotal + $psbFee) * ($ppnRate / 100));
+            $defPayMethod = (!empty($c['default_payment_method']) && $c['default_payment_method'] !== 'inherit')
+                ? (string) $c['default_payment_method']
+                : (string) ($rules['cycle_default_payment_method'] ?? 'gateway_qris');
+            $uniqueCode = ($defPayMethod === 'manual_transfer' && ($subtotal + $psbFee) > 0) ? rand(101, 599) : 0;
+            $total = $subtotal + $psbFee + $tax + $uniqueCode;
 
             $issueDate = date('Y-m-d');
-            $issueDay = max(1, min(28, (int) ($settings['cycle_issue_day'] ?? 1)));
-            $custCycle = (string) ($c['billing_cycle_type'] ?? 'inherit');
-            if ($custCycle === '' || $custCycle === 'inherit' || $custCycle === 'fixed') {
-                $custCycle = (string) ($settings['cycle_default_type'] ?? 'fixed_date');
-            }
-            $custDueMode = (string) ($c['due_mode'] ?? 'inherit');
-            $dueMode = ($custDueMode !== '' && $custDueMode !== 'inherit')
-                ? $custDueMode
-                : (string) ($settings['cycle_due_mode'] ?? 'fixed_day');
-            $daysAfter = !empty($c['due_days_after'])
-                ? max(1, min(60, (int) $c['due_days_after']))
-                : max(1, min(60, (int) ($settings['cycle_due_days_after'] ?? 7)));
-            $globalDueDay = max(1, min(31, (int) ($settings['cycle_due_day'] ?? 12)));
-            $custFixedDay = !empty($c['billing_day']) ? max(1, min(31, (int) $c['billing_day'])) : $globalDueDay;
+            $dueDate = $dueInfo['due_date'];
 
-            if ($custCycle === 'anniversary') {
-                $daysInMon = (int) date('t', strtotime($period . '-01'));
-                $annivDay = !empty($c['join_date']) ? (int) date('j', strtotime($c['join_date'])) : $custFixedDay;
-                $baseIssue = $period . '-' . str_pad((string) min($daysInMon, max(1, $annivDay)), 2, '0', STR_PAD_LEFT);
-                $dueDate = $dueMode === 'relative_days'
-                    ? date('Y-m-d', strtotime($baseIssue . " +{$daysAfter} days"))
-                    : (($custDueMode === 'fixed_day') ? SmartBillingCycleService::computeFixedCalendarDueDate($period, (int) date('j', strtotime($baseIssue)), $custFixedDay) : $baseIssue);
-            } elseif ($dueMode === 'relative_days') {
-                $dueDate = date('Y-m-d', strtotime($issueDate . " +{$daysAfter} days"));
-            } else {
-                $targetDueDay = ($custDueMode === 'fixed_day' || $custCycle === 'custom_day') ? $custFixedDay : $globalDueDay;
-                $dueDate = SmartBillingCycleService::computeFixedCalendarDueDate($period, $issueDay, $targetDueDay);
-            }
-
-            $seq = ((int) ($this->db->queryOne('SELECT COUNT(*) AS c FROM invoices')['c'] ?? 0)) + 1001;
+            $seq = ((int) ($this->db->queryOne('SELECT COALESCE(MAX(id), 0) AS m FROM invoices')['m'] ?? 0)) + 1001;
             $invNo = "INV/{$ymCompact}/" . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+            while ($this->db->queryOne('SELECT id FROM invoices WHERE invoice_no = :n', [':n' => $invNo])) {
+                $seq++;
+                $invNo = "INV/{$ymCompact}/" . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+            }
 
             $this->db->insert('invoices', [
                 'invoice_no' => $invNo,
@@ -104,6 +115,7 @@ class BillingService
                 'issue_date' => $issueDate,
                 'due_date' => $dueDate,
                 'subtotal' => $subtotal,
+                'installation_fee' => $psbFee,
                 'tax_amount' => $tax,
                 'discount_amount' => $discount,
                 'late_fee' => 0,
@@ -111,7 +123,8 @@ class BillingService
                 'total_amount' => $total,
                 'paid_amount' => 0,
                 'status' => 'unpaid',
-                'notes' => "Tagihan Layanan {$c['package_name']} Periode {$period}",
+                'is_prorata' => $isProrata,
+                'notes' => "Tagihan Layanan {$c['package_name']} Periode {$period}{$noteExtra}",
                 'created_at' => date('Y-m-d H:i:s'),
             ]);
 
@@ -239,6 +252,10 @@ class BillingService
         $unisolirContext = null;
 
         if ($isFullyPaid) {
+            // Mark Biaya PSB as paid when an invoice carrying installation_fee settles in full
+            if ((float) ($inv['installation_fee'] ?? 0) > 0) {
+                $this->db->update('customers', ['installation_paid' => 1], 'id = :id', [':id' => $inv['customer_id']]);
+            }
             // Auto-fulfill any active Surat Janji Bayar for this invoice!
             $this->db->execute(
                 "UPDATE payment_promises SET status = 'fulfilled', fulfilled_at = :now WHERE invoice_id = :iid AND status = 'active'",

@@ -21,7 +21,7 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.96">
+  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.97">
   <script>(function(){document.documentElement.setAttribute('data-theme','light');try{localStorage.setItem('nexabill_theme','light');}catch(_){}})();</script>
   <style>
     .portal-wrap { max-width: 1020px; margin: 0 auto; padding: 28px 20px 60px; position: relative; z-index: 1; }
@@ -123,6 +123,7 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
       }
 
       let _portalIsp = {};
+      let _portalBillingRule = {};
       async function api(action, body = null) {
         let opts = {};
         if (body instanceof FormData) {
@@ -139,8 +140,9 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
       async function loadDashboard() {
         try {
           const res = await api('portal_dashboard');
-          const { customer: c, invoices, payment_submissions: submissions = [], tickets, isp } = res.data;
+          const { customer: c, invoices, payment_submissions: submissions = [], tickets, isp, billing_rule: br = {} } = res.data;
           _portalIsp = isp || {};
+          _portalBillingRule = br || {};
           document.getElementById('portalLoginView').style.display = 'none';
           document.getElementById('portalApp').style.display = 'block';
           const pNameEl = document.getElementById('pIspName');
@@ -180,12 +182,13 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
                   ${fmtRp(unpaid.reduce((a, b) => a + Math.max(0, Number(b.total_amount) - Number(b.paid_amount || 0)), 0))}
                 </div>
                 <div class="text-secondary" style="font-size:12px;margin-top:6px;">${unpaid.length ? unpaid.length + ' tagihan menunggu pelunasan' : 'Semua tagihan sudah lunas ✓'}</div>
+                ${br.payment_method_label ? `<div style="margin-top:6px;display:flex;gap:5px;flex-wrap:wrap;"><span class="badge badge-info" style="font-size:10px;">${esc(br.payment_mode === 'postpaid' ? 'Pasca Bayar' : 'Prabayar')} • ${esc(br.cycle_type === 'anniversary' ? 'Anniversary' : 'Kalender')}</span><span class="badge badge-muted" style="font-size:10px;">💳 ${esc(br.payment_method_label)}</span></div>` : ''}
               </div>
             </div>
 
             <div class="card" style="margin-bottom:20px;">
               <div class="card-header">
-                <div><h3 class="card-title">Daftar Tagihan &amp; Kuitansi Digital</h3><div class="card-subtitle">Pembayaran otomatis terverifikasi &amp; membuka isolir instan</div></div>
+                <div><h3 class="card-title">Daftar Tagihan &amp; Kuitansi Digital</h3><div class="card-subtitle">Pembayaran menyesuaikan aturan tagihan (${esc(br.payment_method_label || 'QRIS / VA')} • Jatuh tempo s/d ${esc(br.isolir_time || '23:59')} WIB)</div></div>
               </div>
               <div class="table-wrap">
                 <table class="data-table">
@@ -198,7 +201,13 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
                       const stCls = i.status === 'paid' ? 'badge-success' : (i.status === 'overdue' ? 'badge-danger' : (i.status === 'partial' ? 'badge-purple' : 'badge-warning'));
                       return `
                       <tr>
-                        <td class="mono" style="font-weight:700;">${esc(i.invoice_no)}</td>
+                        <td>
+                          <div class="mono" style="font-weight:700;">${esc(i.invoice_no)}</div>
+                          <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:2px;">
+                            ${Number(i.is_prorata || 0) === 1 ? '<span class="badge badge-success" style="font-size:9px;padding:1px 5px;">Pro-Rata</span>' : ''}
+                            ${Number(i.installation_fee || 0) > 0 ? `<span class="badge badge-warning" style="font-size:9px;padding:1px 5px;">+PSB ${fmtRp(i.installation_fee)}</span>` : ''}
+                          </div>
+                        </td>
                         <td class="mono">${esc(i.billing_period)}</td>
                         <td class="mono">${esc(i.due_date)}</td>
                         <td class="text-right mono" style="font-weight:700;">
@@ -320,9 +329,12 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
                 <div class="mono" style="font-size:24px;font-weight:800;color:var(--accent);">${fmtRp(amount)}</div>
               </div>
               <div class="form-group">
-                <label class="form-label">Pilih Metode Pembayaran Otomatis (QRIS / VA / E-Wallet / Retail)</label>
+                <label class="form-label">Pilih Metode Pembayaran Otomatis (${esc(_portalBillingRule.payment_method_label || 'QRIS / VA / E-Wallet')})</label>
                 <select id="pChannelCode" class="input">
-                  ${channels.map(c => `<option value="${esc(c.code)}">${esc(c.name)} (${esc(c.channel_group)})</option>`).join('')}
+                  ${(() => {
+                    const pref = (_portalBillingRule.preferred_gateway_channel || '').toUpperCase();
+                    return channels.map(c => `<option value="${esc(c.code)}" ${pref && String(c.code || '').toUpperCase() === pref ? 'selected' : ''}>${esc(c.name)} (${esc(c.channel_group)})${pref && String(c.code || '').toUpperCase() === pref ? ' ★ Sesuai Aturan' : ''}</option>`).join('');
+                  })()}
                 </select>
               </div>
               <div id="pTxResult"></div>

@@ -5,7 +5,7 @@
  *   pay.php?ref=NXPG-...        (Open existing QRIS / VA checkout)
  *   pay.php?invoice_id=ID       (Let customer choose channel & generate VA/QRIS)
  */
-require_once __DIR__ . '/../app/Core/Bootstrap.php';
+require_once __DIR__ . '/app/Core/Bootstrap.php';
 
 use App\Core\Auth;
 use App\Core\Database;
@@ -32,14 +32,56 @@ $inv = null;
 
 if (!$tx && $invoiceId > 0) {
     $inv = $db->queryOne(
-        'SELECT i.*, c.full_name, c.customer_code, c.phone, c.area, p.name AS package_name
+        'SELECT i.*, c.full_name, c.customer_code, c.phone, c.area, c.billing_cycle_type, c.payment_mode, c.default_payment_method, c.isolir_time, p.name AS package_name
          FROM invoices i JOIN customers c ON c.id = i.customer_id LEFT JOIN packages p ON p.id = i.package_id
          WHERE i.id = :id',
         [':id' => $invoiceId]
     );
 }
 
+$cycleSvc = new \App\Services\SmartBillingCycleService(
+    $db,
+    $billing,
+    new \App\Services\NotificationService($db),
+    $radius,
+    $auth
+);
+$cycleRules = $cycleSvc->getRules();
+$invPayMode = 'prepaid';
+$invCycleType = 'fixed_date';
+$invPayMethod = $cycleRules['cycle_default_payment_method'] ?? 'gateway_qris';
+$invIsolirTime = $cycleRules['cycle_isolir_time'] ?? '23:59';
+if ($inv) {
+    if (!empty($inv['payment_mode']) && $inv['payment_mode'] !== 'inherit') {
+        $invPayMode = (string) $inv['payment_mode'];
+    } else {
+        $invPayMode = (string) ($cycleRules['cycle_default_payment_mode'] ?? 'prepaid');
+    }
+    if (!empty($inv['billing_cycle_type']) && $inv['billing_cycle_type'] !== 'inherit') {
+        $invCycleType = (string) $inv['billing_cycle_type'];
+    } else {
+        $invCycleType = (string) ($cycleRules['cycle_default_type'] ?? 'fixed_date');
+    }
+    if (!empty($inv['default_payment_method']) && $inv['default_payment_method'] !== 'inherit') {
+        $invPayMethod = (string) $inv['default_payment_method'];
+    }
+    if (!empty($inv['isolir_time'])) {
+        $invIsolirTime = (string) $inv['isolir_time'];
+    }
+}
+$invPayMethodLabel = \App\Services\SmartBillingCycleService::paymentMethodLabel($invPayMethod);
+$preferredChCode = \App\Services\SmartBillingCycleService::defaultGatewayChannelForMethod($invPayMethod);
+
 $channels = $pg->listChannels(true);
+$defaultIdx = 0;
+if ($preferredChCode !== null) {
+    foreach ($channels as $ci => $crow) {
+        if (strcasecmp((string) ($crow['code'] ?? ''), $preferredChCode) === 0) {
+            $defaultIdx = $ci;
+            break;
+        }
+    }
+}
 $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 $rp = fn($v) => 'Rp ' . number_format((float) $v, 0, ',', '.');
 ?>
@@ -53,7 +95,7 @@ $rp = fn($v) => 'Rp ' . number_format((float) $v, 0, ',', '.');
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.30">
+  <link rel="stylesheet" href="assets/css/nexabill.css?v=10.97">
   <script>(function(){document.documentElement.setAttribute('data-theme','light');try{localStorage.setItem('nexabill_theme','light');}catch(_){}})();</script>
   <style>
     .pay-wrap { max-width: 620px; margin: 28px auto 60px; padding: 0 16px; position: relative; z-index: 1; }
@@ -188,18 +230,60 @@ $rp = fn($v) => 'Rp ' . number_format((float) $v, 0, ',', '.');
       <div class="card">
         <?php $remInv = max(0, (float) $inv['total_amount'] - (float) ($inv['paid_amount'] ?? 0)); ?>
         <div style="margin-bottom:14px;">
-          <div class="mono text-muted" style="font-size:12px;"><?= $h($inv['invoice_no']) ?> • Periode <?= $h($inv['billing_period']) ?></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+            <span class="mono text-muted" style="font-size:12px;"><?= $h($inv['invoice_no']) ?> • Periode <?= $h($inv['billing_period']) ?></span>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <span class="badge badge-info" style="font-size:10px;"><?= $invPayMode === 'postpaid' ? 'Pasca Bayar' : 'Prabayar' ?> • <?= $invCycleType === 'anniversary' ? 'Anniversary' : 'Kalender Serentak' ?></span>
+              <?php if (!empty($inv['is_prorata'])): ?><span class="badge badge-success" style="font-size:10px;">Pro-Rata</span><?php endif; ?>
+              <?php if ((float) ($inv['installation_fee'] ?? 0) > 0): ?><span class="badge badge-warning" style="font-size:10px;">+ Biaya PSB</span><?php endif; ?>
+            </div>
+          </div>
           <h2 style="margin:3px 0;font-size:19px;"><?= $h($inv['full_name']) ?></h2>
           <div style="font-size:24px;font-weight:800;color:var(--accent);margin-top:4px;"><?= $rp($remInv) ?></div>
+          <div class="text-muted" style="font-size:11.5px;margin-top:3px;">Jatuh Tempo: <b class="mono"><?= $h($inv['due_date'] ?? '-') ?></b> (<?= $h($invIsolirTime) ?> WIB) • Aturan: <b><?= $h($invPayMethodLabel) ?></b></div>
           <?php if ((float) ($inv['paid_amount'] ?? 0) > 0): ?>
-            <div class="text-muted" style="font-size:12px;">Sisa tagihan dari total <?= $rp($inv['total_amount']) ?> (Sudah dibayar: <?= $rp($inv['paid_amount']) ?>)</div>
+            <div class="text-muted" style="font-size:12px;margin-top:2px;">Sisa tagihan dari total <?= $rp($inv['total_amount']) ?> (Sudah dibayar: <?= $rp($inv['paid_amount']) ?>)</div>
           <?php endif; ?>
         </div>
+        <div style="padding:11px 13px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12.5px;margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
+            <span class="text-secondary">Paket <?= $h($inv['package_name'] ?? 'Internet') ?><?= !empty($inv['is_prorata']) ? ' (Pro-Rata)' : '' ?></span>
+            <span class="mono"><?= $rp($inv['subtotal'] ?? 0) ?></span>
+          </div>
+          <?php if ((float) ($inv['installation_fee'] ?? 0) > 0): ?>
+            <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
+              <span class="text-secondary">Biaya Pasang Baru (PSB)</span>
+              <span class="mono"><?= $rp($inv['installation_fee']) ?></span>
+            </div>
+          <?php endif; ?>
+          <?php if ((float) ($inv['tax_amount'] ?? 0) > 0): ?>
+            <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
+              <span class="text-secondary">PPN</span>
+              <span class="mono"><?= $rp($inv['tax_amount']) ?></span>
+            </div>
+          <?php endif; ?>
+          <?php if ((float) ($inv['unique_code'] ?? 0) > 0): ?>
+            <div style="display:flex;justify-content:space-between;">
+              <span class="text-secondary">Kode Unik Transfer</span>
+              <span class="mono">+ <?= $rp($inv['unique_code']) ?></span>
+            </div>
+          <?php endif; ?>
+        </div>
+        <?php if ($invPayMethod === 'manual_transfer'): ?>
+          <div style="padding:10px 12px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.32);font-size:12px;margin-bottom:12px;">
+            🏦 <b>Aturan Pelanggan: Transfer Bank Manual (+Kode Unik)</b> — Anda dapat mentransfer tepat <b><?= $rp($remInv) ?></b> ke rekening resmi <?= $h($st['bank_primary'] ?? 'Perusahaan') ?> atau langsung bayar instan lewat QRIS/VA di bawah.
+          </div>
+        <?php endif; ?>
         <div style="font-weight:700;font-size:13px;">Pilih Metode Pembayaran Otomatis:</div>
         <div class="channel-grid">
-          <?php foreach ($channels as $idx => $ch): ?>
-            <button type="button" class="channel-btn <?= $idx === 0 ? 'selected' : '' ?>" data-code="<?= $h($ch['code']) ?>" onclick="selectCh(this)">
-              <div style="font-weight:700;font-size:13px;"><?= $h($ch['name']) ?></div>
+          <?php foreach ($channels as $idx => $ch): $isPick = ($idx === $defaultIdx); ?>
+            <button type="button" class="channel-btn <?= $isPick ? 'selected' : '' ?>" data-code="<?= $h($ch['code']) ?>" onclick="selectCh(this)">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                <span style="font-weight:700;font-size:13px;"><?= $h($ch['name']) ?></span>
+                <?php if ($preferredChCode !== null && strcasecmp((string) ($ch['code'] ?? ''), $preferredChCode) === 0): ?>
+                  <span class="badge badge-success" style="font-size:9px;padding:1px 5px;">Aturan</span>
+                <?php endif; ?>
+              </div>
               <div class="text-muted" style="font-size:11px;"><?= $h($ch['channel_group']) ?> • Fee <?= $ch['fee_flat'] > 0 ? $rp($ch['fee_flat']) : '' ?><?= $ch['fee_percent'] > 0 ? ($ch['fee_flat'] > 0 ? ' + ' : '') . $ch['fee_percent'] . '%' : '' ?></div>
             </button>
           <?php endforeach; ?>
@@ -212,7 +296,7 @@ $rp = fn($v) => 'Rp ' . number_format((float) $v, 0, ',', '.');
   </div>
 
   <script>
-    let chosenCode = '<?= $h($channels[0]['code'] ?? 'QRIS') ?>';
+    let chosenCode = '<?= $h($channels[$defaultIdx]['code'] ?? ($channels[0]['code'] ?? 'QRIS')) ?>';
     function selectCh(el) {
       document.querySelectorAll('.channel-btn').forEach(b => b.classList.remove('selected'));
       el.classList.add('selected');

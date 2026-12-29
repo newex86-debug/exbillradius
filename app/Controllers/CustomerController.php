@@ -675,9 +675,13 @@ class CustomerController
                 }
             }
 
+            $effPayMethod = ($data['default_payment_method'] !== '' && $data['default_payment_method'] !== 'inherit')
+                ? $data['default_payment_method']
+                : (string) (($rules['cycle_default_payment_method'] ?? null) ?: 'gateway_qris');
             $tax = !empty($pkgRow['ppn_included']) ? 0 : round(($sub + $psbFee) * ($ppnSetting / 100));
-            $unique = rand(101, 599);
+            $unique = ($effPayMethod === 'manual_transfer' && ($sub + $psbFee) > 0) ? rand(101, 599) : 0;
             $total = $sub + $psbFee + $tax + $unique;
+            $isProrataFlag = ($sub !== $pkgPrice) ? 1 : 0;
             $invSeq = ((int) ($this->db->queryOne('SELECT COALESCE(MAX(id), 0) AS m FROM invoices')['m'] ?? 0)) + 1001;
             $firstInvNo = "INV/{$ymCompact}/" . str_pad((string) $invSeq, 4, '0', STR_PAD_LEFT);
             while ($this->db->queryOne('SELECT id FROM invoices WHERE invoice_no = :n', [':n' => $firstInvNo])) {
@@ -694,7 +698,9 @@ class CustomerController
                 'issue_date' => $today,
                 'due_date' => $firstDueDate,
                 'subtotal' => $sub,
+                'booking_fee' => 0.0,
                 'installation_fee' => $psbFee,
+                'is_prorata' => $isProrataFlag,
                 'tax_amount' => $tax,
                 'discount_amount' => $data['monthly_discount'],
                 'late_fee' => 0,

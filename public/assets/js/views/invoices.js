@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=10.96';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel } from './shared.js?v=10.97';
 
 // =========================================================================
 // 5. TAGIHAN, PEMBAYARAN, SURAT JANJI BAYAR & BAYAR SEBAGIAN
@@ -281,6 +281,11 @@ async function invoices(el, filters = null) {
                   <td>
                     <div class="mono" style="font-weight:700;">${esc(i.invoice_no)}</div>
                     <div class="text-muted" style="font-size:11px;">${esc(i.package_name || '-')}</div>
+                    <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px;">
+                      ${i.effective_payment_mode ? `<span class="badge badge-muted" style="font-size:9px;padding:1px 5px;">${i.effective_payment_mode === 'postpaid' ? 'Pasca' : 'Prabayar'}</span>` : ''}
+                      ${Number(i.is_prorata || 0) === 1 ? '<span class="badge badge-success" style="font-size:9px;padding:1px 5px;">Pro-Rata</span>' : ''}
+                      ${Number(i.installation_fee || 0) > 0 ? '<span class="badge badge-warning" style="font-size:9px;padding:1px 5px;">+PSB</span>' : ''}
+                    </div>
                   </td>
                   <td>
                     <div style="font-weight:600;cursor:pointer;color:var(--accent);" onclick="Views.openCustomerDrawer(${i.customer_id})">${esc(i.full_name)} ${i.customer_status === 'terminated' ? '<span class="badge badge-danger" style="font-size:9.5px;padding:1px 5px;margin-left:4px;">⛔ Stop Permanen</span>' : (i.customer_status === 'isolated' ? '<span class="badge badge-warning" style="font-size:9.5px;padding:1px 5px;margin-left:4px;">⚡ Terisolir</span>' : '')}</div>
@@ -306,7 +311,7 @@ async function invoices(el, filters = null) {
                     ${i.status !== 'paid' && Number(i.pending_amount || 0) > 0 ? `<div style="margin-top:4px;"><span class="badge badge-warning" style="font-size:10px;">⏳ Menunggu Validasi: ${fmtRp(i.pending_amount)}</span></div>` : ''}
                     ${lateDays > 0 ? `<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;"><span class="badge badge-danger mono" style="font-size:10px;padding:2px 7px;">⏱ Telat ${lateDays} hari</span>${lateMonths > 1 ? `<span class="badge badge-warning mono" style="font-size:10px;padding:2px 7px;">${lateMonths} bln nunggak</span>` : ''}</div>` : ''}
                     ${i.active_promise_id ? `<div style="margin-top:4px;"><a class="badge badge-warning mono" href="print.php?type=promise&promise_id=${i.active_promise_id}" target="_blank" style="text-decoration:none;">🤝 ${esc(i.active_promise_letter)} (${esc(i.active_promise_date)})</a></div>` : ''}
-                    ${i.payment_method ? `<div class="text-muted" style="font-size:11px;margin-top:2px;">${esc(i.payment_method)}</div>` : ''}
+                    ${i.payment_method ? `<div class="text-muted" style="font-size:11px;margin-top:2px;">${esc(i.payment_method)}</div>` : (i.effective_payment_method_label ? `<div class="text-muted" style="font-size:10.5px;margin-top:2px;">Aturan: ${esc(i.effective_payment_method_label)}</div>` : '')}
                     ${(i.status === 'paid' || i.status === 'partial') && i.last_receipt_no ? `
                       <div style="margin-top:4px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
                         <span class="badge badge-success" style="font-size:9.5px;padding:1px 6px;">✓ Validasi: ${esc(i.last_validated_by || 'Admin')}</span>
@@ -317,7 +322,7 @@ async function invoices(el, filters = null) {
                   <td class="text-right" style="white-space:nowrap;">
                     ${!['paid', 'written_off', 'cancelled', 'void'].includes(i.status)
                       ? `${Number(i.claimable_remaining ?? (remAmt - Number(i.pending_amount || 0))) > 0.01
-                          ? `<button class="btn btn-emerald btn-sm" onclick="Views.openPayModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${i.total_amount}, ${paidAmt}, ${Number(i.pending_amount || 0)})">${i.status === 'partial' ? '+ Cicil / Bayar' : '💳 Bayar / Setor'}</button>`
+                          ? `<button class="btn btn-emerald btn-sm" onclick="Views.openPayModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${i.total_amount}, ${paidAmt}, ${Number(i.pending_amount || 0)}, {subtotal:${Number(i.subtotal || 0)},psbFee:${Number(i.installation_fee || 0)},taxAmount:${Number(i.tax_amount || 0)},uniqueCode:${Number(i.unique_code || 0)},isProrata:${Number(i.is_prorata || 0)},payMode:'${escJs(i.effective_payment_mode || '')}',cycleType:'${escJs(i.effective_cycle_type || '')}',payMethodCode:'${escJs(i.effective_payment_method || '')}',payMethodLabel:'${escJs(i.effective_payment_method_label || '')}'})">${i.status === 'partial' ? '+ Cicil / Bayar' : '💳 Bayar / Setor'}</button>`
                           : `<button class="btn btn-ghost btn-sm" style="color:#b45309;border-color:rgba(245,158,11,0.4);" onclick="App.navigate('customer_settlements')">⏳ Antrean Pelunasan</button>`}
                          <button class="btn btn-gold btn-sm" onclick="Views.openPromiseLetterModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${remAmt})" title="Terbitkan Surat Janji Bayar">🤝 Janji</button>
                          ${_invTab === 'overdue' ? `<button class="btn btn-ghost btn-sm" onclick="Views.quickSendWa(${i.customer_id}, '${escJs(i.full_name)}', '${escJs(i.phone)}', 'Halo ${escJs(i.full_name)}, tagihan ${escJs(i.invoice_no)} (JT ${escJs(i.due_date)}) telah menunggak ${lateDays} hari sebesar ${fmtRp(remAmt)}. Mohon segera lunasi agar layanan tidak terisolir.')" title="Kirim Peringatan WA">💬 WA</button>` : ''}
@@ -608,7 +613,7 @@ function openGenerateInvoicesModal() {
   });
 }
 
-function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 0, pendingAmount = 0) {
+function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 0, pendingAmount = 0, ruleMeta = null) {
   const remaining = Math.max(0, Math.round(Number(amount) - Number(alreadyPaid || 0)));
   const pend = Math.max(0, Math.round(Number(pendingAmount || 0)));
   const claimable = Math.max(0, remaining - pend);
@@ -617,22 +622,32 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
     return;
   }
 
+  const rm = (ruleMeta && typeof ruleMeta === 'object') ? ruleMeta : {};
+  const defMethodCode = String(rm.payMethodCode || '');
+  const defMethodLbl = rm.payMethodLabel || (defMethodCode ? formatPayMethodLabel(defMethodCode) : '');
+  const isBankOrGwRule = defMethodCode === 'manual_transfer' || defMethodCode.startsWith('gateway_');
+  const prefFlowMode = isBankOrGwRule ? 'office_tf' : 'office_cash';
   const userRole = String(state?.user?.role || '').toLowerCase();
   const canOfficeDirect = ['superadmin', 'admin', 'finance'].includes(userRole);
   const accs = _invCashAccountsCache || [];
   const pickAccForType = (type) => {
-    const m = accs.find(a => a.account_type === type) || accs.find(a => Number(a.is_default) === 1) || accs[0];
+    const m = accs.find(a => a.account_type === type)
+      || (type === 'gateway' ? accs.find(a => a.account_type === 'bank') : null)
+      || accs.find(a => Number(a.is_default) === 1)
+      || accs[0];
     return m ? String(m.id) : '';
   };
+  const hasBreakdown = Number(rm.subtotal || 0) > 0 || Number(rm.psbFee || 0) > 0;
 
   openModal(canOfficeDirect ? `Pembayaran Tagihan — ${invoiceNo}` : `Ajukan Setoran Pelunasan — ${invoiceNo}`, `
     <form id="payForm">
       <input type="hidden" name="invoice_id" value="${invoiceId}">
-      <div style="padding:14px 16px;border-radius:12px;background:var(--bg-elevated);margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">
+      <div style="padding:14px 16px;border-radius:12px;background:var(--bg-elevated);margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
         <div>
           <div class="text-muted" style="font-size:11px;">PELANGGAN</div>
           <div style="font-weight:700;font-size:15px;">${esc(customerName)}</div>
-          ${Number(alreadyPaid) > 0 ? `<div class="mono text-secondary" style="font-size:11px;">Sudah dibayar: ${fmtRp(alreadyPaid)} dari ${fmtRp(amount)}</div>` : ''}
+          ${(rm.payMode || defMethodLbl) ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">${rm.payMode ? `<span class="badge badge-info" style="font-size:9.5px;">${rm.payMode === 'postpaid' ? 'Pasca Bayar' : 'Prabayar'} • ${rm.cycleType === 'anniversary' ? 'Anniversary' : 'Kalender'}</span>` : ''}${defMethodLbl ? `<span class="badge badge-muted" style="font-size:9.5px;">💳 ${esc(defMethodLbl)}</span>` : ''}</div>` : ''}
+          ${Number(alreadyPaid) > 0 ? `<div class="mono text-secondary" style="font-size:11px;margin-top:3px;">Sudah dibayar: ${fmtRp(alreadyPaid)} dari ${fmtRp(amount)}</div>` : ''}
           ${pend > 0 ? `<div class="mono" style="font-size:11px;color:#b45309;">Menunggu validasi: ${fmtRp(pend)}</div>` : ''}
         </div>
         <div class="text-right">
@@ -641,12 +656,21 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
         </div>
       </div>
 
+      ${hasBreakdown ? `
+        <div style="padding:9px 12px;border-radius:10px;background:var(--bg-surface);border:1px solid var(--border);font-size:11.5px;margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;"><span>Paket Layanan${Number(rm.isProrata) === 1 ? ' (Pro-Rata)' : ''}</span><b class="mono">${fmtRp(rm.subtotal || 0)}</b></div>
+          ${Number(rm.psbFee || 0) > 0 ? `<div style="display:flex;justify-content:space-between;margin-top:2px;"><span>Biaya Pasang Baru (PSB)</span><b class="mono">${fmtRp(rm.psbFee)}</b></div>` : ''}
+          ${Number(rm.taxAmount || 0) > 0 ? `<div style="display:flex;justify-content:space-between;margin-top:2px;"><span>PPN</span><b class="mono">${fmtRp(rm.taxAmount)}</b></div>` : ''}
+          ${Number(rm.uniqueCode || 0) > 0 ? `<div style="display:flex;justify-content:space-between;margin-top:2px;"><span>Kode Unik Transfer</span><b class="mono">+ ${fmtRp(rm.uniqueCode)}</b></div>` : ''}
+        </div>
+      ` : ''}
+
       ${canOfficeDirect ? `
         <div class="form-group">
-          <label class="form-label">Jalur Penerimaan Pembayaran</label>
+          <label class="form-label">Jalur Penerimaan Pembayaran ${defMethodLbl ? `<span class="badge badge-info" style="font-size:9.5px;">Aturan: ${esc(defMethodLbl)}</span>` : ''}</label>
           <select id="payFlowModeSel" class="input">
-            <option value="office_cash">🏢 Bayar Langsung di Kantor — Cash / Tunai (Langsung Lunas)</option>
-            <option value="office_tf">🏦 Bayar Langsung di Kantor — Transfer Bank (Langsung Lunas)</option>
+            <option value="office_cash" ${prefFlowMode === 'office_cash' ? 'selected' : ''}>🏢 Bayar Langsung di Kantor — Cash / Tunai (Langsung Lunas)</option>
+            <option value="office_tf" ${prefFlowMode === 'office_tf' ? 'selected' : ''}>🏦 Bayar Langsung di Kantor — Transfer / QRIS / VA (Langsung Lunas)</option>
             <option value="collector_queue">⏳ Setoran Penagih Lapangan (Wajib Validasi Antrean)</option>
           </select>
         </div>
@@ -750,7 +774,8 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
       subBtn.textContent = isOffice ? '✓ Lunasi & Masuk Kas Sekarang' : '⏳ Kirim ke Pelunasan Pelanggan';
     }
     if (accSel && isOffice) {
-      const wanted = pickAccForType(mode === 'office_tf' ? 'bank' : 'cash');
+      const wantedType = mode === 'office_tf' ? (defMethodCode.startsWith('gateway_') ? 'gateway' : 'bank') : 'cash';
+      const wanted = pickAccForType(wantedType);
       if (wanted) accSel.value = wanted;
     }
   };
@@ -1256,7 +1281,8 @@ async function billing_cycle(el, tab = null) {
     const cycleModeVal = r.cycle_default_type === 'anniversary' ? 'anniversary' : 'fixed_date';
     const payModeVal = r.cycle_default_payment_mode === 'postpaid' ? 'postpaid' : 'prepaid';
     const prorataEnabled = !!r.cycle_prorata_enabled;
-    const prorataVal = ['daily_exact', 'daily_30', 'half_month'].includes(r.cycle_prorata_mode) ? r.cycle_prorata_mode : 'daily_exact';
+    const validCycleProKeys = Object.keys(PRORATA_MODE_LABELS).filter(k => k !== 'full_no_prorata');
+    const prorataVal = validCycleProKeys.includes(r.cycle_prorata_mode) ? r.cycle_prorata_mode : 'daily_exact';
     const dueModeVal = r.cycle_due_mode === 'relative_days' ? 'relative_days' : 'fixed_day';
     const issueDayVal = Math.max(1, Math.min(28, Number(r.cycle_issue_day || 1)));
     const dueDayVal = Math.max(1, Math.min(31, Number(r.cycle_due_day || 12)));
@@ -1324,15 +1350,18 @@ async function billing_cycle(el, tab = null) {
           </div>
         </div>
 
-        <!-- 3. Prorata Tagihan Pertama (Kalender Serentak) -->
-        <div class="inv-prorata-box">
+        <!-- 3. Prorata Tagihan Pertama (Kalender Serentak — Prabayar & Pasca Bayar) -->
+        <div class="inv-prorata-box" id="cfgProrataBox">
           <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:10px;">
             <div>
-              <div style="font-weight:700;font-size:13px;color:var(--accent);display:flex;align-items:center;gap:6px;">
-                <span>ⓘ</span><span>Prorata Tagihan Pertama (Kalender Serentak)</span>
+              <div style="font-weight:700;font-size:13px;color:var(--accent);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span>ⓘ Prorata Tagihan Pertama (Tanggal Serentak)</span>
+                <span id="cfgProrataCompatBadge" class="badge ${cycleModeVal === 'anniversary' ? 'badge-muted' : 'badge-success'}" style="font-size:10px;padding:2px 7px;">
+                  ${cycleModeVal === 'anniversary' ? 'Mode Anniversary: Umumnya Tanpa Prorata' : `✓ Siap Dipakai untuk ${payModeVal === 'postpaid' ? 'Pasca Bayar' : 'Prabayar'} + Serentak`}
+                </span>
               </div>
               <div class="text-secondary" style="font-size:12px;margin-top:3px;">
-                Aktifkan prorata otomatis untuk tagihan pertama pelanggan baru. Pengaturan ini <b>hanya berlaku 1 kali</b> saat bulan aktivasi, bulan berikutnya otomatis normal pascabayar/prabayar serentak.
+                Aktifkan prorata otomatis untuk tagihan pertama pelanggan baru (<b>berlaku untuk Prabayar maupun Pasca Bayar</b> saat memilih <b>Tanggal Serentak</b>). Hanya berlaku 1 kali di bulan aktivasi, bulan berikutnya otomatis normal.
               </div>
             </div>
             <label class="inv-switch" title="Aktifkan / Nonaktifkan Prorata Otomatis">
@@ -1365,6 +1394,20 @@ async function billing_cycle(el, tab = null) {
                 <div>
                   <div style="font-weight:700;font-size:13px;margin-bottom:2px;">Paruh Bulan (Cut-Off Tengah)</div>
                   <div class="text-secondary" style="font-size:11.5px;">Aktivasi sebelum pertengahan siklus : Bayar Penuh, Lewat pertengahan : Diskon 50%</div>
+                </div>
+                <span class="inv-radio-dot">✓</span>
+              </button>
+              <button type="button" class="inv-radio-card ${prorataVal === 'weekly_tier' ? 'active' : ''}" data-val="weekly_tier">
+                <div>
+                  <div style="font-weight:700;font-size:13px;margin-bottom:2px;">Mingguan / 4 Tier (100% / 75% / 50% / 25%)</div>
+                  <div class="text-secondary" style="font-size:11.5px;">Tgl 1–7: 100% • Tgl 8–15: 75% • Tgl 16–23: 50% • Tgl 24–31: 25%</div>
+                </div>
+                <span class="inv-radio-dot">✓</span>
+              </button>
+              <button type="button" class="inv-radio-card ${prorataVal === 'round_up_5000' ? 'active' : ''}" data-val="round_up_5000">
+                <div>
+                  <div style="font-weight:700;font-size:13px;margin-bottom:2px;">Harian Presisi + Pembulatan Rp 5.000</div>
+                  <div class="text-secondary" style="font-size:11.5px;">Hasil prorata harian dibulatkan ke atas kelipatan Rp 5.000</div>
                 </div>
                 <span class="inv-radio-dot">✓</span>
               </button>
@@ -1620,9 +1663,24 @@ async function billing_cycle(el, tab = null) {
         });
       });
     };
-    bindRadioGroup('cfgCycleCards', 'cfgCycleType');
-    bindRadioGroup('cfgPayModeCards', 'cfgPayMode');
+    const syncCycleRuleBadges = () => {
+      const cyc = document.getElementById('cfgCycleType')?.value || 'fixed_date';
+      const pay = document.getElementById('cfgPayMode')?.value || 'prepaid';
+      const bdg = document.getElementById('cfgProrataCompatBadge');
+      if (bdg) {
+        if (cyc === 'anniversary') {
+          bdg.className = 'badge badge-muted';
+          bdg.textContent = 'Mode Anniversary: Umumnya Tanpa Prorata';
+        } else {
+          bdg.className = 'badge badge-success';
+          bdg.textContent = `✓ Siap Dipakai untuk ${pay === 'postpaid' ? 'Pasca Bayar' : 'Prabayar'} + Serentak`;
+        }
+      }
+    };
+    bindRadioGroup('cfgCycleCards', 'cfgCycleType', syncCycleRuleBadges);
+    bindRadioGroup('cfgPayModeCards', 'cfgPayMode', syncCycleRuleBadges);
     bindRadioGroup('cfgProrataCards', 'cfgProrataMode');
+    syncCycleRuleBadges();
 
     const prToggle = document.getElementById('cfgProrataToggle');
     const syncProrataVis = () => {

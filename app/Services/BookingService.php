@@ -249,6 +249,7 @@ class BookingService
 
         $billingPreview = $this->previewActivationBilling($id);
         $employees = $this->listTechnicians(!empty($b['pop_id']) ? (int) $b['pop_id'] : null);
+        $cashAccounts = $this->db->query('SELECT id, code, name, account_type, is_default FROM cash_accounts ORDER BY is_default DESC, id ASC');
 
         return [
             'booking' => $b,
@@ -257,6 +258,7 @@ class BookingService
             'billing_preview' => $billingPreview,
             'global_rules' => $this->cycleSvc->getRules(),
             'employees' => $employees,
+            'cash_accounts' => $cashAccounts,
         ];
     }
 
@@ -1227,6 +1229,19 @@ class BookingService
             $computedFirstDueDate = SmartBillingCycleService::computeFixedCalendarDueDate($actYm, $actDay, $effectiveDueDay);
         }
 
+        $rawPayMethod = trim((string) ($feeOverrides['default_payment_method'] ?? ($b['default_payment_method'] ?? 'inherit')));
+        if ($modelScope === 'inherit' || $rawPayMethod === '') {
+            $rawPayMethod = 'inherit';
+        }
+        $effectivePayMethod = $rawPayMethod === 'inherit'
+            ? (string) ($rules['cycle_default_payment_method'] ?? 'gateway_qris')
+            : $rawPayMethod;
+        $effectivePayMethodLabel = SmartBillingCycleService::paymentMethodLabel($effectivePayMethod);
+
+        $psbDeferNextCycle = !empty($feeOverrides['psb_defer_to_cycle']) && $feeOverrides['psb_defer_to_cycle'] !== '0';
+        $psbFeeOnInvoice = $psbDeferNextCycle ? 0.0 : $psbFee;
+        $effectiveIssueDay = max(1, min(28, (int) ($rules['cycle_issue_day'] ?? 1)));
+
         $prorata = $this->cycleSvc->calculateProrata(
             $basePkgPrice,
             $actDate,
@@ -1237,7 +1252,7 @@ class BookingService
 
         $pkgSub = (float) ($prorata['prorata_subtotal'] ?? 0);
         // Only Package + Biaya PSB (Pasang Baru) are billed to the customer. Employee fees go to payroll!
-        $taxableBase = $pkgSub + $psbFee;
+        $taxableBase = $pkgSub + $psbFeeOnInvoice;
         $tax = !empty($b['ppn_included']) ? 0.0 : round($taxableBase * ($ppnRate / 100));
         $totalNoUnique = $taxableBase + $tax;
 
@@ -1246,6 +1261,11 @@ class BookingService
             'activation_date' => $actDate,
             'effective_cycle_type' => $effectiveCycleType,
             'effective_payment_mode' => $effectivePayMode,
+            'effective_payment_method' => $effectivePayMethod,
+            'effective_payment_method_label' => $effectivePayMethodLabel,
+            'effective_gateway_channel' => SmartBillingCycleService::defaultGatewayChannelForMethod($effectivePayMethod),
+            'has_unique_code' => ($effectivePayMethod === 'manual_transfer' && $totalNoUnique > 0),
+            'effective_issue_day' => $effectiveIssueDay,
             'effective_due_mode' => $effectiveDueMode,
             'effective_due_day' => $effectiveDueDay,
             'effective_due_days_after' => $effectiveDueDaysAfter,
@@ -1260,6 +1280,8 @@ class BookingService
             'psb_fee_enabled' => $psbFeeEnabled,
             'psb_fee_input' => $psbFeeInput,
             'psb_fee' => $psbFee,
+            'psb_defer_to_cycle' => $psbDeferNextCycle,
+            'psb_fee_on_invoice' => $psbFeeOnInvoice,
             'suggested_psb_fee' => $suggestedPsbFee,
             'installation_fee_enabled' => $psbFeeEnabled,
             'installation_fee_input' => $psbFeeInput,
@@ -1469,12 +1491,12 @@ class BookingService
 
         // Compute first invoice before transaction (Biaya PSB billed to customer; Fee Booking & Fee Instalasi go to Employee Payroll!)
         $feeOverrides = [];
-        foreach (['psb_fee_enabled', 'installation_fee_enabled', 'booking_fee_enabled', 'tech_install_fee_enabled', 'prorata_enabled'] as $flagKey) {
+        foreach (['psb_fee_enabled', 'installation_fee_enabled', 'booking_fee_enabled', 'tech_install_fee_enabled', 'prorata_enabled', 'psb_defer_to_cycle'] as $flagKey) {
             if (array_key_exists($flagKey, $in)) {
                 $feeOverrides[$flagKey] = !empty($in[$flagKey]) && $in[$flagKey] !== '0' && $in[$flagKey] !== 'false';
             }
         }
-        foreach (['psb_fee', 'installation_fee', 'booking_fee', 'booking_fee_employee_id', 'booking_fee_payout_mode', 'booking_fee_payout_method', 'tech_install_fee', 'tech_install_fee_employee_id', 'tech_install_fee_payout_mode', 'tech_install_fee_payout_method', 'fee_payout_mode', 'fee_payout_method', 'invoice_model_scope', 'billing_cycle_type', 'payment_mode', 'due_mode', 'billing_day', 'due_days_after', 'isolir_time'] as $optKey) {
+        foreach (['psb_fee', 'installation_fee', 'booking_fee', 'booking_fee_employee_id', 'booking_fee_payout_mode', 'booking_fee_payout_method', 'tech_install_fee', 'tech_install_fee_employee_id', 'tech_install_fee_payout_mode', 'tech_install_fee_payout_method', 'fee_payout_mode', 'fee_payout_method', 'invoice_model_scope', 'billing_cycle_type', 'payment_mode', 'default_payment_method', 'due_mode', 'billing_day', 'due_days_after', 'isolir_time'] as $optKey) {
             if (array_key_exists($optKey, $in)) {
                 $feeOverrides[$optKey] = $in[$optKey];
             }
@@ -1501,9 +1523,13 @@ class BookingService
             $prorataModeInput = 'inherit';
         }
         $calc = $this->previewActivationBilling($id, $today, $prorataModeInput, $feeOverrides);
-        // Customer billing fee (Biaya PSB)
-        $finalPsbFeeEnabled = ($mode !== 'no_invoice' && !$isFree) ? (bool) ($calc['psb_fee_enabled'] ?? false) : false;
-        $finalPsbFee = ($mode !== 'no_invoice' && !$isFree) ? (float) ($calc['psb_fee'] ?? 0) : 0.0;
+        // Customer billing fee (Biaya PSB): allow explicit deferral to next routine cycle when mode === 'no_invoice' + psb_defer_to_cycle
+        $deferPsbToNextCycle = ($mode === 'no_invoice' && !$isFree && !empty($feeOverrides['psb_defer_to_cycle']) && (float) ($calc['psb_fee'] ?? 0) > 0);
+        $finalPsbFeeEnabled = ($deferPsbToNextCycle || ($mode !== 'no_invoice' && !$isFree)) ? (bool) ($calc['psb_fee_enabled'] ?? false) : false;
+        $finalPsbFee = ($deferPsbToNextCycle || ($mode !== 'no_invoice' && !$isFree)) ? (float) ($calc['psb_fee'] ?? 0) : 0.0;
+        $allowedPayMethods = ['inherit', 'gateway_qris', 'gateway_va_bca', 'gateway_va_mandiri', 'gateway_va_bri', 'gateway_va_bni', 'gateway_ewallet', 'auto_deposit', 'manual_transfer', 'collector_cash'];
+        $rawDefPayMethod = trim((string) ($in['default_payment_method'] ?? ($b['default_payment_method'] ?? 'inherit')));
+        $storedDefPayMethod = ($modelScope === 'inherit' || !in_array($rawDefPayMethod, $allowedPayMethods, true)) ? 'inherit' : $rawDefPayMethod;
         $finalInstallMode = $finalPsbFee <= 0
             ? 'free_promo'
             : ((float) ($b['installation_fee'] ?? 0) === $finalPsbFee && ($b['installation_fee_mode'] ?? 'normal') !== 'free_promo'
@@ -1630,12 +1656,12 @@ class BookingService
                 'due_mode' => $storedDueMode,
                 'due_days_after' => $storedDueDaysAfter,
                 'isolir_time' => $storedIsolirTime,
-                'default_payment_method' => $b['default_payment_method'] ?? 'inherit',
+                'default_payment_method' => $storedDefPayMethod,
                 'prorata_mode' => $storedProrataMode,
                 'installation_fee_mode' => $finalInstallMode,
                 'installation_fee' => $finalPsbFee,
                 'booking_fee' => 0.0,
-                'installation_paid' => ($mode === 'paid_now' || $mode === 'no_invoice' || $finalPsbFee <= 0) ? 1 : 0,
+                'installation_paid' => ($mode === 'paid_now' || $finalPsbFee <= 0 || ($mode === 'no_invoice' && !$deferPsbToNextCycle)) ? 1 : 0,
                 'monthly_discount' => (float) ($b['monthly_discount'] ?? 0),
                 'is_free' => $isFree ? 1 : 0,
                 'free_category' => $b['free_category'] ?? '',
@@ -1660,7 +1686,8 @@ class BookingService
             if ($mode !== 'no_invoice' && ($calc['total_before_unique'] > 0)) {
                 $ymCompact = date('Ym');
                 $period = date('Y-m');
-                $uniqueCode = ($mode === 'paid_now') ? 0 : rand(101, 599);
+                $effPayMethodCode = (string) ($calc['effective_payment_method'] ?? 'gateway_qris');
+                $uniqueCode = ($mode !== 'paid_now' && $effPayMethodCode === 'manual_transfer') ? rand(101, 599) : 0;
                 $firstInvoiceTotal = round($calc['total_before_unique'] + $uniqueCode);
 
                 $invSeq = ((int) ($this->db->queryOne('SELECT COALESCE(MAX(id), 0) AS m FROM invoices')['m'] ?? 0)) + 1001;
@@ -1930,15 +1957,22 @@ class BookingService
         // If paid_now selected and invoice exists -> settle via BillingService::payInvoice (outside outer tx so payInvoice manages its own tx cleanly!)
         $paymentRes = null;
         if ($mode === 'paid_now' && $firstInvoiceId) {
-            $payMethod = trim((string) ($in['payment_method'] ?? 'Tunai Teknisi')) ?: 'Tunai Teknisi';
+            $payMethod = trim((string) ($in['payment_method'] ?? ($calc['effective_payment_method_label'] ?? 'Tunai Teknisi'))) ?: 'Tunai Teknisi';
             $payChannel = trim((string) ($in['payment_channel'] ?? 'PSB Loket / Lapangan')) ?: 'PSB Loket / Lapangan';
+            $payMeta = ['source_type' => 'admin'];
+            if (!empty($in['cash_account_id'])) {
+                $payMeta['cash_account_id'] = (int) $in['cash_account_id'];
+            }
             $paymentRes = $this->billing->payInvoice(
                 $firstInvoiceId,
                 $payMethod,
                 $payChannel,
                 $actor['full_name'] ?? 'Admin',
                 "Pelunasan Aktivasi PSB {$b['booking_code']}",
-                isset($actor['id']) ? (int) $actor['id'] : null
+                isset($actor['id']) ? (int) $actor['id'] : null,
+                null,
+                'validated',
+                $payMeta
             );
             $this->db->update('customers', ['installation_paid' => 1], 'id = :id', [':id' => $customerId]);
         }
@@ -1965,9 +1999,12 @@ class BookingService
             $baseUrl = app_base_url();
             $invText = '';
             if ($firstInvoiceNo) {
+                $effPayLbl = (string) ($calc['effective_payment_method_label'] ?? 'QRIS / Virtual Account');
                 $invText = $mode === 'paid_now'
                     ? "• Invoice Awal: {$firstInvoiceNo} (LUNAS Rp " . number_format($firstInvoiceTotal, 0, ',', '.') . ")\n"
-                    : "• Tagihan Awal: {$firstInvoiceNo} — *Rp " . number_format($firstInvoiceTotal, 0, ',', '.') . "*\n• Bayar via QRIS/VA: {$baseUrl}/pay.php?invoice_id={$firstInvoiceId}\n";
+                    : "• Tagihan Awal: {$firstInvoiceNo} — *Rp " . number_format($firstInvoiceTotal, 0, ',', '.') . "* (JT: {$firstDueDate})\n• Pembayaran ({$effPayLbl}): {$baseUrl}/pay.php?invoice_id={$firstInvoiceId}\n";
+            } elseif ($deferPsbToNextCycle && $finalPsbFee > 0) {
+                $invText = "• Biaya Pasang Baru (PSB): *Rp " . number_format($finalPsbFee, 0, ',', '.') . "* (masuk tagihan siklus rutin berikutnya).\n";
             }
             $msg = $this->notifier->renderTemplate('BOOKING_ACTIVATED', [
                 'nama' => $b['full_name'],
@@ -2014,12 +2051,15 @@ class BookingService
                 'scope' => $modelScope ?: ($storedCycleType === 'inherit' && $storedPayMode === 'inherit' && $storedDueMode === 'inherit' ? 'inherit' : 'custom'),
                 'cycle_type' => $calc['effective_cycle_type'],
                 'payment_mode' => $calc['effective_payment_mode'],
+                'default_payment_method' => $calc['effective_payment_method'],
+                'default_payment_method_label' => $calc['effective_payment_method_label'],
                 'prorata_mode' => $calc['prorata_mode'],
                 'due_mode' => $calc['effective_due_mode'],
                 'due_day' => $calc['effective_due_day'],
                 'due_days_after' => $calc['effective_due_days_after'],
                 'isolir_time' => $calc['effective_isolir_time'],
             ],
+            'psb_defer_to_cycle' => $deferPsbToNextCycle,
             'psb_fee' => $finalPsbFee,
             'installation_fee' => $finalPsbFee,
             'booking_fee' => $finalEmpBookFee,

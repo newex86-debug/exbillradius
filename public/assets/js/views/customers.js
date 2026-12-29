@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderExecutiveTiles, getInitials, EXEC_ICONS, mountOdpRadarWidget } from './shared.js?v=10.96';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderExecutiveTiles, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=10.97';
 
 // =========================================================================
 // 3. MANAJEMEN PELANGGAN & CRM
@@ -406,8 +406,22 @@ async function openCustomerDrawer(id) {
           <div><span class="text-muted">ONT/AP Serial:</span> <code class="mono">${esc(c.ont_serial || '-')}</code></div>
           <div><span class="text-muted">IP Static:</span> <code class="mono">${esc(c.static_ip || 'Dynamic Pool')}</code></div>
           <div><span class="text-muted">${isHs ? 'MAC Binding' : 'MAC Address'}:</span> <code class="mono">${esc(c.mac_address || (isHs ? 'Bebas (Captive Portal)' : '-'))}</code></div>
-          <div style="grid-column:1/-1;"><span class="text-muted">Model Invoice:</span> <span class="badge badge-info">${esc(c.billing_cycle_type === 'anniversary' ? 'Anniversary' : (c.billing_cycle_type === 'inherit' || !c.billing_cycle_type ? 'Ikut Default Sistem' : c.billing_cycle_type))}</span> <span class="badge badge-muted">${esc(c.payment_mode === 'postpaid' ? 'Pasca Bayar' : (c.payment_mode === 'prepaid' ? 'Prabayar' : 'Default Bayar'))}</span> ${c.due_mode === 'relative_days' ? `<span class="badge badge-warning">JT H+${c.due_days_after || 7}</span>` : (c.due_mode === 'fixed_day' ? `<span class="badge badge-warning">JT Tgl ${c.billing_day || 12}</span>` : '')}</div>
-          <div style="grid-column:1/-1;"><span class="text-muted">Biaya Pasang Baru (PSB):</span> ${c.installation_fee_mode === 'free_promo' || Number(c.installation_fee || 0) <= 0 ? '<span class="badge badge-success">🎉 Gratis Biaya Pasang Baru (Rp 0)</span>' : `<b class="mono">${fmtRp(c.installation_fee)}</b> ${Number(c.installation_paid) ? '<span class="badge badge-info">Sudah Ditagih</span>' : '<span class="badge badge-warning">Masuk Invoice Pertama</span>'}`}</div>
+          <div style="grid-column:1/-1;"><span class="text-muted">Model Invoice:</span> <span class="badge badge-info">${esc(c.billing_cycle_type === 'anniversary' ? 'Anniversary' : (c.billing_cycle_type === 'inherit' || !c.billing_cycle_type ? 'Ikut Default Sistem' : c.billing_cycle_type))}</span> <span class="badge badge-muted">${esc(c.payment_mode === 'postpaid' ? 'Pasca Bayar' : (c.payment_mode === 'prepaid' ? 'Prabayar' : 'Default Bayar'))}</span> ${c.due_mode === 'relative_days' ? `<span class="badge badge-warning">JT H+${c.due_days_after || 7}</span>` : (c.due_mode === 'fixed_day' ? `<span class="badge badge-warning">JT Tgl ${c.billing_day || 12}</span>` : '')} ${c.default_payment_method && c.default_payment_method !== 'inherit' ? `<span class="badge badge-muted">💳 ${esc(formatPayMethodLabel(c.default_payment_method))}</span>` : ''}</div>
+          <div style="grid-column:1/-1;"><span class="text-muted">Biaya Pasang Baru (PSB):</span> ${(() => {
+            const fee = Number(c.installation_fee || 0);
+            if (c.installation_fee_mode === 'free_promo' || fee <= 0) {
+              return '<span class="badge badge-success">🎉 Gratis Biaya Pasang Baru (Rp 0)</span>';
+            }
+            const psbPaidInv = invoices.find(x => Number(x.installation_fee || 0) > 0 && x.status === 'paid');
+            const psbOpenInv = invoices.find(x => Number(x.installation_fee || 0) > 0 && !['paid', 'cancelled', 'void', 'written_off'].includes(x.status));
+            if (Number(c.installation_paid) === 1 || psbPaidInv) {
+              return `<b class="mono">${fmtRp(fee)}</b> <span class="badge badge-success">✓ Lunas${psbPaidInv ? ` (${esc(psbPaidInv.invoice_no)})` : ''}</span>`;
+            }
+            if (psbOpenInv) {
+              return `<b class="mono">${fmtRp(fee)}</b> <span class="badge badge-info">🕒 Bayar Setelah Aktivasi (${esc(psbOpenInv.invoice_no)})</span>`;
+            }
+            return `<b class="mono">${fmtRp(fee)}</b> <span class="badge badge-warning">🗓 Masuk Siklus Tagihan Berikutnya</span>`;
+          })()}</div>
           ${Number(c.bonus_hotspot_enabled || 0) === 1 && c.bonus_hotspot_username ? `
             <div style="grid-column:1/-1;margin-top:4px;padding:8px 10px;border-radius:9px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
               <div>
@@ -497,11 +511,12 @@ async function openCustomerModal(existing = null, opts = {}) {
     return val === 1 && u === 'months' ? '1 bln' : `${val} ${ul}`;
   };
 
-  const gCycleLbl = gr.cycle_default_type === 'anniversary' ? 'Sesuai Tanggal Aktivasi' : 'Tanggal Serentak (Kalender)';
+  const gCycleLbl = gr.cycle_default_type === 'anniversary' ? 'Sesuai Tanggal Aktivasi' : `Tanggal Serentak (Terbit Tgl ${gr.cycle_issue_day || 1})`;
   const gPayLbl = gr.cycle_default_payment_mode === 'postpaid' ? 'Pasca Bayar' : 'Prabayar';
+  const gPayMethLbl = formatPayMethodLabel(gr.cycle_default_payment_method || 'gateway_qris');
   const gProrataLbl = gr.cycle_default_type === 'anniversary'
     ? 'Tanpa Prorata (Anniversary)'
-    : (gr.cycle_prorata_enabled ? `Prorata (${gr.cycle_prorata_mode === 'daily_30' ? '30 Hari' : (gr.cycle_prorata_mode === 'half_month' ? 'Paruh Bulan' : 'Sangat Akurat')})` : 'Tanpa Prorata');
+    : (gr.cycle_prorata_enabled ? `Prorata (${formatProrataModeLabel(gr.cycle_prorata_mode || 'daily_exact')})` : 'Tanpa Prorata');
   const gDueLbl = gr.cycle_due_mode === 'relative_days'
     ? `H+${gr.cycle_due_days_after || 7} Hari • ${gr.cycle_isolir_time || '23:59'} WIB`
     : `Tgl ${gr.cycle_due_day || 12} Tiap Bulan • ${gr.cycle_isolir_time || '23:59'} WIB`;
@@ -509,7 +524,8 @@ async function openCustomerModal(existing = null, opts = {}) {
   const initCustom = (c.billing_cycle_type && c.billing_cycle_type !== 'inherit')
     || (c.payment_mode && c.payment_mode !== 'inherit')
     || (c.due_mode && c.due_mode !== 'inherit')
-    || (c.prorata_mode && c.prorata_mode !== 'inherit');
+    || (c.prorata_mode && c.prorata_mode !== 'inherit')
+    || (c.default_payment_method && c.default_payment_method !== 'inherit');
   const initScope = initCustom ? 'custom' : 'inherit';
   const initCycleType = (c.billing_cycle_type && c.billing_cycle_type !== 'inherit')
     ? c.billing_cycle_type
@@ -520,9 +536,10 @@ async function openCustomerModal(existing = null, opts = {}) {
   const initProrataOn = initCycleType === 'anniversary'
     ? false
     : (c.prorata_mode && c.prorata_mode !== 'inherit' ? c.prorata_mode !== 'full_no_prorata' : !!gr.cycle_prorata_enabled);
-  const initProrataMode = ['daily_exact', 'daily_30', 'half_month'].includes(c.prorata_mode)
+  const validCustProKeys = Object.keys(PRORATA_MODE_LABELS).filter(k => k !== 'full_no_prorata');
+  const initProrataMode = validCustProKeys.includes(c.prorata_mode)
     ? c.prorata_mode
-    : (['daily_exact', 'daily_30', 'half_month'].includes(gr.cycle_prorata_mode) ? gr.cycle_prorata_mode : 'daily_exact');
+    : (validCustProKeys.includes(gr.cycle_prorata_mode) ? gr.cycle_prorata_mode : 'daily_exact');
   const initDueMode = (c.due_mode && c.due_mode !== 'inherit')
     ? c.due_mode
     : (gr.cycle_due_mode === 'relative_days' ? 'relative_days' : 'fixed_day');
@@ -837,7 +854,7 @@ async function openCustomerModal(existing = null, opts = {}) {
                   <b style="font-size:12.5px;">🌐 Ikut Default Sistem</b>
                   <span class="badge badge-success" style="font-size:9.5px;padding:2px 6px;">Otomatis</span>
                 </div>
-                <div class="text-secondary" style="font-size:11px;line-height:1.4;">${esc(gCycleLbl)} • <b>${esc(gPayLbl)}</b><br>${esc(gProrataLbl)} • ${esc(gDueLbl)}</div>
+                <div class="text-secondary" style="font-size:11px;line-height:1.45;">${esc(gCycleLbl)} • <b>${esc(gPayLbl)}</b><br>${esc(gProrataLbl)} • ${esc(gDueLbl)}<br><span style="color:var(--accent);font-weight:600;">💳 ${esc(gPayMethLbl)}</span></div>
               </div>
               <span class="inv-radio-dot">✓</span>
             </button>
@@ -900,6 +917,14 @@ async function openCustomerModal(existing = null, opts = {}) {
                     <div><b style="font-size:12px;">Paruh Bulan (Cut-Off Tengah)</b><div class="text-muted" style="font-size:10.5px;">Tgl 1–15: Penuh • Tgl 16–31: Diskon 50%</div></div>
                     <span class="inv-radio-dot">✓</span>
                   </button>
+                  <button type="button" class="inv-radio-card ${initProrataMode === 'weekly_tier' ? 'active' : ''}" data-val="weekly_tier" style="padding:8px 11px;">
+                    <div><b style="font-size:12px;">Mingguan / 4 Tier (100% / 75% / 50% / 25%)</b><div class="text-muted" style="font-size:10.5px;">Otomatis sesuai minggu tanggal aktivasi</div></div>
+                    <span class="inv-radio-dot">✓</span>
+                  </button>
+                  <button type="button" class="inv-radio-card ${initProrataMode === 'round_up_5000' ? 'active' : ''}" data-val="round_up_5000" style="padding:8px 11px;">
+                    <div><b style="font-size:12px;">Harian Presisi + Pembulatan Rp 5.000</b><div class="text-muted" style="font-size:10.5px;">Hasil prorata dibulatkan ke atas kelipatan Rp 5.000</div></div>
+                    <span class="inv-radio-dot">✓</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -959,8 +984,8 @@ async function openCustomerModal(existing = null, opts = {}) {
       ${!c.id ? `
       <label class="form-switch-card" id="custAutoInvWrap" style="display:${initFree ? 'none' : 'flex'};">
         <span>
-          <strong style="display:block;font-size:12.5px;">🧾 Langsung terbitkan Invoice Pertama</strong>
-          <span class="text-muted" style="font-size:11px;">Otomatis buat tagihan awal (Paket + Biaya PSB sesuai model invoice)</span>
+          <strong style="display:block;font-size:12.5px;">🧾 Terbitkan Invoice Awal (Bayar Setelah Aktivasi sesuai Aturan JT)</strong>
+          <span class="text-muted" style="font-size:11px;">Pelanggan langsung aktif; tagihan Paket (Prorata) + Biaya PSB terbit ke menu Tagihan &amp; link bayar</span>
         </span>
         <input type="checkbox" id="custAutoInvChk" name="auto_create_psb_invoice" value="1" ${initFree ? '' : 'checked'} style="width:17px;height:17px;accent-color:var(--accent);cursor:pointer;">
       </label>` : ''}

@@ -126,6 +126,7 @@ class BillingController
         $rows = $this->db->query(
             "SELECT i.*, c.full_name, c.customer_code, c.phone, c.area, c.status AS customer_status,
                     c.terminated_at, c.suspend_reason AS customer_stop_reason, c.device_return_status, c.credit_balance,
+                    c.billing_cycle_type, c.payment_mode, c.default_payment_method,
                     p.name AS package_name,
                     (SELECT COUNT(*) FROM invoices i2 WHERE i2.customer_id = i.customer_id AND i2.status = 'overdue') AS customer_overdue_months,
                     (SELECT pp.id FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_id,
@@ -145,6 +146,14 @@ class BillingController
              LIMIT 200",
             $params
         );
+        $cycleRules = $this->db->query("SELECT setting_key, setting_value FROM settings WHERE setting_group = 'cycle'");
+        $ruleMap = [];
+        foreach ($cycleRules as $cr) {
+            $ruleMap[$cr['setting_key']] = $cr['setting_value'];
+        }
+        $defCycleType = (($ruleMap['cycle_default_type'] ?? 'fixed_date') === 'fixed') ? 'fixed_date' : (string) ($ruleMap['cycle_default_type'] ?? 'fixed_date');
+        $defPayMode = (string) ($ruleMap['cycle_default_payment_mode'] ?? 'prepaid');
+        $defPayMethod = (string) ($ruleMap['cycle_default_payment_method'] ?? 'gateway_qris');
         $todayTs = strtotime($today);
         foreach ($rows as &$r) {
             $tot = (float) $r['total_amount'];
@@ -159,6 +168,13 @@ class BillingController
                 ? (int) floor(($todayTs - $dueTs) / 86400)
                 : 0;
             $r['customer_overdue_months'] = (int) ($r['customer_overdue_months'] ?? 0);
+            $effCyc = (!empty($r['billing_cycle_type']) && $r['billing_cycle_type'] !== 'inherit') ? (string) $r['billing_cycle_type'] : $defCycleType;
+            $effMode = (!empty($r['payment_mode']) && $r['payment_mode'] !== 'inherit') ? (string) $r['payment_mode'] : $defPayMode;
+            $effMeth = (!empty($r['default_payment_method']) && $r['default_payment_method'] !== 'inherit') ? (string) $r['default_payment_method'] : $defPayMethod;
+            $r['effective_cycle_type'] = $effCyc;
+            $r['effective_payment_mode'] = $effMode;
+            $r['effective_payment_method'] = $effMeth;
+            $r['effective_payment_method_label'] = \App\Services\SmartBillingCycleService::paymentMethodLabel($effMeth);
         }
 
         $periods = array_column($this->db->query('SELECT DISTINCT billing_period FROM invoices ORDER BY billing_period DESC'), 'billing_period');

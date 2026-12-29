@@ -1,7 +1,7 @@
 /**
  * VizBill — Laporan PPN, BHP Telekomunikasi & Kontribusi USO / KPU
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=10.96';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=10.97';
 
 let _taxTab = 'summary'; // 'summary' | 'ppn_detail' | 'bhp_uso' | 'settings'
 let _taxFilters = {

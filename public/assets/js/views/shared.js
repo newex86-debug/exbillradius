@@ -185,6 +185,38 @@ export function renderFinKpis(cards = [], activeKey = null, cols = 4) {
   `;
 }
 
+export const BILLING_PAY_METHOD_LABELS = {
+  gateway_qris: 'QRIS Instan (Payment Gateway)',
+  gateway_va_bca: 'BCA Virtual Account',
+  gateway_va_mandiri: 'Mandiri Virtual Account',
+  gateway_va_bri: 'BRI Virtual Account',
+  gateway_va_bni: 'BNI Virtual Account',
+  gateway_ewallet: 'E-Wallet (DANA/OVO/ShopeePay)',
+  auto_deposit: 'Auto-Potong Saldo Deposit',
+  manual_transfer: 'Transfer Bank Manual (+Kode Unik)',
+  collector_cash: 'Tunai / Tagih Kolektor Lapangan',
+};
+
+export const PRORATA_MODE_LABELS = {
+  daily_exact: 'Sangat Akurat (Bulan Berjalan)',
+  daily_30: 'Konstan 30 Hari',
+  half_month: 'Paruh Bulan (Cut-Off Tengah)',
+  weekly_tier: 'Mingguan (4 Tier 100/75/50/25%)',
+  cutoff_merge_next: 'Gabung Bulan Depan (+1 Bln)',
+  cutoff_free_next: 'Cut-Off Akhir Bulan',
+  round_up_5000: 'Bulat Rp 5.000',
+  round_up_10000: 'Bulat Rp 10.000',
+  full_no_prorata: 'Tanpa Pro-Rata (100%)',
+};
+
+export function formatPayMethodLabel(code) {
+  return BILLING_PAY_METHOD_LABELS[code] || 'QRIS Instan (Payment Gateway)';
+}
+
+export function formatProrataModeLabel(code) {
+  return PRORATA_MODE_LABELS[code] || 'Sangat Akurat';
+}
+
 export function isValidGeoCoord(lat, lng) {
   if (lat === '' || lat === null || lat === undefined || lng === '' || lng === null || lng === undefined) return false;
   const la = Number(lat);
