@@ -6,7 +6,9 @@
  *  - ?type=thermal&invoice_id=ID  (58mm/80mm POS Thermal Receipt)
  *  - ?type=vouchers&batch=CODE    (Cut-ready Hotspot Voucher Cards)
  */
-require_once __DIR__ . '/app/Core/Bootstrap.php';
+require_once file_exists(__DIR__ . '/app/Core/Bootstrap.php')
+    ? __DIR__ . '/app/Core/Bootstrap.php'
+    : __DIR__ . '/../app/Core/Bootstrap.php';
 
 use App\Core\Database;
 use App\Services\BrandingService;
@@ -1597,9 +1599,12 @@ if ($type === 'vouchers') {
       <div class="grid vtpl-<?= $h($vtpl) ?>">
         <?php foreach ($vouchers as $idx => $v):
           $isSep = ($v['user_mode'] ?? 'same') === 'separate' && $v['password'] !== $v['code'];
-          $durLbl = ((int) $v['validity_hours'] >= 24 && (int) $v['validity_hours'] % 24 === 0)
-              ? (((int) $v['validity_hours'] / 24) . ' Hari')
-              : ((int) $v['validity_hours'] . ' Jam');
+          $isUnlV = !empty($v['is_unlimited']) || strtolower((string) ($v['session_duration'] ?? '')) === 'unlimited';
+          $durLbl = $isUnlV
+              ? '∞ Unlimited'
+              : (((int) $v['validity_hours'] >= 24 && (int) $v['validity_hours'] % 24 === 0)
+                  ? (((int) $v['validity_hours'] / 24) . ' Hari')
+                  : ((int) $v['validity_hours'] . ' Jam'));
           $quotaLbl = ((int) ($v['quota_mb'] ?? 0)) > 0
               ? (((int) $v['quota_mb'] >= 1024 ? round(((int) $v['quota_mb']) / 1024, 1) . ' GB' : ((int) $v['quota_mb'] . ' MB')))
               : 'Unlimited';

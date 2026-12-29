@@ -2,7 +2,9 @@
 /**
  * VizBill — Exclusive Customer Self-Service Portal
  */
-require_once __DIR__ . '/app/Core/Bootstrap.php';
+require_once file_exists(__DIR__ . '/app/Core/Bootstrap.php')
+    ? __DIR__ . '/app/Core/Bootstrap.php'
+    : __DIR__ . '/../app/Core/Bootstrap.php';
 $db = \App\Core\Database::getInstance();
 new \App\Core\Auth($db);
 $isPortalLoggedIn = !empty($_SESSION['portal_customer_id']);
