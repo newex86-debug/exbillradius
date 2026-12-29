@@ -1,7 +1,7 @@
 /**
  * VizBill — Keuangan & Buku Kas Global (Terpadu: Multi-Akun Kas, Mutasi Saldo Berjalan & Laporan Laba Rugi)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.25';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.26';
 
 let _gcbTab = 'ledger'; // 'ledger' | 'report'
 let _gcbFilters = {
@@ -54,13 +54,13 @@ function renderCashflowSvg(series) {
     const x = padL + idx * slotW + 4;
     const bw = Math.max(10, slotW - 10);
     const halfW = Math.max(4, Math.floor((bw - 2) / 2));
-    const inH = Math.round((Number(d.in || 0) / maxVal) * ch);
-    const outH = Math.round((Number(d.out || 0) / maxVal) * ch);
+    const inH = Number(d.in || 0) > 0 ? Math.max(2, Math.round((Number(d.in || 0) / maxVal) * ch)) : 0;
+    const outH = Number(d.out || 0) > 0 ? Math.max(2, Math.round((Number(d.out || 0) / maxVal) * ch)) : 0;
     return `
       <g>
         <title>${esc(d.date)} • Masuk: ${fmtRp(d.in)} | Keluar: ${fmtRp(d.out)}</title>
-        <rect x="${x}" y="${14 + ch - inH}" width="${halfW}" height="${Math.max(2, inH)}" rx="3" fill="#059669"></rect>
-        <rect x="${x + halfW + 2}" y="${14 + ch - outH}" width="${halfW}" height="${Math.max(2, outH)}" rx="3" fill="#e11d48" opacity="0.82"></rect>
+        ${inH > 0 ? `<rect x="${x}" y="${14 + ch - inH}" width="${halfW}" height="${inH}" rx="3" fill="#059669"></rect>` : ''}
+        ${outH > 0 ? `<rect x="${x + halfW + 2}" y="${14 + ch - outH}" width="${halfW}" height="${outH}" rx="3" fill="#e11d48" opacity="0.82"></rect>` : ''}
         <text x="${x + bw / 2}" y="${h - 8}" text-anchor="middle" font-size="9.5" fill="#64748b" font-family="JetBrains Mono, monospace">${esc(d.label || d.date.slice(5))}</text>
       </g>`;
   }).join('');
@@ -120,6 +120,9 @@ export async function global_cashbook(el, forcedTab = null) {
   );
 
   const totalAllAccountsLive = accounts.reduce((acc, a) => acc + Number(a.live_balance || 0), 0);
+  const selectedAccObj = _gcbFilters.account_id !== 'all' ? accounts.find(a => String(a.id) === String(_gcbFilters.account_id)) : null;
+  const shownCashNow = selectedAccObj ? Number(s.global_cash_now ?? selectedAccObj.live_balance ?? 0) : totalAllAccountsLive;
+  const surplusDonor = accounts.slice().sort((a, b) => Number(b.live_balance || 0) - Number(a.live_balance || 0))[0] || null;
   const netVal = Number(s.net_cashflow || 0);
   const marginPct = Number(s.margin_pct || 0);
 
@@ -174,7 +177,7 @@ export async function global_cashbook(el, forcedTab = null) {
           <div class="fin-filter-grid">
             <div>
               <label class="fin-filter-lbl">Bulan</label>
-              <select id="gcbPeriodSel" class="input" onchange="Views.applyGlobalCashbookFilters()">
+              <select id="gcbPeriodSel" class="input" onchange="Views.applyGlobalCashbookFilters('period')">
                 <option value="all" ${_gcbFilters.period === 'all' ? 'selected' : ''}>Semua Bulan</option>
                 ${periods.map(p => `<option value="${esc(p)}" ${_gcbFilters.period === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
               </select>
@@ -222,9 +225,9 @@ export async function global_cashbook(el, forcedTab = null) {
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between;">
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:11.5px;">
               <span class="text-muted">Rentang Tanggal:</span>
-              <input id="gcbFromInp" type="date" class="input mono" style="width:auto;padding:5px 8px;font-size:12px;" value="${esc(_gcbFilters.date_from)}" onchange="Views.applyGlobalCashbookFilters()">
+              <input id="gcbFromInp" type="date" class="input mono" style="width:auto;padding:5px 8px;font-size:12px;" value="${esc(_gcbFilters.date_from)}" onchange="Views.applyGlobalCashbookFilters('date')">
               <span class="text-muted">s/d</span>
-              <input id="gcbToInp" type="date" class="input mono" style="width:auto;padding:5px 8px;font-size:12px;" value="${esc(_gcbFilters.date_to)}" onchange="Views.applyGlobalCashbookFilters()">
+              <input id="gcbToInp" type="date" class="input mono" style="width:auto;padding:5px 8px;font-size:12px;" value="${esc(_gcbFilters.date_to)}" onchange="Views.applyGlobalCashbookFilters('date')">
             </div>
             <div class="fin-filter-actions">
               <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyGlobalCashbookFilters()">Terapkan</button>
@@ -237,9 +240,11 @@ export async function global_cashbook(el, forcedTab = null) {
       <!-- Compact 4 Executive KPIs -->
       ${renderFinKpis([
         {
-          key: 'balance', tone: 'fin-tone-slate',
-          title: 'Total Saldo Kas & Bank', value: fmtRp(totalAllAccountsLive),
-          pill: `${accounts.length} Akun`, meta: `Saldo Awal Periode: ${fmtRp(s.opening_balance || 0)}`,
+          key: 'balance', tone: shownCashNow >= 0 ? 'fin-tone-slate' : 'fin-tone-rose',
+          title: selectedAccObj ? `Saldo: ${selectedAccObj.name}` : 'Total Saldo Kas & Bank', value: fmtRp(shownCashNow),
+          pill: selectedAccObj ? (selectedAccObj.account_type || 'AKUN').toUpperCase() : `${accounts.length} Akun`,
+          valStyle: shownCashNow < 0 ? 'color:var(--rose);' : '',
+          meta: `Saldo Awal Periode: ${fmtRp(s.opening_balance || 0)}`,
         },
         {
           key: 'in', tone: 'fin-tone-emerald',
@@ -274,14 +279,21 @@ export async function global_cashbook(el, forcedTab = null) {
           </div>
           ${accounts.map(a => {
             const active = String(_gcbFilters.account_id) === String(a.id);
-            const icon = a.account_type === 'bank' ? '🏦' : (a.account_type === 'gateway' ? '📱' : '💵');
+            const icon = a.account_type === 'bank' ? '🏦' : (a.account_type === 'gateway' ? '📱' : (a.account_type === 'ewallet' ? '💳' : '💵'));
+            const liveBal = Number(a.live_balance || 0);
+            const canPullSurplus = liveBal < 0 && surplusDonor && Number(surplusDonor.id) !== Number(a.id) && Number(surplusDonor.live_balance || 0) > 0;
+            const pullAmt = canPullSurplus ? Math.min(Math.round(Number(surplusDonor.live_balance)), Math.round(Math.abs(liveBal))) : 0;
             return `
               <div class="fin-acct-card ${active ? 'active' : ''}" onclick="Views.selectCashbookAccount('${a.id}')">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                   <span style="font-size:11px;font-weight:700;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${icon} ${esc(a.name)}</span>
                   <button type="button" class="btn btn-ghost btn-sm" style="padding:0 5px;font-size:10px;" onclick="event.stopPropagation();Views.openCashAccountModalById(${a.id})" title="Edit Akun Kas">✏️</button>
                 </div>
-                <div class="mono" style="font-size:16px;font-weight:800;margin-top:3px;color:${Number(a.live_balance || 0) >= 0 ? 'var(--text-primary)' : 'var(--rose)'};">${fmtRp(a.live_balance || 0)}</div>
+                <div class="mono" style="font-size:16px;font-weight:800;margin-top:3px;color:${liveBal >= 0 ? 'var(--text-primary)' : 'var(--rose)'};">${fmtRp(liveBal)}</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px;font-size:10px;">
+                  <span class="text-muted mono" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${a.account_number ? esc(a.account_number) : `In ${fmtRp(a.total_in || 0)} • Out ${fmtRp(a.total_out || 0)}`}</span>
+                  ${canPullSurplus ? `<button type="button" class="badge badge-info" style="border:none;cursor:pointer;font-size:9.5px;padding:1px 6px;flex-shrink:0;" title="Tarik dana surplus dari ${esc(surplusDonor.name)} agar rekening tidak minus" onclick="event.stopPropagation();Views.openCashbookEntryModal('transfer', ${surplusDonor.id}, ${a.id}, ${pullAmt})">⇄ Tarik Saldo</button>` : ''}
+                </div>
               </div>`;
           }).join('')}
         </div>
@@ -458,11 +470,22 @@ function selectCashbookAccount(accId) {
   if (el) global_cashbook(el);
 }
 
-function applyGlobalCashbookFilters() {
+function applyGlobalCashbookFilters(changedBy = '') {
+  let period = document.getElementById('gcbPeriodSel')?.value || 'all';
+  let dateFrom = document.getElementById('gcbFromInp')?.value || '';
+  let dateTo = document.getElementById('gcbToInp')?.value || '';
+  if (changedBy === 'date' && (dateFrom || dateTo)) {
+    period = 'all';
+  } else if (changedBy === 'period' && period !== 'all') {
+    dateFrom = '';
+    dateTo = '';
+  } else if ((dateFrom || dateTo) && period !== 'all') {
+    period = 'all';
+  }
   _gcbFilters = {
-    period: document.getElementById('gcbPeriodSel')?.value || 'all',
-    date_from: document.getElementById('gcbFromInp')?.value || '',
-    date_to: document.getElementById('gcbToInp')?.value || '',
+    period,
+    date_from: dateFrom,
+    date_to: dateTo,
     account_id: document.getElementById('gcbAccSel')?.value || 'all',
     direction: document.getElementById('gcbDirSel')?.value || 'all',
     source: document.getElementById('gcbSrcSel')?.value || 'all',
@@ -499,15 +522,17 @@ function switchGcbBreakTab(tab) {
   if (el) global_cashbook(el);
 }
 
-function openCashbookEntryModal(defaultType = 'in') {
+function openCashbookEntryModal(defaultType = 'in', preFromAccId = null, preToAccId = null, preAmount = null) {
   const titleMap = {
     in: '📥 Catat Pemasukan Kas Manual',
     out: '📤 Catat Pengeluaran Kas Kecil / Manual',
     transfer: '⇄ Transfer / Mutasi Antar Akun Kas',
   };
   const cats = defaultType === 'in' ? _gcbManualInCats : (defaultType === 'out' ? _gcbManualOutCats : ['Mutasi Antar Akun Kas']);
-  const firstAcc = _gcbAccountsCache[0]?.id || 1;
-  const secondAcc = _gcbAccountsCache[1]?.id || firstAcc;
+  const firstAcc = preFromAccId || _gcbAccountsCache[0]?.id || 1;
+  const secondAcc = preToAccId || (_gcbAccountsCache.find(x => Number(x.id) !== Number(firstAcc))?.id) || firstAcc;
+  const initAmtAttr = preAmount && Number(preAmount) > 0 ? `value="${Math.round(Number(preAmount))}"` : '';
+  const initTitleVal = (defaultType === 'transfer' && preFromAccId && preToAccId) ? 'Settlement / Pencairan Saldo ke Rekening Operasional' : '';
 
   openModal(titleMap[defaultType] || 'Catat Mutasi Buku Kas', `
     <form id="gcbEntryForm">
@@ -544,11 +569,11 @@ function openCashbookEntryModal(defaultType = 'in') {
         </div>
         <div class="form-group">
           <label class="form-label">Nominal (Rp) *</label>
-          <input type="number" name="amount" class="input mono" min="100" step="1" required placeholder="100000">
+          <input type="number" name="amount" class="input mono" min="100" step="1" required placeholder="100000" ${initAmtAttr}>
         </div>
         <div class="form-group full">
           <label class="form-label">Uraian / Keterangan Transaksi *</label>
-          <input name="title" class="input" required placeholder="Misal: Setor tunai kasir ke Bank BCA / Penjualan perangkat">
+          <input name="title" class="input" required value="${esc(initTitleVal)}" placeholder="Misal: Setor tunai kasir ke Bank BCA / Penjualan perangkat">
         </div>
         <div class="form-group">
           <label class="form-label">Metode / Kanal</label>
@@ -565,7 +590,7 @@ function openCashbookEntryModal(defaultType = 'in') {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">✓ Simpan ke Buku Kas</button>
+        <button id="gcbEntrySubmitBtn" type="submit" class="btn btn-primary">✓ Simpan ke Buku Kas</button>
       </div>
     </form>
   `, 560);
@@ -585,6 +610,9 @@ function openCashbookEntryModal(defaultType = 'in') {
 
   document.getElementById('gcbEntryForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const btn = document.getElementById('gcbEntrySubmitBtn');
+    const orig = btn?.textContent || '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
     const body = Object.fromEntries(new FormData(e.target).entries());
     body.amount = Number(body.amount || 0);
     body.account_id = Number(body.account_id);
@@ -596,7 +624,10 @@ function openCashbookEntryModal(defaultType = 'in') {
       toast(res.message, 'success');
       const vc = document.getElementById('viewContainer');
       if (vc) global_cashbook(vc);
-    } catch (err) { toast(err.message, 'error'); }
+    } catch (err) {
+      toast(err.message, 'error');
+      if (btn) { btn.disabled = false; btn.textContent = orig; }
+    }
   });
 }
 
@@ -647,13 +678,16 @@ function openCashAccountModal(existing = null) {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">💾 Simpan Akun Kas</button>
+        <button id="gcbAccSubmitBtn" type="submit" class="btn btn-primary">💾 Simpan Akun Kas</button>
       </div>
     </form>
   `, 520);
 
   document.getElementById('gcbAccForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const btn = document.getElementById('gcbAccSubmitBtn');
+    const orig = btn?.textContent || '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
     const body = Object.fromEntries(new FormData(e.target).entries());
     body.opening_balance = Number(body.opening_balance || 0);
     try {
@@ -662,7 +696,10 @@ function openCashAccountModal(existing = null) {
       toast(res.message, 'success');
       const vc = document.getElementById('viewContainer');
       if (vc) global_cashbook(vc);
-    } catch (err) { toast(err.message, 'error'); }
+    } catch (err) {
+      toast(err.message, 'error');
+      if (btn) { btn.disabled = false; btn.textContent = orig; }
+    }
   });
 }
 

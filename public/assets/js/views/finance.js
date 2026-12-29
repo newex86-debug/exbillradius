@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=11.25';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=11.26';
 
 // =========================================================================
 // 10. KEUANGAN, KAS & LAPORAN P&L
@@ -71,7 +71,15 @@ async function finance(el) {
   `;
 }
 
-function openExpenseModal() {
+async function openExpenseModal() {
+  let accs = [];
+  try {
+    const r = await api('global_cashbook', { params: { period: 'all' } });
+    accs = r.data?.accounts || [];
+  } catch (_) {}
+  const defBank = accs.find(a => a.account_type === 'bank') || accs.find(a => Number(a.is_default) === 1) || accs[0];
+  const defAccId = defBank ? String(defBank.id) : '';
+
   openModal('Catat Pengeluaran Operasional', `
     <form id="expForm">
       <div class="form-grid">
@@ -85,7 +93,17 @@ function openExpenseModal() {
             <option>Marketing & Sales</option>
           </select>
         </div>
-        <div class="form-group"><label class="form-label">Nominal (Rp) *</label><input class="input" type="number" name="amount" required min="1000"></div>
+        <div class="form-group"><label class="form-label">Nominal (Rp) *</label><input class="input mono" type="number" name="amount" required min="1000" placeholder="100000"></div>
+        <div class="form-group"><label class="form-label">Sumber Akun Kas / Bank *</label>
+          <select class="input" name="cash_account_id" ${accs.length ? 'required' : ''}>
+            ${accs.length
+              ? accs.map(a => {
+                  const ico = a.account_type === 'bank' ? '🏦' : (a.account_type === 'gateway' ? '📱' : (a.account_type === 'ewallet' ? '💳' : '💵'));
+                  return `<option value="${a.id}" ${String(a.id) === defAccId ? 'selected' : ''}>${ico} ${esc(a.name)} (${fmtRp(a.live_balance || 0)})</option>`;
+                }).join('')
+              : '<option value="">Bank / Kas Default</option>'}
+          </select>
+        </div>
         <div class="form-group"><label class="form-label">POP / Cabang</label>
           <select class="input" name="pop_id">
             ${(state.cache.pops || []).map(p => `<option value="${p.id}" ${Number(state.selectedPopId) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.city)}</option>`).join('')}
@@ -94,20 +112,28 @@ function openExpenseModal() {
         <div class="form-group"><label class="form-label">Vendor / Penerima</label><input class="input" name="vendor" placeholder="PT FiberTech"></div>
         <div class="form-group"><label class="form-label">Tanggal</label><input class="input" type="date" name="expense_date" value="${new Date().toISOString().slice(0, 10)}"></div>
       </div>
-      <div style="display:flex;justify-content:flex-end;gap:10px;">
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">Simpan Pengeluaran</button>
+        <button id="expSubmitBtn" type="submit" class="btn btn-primary">Simpan Pengeluaran</button>
       </div>
     </form>
-  `, 520);
+  `, 540);
   document.getElementById('expForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    const btn = document.getElementById('expSubmitBtn');
+    const orig = btn?.textContent || '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
     try {
-      const res = await api('expense_add', { method: 'POST', body: Object.fromEntries(new FormData(e.target).entries()) });
+      const body = Object.fromEntries(new FormData(e.target).entries());
+      if (body.cash_account_id) body.cash_account_id = Number(body.cash_account_id);
+      const res = await api('expense_add', { method: 'POST', body });
       closeModal();
       toast(res.message, 'success');
       navigate(state.route || 'finance');
-    } catch (err) { toast(err.message, 'error'); }
+    } catch (err) {
+      toast(err.message, 'error');
+      if (btn) { btn.disabled = false; btn.textContent = orig; }
+    }
   });
 }
 

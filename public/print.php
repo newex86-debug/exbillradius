@@ -6,7 +6,7 @@
  *  - ?type=thermal&invoice_id=ID  (58mm/80mm POS Thermal Receipt)
  *  - ?type=vouchers&batch=CODE    (Cut-ready Hotspot Voucher Cards)
  */
-require_once __DIR__ . '/../app/Core/Bootstrap.php';
+require_once __DIR__ . '/app/Core/Bootstrap.php';
 
 use App\Core\Database;
 use App\Services\BrandingService;
@@ -452,6 +452,7 @@ if ($type === 'global_cashbook') {
         'direction'  => $_GET['direction'] ?? 'all',
         'source'     => $_GET['source'] ?? 'all',
         'q'          => $_GET['q'] ?? '',
+        'unlimited'  => true,
     ]);
     $s = $data['summary'] ?? [];
     $rows = $data['ledger'] ?? [];

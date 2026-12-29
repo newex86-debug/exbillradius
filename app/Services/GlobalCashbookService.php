@@ -62,7 +62,7 @@ class GlobalCashbookService
         }
         $dateFrom = $this->sanitizeDate((string) ($filters['date_from'] ?? ''));
         $dateTo = $this->sanitizeDate((string) ($filters['date_to'] ?? ''));
-        if (($dateFrom !== '' || $dateTo !== '') && !isset($filters['period'])) {
+        if (($dateFrom !== '' || $dateTo !== '') && empty($filters['keep_period'])) {
             $period = 'all';
         }
         $popFilterRaw = trim((string) ($filters['pop_filter'] ?? 'all'));
@@ -411,7 +411,10 @@ class GlobalCashbookService
                 'voucher_expense' => 'Biaya Voucher',
                 default => 'Pengeluaran Ops',
             };
-            $accId = $this->mapMethodToAccountId((string) ($ex['payment_method'] ?? ''), $roleAccounts, $defaultAccId);
+            $explicitAccId = (int) ($ex['cash_account_id'] ?? 0);
+            $accId = ($explicitAccId > 0 && isset($accountsById[$explicitAccId]))
+                ? $explicitAccId
+                : $this->mapMethodToAccountId((string) ($ex['payment_method'] ?? ''), $roleAccounts, $defaultAccId);
             $popId = (int) ($ex['pop_id'] ?: 1);
             $allEvents[] = [
                 'uid'           => 'exp-' . $ex['id'],
@@ -755,12 +758,21 @@ class GlobalCashbookService
             $popScope ? [':pid' => $popScope] : []
         );
 
+        $activeAccounts = array_values(array_filter(
+            $accountsById,
+            static fn (array $a): bool => (int) ($a['is_active'] ?? 1) === 1
+        ));
+        if (empty($activeAccounts)) {
+            $activeAccounts = array_values($accountsById);
+        }
+        $unlimited = !empty($filters['unlimited']);
+
         return [
             'period'          => $period,
             'today'           => $today,
-            'accounts'        => array_values($accountsById),
+            'accounts'        => $activeAccounts,
             'summary'         => $summary,
-            'ledger'          => array_slice($ledgerDesc, 0, 350),
+            'ledger'          => $unlimited ? $ledgerDesc : array_slice($ledgerDesc, 0, 350),
             'total_ledger'    => count($ledgerDesc),
             'daily_series'    => array_values(array_slice($dailyMap, -21, null, true)),
             'in_breakdown'    => $inBreakdown,

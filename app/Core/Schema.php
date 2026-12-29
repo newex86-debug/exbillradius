@@ -3,7 +3,7 @@ namespace App\Core;
 
 class Schema
 {
-    public const SCHEMA_VERSION = '2026_12_29_015_customer_issue_day';
+    public const SCHEMA_VERSION = '2026_12_30_001_expense_cash_account';
     /** @var array<string, bool> */
     private static array $initializedDbs = [];
 
@@ -197,6 +197,7 @@ class Schema
                 expense_date {$str(20)} NOT NULL,
                 vendor {$str(120)},
                 payment_method {$str(40)} DEFAULT 'transfer',
+                cash_account_id {$int} NULL,
                 notes {$txt},
                 created_by {$str(100)},
                 created_at {$dt}
@@ -1143,6 +1144,7 @@ class Schema
         self::ensureColumnExists($db, 'payments', 'cancelled_at', $isMysql ? 'DATETIME NULL' : 'TEXT NULL');
         self::ensureColumnExists($db, 'payments', 'cancel_reason', $isMysql ? 'TEXT NULL' : 'TEXT NULL');
         self::ensureColumnExists($db, 'payments', 'cash_account_id', 'INTEGER NULL');
+        self::ensureColumnExists($db, 'expenses', 'cash_account_id', 'INTEGER NULL');
         self::ensureColumnExists($db, 'payments', 'service_action', $isMysql ? "VARCHAR(20) NOT NULL DEFAULT 'keep'" : "TEXT NOT NULL DEFAULT 'keep'");
         self::ensureColumnExists($db, 'payments', 'service_shield_until', $isMysql ? 'VARCHAR(20) NULL' : 'TEXT NULL');
         self::ensureColumnExists($db, 'payments', 'discount_amount', $isMysql ? 'DECIMAL(15,2) NOT NULL DEFAULT 0' : 'REAL NOT NULL DEFAULT 0');

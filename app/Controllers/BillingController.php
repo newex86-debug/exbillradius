@@ -857,20 +857,45 @@ class BillingController
             Response::error('Nama pengeluaran dan nominal valid wajib diisi.');
         }
 
-        $seq = ((int) ($this->db->queryOne('SELECT COUNT(*) AS c FROM expenses')['c'] ?? 0)) + 101;
+        $cashAccId = !empty($in['cash_account_id']) ? (int) $in['cash_account_id'] : null;
+        $payMethod = trim((string) ($in['payment_method'] ?? ''));
+        if ($cashAccId) {
+            $accRow = $this->db->queryOne('SELECT id, name, account_type FROM cash_accounts WHERE id = :id', [':id' => $cashAccId]);
+            if (!$accRow) {
+                Response::error('Akun Kas / Bank pembayar tidak ditemukan.', 400);
+            }
+            if ($payMethod === '') {
+                $payMethod = match (strtolower((string) ($accRow['account_type'] ?? 'bank'))) {
+                    'cash'    => 'Kas Tunai',
+                    'gateway' => 'QRIS / Gateway',
+                    'ewallet' => 'E-Wallet',
+                    default   => 'Transfer Bank',
+                };
+            }
+        }
+        if ($payMethod === '') {
+            $payMethod = 'Transfer Bank';
+        }
+
+        $seq = ((int) ($this->db->queryOne('SELECT COALESCE(MAX(id), 0) AS m FROM expenses')['m'] ?? 0)) + 101;
         $expNo = 'EXP-' . date('Ym') . '-' . $seq;
+        while ($this->db->queryOne('SELECT id FROM expenses WHERE expense_no = :n', [':n' => $expNo])) {
+            $seq++;
+            $expNo = 'EXP-' . date('Ym') . '-' . $seq;
+        }
         $id = $this->db->insert('expenses', [
-            'expense_no' => $expNo,
-            'category' => trim((string) ($in['category'] ?? 'Operasional & Teknisi')),
-            'title' => $title,
-            'amount' => $amount,
-            'expense_date' => trim((string) ($in['expense_date'] ?? date('Y-m-d'))),
-            'vendor' => trim((string) ($in['vendor'] ?? '-')),
-            'payment_method' => trim((string) ($in['payment_method'] ?? 'Transfer Bank')),
-            'pop_id' => $popScope ?: (!empty($in['pop_id']) ? (int) $in['pop_id'] : 1),
-            'notes' => trim((string) ($in['notes'] ?? '')),
-            'created_by' => $actor['full_name'],
-            'created_at' => date('Y-m-d H:i:s'),
+            'expense_no'      => $expNo,
+            'category'        => trim((string) ($in['category'] ?? 'Operasional & Teknisi')),
+            'title'           => $title,
+            'amount'          => $amount,
+            'expense_date'    => trim((string) ($in['expense_date'] ?? date('Y-m-d'))),
+            'vendor'          => trim((string) ($in['vendor'] ?? '-')),
+            'payment_method'  => $payMethod,
+            'cash_account_id' => $cashAccId,
+            'pop_id'          => $popScope ?: (!empty($in['pop_id']) ? (int) $in['pop_id'] : 1),
+            'notes'           => trim((string) ($in['notes'] ?? '')),
+            'created_by'      => $actor['full_name'],
+            'created_at'      => date('Y-m-d H:i:s'),
         ]);
 
         $this->auth->audit((int) $actor['id'], $actor['full_name'], 'EXPENSE_CREATE', "Pengeluaran {$expNo}: {$title} Rp " . number_format($amount, 0, ',', '.'), 'expense', $id);
@@ -1847,6 +1872,7 @@ class BillingController
             'direction'  => $_GET['direction'] ?? 'all',
             'source'     => $_GET['source'] ?? 'all',
             'q'          => $_GET['q'] ?? '',
+            'unlimited'  => true,
         ]);
         Response::ok($data);
     }
@@ -1896,6 +1922,7 @@ class BillingController
             'direction'  => $_GET['direction'] ?? 'all',
             'source'     => $_GET['source'] ?? 'all',
             'q'          => $_GET['q'] ?? '',
+            'unlimited'  => true,
         ]);
         $rows = array_map(static function (array $r): array {
             $d = (float) ($r['delta'] ?? 0);
