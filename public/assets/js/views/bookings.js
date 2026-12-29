@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.02';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.03';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
@@ -530,8 +530,8 @@ function renderBookingTable(items) {
           <thead>
             <tr>
               <th>Kode &amp; Mode</th>
-              <th>Calon Pelanggan</th>
               <th>Aksi</th>
+              <th>Calon Pelanggan</th>
               <th>Paket &amp; Biaya PSB</th>
               <th>Teknisi &amp; Jadwal</th>
               <th>ODP / Optik / User</th>
@@ -555,6 +555,11 @@ function renderBookingTable(items) {
                   </div>
                 </td>
                 <td>
+                  <div class="psb-row-actions">
+                    ${renderBookingRowActions(b)}
+                  </div>
+                </td>
+                <td>
                   <div style="display:flex;align-items:center;gap:7px;">
                     <span class="psb-avatar">${esc(_initials(b.full_name))}</span>
                     <div style="min-width:0;">
@@ -562,11 +567,6 @@ function renderBookingTable(items) {
                       <div class="text-muted mono" style="font-size:10px;margin-top:1px;">${esc(b.phone)} &bull; ${esc(b.area || b.pop_city || '-')}</div>
                       <div class="text-muted psb-addr" title="${esc(b.address || '')}">${esc(b.address || '-')}</div>
                     </div>
-                  </div>
-                </td>
-                <td>
-                  <div class="psb-row-actions">
-                    ${renderBookingRowActions(b)}
                   </div>
                 </td>
                 <td>
