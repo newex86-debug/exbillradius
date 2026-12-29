@@ -789,6 +789,283 @@ class BillingService
         ];
     }
 
+    /**
+     * Revise / Reverse a validated settlement (e.g., wrong customer/invoice picked):
+     * - Mode 'transfer': voids wrong payment row (preserves immutable ledger), restores wrong invoice/promises/Auto-Isolir,
+     *                    and re-posts a validated settlement onto the correct target invoice & customer.
+     * - Mode 'void':     voids wrong payment row cleanly, restores wrong invoice/promises/Auto-Isolir, removes from Cashbook.
+     */
+    public function reviseValidatedCustomerPayment(int $paymentId, array $in, array $actor): array
+    {
+        $now = date('Y-m-d H:i:s');
+        $today = date('Y-m-d');
+        $actorName = trim((string) ($actor['full_name'] ?? 'Admin')) ?: 'Admin';
+        $actorId = !empty($actor['id']) ? (int) $actor['id'] : null;
+        $actorRole = strtolower(trim((string) ($actor['role'] ?? '')));
+        $actorPopId = !empty($actor['pop_id']) ? (int) $actor['pop_id'] : 0;
+
+        $mode = strtolower(trim((string) ($in['revise_mode'] ?? 'transfer')));
+        if (!in_array($mode, ['transfer', 'void'], true)) {
+            throw new \RuntimeException('Mode revisi harus "transfer" atau "void".');
+        }
+        $targetInvoiceId = (int) ($in['target_invoice_id'] ?? 0);
+        $cleanReason = mb_substr(trim((string) ($in['reason'] ?? '')), 0, 450);
+        if ($cleanReason === '') {
+            throw new \RuntimeException('Alasan revisi setoran wajib diisi untuk audit keuangan.');
+        }
+
+        $wrongCustomerShouldIsolate = false;
+        $wrongCustomerId = 0;
+        $wrongCustomerName = '';
+        $wrongInvoiceNo = '';
+        $appliedTarget = null;
+        $targetInv = null;
+        $newPaymentId = null;
+        $newReceiptNo = null;
+        $targetCashAcc = null;
+
+        $this->db->beginTransaction();
+        try {
+            $pm = $this->db->queryOne(
+                "SELECT pay.*, i.invoice_no, i.total_amount AS inv_total, i.due_date AS inv_due, i.installation_fee AS inv_psb,
+                        c.full_name, c.pop_id AS cust_pop_id, c.status AS cust_status, c.is_free, c.auto_isolir_exempt
+                 FROM payments pay
+                 JOIN invoices i ON i.id = pay.invoice_id
+                 JOIN customers c ON c.id = pay.customer_id
+                 WHERE pay.id = :id",
+                [':id' => $paymentId]
+            );
+            if (!$pm) {
+                throw new \RuntimeException('Data setoran tidak ditemukan.');
+            }
+            if ((string) ($pm['validation_status'] ?? 'validated') !== 'validated') {
+                throw new \RuntimeException("Setoran {$pm['receipt_no']} tidak berstatus Tervalidasi (status saat ini: {$pm['validation_status']}).");
+            }
+            if (in_array((string) ($pm['method'] ?? ''), ['Auto-Deduct Saldo Deposit', 'Saldo Deposit'], true)) {
+                throw new \RuntimeException('Pembayaran potong saldo deposit tidak dapat direvisi melalui fitur pindah/void setoran ini.');
+            }
+            if ($actorPopId > 0 && $actorRole !== 'superadmin' && (int) ($pm['cust_pop_id'] ?? 0) !== $actorPopId) {
+                throw new \RuntimeException('Anda tidak memiliki izin merevisi setoran cabang POP lain.');
+            }
+
+            $wrongInvoiceId = (int) $pm['invoice_id'];
+            $wrongCustomerId = (int) $pm['customer_id'];
+            $wrongCustomerName = (string) ($pm['full_name'] ?? '-');
+            $wrongInvoiceNo = (string) ($pm['invoice_no'] ?? '-');
+            $origAmount = round((float) $pm['amount'], 2);
+
+            if ($mode === 'transfer') {
+                if ($targetInvoiceId <= 0) {
+                    throw new \RuntimeException('Pilih tagihan / pelanggan tujuan yang benar terlebih dahulu.');
+                }
+                if ($targetInvoiceId === $wrongInvoiceId) {
+                    throw new \RuntimeException('Tagihan tujuan sama dengan tagihan asal. Pilih pelanggan/tagihan yang berbeda atau gunakan mode Batalkan Validasi.');
+                }
+                $targetInv = $this->loadInvoiceWithCustomer($targetInvoiceId);
+                if (!$targetInv) {
+                    throw new \RuntimeException('Tagihan pelanggan tujuan tidak ditemukan.');
+                }
+                if ($actorPopId > 0 && $actorRole !== 'superadmin' && (int) ($targetInv['pop_id'] ?? 0) !== $actorPopId) {
+                    throw new \RuntimeException('Anda tidak memiliki izin memindahkan setoran ke cabang POP lain.');
+                }
+                if (in_array((string) ($targetInv['status'] ?? ''), ['paid', 'written_off', 'cancelled', 'void'], true)) {
+                    throw new \RuntimeException("Tagihan tujuan {$targetInv['invoice_no']} sudah berstatus {$targetInv['status']}.");
+                }
+                $targetRem = max(0.0, round((float) $targetInv['total_amount'] - (float) ($targetInv['paid_amount'] ?? 0), 2));
+                $targetPend = $this->getPendingAmountForInvoice($targetInvoiceId);
+                $targetClaimable = max(0.0, round($targetRem - $targetPend, 2));
+                if ($origAmount > ($targetClaimable + 1.0)) {
+                    throw new \RuntimeException("Nominal setoran (" . number_format($origAmount, 0, ',', '.') . ") melebihi sisa dapat disetor tagihan {$targetInv['invoice_no']} (" . number_format($targetClaimable, 0, ',', '.') . '). Gunakan mode "Batalkan Validasi (Void)" lalu input ulang dengan nominal yang tepat.');
+                }
+            }
+
+            // 1. Mark wrong payment as cancelled (immutable audit history; automatically excluded from Cashbook)
+            $cancelTag = $mode === 'transfer'
+                ? "[REVISI PINDAH -> {$targetInv['invoice_no']} ({$targetInv['full_name']})] {$cleanReason}"
+                : "[REVISI BATAL/VOID] {$cleanReason}";
+            $this->db->update('payments', [
+                'validation_status' => 'cancelled',
+                'cancelled_by'      => $actorName,
+                'cancelled_at'      => $now,
+                'cancel_reason'     => mb_substr($cancelTag, 0, 500),
+            ], 'id = :id', [':id' => $paymentId]);
+
+            // 2. Recompute wrong invoice paid_amount strictly from remaining validated payments
+            $remValRow = $this->db->queryOne(
+                "SELECT COALESCE(SUM(amount), 0) AS s, MAX(method) AS last_method, MAX(reference_no) AS last_ref, MAX(COALESCE(validated_at, paid_at)) AS last_dt
+                 FROM payments
+                 WHERE invoice_id = :iid AND COALESCE(validation_status, 'validated') = 'validated'",
+                [':iid' => $wrongInvoiceId]
+            );
+            $restoredPaid = round((float) ($remValRow['s'] ?? 0), 2);
+            $wrongTotal = round((float) ($pm['inv_total'] ?? 0), 2);
+            $wrongDue = (string) ($pm['inv_due'] ?? '');
+
+            if ($restoredPaid >= ($wrongTotal - 1.0) && $wrongTotal > 0) {
+                $restoredStatus = 'paid';
+                $restoredPaidClamped = $wrongTotal;
+            } elseif ($restoredPaid > 0.01) {
+                $restoredStatus = 'partial';
+                $restoredPaidClamped = $restoredPaid;
+            } elseif ($wrongDue !== '' && $wrongDue < $today) {
+                $restoredStatus = 'overdue';
+                $restoredPaidClamped = 0.0;
+            } else {
+                $restoredStatus = 'unpaid';
+                $restoredPaidClamped = 0.0;
+            }
+
+            $invRestore = [
+                'paid_amount'    => $restoredPaidClamped,
+                'status'         => $restoredStatus,
+                'payment_method' => $restoredPaidClamped > 0.01 ? (string) ($remValRow['last_method'] ?? '') : '',
+                'payment_ref'    => $restoredPaidClamped > 0.01 ? (string) ($remValRow['last_ref'] ?? '') : null,
+                'paid_at'        => $restoredStatus === 'paid' ? ($remValRow['last_dt'] ?: $now) : null,
+            ];
+            $this->db->update('invoices', $invRestore, 'id = :id', [':id' => $wrongInvoiceId]);
+
+            // Restore PSB / active/breached promise on wrong invoice if no longer paid
+            if ($restoredStatus !== 'paid') {
+                if ((float) ($pm['inv_psb'] ?? 0) > 0) {
+                    $otherPaidPsb = (int) ($this->db->queryOne(
+                        "SELECT COUNT(*) AS c FROM invoices WHERE customer_id = :cid AND id != :iid AND status = 'paid' AND COALESCE(installation_fee, 0) > 0",
+                        [':cid' => $wrongCustomerId, ':iid' => $wrongInvoiceId]
+                    )['c'] ?? 0);
+                    if ($otherPaidPsb === 0) {
+                        $this->db->update('customers', ['installation_paid' => 0], 'id = :id', [':id' => $wrongCustomerId]);
+                    }
+                }
+                $fulfilledProm = $this->db->queryOne(
+                    "SELECT * FROM payment_promises WHERE invoice_id = :iid AND status = 'fulfilled' ORDER BY id DESC LIMIT 1",
+                    [':iid' => $wrongInvoiceId]
+                );
+                if ($fulfilledProm) {
+                    $promRestSt = ((string) ($fulfilledProm['promised_date'] ?? '') < $today) ? 'breached' : 'active';
+                    $this->db->update('payment_promises', [
+                        'status'       => $promRestSt,
+                        'fulfilled_at' => null,
+                    ], 'id = :id', [':id' => (int) $fulfilledProm['id']]);
+                    if ($promRestSt === 'active') {
+                        $this->db->update('customers', ['promise_to_pay_until' => $fulfilledProm['promised_date']], 'id = :id', [':id' => $wrongCustomerId]);
+                    }
+                }
+            }
+
+            // Re-evaluate whether wrong customer must return to isolated status
+            if (($pm['cust_status'] ?? '') === 'active' && empty($pm['is_free']) && empty($pm['auto_isolir_exempt'])) {
+                $overdueCnt = (int) ($this->db->queryOne(
+                    "SELECT COUNT(*) AS c FROM invoices
+                     WHERE customer_id = :cid
+                       AND (status = 'overdue' OR (status IN ('unpaid', 'partial') AND COALESCE(due_date, '') != '' AND due_date < :td))",
+                    [':cid' => $wrongCustomerId, ':td' => $today]
+                )['c'] ?? 0);
+                $activePromValid = (int) ($this->db->queryOne(
+                    "SELECT COUNT(*) AS c FROM payment_promises WHERE customer_id = :cid AND status = 'active' AND promised_date >= :td",
+                    [':cid' => $wrongCustomerId, ':td' => $today]
+                )['c'] ?? 0);
+                if ($overdueCnt > 0 && $activePromValid === 0) {
+                    $wrongCustomerShouldIsolate = true;
+                }
+            }
+
+            // 3. Mode 'transfer': issue clean validated payment onto the correct customer/invoice
+            if ($mode === 'transfer' && $targetInv) {
+                $targetActualPay = min($targetClaimable, $origAmount);
+                $ym = date('Ym');
+                $paySeq = ((int) ($this->db->queryOne('SELECT COALESCE(MAX(id), 0) AS m FROM payments')['m'] ?? 0)) + 5001;
+                $newReceiptNo = "RCP/{$ym}/" . str_pad((string) $paySeq, 4, '0', STR_PAD_LEFT);
+                while ($this->db->queryOne('SELECT id FROM payments WHERE receipt_no = :r', [':r' => $newReceiptNo])) {
+                    $paySeq++;
+                    $newReceiptNo = "RCP/{$ym}/" . str_pad((string) $paySeq, 4, '0', STR_PAD_LEFT);
+                }
+                $newRefNo = 'REV-' . strtoupper(substr(md5($pm['receipt_no'] . $targetInv['invoice_no'] . microtime(true)), 0, 10));
+                $reqAccId = !empty($pm['cash_account_id']) ? (int) $pm['cash_account_id'] : null;
+                $targetCashAcc = $this->resolveDefaultCashAccount((string) $pm['method'], $reqAccId);
+
+                $newPaymentId = $this->db->insert('payments', [
+                    'receipt_no'        => $newReceiptNo,
+                    'invoice_id'        => $targetInvoiceId,
+                    'customer_id'       => (int) $targetInv['customer_id'],
+                    'amount'            => $targetActualPay,
+                    'method'            => (string) $pm['method'],
+                    'channel'           => (string) ($pm['channel'] ?: 'Revisi Validasi Setoran'),
+                    'reference_no'      => $newRefNo,
+                    'received_by'       => (string) ($pm['received_by'] ?: $actorName),
+                    'notes'             => mb_substr("[Revisi dari {$pm['receipt_no']} • {$wrongCustomerName}] {$cleanReason}", 0, 500),
+                    'validation_status' => 'validated',
+                    'source_type'       => (string) ($pm['source_type'] ?? 'collector'),
+                    'proof_url'         => $pm['proof_url'] ?? null,
+                    'sender_name'       => $pm['sender_name'] ?? null,
+                    'transfer_bank'     => $pm['transfer_bank'] ?? null,
+                    'cash_account_id'   => $targetCashAcc ? (int) $targetCashAcc['id'] : null,
+                    'validated_by'      => $actorName,
+                    'validated_at'      => $now,
+                    'paid_at'           => (string) ($pm['paid_at'] ?: $now),
+                    'created_at'        => $now,
+                ]);
+
+                $appliedTarget = $this->applyValidatedInvoiceEffects(
+                    $targetInv,
+                    $targetActualPay,
+                    (string) $pm['method'],
+                    $newRefNo,
+                    $now
+                );
+            }
+
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            if ($this->db->pdo()->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+
+        // Post-commit network sync (Auto-Isolir wrong customer if overdue & Auto Un-Isolir right customer if eligible)
+        if ($wrongCustomerShouldIsolate && $wrongCustomerId > 0) {
+            try {
+                $this->isolateCustomer($wrongCustomerId, $actor, "Revisi setoran {$wrongInvoiceNo}: {$cleanReason}");
+            } catch (\Throwable $_) {
+            }
+        }
+        if ($appliedTarget && $targetInv) {
+            $appliedTarget = $this->syncAutoUnisolirNetwork($appliedTarget);
+            $this->dispatchPaymentPostEffects(
+                $targetInv,
+                $appliedTarget,
+                (string) ($pm['method'] ?? 'Tunai'),
+                $origAmount,
+                $actorName,
+                $actorId,
+                true,
+                (string) $newReceiptNo
+            );
+        }
+
+        $auditDesc = $mode === 'transfer' && $targetInv
+            ? "Revisi setoran {$pm['receipt_no']} Rp " . number_format($origAmount, 0, ',', '.') . ": dipindahkan dari {$wrongCustomerName} ({$wrongInvoiceNo}) -> {$targetInv['full_name']} ({$targetInv['invoice_no']} / {$newReceiptNo}) — {$cleanReason}"
+            : "Revisi batal/void setoran {$pm['receipt_no']} ({$wrongCustomerName} • {$wrongInvoiceNo}) Rp " . number_format($origAmount, 0, ',', '.') . " — {$cleanReason}";
+        $this->auth->audit($actorId, $actorName, 'PAYMENT_SETTLEMENT_REVISE', $auditDesc, 'invoice', $wrongInvoiceId);
+
+        return [
+            'mode'                  => $mode,
+            'old_payment_id'        => $paymentId,
+            'old_receipt_no'        => (string) ($pm['receipt_no'] ?? ''),
+            'wrong_customer_name'   => $wrongCustomerName,
+            'wrong_invoice_no'      => $wrongInvoiceNo,
+            'wrong_invoice_status'  => $restoredStatus,
+            'wrong_reisolated'      => $wrongCustomerShouldIsolate,
+            'new_payment_id'        => $newPaymentId,
+            'new_receipt_no'        => $newReceiptNo,
+            'target_invoice_no'     => $targetInv ? (string) $targetInv['invoice_no'] : null,
+            'target_customer_name'  => $targetInv ? (string) $targetInv['full_name'] : null,
+            'target_invoice_status' => $appliedTarget ? (string) $appliedTarget['new_status'] : null,
+            'target_reactivated'    => $appliedTarget ? (bool) $appliedTarget['auto_reactivated'] : false,
+            'cash_account_name'     => $targetCashAcc ? (string) $targetCashAcc['name'] : null,
+            'amount'                => $origAmount,
+        ];
+    }
+
     public function isolateCustomer(int $customerId, array $actor, string $reason = 'Tagihan melewati jatuh tempo'): array
     {
         $customer = $this->db->queryOne(

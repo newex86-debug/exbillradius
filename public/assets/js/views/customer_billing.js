@@ -1,7 +1,7 @@
 /**
  * VizBill — Penagihan Pelanggan (Menu Penagih / Kolektor Tagihan Internet)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.09';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.10';
 
 let _cbScope = 'global';
 let _cbTab = 'unpaid';
@@ -838,9 +838,11 @@ export async function customer_settlements(el, forcedTab = null) {
                           <button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(244,63,94,0.35);" onclick="Views.openCancelCustSettlementModal(${r.id}, '${escJs(r.receipt_no)}', '${escJs(r.full_name)}', ${r.amount})">✕ Cancel</button>
                         ` : (isCanc
                           ? '<span class="badge badge-danger">Dibatalkan</span>'
-                          : `<button type="button" class="btn btn-ghost btn-sm" title="Lihat Invoice di Billing, Tagihan & Auto-Isolir" onclick="Views.openInvoicesFiltered({ tab: '${r.invoice_status === 'partial' ? 'partial' : 'paid'}', q: '${escJs(r.invoice_no)}' })">🧾 Billing</button>
-                             <button type="button" class="btn btn-ghost btn-sm" title="Lihat Mutasi di Keuangan & Buku Kas Global" onclick="Views.openCashbookFiltered({ period: 'all', source: 'customer_invoice', q: '${escJs(r.receipt_no)}' })">🏦 Kas</button>
-                             <a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${r.invoice_id}" target="_blank">🖨 Nota</a>`
+                          : `
+                             <a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${r.invoice_id}" target="_blank">🖨 Nota</a>
+                             ${!['Auto-Deduct Saldo Deposit', 'Saldo Deposit'].includes(String(r.method || ''))
+                               ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--amber);" onclick="Views.openReviseCustSettlementModal(${r.id})" title="Koreksi / Pindahkan jika salah pilih pelanggan atau batalkan validasi">↺ Revisi</button>`
+                               : ''}`
                         )}
                       </div>
                     </td>
@@ -1110,6 +1112,141 @@ async function validateBatchCustSettlements() {
   });
 }
 
+function openReviseCustSettlementModal(paymentId) {
+  const r = _csRowsCache.find(x => Number(x.id) === Number(paymentId));
+  if (!r) return;
+  const origAmt = Number(r.amount || 0);
+  const eligibleTargets = (_csOpenInvoicesCache || []).filter(inv =>
+    Number(inv.id) !== Number(r.invoice_id) && (Number(inv.claimable_remaining || 0) + 1) >= origAmt
+  );
+  const hasTargets = eligibleTargets.length > 0;
+  const renderOpts = (qTxt = '') => {
+    const ql = String(qTxt || '').toLowerCase().trim();
+    const list = ql
+      ? eligibleTargets.filter(inv =>
+          String(inv.full_name || '').toLowerCase().includes(ql)
+          || String(inv.invoice_no || '').toLowerCase().includes(ql)
+          || String(inv.customer_code || '').toLowerCase().includes(ql)
+        )
+      : eligibleTargets;
+    return list.length
+      ? list.map(inv => `<option value="${inv.id}">${esc(inv.full_name)} • ${esc(inv.invoice_no)} (Sisa: ${fmtRp(inv.claimable_remaining || 0)})</option>`).join('')
+      : '<option value="">-- Tidak ada tagihan tujuan yang sesuai nominal ini --</option>';
+  };
+
+  openModal(`↺ Revisi Setoran Tervalidasi — ${esc(r.receipt_no)}`, `
+    <div style="padding:11px 13px;border-radius:11px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div>
+          <b>${esc(r.full_name)}</b> <span class="mono text-muted">(${esc(r.invoice_no)})</span>
+          <div class="text-muted" style="margin-top:2px;">Penagih: <b>${esc(r.received_by || '-')}</b> • Metode: <b>${esc(r.method || '-')}</b>${r.cash_account_name ? ` • Kas: <b>${esc(r.cash_account_name)}</b>` : ''}</div>
+        </div>
+        <div class="mono" style="font-size:17px;font-weight:800;color:var(--emerald);">${fmtRp(origAmt)}</div>
+      </div>
+    </div>
+
+    <form id="csReviseForm">
+      <input type="hidden" name="payment_id" value="${r.id}">
+      <div class="form-group">
+        <label class="form-label">Tindakan Revisi / Koreksi *</label>
+        <select id="csRevModeSel" name="revise_mode" class="input">
+          <option value="transfer" ${hasTargets ? 'selected' : ''}>🔄 Pindahkan ke Pelanggan / Tagihan yang Benar (Saldo Kas Tetap, Pelanggan Asal Dibatalkan)</option>
+          <option value="void" ${hasTargets ? '' : 'selected'}>↩ Batalkan Validasi &amp; Kembalikan Tagihan (Void Koreksi + Hapus dari Buku Kas)</option>
+        </select>
+      </div>
+
+      <div id="csRevTransferWrap" style="${hasTargets ? '' : 'display:none;'}">
+        <div class="form-group">
+          <label class="form-label">Cari Pelanggan / Tagihan Tujuan yang Benar</label>
+          <input id="csRevSearchInp" type="text" class="input" placeholder="🔍 Ketik nama pelanggan atau nomor invoice..." style="margin-bottom:6px;">
+          <select id="csRevTargetSel" name="target_invoice_id" class="input">
+            ${renderOpts('')}
+          </select>
+          <div class="text-muted" style="font-size:11px;margin-top:4px;">Menampilkan tagihan terbuka dengan sisa dapat disetor &ge; <b>${fmtRp(origAmt)}</b>. Jika nominalnya berbeda, pilih mode <b>Batalkan Validasi</b> lalu input ulang di Terima Setoran.</div>
+        </div>
+      </div>
+
+      <div id="csRevImpactBox" style="padding:9px 11px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.34);font-size:11.5px;margin-bottom:12px;">
+        <span id="csRevImpactTxt">${hasTargets
+          ? `<b>${esc(r.full_name)}</b> (${esc(r.invoice_no)}) dikembalikan ke Belum Lunas/Menunggak (+ Auto-Isolir ulang jika telat), dan pembayaran dipindah bersih ke pelanggan tujuan terpilih.`
+          : `Validasi <b>${esc(r.receipt_no)}</b> dibatalkan, tagihan <b>${esc(r.invoice_no)}</b> dibuka kembali, dan catatan uang masuk di Buku Kas Global ditarik otomatis.`}</span>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Alasan Revisi (Wajib untuk Audit) *</label>
+        <input name="reason" class="input" required placeholder="Misal: Salah pilih nama pelanggan saat input Terima Setoran" value="Salah klik nama pelanggan saat pencatatan Terima Setoran">
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Tutup</button>
+        <button id="csRevSubmitBtn" type="submit" class="btn btn-primary">${hasTargets ? '🔄 Pindahkan &amp; Sinkronkan' : '↩ Batalkan Validasi Sekarang'}</button>
+      </div>
+    </form>
+  `, 560);
+
+  const modeSel = document.getElementById('csRevModeSel');
+  const tfWrap = document.getElementById('csRevTransferWrap');
+  const subBtn = document.getElementById('csRevSubmitBtn');
+  const impTxt = document.getElementById('csRevImpactTxt');
+  const syncModeUi = () => {
+    const isTf = (modeSel?.value || 'transfer') === 'transfer';
+    if (tfWrap) tfWrap.style.display = isTf ? '' : 'none';
+    if (subBtn) {
+      subBtn.className = `btn ${isTf ? 'btn-primary' : 'btn-danger'}`;
+      subBtn.textContent = isTf ? '🔄 Pindahkan & Sinkronkan' : '↩ Batalkan Validasi Sekarang';
+    }
+    if (impTxt) {
+      impTxt.innerHTML = isTf
+        ? `<b>${esc(r.full_name)}</b> (${esc(r.invoice_no)}) dikembalikan ke Belum Lunas/Menunggak (+ Auto-Isolir ulang jika telat), dan pembayaran dipindah bersih ke pelanggan tujuan terpilih.`
+        : `Validasi <b>${esc(r.receipt_no)}</b> dibatalkan, tagihan <b>${esc(r.invoice_no)}</b> dibuka kembali, dan catatan uang masuk di Buku Kas Global ditarik otomatis.`;
+    }
+  };
+  modeSel?.addEventListener('change', syncModeUi);
+  syncModeUi();
+
+  document.getElementById('csRevSearchInp')?.addEventListener('input', (e) => {
+    const sel = document.getElementById('csRevTargetSel');
+    if (sel) sel.innerHTML = renderOpts(e.target.value);
+  });
+
+  document.getElementById('csReviseForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.target).entries());
+    body.payment_id = Number(body.payment_id);
+    if (body.revise_mode === 'transfer') {
+      body.target_invoice_id = Number(body.target_invoice_id || 0);
+      if (!body.target_invoice_id) {
+        toast('Pilih pelanggan / tagihan tujuan yang benar terlebih dahulu.', 'warning');
+        return;
+      }
+    } else {
+      delete body.target_invoice_id;
+    }
+    try {
+      const res = await api('customer_settlement_revise', { method: 'POST', body });
+      const d = res.data || {};
+      syncSettlementSidebarBadges(d._badges);
+      closeModal();
+      toast(res.message, 'success');
+      _csLastSyncBanner = d.mode === 'transfer' ? {
+        title: `Revisi Pindah: ${d.old_receipt_no} → ${d.new_receipt_no} (${d.target_customer_name})`,
+        detail: `${d.wrong_customer_name} (${d.wrong_invoice_no}) dikembalikan ke ${String(d.wrong_invoice_status || 'unpaid').toUpperCase()}${d.wrong_reisolated ? ' (+ Auto-Isolir ulang)' : ''}; ${d.target_customer_name} (${d.target_invoice_no}) ${String(d.target_invoice_status || 'paid').toUpperCase()}${d.target_reactivated ? ' (+ Auto Un-Isolir)' : ''}.`,
+        invoiceNo: d.target_invoice_no || '',
+        invoiceTab: d.target_invoice_status === 'partial' ? 'partial' : 'paid',
+        receiptNo: d.new_receipt_no || '',
+      } : {
+        title: `Revisi Void: ${d.old_receipt_no} (${d.wrong_customer_name})`,
+        detail: `Tagihan ${d.wrong_invoice_no} dikembalikan ke ${String(d.wrong_invoice_status || 'unpaid').toUpperCase()}${d.wrong_reisolated ? ' (+ Auto-Isolir ulang)' : ''} & Buku Kas diperbarui.`,
+        invoiceNo: d.wrong_invoice_no || '',
+        invoiceTab: d.wrong_invoice_status === 'overdue' ? 'overdue' : 'unpaid',
+        receiptNo: '',
+      };
+      const vc = document.getElementById('viewContainer');
+      if (vc) customer_settlements(vc);
+    } catch (err) { toast(err.message, 'error'); }
+  });
+}
+
 function openCancelCustSettlementModal(paymentId, receiptNo, customerName, amount) {
   openModal(`✕ Batalkan Setoran — ${esc(receiptNo)}`, `
     <div style="padding:10px 12px;border-radius:10px;background:rgba(244,63,94,0.08);border:1px solid rgba(244,63,94,0.3);margin-bottom:12px;font-size:12.5px;">
@@ -1246,6 +1383,7 @@ export const exportsMap = {
   toggleSelectAllCustSettlements,
   updateCustSettlementSelection,
   validateBatchCustSettlements,
+  openReviseCustSettlementModal,
   openCancelCustSettlementModal,
   openSubmitCustSettlementModal,
 };

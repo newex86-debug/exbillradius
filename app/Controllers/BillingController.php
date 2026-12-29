@@ -1274,7 +1274,7 @@ class BillingController
              JOIN customers c ON c.id = i.customer_id
              WHERE " . implode(' AND ', $invWhere) . "
              ORDER BY i.due_date ASC, i.id DESC
-             LIMIT 160",
+             LIMIT 300",
             $invParams
         );
         $openInvoices = [];
@@ -1415,6 +1415,36 @@ class BillingController
             $res['pending_count'] = $badges['pending_settlements'];
             $res['_badges'] = $badges;
             Response::ok($res, "Setoran {$res['receipt_no']} ({$res['customer_name']}) berhasil dibatalkan.");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function reviseCustomerSettlement(array $actor): never
+    {
+        $this->auth->requireRole($actor, ['superadmin', 'admin', 'finance']);
+        try {
+            $in = Response::input();
+            $id = (int) ($in['payment_id'] ?? ($in['id'] ?? 0));
+            $res = $this->billing->reviseValidatedCustomerPayment($id, $in, $actor);
+            $badges = $this->computeLiveBillingBadges($actor);
+            $res['pending_count'] = $badges['pending_settlements'];
+            $res['_badges'] = $badges;
+            if (($res['mode'] ?? 'void') === 'transfer') {
+                $msg = "Revisi setoran {$res['old_receipt_no']} ({$res['wrong_customer_name']}) berhasil dipindah ke {$res['target_customer_name']} ({$res['target_invoice_no']}) -> {$res['new_receipt_no']} (Rp " . number_format((float) ($res['amount'] ?? 0), 0, ',', '.') . ")!";
+                if (!empty($res['wrong_reisolated'])) {
+                    $msg .= " Layanan {$res['wrong_customer_name']} dikembalikan ke status isolir.";
+                }
+                if (!empty($res['target_reactivated'])) {
+                    $msg .= " Layanan {$res['target_customer_name']} otomatis aktif kembali (Auto Un-Isolir)!";
+                }
+            } else {
+                $msg = "Revisi pembatalan setoran {$res['old_receipt_no']} ({$res['wrong_customer_name']}) berhasil diproses; tagihan & kas global telah dikembalikan.";
+                if (!empty($res['wrong_reisolated'])) {
+                    $msg .= " Layanan {$res['wrong_customer_name']} dikembalikan ke status isolir.";
+                }
+            }
+            Response::ok($res, $msg);
         } catch (\Throwable $e) {
             Response::error($e->getMessage(), 422);
         }
