@@ -1,7 +1,7 @@
 /**
  * VizBill — Hub Master Data Referensi (Wilayah/Area, Tipe ONT/CPE, POP, Paket, Karyawan, Perangkat & Akses)
  */
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, state } from './shared.js?v=11.16';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, state } from './shared.js?v=11.18';
 
 let _mdTab = 'areas';
 let _mdSearch = '';

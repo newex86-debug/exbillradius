@@ -902,16 +902,30 @@ class SmartBillingCycleService
         return ['customer' => $c['full_name'], 'balance_after' => $newBal, 'reference' => $ref, 'payment_method' => $cleanMethod];
     }
 
-    public function setPromiseToPay(int $customerId, ?string $untilDate, array $actor): array
+    public function setPromiseToPay(int $customerId, ?string $untilDate, array $actor, string $serviceAction = 'keep'): array
     {
-        $c = $this->db->queryOne('SELECT id, full_name FROM customers WHERE id = :id', [':id' => $customerId]);
+        $c = $this->db->queryOne('SELECT id, full_name, status FROM customers WHERE id = :id', [':id' => $customerId]);
         if (!$c) {
             throw new \RuntimeException('Pelanggan tidak ditemukan.');
         }
+        $sa = in_array(strtolower(trim($serviceAction)), ['on', 'off', 'keep'], true) ? strtolower(trim($serviceAction)) : 'keep';
         $val = ($untilDate !== null && trim($untilDate) !== '') ? trim($untilDate) : null;
+        if ($sa === 'off') {
+            $this->db->update('customers', ['promise_to_pay_until' => null], 'id = :id', [':id' => $customerId]);
+            if (($c['status'] ?? '') === 'active') {
+                $this->billing->isolateCustomer($customerId, $actor, 'Janji Bayar (Internet Dimatikan s/d Pelunasan)');
+            }
+            $this->auth->audit((int) ($actor['id'] ?? 1), $actor['full_name'] ?? 'Admin', 'PROMISE_TO_PAY', "Janji Bayar {$c['full_name']} (Internet Mati / Terisolir s/d Lunas)", 'customer', $customerId);
+            return ['customer' => $c['full_name'], 'promise_to_pay_until' => null, 'service_action' => 'off'];
+        }
+
         $this->db->update('customers', ['promise_to_pay_until' => $val], 'id = :id', [':id' => $customerId]);
-        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'PROMISE_TO_PAY', $val ? "Set Janji Bayar {$c['full_name']} s/d {$val} (tunda auto-isolir)" : "Hapus Janji Bayar {$c['full_name']}", 'customer', $customerId);
-        return ['customer' => $c['full_name'], 'promise_to_pay_until' => $val];
+        if ($sa === 'on' && $val !== null && ($c['status'] ?? '') === 'isolated') {
+            $this->billing->activateCustomer($customerId, $actor);
+        }
+        $actNote = $sa === 'on' ? ' • Internet Nyala (Auto Un-Isolir)' : '';
+        $this->auth->audit((int) ($actor['id'] ?? 1), $actor['full_name'] ?? 'Admin', 'PROMISE_TO_PAY', $val ? "Set Janji Bayar {$c['full_name']} s/d {$val} (tunda auto-isolir{$actNote})" : "Hapus Janji Bayar {$c['full_name']}", 'customer', $customerId);
+        return ['customer' => $c['full_name'], 'promise_to_pay_until' => $val, 'service_action' => $sa];
     }
 
     public function toggleVipExempt(int $customerId, bool $exempt, array $actor): array

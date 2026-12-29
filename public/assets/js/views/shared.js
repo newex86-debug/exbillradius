@@ -66,7 +66,7 @@ export const EXEC_ICONS = {
   wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>',
   trendUp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>',
   trendDown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>',
-  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.06"/></svg>',
   clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
   ticket: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>',
   store: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l2-4h14l2 4"/><path d="M3 9h18v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9z"/><path d="M9 22V12h6v10"/></svg>',
@@ -727,4 +727,53 @@ export function mountOdpRadarWidget(opts = {}) {
     refresh: render,
     setOpen,
   };
+}
+
+/**
+ * Shared 2-choice selector for Internet Nyala vs Internet Mati on Bayar Sebagian & Janji Bayar modals.
+ */
+export function renderServiceActionToggle(opts = {}) {
+  const uid = String(opts.uid || ('svc_' + Math.random().toString(36).slice(2, 7)));
+  const fieldName = String(opts.name || 'service_action');
+  const def = opts.defaultAction === 'off' ? 'off' : 'on';
+  const showShield = Boolean(opts.showShield);
+  const shieldName = String(opts.shieldName || 'service_shield_until');
+  const defShield = String(opts.defaultShieldDate || '');
+  const minDate = String(opts.minDate || new Date().toISOString().slice(0, 10));
+  const title = esc(opts.title || 'Kontrol Koneksi Internet Pelanggan');
+  const onLabel = esc(opts.onLabel || 'Internet Nyala');
+  const offLabel = esc(opts.offLabel || 'Internet Mati');
+  const onDesc = esc(opts.onDesc || 'Aktifkan / buka isolir FreeRADIUS & MikroTik');
+  const offDesc = esc(opts.offDesc || 'Matikan / tetap terisolir hingga pelunasan penuh');
+  const disabledAttr = opts.disabled ? 'disabled' : '';
+
+  return `
+    <div id="${uid}_wrap" class="form-group" style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:10px;">
+      <label class="form-label" style="margin-bottom:8px;">${title}</label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <label style="display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:8px;border:1.5px solid rgba(16,185,129,0.42);background:rgba(16,185,129,0.07);cursor:pointer;">
+          <input type="radio" name="${esc(fieldName)}" value="on" ${def === 'on' ? 'checked' : ''} ${disabledAttr}
+            onchange="const sh=document.getElementById('${uid}_shield_wrap');if(sh)sh.style.display='';" style="margin-top:2px;accent-color:#059669;">
+          <span>
+            <b style="display:block;font-size:12px;color:#059669;">🟢 ${onLabel}</b>
+            <span class="text-muted" style="font-size:10.5px;line-height:1.3;display:block;">${onDesc}</span>
+          </span>
+        </label>
+        <label style="display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:8px;border:1.5px solid rgba(244,63,94,0.38);background:rgba(244,63,94,0.06);cursor:pointer;">
+          <input type="radio" name="${esc(fieldName)}" value="off" ${def === 'off' ? 'checked' : ''} ${disabledAttr}
+            onchange="const sh=document.getElementById('${uid}_shield_wrap');if(sh)sh.style.display='none';" style="margin-top:2px;accent-color:#e11d48;">
+          <span>
+            <b style="display:block;font-size:12px;color:#e11d48;">🔴 ${offLabel}</b>
+            <span class="text-muted" style="font-size:10.5px;line-height:1.3;display:block;">${offDesc}</span>
+          </span>
+        </label>
+      </div>
+      ${showShield ? `
+        <div id="${uid}_shield_wrap" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);${def === 'on' ? '' : 'display:none;'}">
+          <label class="form-label" style="font-size:11px;margin-bottom:4px;">Lindungi dari Auto-Isolir s/d Tanggal (Opsional — Janji Lunas Sisa)</label>
+          <input type="date" name="${esc(shieldName)}" class="input mono" min="${esc(minDate)}" value="${esc(defShield)}" ${disabledAttr} style="font-size:12px;padding:5px 8px;">
+        </div>
+      ` : ''}
+    </div>
+  `;
 }

@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel } from './shared.js?v=11.16';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel, renderServiceActionToggle } from './shared.js?v=11.18';
 
 // =========================================================================
 // 5. TAGIHAN, PEMBAYARAN, SURAT JANJI BAYAR & BAYAR SEBAGIAN
@@ -203,11 +203,12 @@ async function invoices(el, filters = null) {
               const countdown = pr.status === 'active'
                 ? (diffDays >= 0 ? `<span class="badge badge-info">H-${diffDays} lagi</span>` : '<span class="badge badge-danger">Lewat Batas</span>')
                 : '';
+              const prSvcOff = pr.service_action === 'off' || (!pr.service_action && !Number(pr.auto_unisolir));
               return `
                 <tr>
                   <td>
                     <div class="mono" style="font-weight:800;color:var(--gold);">${esc(pr.letter_no)}</div>
-                    <div class="text-muted" style="font-size:11px;">${Number(pr.auto_unisolir) ? '⚡ Auto Un-Isolir Aktif' : 'Tunda Isolir'} • ${esc(pr.created_by)}</div>
+                    <div class="text-muted" style="font-size:11px;">${prSvcOff ? '<span style="color:#e11d48;font-weight:700;">🔴 Internet Mati</span>' : '<span style="color:#059669;font-weight:700;">🟢 Internet Nyala</span>'} • ${esc(pr.created_by)}</div>
                   </td>
                   <td>
                     <div style="font-weight:700;cursor:pointer;color:var(--accent);" onclick="Views.openCustomerDrawer(${pr.customer_id})">${esc(pr.full_name)}</div>
@@ -749,15 +750,30 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
         </select>
       </div>
 
-      <div id="partialAmtWrap" class="form-group" style="display:none;">
-        <label class="form-label">Nominal Bayar Sebagian (Rp)</label>
-        <input id="payAmountInput" class="input mono" type="number" name="pay_amount" min="${Math.min(1000, claimable)}" max="${claimable}" value="${Math.min(claimable, Math.max(1000, Math.round(claimable / 2)))}" disabled>
-        <div style="display:flex;gap:6px;margin-top:6px;">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${Math.min(claimable, Math.max(Math.min(1000, claimable), Math.round(claimable * 0.25)))}">25%</button>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${Math.min(claimable, Math.max(Math.min(1000, claimable), Math.round(claimable * 0.5)))}">50%</button>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${Math.min(claimable, Math.max(Math.min(1000, claimable), Math.round(claimable * 0.75)))}">75%</button>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${claimable}">100%</button>
+      <div id="partialAmtWrap" style="display:none;">
+        <div class="form-group">
+          <label class="form-label">Nominal Bayar Sebagian (Rp)</label>
+          <input id="payAmountInput" class="input mono" type="number" name="pay_amount" min="${Math.min(1000, claimable)}" max="${claimable}" value="${Math.min(claimable, Math.max(1000, Math.round(claimable / 2)))}" disabled>
+          <div style="display:flex;gap:6px;margin-top:6px;">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${Math.min(claimable, Math.max(Math.min(1000, claimable), Math.round(claimable * 0.25)))}">25%</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${Math.min(claimable, Math.max(Math.min(1000, claimable), Math.round(claimable * 0.5)))}">50%</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${Math.min(claimable, Math.max(Math.min(1000, claimable), Math.round(claimable * 0.75)))}">75%</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${claimable}">100%</button>
+          </div>
         </div>
+        ${renderServiceActionToggle({
+          uid: 'payPartSvc',
+          name: 'service_action',
+          shieldName: 'service_shield_until',
+          showShield: true,
+          defaultAction: 'on',
+          defaultShieldDate: _fmtIsoDate(new Date(Date.now() + 3 * 86400000)),
+          minDate: _fmtIsoDate(new Date()),
+          title: 'Status Internet Setelah Bayar Sebagian',
+          onDesc: 'Internet tetap nyala / buka isolir & tunda isolir s/d tgl target',
+          offDesc: 'Matikan / pertahankan isolir hingga tagihan dilunasi penuh',
+          disabled: true,
+        })}
       </div>
 
       <div id="payOfficeFieldsWrap" style="${canOfficeDirect ? '' : 'display:none;'}">
@@ -813,18 +829,11 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
     </form>
   `, 540);
 
-  document.getElementById('payModeSel')?.addEventListener('change', (e) => {
-    const isPart = e.target.value === 'partial';
-    const wrap = document.getElementById('partialAmtWrap');
-    const inp = document.getElementById('payAmountInput');
-    if (wrap) wrap.style.display = isPart ? 'flex' : 'none';
-    if (inp) inp.disabled = !isPart;
-  });
-
   const flowSel = document.getElementById('payFlowModeSel');
   const syncFlowUi = () => {
     const mode = canOfficeDirect ? (flowSel?.value || 'office_cash') : 'collector_queue';
     const isOffice = mode === 'office_cash' || mode === 'office_tf';
+    const isPart = document.getElementById('payModeSel')?.value === 'partial';
     const officeWrap = document.getElementById('payOfficeFieldsWrap');
     const tfWrap = document.getElementById('payTfExtraWrap');
     const colWrap = document.getElementById('payCollectorMethodWrap');
@@ -836,11 +845,18 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
     if (officeWrap) officeWrap.style.display = isOffice ? '' : 'none';
     if (tfWrap) tfWrap.style.display = mode === 'office_tf' ? '' : 'none';
     if (colWrap) colWrap.style.display = isOffice ? 'none' : '';
-    if (offBanner) offBanner.style.display = isOffice ? '' : 'none';
+    if (offBanner) {
+      offBanner.style.display = isOffice ? '' : 'none';
+      offBanner.innerHTML = isPart
+        ? '◐ <b>Bayar Sebagian Loket Kantor:</b> Cicilan langsung masuk akun Kas/Bank di <b>Buku Kas Global</b>, status invoice menjadi <b>Sebagian (Partial)</b>, dan status internet mengikuti pilihan <b>Internet Nyala / Mati</b> di atas.'
+        : '✅ <b>Pelunasan Loket Kantor:</b> Status invoice langsung <b>Lunas (+ Auto Un-Isolir)</b>, masuk ke akun Kas/Bank di <b>Buku Kas Global</b>, dan tercatat otomatis di tab <b>Sudah Tervalidasi</b>.';
+    }
     if (qBanner) qBanner.style.display = isOffice ? 'none' : '';
     if (subBtn) {
       subBtn.className = `btn ${isOffice ? 'btn-emerald' : 'btn-primary'}`;
-      subBtn.textContent = isOffice ? '✓ Lunasi & Masuk Kas Sekarang' : '⏳ Kirim ke Validasi Setoran';
+      subBtn.textContent = isOffice
+        ? (isPart ? '◐ Catat Cicilan & Masuk Kas' : '✓ Lunasi & Masuk Kas Sekarang')
+        : '⏳ Kirim ke Validasi Setoran';
     }
     if (accSel && isOffice) {
       const wantedType = mode === 'office_tf' ? (defMethodCode.startsWith('gateway_') ? 'gateway' : 'bank') : 'cash';
@@ -848,6 +864,17 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
       if (wanted) accSel.value = wanted;
     }
   };
+  document.getElementById('payModeSel')?.addEventListener('change', (e) => {
+    const isPart = e.target.value === 'partial';
+    const wrap = document.getElementById('partialAmtWrap');
+    const inp = document.getElementById('payAmountInput');
+    if (wrap) {
+      wrap.style.display = isPart ? 'block' : 'none';
+      wrap.querySelectorAll('input, select').forEach(ctrl => { ctrl.disabled = !isPart; });
+    }
+    if (inp) inp.disabled = !isPart;
+    syncFlowUi();
+  });
   flowSel?.addEventListener('change', syncFlowUi);
   syncFlowUi();
 
@@ -904,24 +931,26 @@ function openPromiseLetterModal(invoiceId, invoiceNo, customerName, remainingAmo
         <label class="form-label">Alasan / Catatan Perjanjian</label>
         <textarea class="input" name="reason" placeholder="Contoh: Menunggu gaji bulanan cair, berkomitmen melunasi penuh sesuai tanggal janji."></textarea>
       </div>
-      <div class="form-group">
-        <label style="display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:10px;background:var(--emerald-soft);border:1px solid rgba(16,185,129,0.3);cursor:pointer;">
-          <input type="checkbox" name="auto_unisolir" value="1" checked>
-          <span style="font-size:12.5px;font-weight:600;color:var(--emerald);">⚡ Otomatis Buka Isolir Sementara (Auto Un-Isolir FreeRADIUS &amp; MikroTik) selama masa janji aktif</span>
-        </label>
-      </div>
+      ${renderServiceActionToggle({
+        uid: 'spbSvc',
+        name: 'service_action',
+        defaultAction: 'on',
+        title: 'Status Internet Selama Janji Bayar',
+        onDesc: 'Buka isolir & nyalakan internet s/d tanggal janji bayar',
+        offDesc: 'Matikan / tetap isolir FreeRADIUS & MikroTik hingga lunas',
+      })}
       <div style="display:flex;justify-content:flex-end;gap:10px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
         <button type="submit" class="btn btn-gold">🤝 Terbitkan Surat Janji &amp; Kirim WA</button>
       </div>
     </form>
-  `, 520);
+  `, 540);
 
   document.getElementById('promiseLetterForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
     const body = Object.fromEntries(fd.entries());
-    body.auto_unisolir = fd.has('auto_unisolir') ? 1 : 0;
+    body.auto_unisolir = body.service_action === 'on' ? 1 : 0;
     try {
       const res = await api('promise_create', { method: 'POST', body });
       closeModal();
@@ -948,20 +977,25 @@ async function openCreatePromisePicker() {
       </div>
       <div class="form-group"><label class="form-label">Tanggal Janji Bayar *</label><input class="input" type="date" name="promised_date" min="${todayIso}" required value="${defDate}"></div>
       <div class="form-group"><label class="form-label">Alasan / Komitmen</label><textarea class="input" name="reason">Berkomitmen melunasi penuh sesuai tanggal janji.</textarea></div>
-      <div class="form-group">
-        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" name="auto_unisolir" value="1" checked><span>⚡ Otomatis Buka Isolir Sementara jika pelanggan sedang terisolir</span></label>
-      </div>
+      ${renderServiceActionToggle({
+        uid: 'pickSpbSvc',
+        name: 'service_action',
+        defaultAction: 'on',
+        title: 'Status Internet Selama Janji Bayar',
+        onDesc: 'Buka isolir & nyalakan internet s/d tanggal janji bayar',
+        offDesc: 'Matikan / tetap isolir FreeRADIUS & MikroTik hingga lunas',
+      })}
       <div style="display:flex;justify-content:flex-end;gap:10px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
         <button type="submit" class="btn btn-gold">🤝 Terbitkan Surat Janji</button>
       </div>
     </form>
-  `, 520);
+  `, 540);
   document.getElementById('pickPromiseForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
     const body = Object.fromEntries(fd.entries());
-    body.auto_unisolir = fd.has('auto_unisolir') ? 1 : 0;
+    body.auto_unisolir = body.service_action === 'on' ? 1 : 0;
     try {
       const r = await api('promise_create', { method: 'POST', body });
       closeModal();
@@ -2176,15 +2210,23 @@ function openPromiseModal(customerId, name, currentDate) {
         <label class="form-label">Lindungi dari Auto-Isolir Sampai Tanggal</label>
         <input class="input" type="date" name="promise_to_pay_until" value="${esc(defDate)}">
       </div>
+      ${renderServiceActionToggle({
+        uid: 'cycP2pSvc',
+        name: 'service_action',
+        defaultAction: 'on',
+        title: 'Status Internet Selama Janji Bayar',
+        onDesc: 'Aktifkan / buka isolir & lindungi s/d tanggal janji',
+        offDesc: 'Matikan / tetap isolir FreeRADIUS & MikroTik hingga lunas',
+      })}
       <div class="text-secondary" style="font-size:12px;margin-bottom:14px;">
-        Pelanggan akan dilewati oleh mesin Auto-Isolir sampai tanggal tersebut. Kosongkan tanggal untuk mencabut Janji Bayar.
+        Pelanggan dengan <b>Internet Nyala</b> dilewati mesin Auto-Isolir s/d tanggal janji; pilihan <b>Internet Mati</b> memutus/mempertahankan isolir hingga lunas.
       </div>
       <div style="display:flex;justify-content:flex-end;gap:10px;">
         <button type="button" class="btn btn-danger btn-sm" onclick="Views.clearPromise(${customerId})">Cabut Janji Bayar</button>
         <button type="submit" class="btn btn-gold">🤝 Simpan Janji Bayar</button>
       </div>
     </form>
-  `, 470);
+  `, 520);
   document.getElementById('p2pForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {

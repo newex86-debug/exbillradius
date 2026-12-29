@@ -150,8 +150,19 @@ class BillingCycleController
             Response::error('ID Pelanggan tidak valid.');
         }
         $until = isset($in['promise_to_pay_until']) ? trim((string) $in['promise_to_pay_until']) : null;
-        $res = $this->cycle->setPromiseToPay($cid, $until, $actor);
-        Response::ok($res, $res['promise_to_pay_until'] ? "Janji Bayar {$res['customer']} aktif s/d {$res['promise_to_pay_until']} (bebas isolir sementara)." : "Janji Bayar {$res['customer']} dihapus.");
+        $serviceAction = strtolower(trim((string) ($in['service_action'] ?? 'keep')));
+        if (!in_array($serviceAction, ['on', 'off', 'keep'], true)) {
+            $serviceAction = 'keep';
+        }
+        $res = $this->cycle->setPromiseToPay($cid, $until, $actor, $serviceAction);
+        if (($res['service_action'] ?? '') === 'off') {
+            $msg = "Janji Bayar {$res['customer']} diset Internet Mati (Terisolir s/d Pelunasan).";
+        } else {
+            $msg = $res['promise_to_pay_until']
+                ? "Janji Bayar {$res['customer']} aktif s/d {$res['promise_to_pay_until']} (Internet Nyala / bebas isolir sementara)."
+                : "Janji Bayar {$res['customer']} dihapus.";
+        }
+        Response::ok($res, $msg);
     }
 
     public function toggleVip(array $actor): never

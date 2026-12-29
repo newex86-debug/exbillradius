@@ -420,13 +420,21 @@ class BillingController
             $reqSource = 'admin';
         }
 
+        $reqServiceAction = strtolower(trim((string) ($in['service_action'] ?? 'keep')));
+        if (!in_array($reqServiceAction, ['on', 'off', 'keep'], true)) {
+            $reqServiceAction = 'keep';
+        }
+        $serviceShieldUntil = trim((string) ($in['service_shield_until'] ?? ''));
+
         $meta = [
-            'source_type'     => $reqSource,
-            'sender_name'     => trim((string) ($in['sender_name'] ?? '')),
-            'transfer_bank'   => trim((string) ($in['transfer_bank'] ?? '')),
-            'proof_url'       => trim((string) ($in['proof_url'] ?? '')),
-            'cash_account_id' => !empty($in['cash_account_id']) ? (int) $in['cash_account_id'] : null,
-            'pop_scope'       => $popScope,
+            'source_type'          => $reqSource,
+            'sender_name'          => trim((string) ($in['sender_name'] ?? '')),
+            'transfer_bank'        => trim((string) ($in['transfer_bank'] ?? '')),
+            'proof_url'            => trim((string) ($in['proof_url'] ?? '')),
+            'cash_account_id'      => !empty($in['cash_account_id']) ? (int) $in['cash_account_id'] : null,
+            'pop_scope'            => $popScope,
+            'service_action'       => $payMode === 'partial' ? $reqServiceAction : 'keep',
+            'service_shield_until' => ($payMode === 'partial' && $reqServiceAction === 'on') ? $serviceShieldUntil : null,
         ];
 
         try {
@@ -440,6 +448,11 @@ class BillingController
         } elseif (!empty($res['is_partial'])) {
             $accLabel = $res['cash_account_name'] ?? 'Buku Kas Global';
             $msg = "Pembayaran kantor (sebagian) {$res['receipt_no']} Rp " . number_format((float) $res['amount'], 0, ',', '.') . " masuk {$accLabel}! Sisa tagihan: Rp " . number_format((float) $res['remaining'], 0, ',', '.') . '.';
+            if (!empty($res['auto_reactivated'])) {
+                $msg .= ' Internet diaktifkan / dibuka dari isolir!';
+            } elseif (!empty($res['auto_isolated'])) {
+                $msg .= ' Internet dimatikan / diisolir hingga pelunasan!';
+            }
         } else {
             $accLabel = $res['cash_account_name'] ?? 'Buku Kas Global';
             $msg = "Pelunasan {$res['receipt_no']} LUNAS & langsung masuk {$accLabel}!";
@@ -456,14 +469,26 @@ class BillingController
         $invoiceId = (int) ($in['invoice_id'] ?? 0);
         $promisedDate = trim((string) ($in['promised_date'] ?? ''));
         $reason = trim((string) ($in['reason'] ?? ''));
-        $autoUnisolir = !empty($in['auto_unisolir']);
+        $rawSvc = strtolower(trim((string) ($in['service_action'] ?? '')));
+        if (in_array($rawSvc, ['on', 'off'], true)) {
+            $serviceAction = $rawSvc;
+            $autoUnisolir = $rawSvc === 'on';
+        } else {
+            $autoUnisolir = !empty($in['auto_unisolir']);
+            $serviceAction = $autoUnisolir ? 'on' : 'off';
+        }
 
         if ($invoiceId <= 0 || $promisedDate === '') {
             Response::error('Invoice dan tanggal janji bayar wajib diisi.');
         }
         try {
-            $res = $this->billing->createPaymentPromise($invoiceId, $promisedDate, $reason, $autoUnisolir, $actor, $popScope);
-            $msg = "Surat Janji Bayar {$res['letter_no']} diterbitkan s/d {$res['promised_date']}." . ($res['auto_unisolated'] ? ' Layanan otomatis dibuka sementara (Auto Un-Isolir)!' : '');
+            $res = $this->billing->createPaymentPromise($invoiceId, $promisedDate, $reason, $autoUnisolir, $actor, $popScope, $serviceAction);
+            $netMsg = !empty($res['auto_unisolated'])
+                ? ' Internet dinyalakan sementara (Auto Un-Isolir)!'
+                : (!empty($res['auto_isolated'])
+                    ? ' Internet dimatikan (Diisolir hingga lunas)!'
+                    : ($serviceAction === 'off' ? ' Internet tetap mati/terisolir hingga lunas.' : ' Internet tetap menyala (dilindungi s/d tanggal janji).'));
+            $msg = "Surat Janji Bayar {$res['letter_no']} diterbitkan s/d {$res['promised_date']}." . $netMsg;
             Response::ok($res, $msg);
         } catch (\Throwable $e) {
             Response::error($e->getMessage(), 422);

@@ -1,7 +1,7 @@
 /**
  * VizBill — Penagihan Pelanggan (Menu Penagih / Kolektor Tagihan Internet)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.16';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, renderServiceActionToggle } from './shared.js?v=11.18';
 
 let _cbScope = 'global';
 let _cbTab = 'unpaid';
@@ -458,8 +458,8 @@ function openCustCollectPayModal(invoiceId) {
           <label class="form-label">Nominal Diterima (Rp) *</label>
           <input id="cbPayAmtInp" type="number" name="pay_amount" class="input mono" min="${claimable < 1000 ? 1 : 1000}" max="${Math.max(1, Math.round(claimable))}" step="1" value="${Math.max(1, Math.round(claimable))}" required>
           <div style="display:flex;gap:5px;margin-top:6px;">
-            <button type="button" class="btn btn-ghost btn-sm" style="font-size:10.5px;padding:2px 8px;" onclick="document.getElementById('cbPayAmtInp').value=${Math.round(claimable)}">Penuh (${fmtRp(claimable)})</button>
-            ${claimable >= 4000 ? `<button type="button" class="btn btn-ghost btn-sm" style="font-size:10.5px;padding:2px 8px;" onclick="document.getElementById('cbPayAmtInp').value=${Math.round(claimable / 2)}">50% Sebagian</button>` : ''}
+            <button type="button" class="btn btn-ghost btn-sm" style="font-size:10.5px;padding:2px 8px;" onclick="const i=document.getElementById('cbPayAmtInp');i.value=${Math.round(claimable)};i.dispatchEvent(new Event('input'))">Penuh (${fmtRp(claimable)})</button>
+            ${claimable >= 4000 ? `<button type="button" class="btn btn-ghost btn-sm" style="font-size:10.5px;padding:2px 8px;" onclick="const i=document.getElementById('cbPayAmtInp');i.value=${Math.round(claimable / 2)};i.dispatchEvent(new Event('input'))">50% Sebagian</button>` : ''}
           </div>
         </div>
         <div class="form-group">
@@ -492,13 +492,41 @@ function openCustCollectPayModal(invoiceId) {
           <label class="form-label">Catatan (Opsional)</label>
           <input name="notes" class="input" placeholder="Misal: Diterima di rumah pelanggan">
         </div>
+        <div id="cbPartialSvcWrap" class="form-group full" style="display:none;">
+          ${renderServiceActionToggle({
+            uid: 'cbPartSvc',
+            name: 'service_action',
+            shieldName: 'service_shield_until',
+            showShield: true,
+            defaultAction: 'on',
+            defaultShieldDate: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10),
+            minDate: new Date().toISOString().slice(0, 10),
+            title: 'Status Internet Setelah Setoran Sebagian Divalidasi',
+            onDesc: 'Nyalakan / buka isolir & lindungi s/d tgl janji sisa',
+            offDesc: 'Matikan / tetap terisolir hingga tagihan dilunasi penuh',
+            disabled: true,
+          })}
+        </div>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
         <button type="submit" class="btn btn-primary">⏳ Terima Uang &amp; Kirim ke Pelunasan</button>
       </div>
     </form>
-  `, 560);
+  `, 580);
+
+  const cbAmtInp = document.getElementById('cbPayAmtInp');
+  const syncCbPartialWrap = () => {
+    const val = Number(cbAmtInp?.value || 0);
+    const isPart = val > 0 && val < (rem - 1);
+    const wrap = document.getElementById('cbPartialSvcWrap');
+    if (wrap) {
+      wrap.style.display = isPart ? 'block' : 'none';
+      wrap.querySelectorAll('input').forEach(inp => { inp.disabled = !isPart; });
+    }
+  };
+  cbAmtInp?.addEventListener('input', syncCbPartialWrap);
+  syncCbPartialWrap();
 
   document.getElementById('cbPayForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -535,28 +563,29 @@ function openCustPromiseModal(invoiceId) {
         <label class="form-label">Alasan / Keterangan *</label>
         <input name="reason" class="input" required value="${esc(r.active_promise_reason || '')}" placeholder="Misal: Gajian tanggal 1 / menunggu transfer keluarga">
       </div>
-      <label class="form-switch-card" style="margin-bottom:12px;">
-        <span>
-          <strong style="display:block;font-size:12px;">🔓 Buka Isolir Sementara (Jika Terisolir)</strong>
-          <span class="text-muted" style="font-size:11px;">Aktifkan layanan pelanggan hingga tanggal janji bayar</span>
-        </span>
-        <input type="checkbox" name="auto_unisolir" value="1" checked style="width:16px;height:16px;accent-color:var(--accent);">
-      </label>
+      ${renderServiceActionToggle({
+        uid: 'cbPromSvc',
+        name: 'service_action',
+        defaultAction: 'on',
+        title: 'Status Internet Selama Janji Bayar',
+        onDesc: 'Aktifkan / buka isolir & lindungi s/d tanggal janji bayar',
+        offDesc: 'Matikan / tetap isolir FreeRADIUS & MikroTik hingga lunas',
+      })}
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
         <button type="submit" class="btn btn-primary">✓ Simpan Janji Bayar</button>
       </div>
     </form>
-  `, 480);
+  `, 520);
 
   document.getElementById('cbPromForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
     const body = Object.fromEntries(fd.entries());
     body.invoice_id = Number(body.invoice_id);
-    body.auto_unisolir = fd.has('auto_unisolir') ? 1 : 0;
+    body.auto_unisolir = body.service_action === 'on' ? 1 : 0;
     try {
-      const res = await api('cycle_promise_set', { method: 'POST', body });
+      const res = await api('promise_create', { method: 'POST', body });
       closeModal();
       toast(res.message, 'success');
       const vc = document.getElementById('viewContainer');
@@ -820,7 +849,7 @@ export async function customer_settlements(el, forcedTab = null) {
                       <div style="margin-top:4px;font-size:11.5px;">
                         ${isPend
                           ? (isPartialSetor
-                              ? `<span style="color:#b45309;font-weight:700;">⏳ Sisa Tagihan: ${fmtRp(r.invoice_remaining)}</span>`
+                              ? `<span style="color:#b45309;font-weight:700;">⏳ Sisa Tagihan: ${fmtRp(r.invoice_remaining)}</span> ${r.service_action === 'on' ? '<span class="badge badge-success" style="font-size:9.5px;padding:1px 6px;">🟢 Internet Nyala</span>' : (r.service_action === 'off' ? '<span class="badge badge-danger" style="font-size:9.5px;padding:1px 6px;">🔴 Internet Mati</span>' : '')}`
                               : '<span style="color:#059669;font-weight:700;">✓ Setoran Pelunasan</span>')
                           : (isCanc
                               ? `<span style="color:var(--rose);">Dibatalkan ${esc(r.cancelled_by || '')}: ${esc(r.cancel_reason || '-')}</span>`
@@ -1006,7 +1035,7 @@ async function validateCustomerSettlement(paymentId, receiptNo, customerName, am
           <div class="mono" style="font-size:18px;font-weight:800;color:#059669;">${fmtRp(amount)}</div>
         </div>
         <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:4px;font-size:11.5px;">
-          <div>1️⃣ <b>Tagihan &amp; Auto-Isolir:</b> Status invoice menjadi <b>${willFull ? '✓ LUNAS PENUH' : `⚡ PARTIAL (Sisa ${fmtRp(remAfter)})`}</b>${(willFull && isIso) ? ' + <span style="color:var(--emerald);font-weight:800;">⚡ Auto Un-Isolir &amp; Sync FreeRADIUS/MikroTik!</span>' : (isIso ? ' <span class="text-muted">(Un-Isolir otomatis setelah pelunasan penuh)</span>' : '')}</div>
+          <div>1️⃣ <b>Tagihan &amp; Auto-Isolir:</b> Status invoice menjadi <b>${willFull ? '✓ LUNAS PENUH' : `⚡ PARTIAL (Sisa ${fmtRp(remAfter)})`}</b>${(willFull && isIso) ? ' + <span style="color:var(--emerald);font-weight:800;">⚡ Auto Un-Isolir &amp; Sync FreeRADIUS/MikroTik!</span>' : (!willFull && row.service_action === 'on' ? ` • <span style="color:#059669;font-weight:800;">🟢 Internet Nyala${row.service_shield_until ? ` (bebas isolir s/d ${esc(row.service_shield_until)})` : ''}</span>` : (!willFull && row.service_action === 'off' ? ' • <span style="color:#e11d48;font-weight:800;">🔴 Internet Mati (Diisolir s/d Lunas)</span>' : (isIso ? ' <span class="text-muted">(Un-Isolir otomatis setelah pelunasan penuh)</span>' : '')))}</div>
           <div>2️⃣ <b>Keuangan &amp; Buku Kas Global:</b> Otomatis tercatat sebagai <b>Uang Masuk (Tagihan Pelanggan)</b> dan menambah saldo akun kas tujuan di bawah.</div>
         </div>
       </div>
@@ -1325,13 +1354,40 @@ function openSubmitCustSettlementModal() {
           <label class="form-label">Catatan (Opsional)</label>
           <input name="notes" class="input" placeholder="Catatan setoran kolektor...">
         </div>
+        <div id="csPartialSvcWrap" class="form-group full" style="display:none;">
+          ${renderServiceActionToggle({
+            uid: 'csPartSvc',
+            name: 'service_action',
+            shieldName: 'service_shield_until',
+            showShield: true,
+            defaultAction: 'on',
+            defaultShieldDate: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10),
+            minDate: new Date().toISOString().slice(0, 10),
+            title: 'Status Internet Setelah Setoran Sebagian Divalidasi',
+            onDesc: 'Nyalakan / buka isolir & lindungi s/d tgl janji sisa',
+            offDesc: 'Matikan / tetap terisolir hingga tagihan dilunasi penuh',
+            disabled: true,
+          })}
+        </div>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
         <button type="submit" class="btn btn-emerald">⏳ Kirim ke Antrean Validasi</button>
       </div>
     </form>
-  `, 540);
+  `, 560);
+
+  const syncCsPartialWrap = () => {
+    const sel = document.getElementById('csSubmitInvSel');
+    const rem = Number(sel?.selectedOptions[0]?.dataset?.rem || 0);
+    const val = Number(document.getElementById('csSubmitAmtInp')?.value || 0);
+    const isPart = val > 0 && val < (rem - 1);
+    const wrap = document.getElementById('csPartialSvcWrap');
+    if (wrap) {
+      wrap.style.display = isPart ? 'block' : 'none';
+      wrap.querySelectorAll('input').forEach(inp => { inp.disabled = !isPart; });
+    }
+  };
 
   document.getElementById('csSubmitInvSel')?.addEventListener('change', (e) => {
     const opt = e.target.selectedOptions[0];
@@ -1342,7 +1398,10 @@ function openSubmitCustSettlementModal() {
       inp.max = String(Math.max(1, cl));
       inp.value = String(Math.max(1, cl));
     }
+    syncCsPartialWrap();
   });
+  document.getElementById('csSubmitAmtInp')?.addEventListener('input', syncCsPartialWrap);
+  syncCsPartialWrap();
 
   document.getElementById('csSubmitForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();

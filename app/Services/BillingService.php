@@ -253,7 +253,10 @@ class BillingService
         float $actualPay,
         string $method,
         string $refNo,
-        string $now
+        string $now,
+        string $serviceAction = 'keep',
+        ?string $shieldUntil = null,
+        string $actorName = 'Admin'
     ): array {
         $invoiceId = (int) $inv['id'];
         $totalAmt = (float) $inv['total_amount'];
@@ -275,7 +278,10 @@ class BillingService
         $this->db->update('invoices', $invUpdate, 'id = :id', [':id' => $invoiceId]);
 
         $autoReactivated = false;
+        $autoIsolated = false;
         $unisolirContext = null;
+        $isolateContext = null;
+        $today = substr($now, 0, 10);
 
         if ($isFullyPaid) {
             // Mark Biaya PSB as paid when an invoice carrying installation_fee settles in full
@@ -290,7 +296,6 @@ class BillingService
             $this->db->update('customers', ['promise_to_pay_until' => null], 'id = :id', [':id' => $inv['customer_id']]);
 
             // Sync any past-due unpaid invoices for this customer before checking Auto Un-Isolir eligibility!
-            $today = substr($now, 0, 10);
             $this->db->execute(
                 "UPDATE invoices SET status = 'overdue' WHERE customer_id = :cid AND status = 'unpaid' AND due_date < :td",
                 [':cid' => $inv['customer_id'], ':td' => $today]
@@ -327,6 +332,45 @@ class BillingService
                     ];
                 }
             }
+        } elseif (($inv['customer_status'] ?? '') !== 'terminated') {
+            $sa = in_array($serviceAction, ['on', 'off', 'keep'], true) ? $serviceAction : 'keep';
+            if ($sa === 'on') {
+                if ($shieldUntil !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $shieldUntil) && $shieldUntil >= $today) {
+                    $this->db->update('customers', ['promise_to_pay_until' => $shieldUntil], 'id = :id', [':id' => $inv['customer_id']]);
+                }
+                if ($inv['customer_status'] === 'isolated') {
+                    $rx = round(max(6, ((float) ($inv['speed_down_mbps'] ?? 50)) * 0.55), 2);
+                    $tx = round(max(2, ((float) ($inv['speed_up_mbps'] ?? 20)) * 0.40), 2);
+                    $this->db->update('customers', [
+                        'status' => 'active',
+                        'is_online' => 1,
+                        'current_rx_mbps' => $rx,
+                        'current_tx_mbps' => $tx,
+                        'isolated_at' => null,
+                    ], 'id = :id', [':id' => $inv['customer_id']]);
+                    $autoReactivated = true;
+                    $unisolirContext = [
+                        'customer_id'            => (int) $inv['customer_id'],
+                        'mikrotik_profile'       => $inv['mikrotik_profile'] ?: 'PROF-HOME-50M',
+                        'pppoe_username'         => (string) ($inv['pppoe_username'] ?? ''),
+                        'nas_ip'                 => (string) ($inv['nas_ip'] ?? ''),
+                        'bonus_hotspot_enabled'  => !empty($inv['bonus_hotspot_enabled']),
+                        'bonus_hotspot_username' => (string) ($inv['bonus_hotspot_username'] ?? ''),
+                        'rx'                     => $rx,
+                        'tx'                     => $tx,
+                    ];
+                }
+            } elseif ($sa === 'off') {
+                $this->db->update('customers', ['promise_to_pay_until' => null], 'id = :id', [':id' => $inv['customer_id']]);
+                if ($inv['customer_status'] === 'active') {
+                    $autoIsolated = true;
+                    $isolateContext = [
+                        'customer_id' => (int) $inv['customer_id'],
+                        'actor_name'  => $actorName,
+                        'reason'      => "Bayar Sebagian {$inv['invoice_no']} (Internet Mati s/d Lunas)",
+                    ];
+                }
+            }
         }
 
         return [
@@ -335,16 +379,32 @@ class BillingService
             'new_status'       => $newStatus,
             'new_remaining'    => $newRemaining,
             'auto_reactivated' => $autoReactivated,
+            'auto_isolated'    => $autoIsolated,
             'unisolir_context' => $unisolirContext,
+            'isolate_context'  => $isolateContext,
             'mikrotik_sync'    => null,
         ];
     }
 
     /**
-     * Execute MikroTik & FreeRADIUS un-isolir AFTER database transaction commit so router errors never roll back confirmed cash.
+     * Execute MikroTik & FreeRADIUS un-isolir or isolir AFTER database transaction commit so router errors never roll back confirmed cash.
      */
     private function syncAutoUnisolirNetwork(array $applied): array
     {
+        $isoCtx = $applied['isolate_context'] ?? null;
+        if (is_array($isoCtx) && !empty($isoCtx['customer_id'])) {
+            try {
+                $isoRes = $this->isolateCustomer(
+                    (int) $isoCtx['customer_id'],
+                    ['id' => 1, 'full_name' => $isoCtx['actor_name'] ?? 'Billing Engine'],
+                    (string) ($isoCtx['reason'] ?? 'Bayar Sebagian (Internet Mati s/d Lunas)')
+                );
+                $applied['mikrotik_sync'] = $isoRes['mikrotik'] ?? 'Isolated + PoD';
+            } catch (\Throwable $e) {
+                $applied['mikrotik_sync'] = 'Isolir sync note: ' . $e->getMessage();
+            }
+            return $applied;
+        }
         $ctx = $applied['unisolir_context'] ?? null;
         if (!is_array($ctx)) {
             return $applied;
@@ -506,29 +566,37 @@ class BillingService
         $refNo = ($isProjectedFull ? 'TRX-' : 'PART-') . strtoupper(substr(md5($inv['invoice_no'] . microtime(true)), 0, 10));
         $reqCashAccId = isset($meta['cash_account_id']) && (int) $meta['cash_account_id'] > 0 ? (int) $meta['cash_account_id'] : null;
         $resolvedCashAcc = $validationMode === 'validated' ? $this->resolveDefaultCashAccount($method, $reqCashAccId) : ($reqCashAccId ? $this->resolveDefaultCashAccount($method, $reqCashAccId) : null);
+        $reqSvcAction = strtolower(trim((string) ($meta['service_action'] ?? 'keep')));
+        $serviceAction = (!$isProjectedFull && ($inv['customer_status'] ?? '') !== 'terminated' && in_array($reqSvcAction, ['on', 'off'], true))
+            ? $reqSvcAction
+            : 'keep';
+        $rawShield = trim((string) ($meta['service_shield_until'] ?? ''));
+        $serviceShieldUntil = ($serviceAction === 'on' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawShield)) ? $rawShield : null;
 
         $this->db->beginTransaction();
         try {
             $payInsert = [
-                'receipt_no'        => $receiptNo,
-                'invoice_id'        => $invoiceId,
-                'customer_id'       => $inv['customer_id'],
-                'amount'            => $actualPay,
-                'method'            => $method,
-                'channel'           => $isProjectedFull ? $channel : 'Cicilan / Bayar Sebagian',
-                'reference_no'      => $refNo,
-                'received_by'       => $receivedBy,
-                'notes'             => $notes ?: ($isProjectedFull ? "Pelunasan {$inv['invoice_no']}" : "Bayar sebagian {$inv['invoice_no']} (Sisa Rp " . number_format($projectedRemaining, 0, ',', '.') . ')'),
-                'validation_status' => $validationMode,
-                'source_type'       => $sourceType,
-                'proof_url'         => $proofUrl,
-                'sender_name'       => $senderName,
-                'transfer_bank'     => $transferBank,
-                'cash_account_id'   => $resolvedCashAcc ? (int) $resolvedCashAcc['id'] : null,
-                'validated_by'      => $validationMode === 'validated' ? $receivedBy : null,
-                'validated_at'      => $validationMode === 'validated' ? $now : null,
-                'paid_at'           => $now,
-                'created_at'        => $now,
+                'receipt_no'           => $receiptNo,
+                'invoice_id'           => $invoiceId,
+                'customer_id'          => $inv['customer_id'],
+                'amount'               => $actualPay,
+                'method'               => $method,
+                'channel'              => $isProjectedFull ? $channel : 'Cicilan / Bayar Sebagian',
+                'reference_no'         => $refNo,
+                'received_by'          => $receivedBy,
+                'notes'                => $notes ?: ($isProjectedFull ? "Pelunasan {$inv['invoice_no']}" : "Bayar sebagian {$inv['invoice_no']} (Sisa Rp " . number_format($projectedRemaining, 0, ',', '.') . ')'),
+                'validation_status'    => $validationMode,
+                'source_type'          => $sourceType,
+                'proof_url'            => $proofUrl,
+                'sender_name'          => $senderName,
+                'transfer_bank'        => $transferBank,
+                'cash_account_id'      => $resolvedCashAcc ? (int) $resolvedCashAcc['id'] : null,
+                'service_action'       => $serviceAction,
+                'service_shield_until' => $serviceShieldUntil,
+                'validated_by'         => $validationMode === 'validated' ? $receivedBy : null,
+                'validated_at'         => $validationMode === 'validated' ? $now : null,
+                'paid_at'              => $now,
+                'created_at'           => $now,
             ];
             $paymentId = $this->db->insert('payments', $payInsert);
 
@@ -554,16 +622,18 @@ class BillingService
                     'pending_amount'      => round($pendingSum + $actualPay, 2),
                     'claimable_remaining' => max(0.0, round($claimable - $actualPay, 2)),
                     'is_partial'          => !$isProjectedFull,
+                    'service_action'      => $serviceAction,
                     'status'              => $inv['status'],
                     'validation_status'   => 'pending',
                     'source_type'         => $sourceType,
                     'proof_url'           => $proofUrl,
                     'auto_reactivated'    => false,
+                    'auto_isolated'       => false,
                     'mikrotik_sync'       => null,
                 ];
             }
 
-            $applied = $this->applyValidatedInvoiceEffects($inv, $actualPay, $method, $refNo, $now);
+            $applied = $this->applyValidatedInvoiceEffects($inv, $actualPay, $method, $refNo, $now, $serviceAction, $serviceShieldUntil, $receivedBy);
             $this->db->commit();
 
             $applied = $this->syncAutoUnisolirNetwork($applied);
@@ -578,6 +648,7 @@ class BillingService
                 'paid_total'        => $applied['new_paid_total'],
                 'remaining'         => $applied['new_remaining'],
                 'is_partial'        => !$applied['is_fully_paid'],
+                'service_action'    => $serviceAction,
                 'status'            => $applied['new_status'],
                 'validation_status' => 'validated',
                 'cash_account_id'   => $resolvedCashAcc ? (int) $resolvedCashAcc['id'] : null,
@@ -585,6 +656,7 @@ class BillingService
                 'source_type'       => $sourceType,
                 'proof_url'         => $proofUrl,
                 'auto_reactivated'  => $applied['auto_reactivated'],
+                'auto_isolated'     => !empty($applied['auto_isolated']),
                 'mikrotik_sync'     => $applied['mikrotik_sync'],
             ];
         } catch (\Throwable $e) {
@@ -648,7 +720,10 @@ class BillingService
                 $actualPay,
                 (string) $pm['method'],
                 (string) ($pm['reference_no'] ?? $pm['receipt_no']),
-                $now
+                $now,
+                (string) ($pm['service_action'] ?? 'keep'),
+                !empty($pm['service_shield_until']) ? (string) $pm['service_shield_until'] : null,
+                $actorName
             );
 
             $this->db->update('payments', [
@@ -687,6 +762,7 @@ class BillingService
             'validated_by'      => $actorName,
             'validated_at'      => $now,
             'auto_reactivated'  => $applied['auto_reactivated'],
+            'auto_isolated'     => !empty($applied['auto_isolated']),
             'mikrotik_sync'     => $applied['mikrotik_sync'],
         ];
     }
@@ -1186,7 +1262,7 @@ class BillingService
         return ['ok' => true, 'customer' => $customer['full_name'], 'mikrotik' => $mtRes['message']];
     }
 
-    public function createPaymentPromise(int $invoiceId, string $promisedDate, string $reason, bool $autoUnisolir, array $actor, ?int $popScope = null): array
+    public function createPaymentPromise(int $invoiceId, string $promisedDate, string $reason, bool $autoUnisolir, array $actor, ?int $popScope = null, ?string $serviceAction = null): array
     {
         $promisedDate = trim($promisedDate);
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $promisedDate)) {
@@ -1213,6 +1289,10 @@ class BillingService
             throw new \RuntimeException('Pelanggan berstatus Stop Permanen, tidak dapat dibuatkan Surat Janji Bayar.');
         }
 
+        $cleanSa = $serviceAction !== null ? strtolower(trim($serviceAction)) : '';
+        $effectiveAction = in_array($cleanSa, ['on', 'off'], true) ? $cleanSa : ($autoUnisolir ? 'on' : 'off');
+        $autoUnisolir = ($effectiveAction === 'on');
+
         $now = date('Y-m-d H:i:s');
         $ym = date('Ym');
         $seq = ((int) ($this->db->queryOne('SELECT COUNT(*) AS c FROM payment_promises')['c'] ?? 0)) + 1;
@@ -1230,31 +1310,47 @@ class BillingService
             'promised_amount' => $remaining,
             'reason' => trim($reason) ?: 'Komitmen pelunasan tagihan sesuai tanggal janji bayar.',
             'auto_unisolir' => $autoUnisolir ? 1 : 0,
+            'service_action' => $effectiveAction,
             'status' => 'active',
             'created_by' => $actor['full_name'] ?? 'Admin',
             'created_at' => $now,
         ]);
 
-        // Shield customer from Auto-Isolir until promised date
-        $this->db->update('customers', ['promise_to_pay_until' => $promisedDate], 'id = :id', [':id' => $inv['customer_id']]);
-
         $unisolated = false;
-        if ($autoUnisolir && $inv['customer_status'] === 'isolated') {
-            $this->activateCustomer((int) $inv['customer_id'], $actor);
-            $unisolated = true;
+        $isolated = false;
+        if ($effectiveAction === 'on') {
+            // Internet Nyala: lindungi dari Auto-Isolir s/d tanggal janji & buka isolir bila terisolir
+            $this->db->update('customers', ['promise_to_pay_until' => $promisedDate], 'id = :id', [':id' => $inv['customer_id']]);
+            if ($inv['customer_status'] === 'isolated') {
+                $this->activateCustomer((int) $inv['customer_id'], $actor);
+                $unisolated = true;
+            }
+        } else {
+            // Internet Mati: cabut perisai janji & isolir segera bila pelanggan masih aktif
+            $this->db->update('customers', ['promise_to_pay_until' => null], 'id = :id', [':id' => $inv['customer_id']]);
+            if ($inv['customer_status'] === 'active') {
+                $this->isolateCustomer((int) $inv['customer_id'], $actor, "Surat Janji Bayar {$letterNo} s/d {$promisedDate} (Internet Mati s/d Lunas)");
+                $isolated = true;
+            }
         }
 
         if (!empty($inv['phone'])) {
             $baseUrl = app_base_url();
-            $waMsg = "Halo *{$inv['full_name']}*,\n\n*Surat Janji Bayar ({$letterNo})* untuk tagihan *{$inv['invoice_no']}* sebesar *Rp " . number_format($remaining, 0, ',', '.') . "* telah diterbitkan.\n• Tanggal Janji Pelunasan: *{$promisedDate}*\n" . ($unisolated ? "• Status Layanan: *AKTIF SEMENTARA (Auto Un-Isolir)*\n" : '') . "\nLihat/cetak Surat Janji Resmi:\n{$baseUrl}/print.php?type=promise&promise_id={$promiseId}\n\nMohon lunasi tepat waktu agar layanan tidak terisolir otomatis.";
+            $statusLine = $effectiveAction === 'on'
+                ? "• Status Layanan: *INTERNET NYALA s/d {$promisedDate}" . ($unisolated ? ' (Auto Un-Isolir)' : '') . "*\n"
+                : "• Status Layanan: *INTERNET MATI / TERISOLIR hingga lunas*\n";
+            $waMsg = "Halo *{$inv['full_name']}*,\n\n*Surat Janji Bayar ({$letterNo})* untuk tagihan *{$inv['invoice_no']}* sebesar *Rp " . number_format($remaining, 0, ',', '.') . "* telah diterbitkan.\n• Tanggal Janji Pelunasan: *{$promisedDate}*\n{$statusLine}\nLihat/cetak Surat Janji Resmi:\n{$baseUrl}/print.php?type=promise&promise_id={$promiseId}\n\nMohon lunasi tepat waktu agar layanan berjalan lancar.";
             $this->notifier->sendWhatsApp((int) $inv['customer_id'], $inv['full_name'], $inv['phone'], $waMsg, 'PROMISE_LETTER');
         }
 
+        $auditExtra = $effectiveAction === 'on'
+            ? ($unisolated ? ' + Internet Nyala (Auto Un-Isolir)' : ' + Internet Nyala (Dilindungi)')
+            : ($isolated ? ' + Internet Mati (Auto-Isolir Sekarang)' : ' + Internet Mati (Tetap Terisolir)');
         $this->auth->audit(
             (int) ($actor['id'] ?? 1),
             $actor['full_name'] ?? 'Admin',
             'PROMISE_LETTER_CREATE',
-            "Terbitkan Surat Janji Bayar {$letterNo} untuk {$inv['full_name']} ({$inv['invoice_no']}) s/d {$promisedDate}" . ($unisolated ? ' + AUTO UN-ISOLIR sementara' : ''),
+            "Terbitkan Surat Janji Bayar {$letterNo} untuk {$inv['full_name']} ({$inv['invoice_no']}) s/d {$promisedDate}{$auditExtra}",
             'payment_promise',
             $promiseId
         );
@@ -1264,7 +1360,9 @@ class BillingService
             'letter_no' => $letterNo,
             'promised_date' => $promisedDate,
             'promised_amount' => $remaining,
+            'service_action' => $effectiveAction,
             'auto_unisolated' => $unisolated,
+            'auto_isolated' => $isolated,
         ];
     }
 
