@@ -1082,6 +1082,10 @@ class CustomerController
         $speedUp = max(1, min(100000, (int) ($in['speed_up_mbps'] ?? ($existing['speed_up_mbps'] ?? ($category === 'hotspot' ? 1 : 15)))));
 
         $rateLimitStr = trim((string) ($in['rate_limit_str'] ?? ($existing['rate_limit_str'] ?? '')));
+        $clearLegacyBurst = false;
+        if (array_key_exists('rate_limit_str', $in) && !empty($in['is_voucher_profile'])) {
+            $clearLegacyBurst = true;
+        }
         if ($rateLimitStr !== '') {
             $parsedRate = RadiusService::parseRateLimitPair($rateLimitStr);
             if (!$parsedRate) {
@@ -1152,7 +1156,7 @@ class CustomerController
             Response::error('Durasi Sesi (MikroTik Format) wajib dipilih.', 400);
         }
 
-        $showInPortal = ($isFreeCustProfile || $isUnlimitedFree) ? 0 : (array_key_exists('show_in_portal', $in) ? (!empty($in['show_in_portal']) ? 1 : 0) : (int) ($existing['show_in_portal'] ?? 1));
+        $showInPortal = ($isFreeCustProfile || $isUnlimitedFree || $price <= 0) ? 0 : (array_key_exists('show_in_portal', $in) ? (!empty($in['show_in_portal']) ? 1 : 0) : (int) ($existing['show_in_portal'] ?? 1));
         $requireKasbon = (!$isFreeCustProfile && !$isUnlimitedFree && $price > 0 && (array_key_exists('require_kasbon', $in) ? !empty($in['require_kasbon']) : !empty($existing['require_kasbon']))) ? 1 : 0;
 
         $freePsb = ($category === 'hotspot') ? 1 : (!empty($in['free_installation']) ? 1 : 0);
@@ -1194,8 +1198,8 @@ class CustomerController
             'accent_color'              => $accentColor,
             'speed_down_mbps'           => $speedDown,
             'speed_up_mbps'             => $speedUp,
-            'burst_limit'               => trim((string) ($in['burst_limit'] ?? ($existing['burst_limit'] ?? ''))),
-            'burst_threshold'           => trim((string) ($in['burst_threshold'] ?? ($existing['burst_threshold'] ?? ''))),
+            'burst_limit'               => $clearLegacyBurst ? '' : trim((string) ($in['burst_limit'] ?? ($existing['burst_limit'] ?? ''))),
+            'burst_threshold'           => $clearLegacyBurst ? '' : trim((string) ($in['burst_threshold'] ?? ($existing['burst_threshold'] ?? ''))),
             'burst_time'                => $burstTime,
             'priority'                  => max(1, min(8, (int) ($in['priority'] ?? $defaultPrio))),
             'fup_quota_gb'              => $fupQuota,

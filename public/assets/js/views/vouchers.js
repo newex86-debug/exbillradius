@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.30';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.31';
 
 // =========================================================================
 // 8. HOTSPOT & VOUCHER GENERATOR (SMART MIKHMON-CLASS ENGINE)
@@ -597,9 +597,12 @@ function openVoucherProfileModal(existing = null) {
     ['14d', '14d (14 Hari / 2 Minggu)'],
     ['30d', '30d (30 Hari / 1 Bulan)'],
   ];
-  let initDur = p.session_duration || '';
-  if (!initDur && isEdit && !initUnlFree) {
+  let initDur = String(p.session_duration || '').trim();
+  const durAliases = { '60m': '1h', '24h': '1d', '48h': '2d', '72h': '3d', '168h': '7d', '336h': '14d', '720h': '30d' };
+  if (durAliases[initDur]) initDur = durAliases[initDur];
+  if (!initDur && isEdit && !initUnlFree && !initFreeCust) {
     initDur = p.validity_unit === 'hours' ? `${p.validity_days || 1}h` : `${p.validity_days || 1}d`;
+    if (durAliases[initDur]) initDur = durAliases[initDur];
   }
   const isCustomDur = Boolean(initDur && !initUnlFree && !stdDurations.some(([k]) => k === initDur));
 
@@ -689,6 +692,9 @@ function openVoucherProfileModal(existing = null) {
         <div id="vpDurUnlNote" style="display:none;margin-top:6px;padding:8px 10px;border-radius:9px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);font-size:11.5px;color:var(--emerald);font-weight:700;">
           ∞ Unlimited / Selamanya (Session-Timeout FreeRADIUS dihapus — aktif tanpa batas waktu)
         </div>
+        <div id="vpDurFcNote" style="display:none;margin-top:6px;padding:8px 10px;border-radius:9px;background:rgba(168,85,247,0.1);border:1px solid rgba(168,85,247,0.3);font-size:11.5px;color:var(--purple);font-weight:700;">
+          👤 Masa aktif otomatis mengikuti status layanan aktif pelanggan (PPPoE/Hotspot tetap aktif selama tidak terisolir)
+        </div>
       </div>
 
       <!-- LIMIT RATE (KECEPATAN DOWNLOAD/UPLOAD) -->
@@ -753,7 +759,7 @@ function openVoucherProfileModal(existing = null) {
         </div>
       </label>
 
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:12px;border-top:1px solid var(--border);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:12px;padding-bottom:4px;border-top:1px solid var(--border);">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
         <button type="submit" id="vpSaveBtn" class="btn btn-primary">${isEdit ? 'Simpan Perubahan Profil' : 'Simpan Profil'}</button>
       </div>
@@ -782,6 +788,7 @@ function openVoucherProfileModal(existing = null) {
     const isUnl = chkUnl.checked;
     const isZeroLocked = isFc || isUnl;
 
+    const curPrice = isZeroLocked ? 0 : Math.max(0, Number(inpPrice.value || 0));
     if (isZeroLocked) {
       inpPrice.value = 0;
       inpMargin.value = 0;
@@ -798,10 +805,10 @@ function openVoucherProfileModal(existing = null) {
       inpMargin.readOnly = false;
       inpPrice.style.opacity = '1';
       inpMargin.style.opacity = '1';
-      chkPortal.disabled = false;
-      const curP = Math.max(0, Number(inpPrice.value || 0));
-      chkKasbon.disabled = curP <= 0;
-      if (curP <= 0) chkKasbon.checked = false;
+      chkPortal.disabled = curPrice <= 0;
+      if (curPrice <= 0) chkPortal.checked = false;
+      chkKasbon.disabled = curPrice <= 0;
+      if (curPrice <= 0) chkKasbon.checked = false;
     }
 
     const sell = Math.max(0, Number(inpPrice.value || 0));
@@ -810,21 +817,36 @@ function openVoucherProfileModal(existing = null) {
     sumSell.textContent = fmtRp(sell);
     sumMargin.textContent = fmtRp(marg);
     sumModal.textContent = fmtRp(modal);
+    const vpSaveBtnEl = document.getElementById('vpSaveBtn');
     if (marg > sell) {
       marginHint.innerHTML = '<span style="color:var(--rose);font-weight:700;">⚠ Fee Reseller tidak boleh melebihi Harga Jual ke Pelanggan!</span>';
+      if (vpSaveBtnEl) vpSaveBtnEl.disabled = true;
     } else {
-      marginHint.innerHTML = `💡 Saat reseller generate voucher, saldo mereka dipotong <b>${fmtRp(modal)}</b> (Modal) dan mendapat keuntungan <b>${fmtRp(marg)}</b> per voucher.`;
+      if (vpSaveBtnEl) vpSaveBtnEl.disabled = false;
+      const commWarning = (!isZeroLocked && sell > 0 && marg > sell * 0.6)
+        ? '<div style="color:#b45309;font-size:10.5px;margin-top:3px;font-weight:700;">⚠ Generator voucher otomatis membatasi komisi maksimal 60% dari harga jual.</div>'
+        : '';
+      marginHint.innerHTML = `💡 Saat reseller generate voucher, saldo mereka dipotong <b>${fmtRp(modal)}</b> (Modal) dan mendapat keuntungan <b>${fmtRp(marg)}</b> per voucher.${commWarning}`;
     }
 
+    const fcNote = document.getElementById('vpDurFcNote');
     if (isUnl) {
       selDur.disabled = true;
       selDur.style.display = 'none';
       inpDurCust.style.display = 'none';
       unlNote.style.display = 'block';
+      if (fcNote) fcNote.style.display = 'none';
+    } else if (isFc) {
+      selDur.disabled = true;
+      selDur.style.display = 'none';
+      inpDurCust.style.display = 'none';
+      unlNote.style.display = 'none';
+      if (fcNote) fcNote.style.display = 'block';
     } else {
       selDur.disabled = false;
       selDur.style.display = 'block';
       unlNote.style.display = 'none';
+      if (fcNote) fcNote.style.display = 'none';
       inpDurCust.style.display = selDur.value === 'custom' ? 'block' : 'none';
     }
 
@@ -884,9 +906,20 @@ function openVoucherProfileModal(existing = null) {
       toast('Fee Reseller / Margin Mitra tidak boleh melebihi Harga Jual.', 'error');
       return;
     }
-    const durVal = chkUnl.checked ? 'unlimited' : (selDur.value === 'custom' ? (inpDurCust.value || '').trim() : selDur.value);
-    if (!chkUnl.checked && !chkFreeCust.checked && !durVal) {
-      toast('Pilih Durasi Sesi (MikroTik Format) terlebih dahulu.', 'error');
+    const durVal = chkUnl.checked ? 'unlimited' : (chkFreeCust.checked ? '' : (selDur.value === 'custom' ? (inpDurCust.value || '').trim() : selDur.value));
+    if (!chkUnl.checked && !chkFreeCust.checked) {
+      if (!durVal) {
+        toast('Pilih Durasi Sesi (MikroTik Format) terlebih dahulu.', 'error');
+        return;
+      }
+      if (!/^(\d+[smhdw])+$/i.test(durVal)) {
+        toast('Format Durasi Sesi tidak valid. Gunakan angka + satuan (contoh: 30m, 3h, 1d, 7d).', 'error');
+        return;
+      }
+    }
+    const rawRate = (inpRate.value || '').trim();
+    if (rawRate && !/^\d+(?:\.\d+)?[kKmMgG]?\s*\/\s*\d+(?:\.\d+)?[kKmMgG]?(\s+.*)?$/.test(rawRate)) {
+      toast('Format Limit Rate tidak valid. Contoh: 1M/1M atau 512k/2M.', 'error');
       return;
     }
     const fd = new FormData(e.target);
