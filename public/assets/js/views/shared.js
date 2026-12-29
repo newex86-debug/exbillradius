@@ -206,6 +206,8 @@ export function renderFinKpis(cards = [], activeKey = null, cols = 4) {
         const isAct = activeKey !== null && activeKey !== '' && activeKey === c.key;
         const tag = c.onclick ? 'button' : 'div';
         const attr = c.onclick ? `type="button" onclick="${c.onclick}"` : '';
+        const hasPct = c.pct !== undefined && c.pct !== null && !Number.isNaN(Number(c.pct));
+        const pctVal = hasPct ? Math.max(0, Math.min(100, Math.round(Number(c.pct)))) : 0;
         return `
           <${tag} class="fin-kpi ${c.tone || 'fin-tone-slate'} ${c.onclick ? 'is-clickable' : ''} ${isAct ? 'active' : ''}" ${attr}>
             <div class="fin-kpi-top">
@@ -213,7 +215,10 @@ export function renderFinKpis(cards = [], activeKey = null, cols = 4) {
               ${c.pill ? `<span class="fin-kpi-pill">${esc(c.pill)}</span>` : ''}
             </div>
             <div class="fin-kpi-val" ${c.valStyle ? `style="${c.valStyle}"` : ''}>${esc(String(c.value ?? '0'))}</div>
-            <div class="fin-kpi-meta">${c.metaHtml || esc(c.meta || '')}</div>
+            <div class="fin-kpi-foot">
+              <div class="fin-kpi-meta">${c.metaHtml || esc(c.meta || '')}</div>
+              ${hasPct ? `<span class="fin-kpi-track" title="${pctVal}%"><span class="fin-kpi-fill" style="width:${pctVal}%;"></span></span>` : ''}
+            </div>
           </${tag}>
         `;
       }).join('')}

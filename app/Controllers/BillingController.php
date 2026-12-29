@@ -290,8 +290,10 @@ class BillingController
                 COALESCE(SUM(CASE WHEN i.status = 'overdue' AND NOT (i.billing_period < :sum_ym OR (COALESCE(i.billing_period, '') = '' AND i.due_date < :sum_ms)) THEN (i.total_amount - i.paid_amount) ELSE 0 END), 0) AS total_overdue_current,
                 COALESCE(SUM(CASE WHEN i.status = 'partial' THEN (i.total_amount - i.paid_amount) ELSE 0 END), 0) AS total_partial_remaining,
                 COALESCE(SUM(CASE WHEN i.status = 'written_off' THEN (i.total_amount - i.paid_amount) ELSE 0 END), 0) AS total_written_off,
+                COALESCE(SUM(COALESCE(i.discount_amount, 0)), 0) AS total_discount,
                 COUNT(*) AS cnt_all,
                 SUM(CASE WHEN i.status = 'paid' THEN 1 ELSE 0 END) AS cnt_paid,
+                SUM(CASE WHEN COALESCE(i.discount_amount, 0) > 0 THEN 1 ELSE 0 END) AS cnt_discounted,
                 SUM(CASE WHEN i.status = 'unpaid' THEN 1 ELSE 0 END) AS cnt_unpaid,
                 SUM(CASE WHEN i.status = 'overdue' THEN 1 ELSE 0 END) AS cnt_overdue,
                 SUM(CASE WHEN i.status = 'overdue' AND (i.billing_period < :sum_ym OR (COALESCE(i.billing_period, '') = '' AND i.due_date < :sum_ms)) THEN 1 ELSE 0 END) AS cnt_overdue_prev,
@@ -346,10 +348,12 @@ class BillingController
 
         $promises = $this->db->query(
             "SELECT pp.*, i.invoice_no, i.billing_period, i.total_amount, i.paid_amount, i.status AS invoice_status,
-                    c.full_name, c.customer_code, c.phone, c.area, c.status AS customer_status, p.name AS package_name,
-                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount,
+                    i.subtotal, i.installation_fee, i.tax_amount, i.unique_code, i.is_prorata, i.discount_amount,
+                    c.full_name, c.customer_code, c.phone, c.area, c.status AS customer_status,
+                    c.billing_cycle_type, c.payment_mode, c.default_payment_method, p.name AS package_name,
+                    COALESCE((SELECT SUM(COALESCE(pay.amount, 0) + COALESCE(pay.discount_amount, 0)) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount,
                     (SELECT COUNT(*) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector') AS customer_pending_collector_cnt,
-                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector'), 0) AS customer_pending_collector_amount
+                    COALESCE((SELECT SUM(COALESCE(pay.amount, 0) + COALESCE(pay.discount_amount, 0)) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector'), 0) AS customer_pending_collector_amount
              FROM payment_promises pp
              JOIN invoices i ON i.id = pp.invoice_id
              JOIN customers c ON c.id = pp.customer_id
@@ -358,6 +362,23 @@ class BillingController
              ORDER BY CASE WHEN pp.status = 'active' THEN 0 WHEN pp.status = 'breached' THEN 1 ELSE 2 END, pp.id DESC LIMIT 80",
             $prParams
         );
+        foreach ($promises as &$prRow) {
+            $prTot = (float) ($prRow['total_amount'] ?? 0);
+            $prPaid = (float) ($prRow['paid_amount'] ?? 0);
+            $prPend = round((float) ($prRow['pending_amount'] ?? 0), 2);
+            $prRow['pending_amount'] = $prPend;
+            $prRow['customer_pending_collector_cnt'] = (int) ($prRow['customer_pending_collector_cnt'] ?? 0);
+            $prRow['customer_pending_collector_amount'] = round((float) ($prRow['customer_pending_collector_amount'] ?? 0), 2);
+            $prRow['claimable_remaining'] = max(0, round(max(0, $prTot - $prPaid) - $prPend, 2));
+            $prCyc = (!empty($prRow['billing_cycle_type']) && $prRow['billing_cycle_type'] !== 'inherit') ? (string) $prRow['billing_cycle_type'] : $defCycleType;
+            $prMode = (!empty($prRow['payment_mode']) && $prRow['payment_mode'] !== 'inherit') ? (string) $prRow['payment_mode'] : $defPayMode;
+            $prMeth = (!empty($prRow['default_payment_method']) && $prRow['default_payment_method'] !== 'inherit') ? (string) $prRow['default_payment_method'] : $defPayMethod;
+            $prRow['effective_cycle_type'] = $prCyc;
+            $prRow['effective_payment_mode'] = $prMode;
+            $prRow['effective_payment_method'] = $prMeth;
+            $prRow['effective_payment_method_label'] = \App\Services\SmartBillingCycleService::paymentMethodLabel($prMeth);
+        }
+        unset($prRow);
         $summary['cnt_promise'] = count(array_filter($promises, fn($x) => in_array($x['status'], ['active', 'breached'], true)));
 
         $cashAccounts = $this->db->query(

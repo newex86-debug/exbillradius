@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.20';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.21';
 
 // =========================================================================
 // 5. TAGIHAN, PEMBAYARAN, SURAT JANJI BAYAR & BAYAR SEBAGIAN
@@ -22,7 +22,13 @@ function _fmtIsoDate(d) {
   return `${y}-${m}-${day}`;
 }
 
+function _closeInvDropdown() {
+  const dd = document.getElementById('invAreaDropdown');
+  if (dd) dd.classList.remove('open');
+}
+
 function applyInvoiceDatePreset(preset) {
+  _closeInvDropdown();
   const now = new Date();
   const today = _fmtIsoDate(now);
   let from = '';
@@ -104,6 +110,7 @@ function filterAreaDropdownList(term) {
 }
 
 function resetInvoiceFilters() {
+  _closeInvDropdown();
   _invFilters = {
     q: '',
     period: 'all',
@@ -194,7 +201,7 @@ async function invoices(el, filters = null) {
         <button class="btn btn-gold btn-sm" onclick="Views.openCreatePromisePicker()">+ Buat Surat Janji Baru</button>
       </div>
       <div class="table-wrap">
-        <table class="data-table">
+        <table class="data-table inv-table">
           <thead><tr><th>No Surat Janji</th><th>Pelanggan &amp; Area</th><th>Tgl Janji / Sisa Hari</th><th class="text-right">Nominal Janji</th><th>Status</th><th class="text-right">Surat &amp; Aksi</th></tr></thead>
           <tbody>
             ${promises.length ? promises.map(pr => {
@@ -204,34 +211,44 @@ async function invoices(el, filters = null) {
                 ? (diffDays >= 0 ? `<span class="badge badge-info">H-${diffDays} lagi</span>` : '<span class="badge badge-danger">Lewat Batas</span>')
                 : '';
               const prSvcOff = pr.service_action === 'off' || (!pr.service_action && !Number(pr.auto_unisolir));
+              const custLocked = Number(pr.customer_pending_collector_cnt || 0) > 0 || Number(pr.pending_amount || 0) > 0;
+              const claimRem = Number(pr.claimable_remaining ?? Math.max(0, rem - Number(pr.pending_amount || 0)));
+              const prDiscAmt = Number(pr.discount_amount || 0);
               return `
                 <tr>
                   <td>
-                    <div class="mono" style="font-weight:800;color:var(--gold);">${esc(pr.letter_no)}</div>
-                    <div class="text-muted" style="font-size:11px;">${prSvcOff ? '<span style="color:#e11d48;font-weight:700;">🔴 Internet Mati</span>' : '<span style="color:#059669;font-weight:700;">🟢 Internet Nyala</span>'} • ${esc(pr.created_by)}</div>
+                    <div class="mono" style="font-weight:800;color:var(--gold);font-size:12px;">${esc(pr.letter_no)}</div>
+                    <div class="text-muted" style="font-size:10.5px;white-space:nowrap;">${prSvcOff ? '<span style="color:#e11d48;font-weight:700;">🔴 Internet Mati</span>' : '<span style="color:#059669;font-weight:700;">🟢 Internet Nyala</span>'} • ${esc(pr.created_by)}</div>
                   </td>
                   <td>
-                    <div style="font-weight:700;cursor:pointer;color:var(--accent);" onclick="Views.openCustomerDrawer(${pr.customer_id})">${esc(pr.full_name)}</div>
-                    <div class="mono text-muted" style="font-size:11px;">${esc(pr.invoice_no)} • 📍 ${esc(pr.area || '-')} • ${esc(pr.reason || '')}</div>
+                    <div class="inv-cust-name" onclick="Views.openCustomerDrawer(${pr.customer_id})">${esc(pr.full_name)}</div>
+                    <div class="inv-cust-meta">
+                      <span>${esc(pr.invoice_no)}</span>
+                      <span>•</span>
+                      <span>📍 ${esc(pr.area || '-')}</span>
+                      ${pr.reason ? `<span class="text-secondary" title="${esc(pr.reason)}" style="overflow:hidden;text-overflow:ellipsis;max-width:140px;">• ${esc(pr.reason)}</span>` : ''}
+                    </div>
                   </td>
-                  <td class="mono" style="font-size:12px;">
+                  <td class="inv-date-row">
                     <div><b>${esc(pr.promised_date)}</b></div>
                     <div style="margin-top:3px;">${countdown}</div>
                   </td>
-                  <td class="text-right mono" style="font-weight:800;">
-                    <div>${fmtRp(rem > 0 ? rem : pr.promised_amount)}</div>
-                    <div class="text-muted" style="font-size:10.5px;">Total ${fmtRp(pr.total_amount)}</div>
+                  <td class="text-right mono" style="font-weight:800;white-space:nowrap;">
+                    <div style="font-size:12.5px;">${fmtRp(rem > 0 ? rem : pr.promised_amount)}</div>
+                    <div class="text-muted" style="font-size:10px;">Total ${fmtRp(pr.total_amount)}${prDiscAmt > 0 ? ` • <span style="color:var(--emerald);">Diskon -${fmtRp(prDiscAmt)}</span>` : ''}</div>
                   </td>
                   <td>${statusBadge(pr.status)}</td>
                   <td class="text-right" style="white-space:nowrap;">
-                    <a class="btn btn-gold btn-sm" href="print.php?type=promise&promise_id=${pr.id}" target="_blank">📄 Surat Janji A4</a>
-                    ${!['paid', 'written_off', 'cancelled', 'void'].includes(pr.invoice_status)
-                      ? `${Math.max(0, rem - Number(pr.pending_amount || 0)) > 0.01
-                          ? `<button class="btn ${Number(pr.customer_pending_collector_cnt || 0) > 0 || Number(pr.pending_amount || 0) > 0 ? 'btn-ghost' : 'btn-emerald'} btn-sm" onclick="Views.openPayModal(${pr.invoice_id}, '${escJs(pr.invoice_no)}', '${escJs(pr.full_name)}', ${pr.total_amount}, ${pr.paid_amount || 0}, ${Number(pr.pending_amount || 0)}, {custPendCnt:${Number(pr.customer_pending_collector_cnt || 0)},custPendAmt:${Number(pr.customer_pending_collector_amount || 0)}})">${Number(pr.customer_pending_collector_cnt || 0) > 0 || Number(pr.pending_amount || 0) > 0 ? '⏳ Setor Antrean' : '✓ Bayar'}</button>`
-                          : `<button class="btn btn-ghost btn-sm" style="color:var(--amber);" onclick="App.navigate('customer_settlements')">⏳ Antrean Validasi</button>`}`
-                      : ''}
-                    ${pr.status === 'active' ? `<button class="btn btn-ghost btn-sm" onclick="Views.quickSendWa(${pr.customer_id}, '${escJs(pr.full_name)}', '${escJs(pr.phone)}', 'Halo ${escJs(pr.full_name)}, mengingatkan Surat Janji Bayar ${escJs(pr.letter_no)} jatuh tempo tanggal ${escJs(pr.promised_date)} sebesar ${fmtRp(rem)}.')">💬 WA</button>` : ''}
-                    ${pr.status === 'active' ? `<button class="btn btn-danger btn-sm" onclick="Views.cancelPromiseLetter(${pr.id})">✕</button>` : ''}
+                    <div class="inv-act-row">
+                      <a class="btn btn-gold btn-sm inv-btn-xs" href="print.php?type=promise&promise_id=${pr.id}" target="_blank">📄 Surat A4</a>
+                      ${!['paid', 'written_off', 'cancelled', 'void'].includes(pr.invoice_status)
+                        ? `${claimRem > 0.01
+                            ? `<button class="btn ${custLocked ? 'btn-ghost' : 'btn-emerald'} btn-sm inv-btn-xs" onclick="Views.openPayModal(${pr.invoice_id}, '${escJs(pr.invoice_no)}', '${escJs(pr.full_name)}', ${pr.total_amount}, ${pr.paid_amount || 0}, ${Number(pr.pending_amount || 0)}, {subtotal:${Number(pr.subtotal || 0)},psbFee:${Number(pr.installation_fee || 0)},taxAmount:${Number(pr.tax_amount || 0)},uniqueCode:${Number(pr.unique_code || 0)},isProrata:${Number(pr.is_prorata || 0)},payMode:'${escJs(pr.effective_payment_mode || '')}',cycleType:'${escJs(pr.effective_cycle_type || '')}',payMethodCode:'${escJs(pr.effective_payment_method || '')}',payMethodLabel:'${escJs(pr.effective_payment_method_label || '')}',custPendCnt:${Number(pr.customer_pending_collector_cnt || 0)},custPendAmt:${Number(pr.customer_pending_collector_amount || 0)}})">${custLocked ? '⏳ Validasi' : '✓ Bayar'}</button>`
+                            : `<button class="btn btn-ghost btn-sm inv-btn-xs" style="color:var(--amber);" onclick="App.navigate('customer_settlements')">⏳ Antrean</button>`}`
+                        : ''}
+                      ${pr.status === 'active' ? `<button class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.quickSendWa(${pr.customer_id}, '${escJs(pr.full_name)}', '${escJs(pr.phone)}', 'Halo ${escJs(pr.full_name)}, mengingatkan Surat Janji Bayar ${escJs(pr.letter_no)} jatuh tempo tanggal ${escJs(pr.promised_date)} sebesar ${fmtRp(rem)}.')">💬 WA</button>` : ''}
+                      ${pr.status === 'active' ? `<button class="btn btn-danger btn-sm inv-btn-xs" onclick="Views.cancelPromiseLetter(${pr.id})">✕</button>` : ''}
+                    </div>
                   </td>
                 </tr>
               `;
@@ -250,33 +267,33 @@ async function invoices(el, filters = null) {
     const waModeArg = _invTab === 'overdue_prev' ? "'broadcast_overdue_prev'" : (_invTab === 'overdue_current' ? "'broadcast_overdue_current'" : "'broadcast_overdue'");
     const waBtnLbl = _invTab === 'overdue_prev' ? '💬 Broadcast WA Bln Lalu' : (_invTab === 'overdue_current' ? '💬 Broadcast WA JT Bln Ini' : '💬 Broadcast WA Menunggak');
     const overdueBannerHtml = isOverdueSlice ? `
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 15px;border-radius:12px;background:var(--rose-soft);border:1px solid rgba(244,63,94,0.34);margin-bottom:14px;">
+      <div class="inv-banner inv-banner--rose">
         <div>
-          <div style="font-weight:800;color:var(--rose);font-size:13.5px;">! ${sliceTitle}</div>
-          <div class="text-secondary" style="font-size:12px;margin-top:2px;">Diurutkan dari keterlambatan paling lama. Kirim peringatan WA massal, terbitkan Surat Janji, eksekusi isolir, atau proses <b>⛔ Stop Permanen</b>.</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
-            <button type="button" class="btn ${_invTab === 'overdue_prev' ? 'btn-danger' : 'btn-ghost'} btn-sm" style="padding:3px 9px;font-size:11px;" onclick="Views.switchInvoiceTab('overdue_prev')">📅 Tunggak Bln Lalu (${sum.cnt_overdue_prev || 0})</button>
-            <button type="button" class="btn ${_invTab === 'overdue_current' ? 'btn-primary' : 'btn-ghost'} btn-sm" style="padding:3px 9px;font-size:11px;" onclick="Views.switchInvoiceTab('overdue_current')">⏱ Lewat JT Bln Ini (${sum.cnt_overdue_current || 0})</button>
-            <button type="button" class="btn ${_invTab === 'overdue' ? 'btn-primary' : 'btn-ghost'} btn-sm" style="padding:3px 9px;font-size:11px;" onclick="Views.switchInvoiceTab('overdue')">Gabungan Telat (${sum.cnt_overdue || 0})</button>
+          <div style="font-weight:800;color:var(--rose);font-size:12.5px;">! ${sliceTitle}</div>
+          <div class="text-secondary" style="font-size:11.5px;margin-top:2px;">Diurutkan dari keterlambatan paling lama. Kirim peringatan WA massal, terbitkan Surat Janji, eksekusi isolir, atau proses <b>⛔ Stop Permanen</b>.</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;">
+            <button type="button" class="btn ${_invTab === 'overdue_prev' ? 'btn-danger' : 'btn-ghost'} btn-sm inv-btn-xs" onclick="Views.switchInvoiceTab('overdue_prev')">📅 Tunggak Bln Lalu (${sum.cnt_overdue_prev || 0})</button>
+            <button type="button" class="btn ${_invTab === 'overdue_current' ? 'btn-primary' : 'btn-ghost'} btn-sm inv-btn-xs" onclick="Views.switchInvoiceTab('overdue_current')">⏱ Lewat JT Bln Ini (${sum.cnt_overdue_current || 0})</button>
+            <button type="button" class="btn ${_invTab === 'overdue' ? 'btn-primary' : 'btn-ghost'} btn-sm inv-btn-xs" onclick="Views.switchInvoiceTab('overdue')">Gabungan Telat (${sum.cnt_overdue || 0})</button>
           </div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-gold btn-sm" onclick="Views.broadcastOverdueWa(${waModeArg})">${waBtnLbl}</button>
-          <a class="btn btn-ghost btn-sm" href="${csvHref}">⬇ CSV Daftar Ini</a>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-gold btn-sm inv-btn-xs" onclick="Views.broadcastOverdueWa(${waModeArg})">${waBtnLbl}</button>
+          <a class="btn btn-ghost btn-sm inv-btn-xs" href="${csvHref}">⬇ CSV Daftar Ini</a>
         </div>
       </div>` : (_invTab === 'terminated' ? `
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 15px;border-radius:12px;background:rgba(100,116,139,0.1);border:1px solid rgba(100,116,139,0.35);margin-bottom:14px;">
+      <div class="inv-banner inv-banner--slate">
         <div>
-          <div style="font-weight:800;font-size:13.5px;">⛔ Arsip Tagihan Pelanggan Stop Permanen &amp; Hapus Buku (Write-Off)</div>
-          <div class="text-secondary" style="font-size:12px;margin-top:2px;">Invoice pelanggan berhenti permanen tidak lagi ditagihkan bulanan. Total piutang dihapus buku: <b class="mono">${fmtRp(sum.total_written_off || 0)}</b>. Histori tetap tersimpan untuk rekonsiliasi audit &amp; pembukuan.</div>
+          <div style="font-weight:800;font-size:12.5px;">⛔ Arsip Tagihan Pelanggan Stop Permanen &amp; Hapus Buku (Write-Off)</div>
+          <div class="text-secondary" style="font-size:11.5px;margin-top:2px;">Invoice pelanggan berhenti permanen tidak lagi ditagihkan bulanan. Total piutang dihapus buku: <b class="mono">${fmtRp(sum.total_written_off || 0)}</b>. Histori tetap tersimpan untuk rekonsiliasi audit &amp; pembukuan.</div>
         </div>
-        <a class="btn btn-ghost btn-sm" href="${csvHref}">⬇ CSV Arsip Stop Permanen</a>
+        <a class="btn btn-ghost btn-sm inv-btn-xs" href="${csvHref}">⬇ CSV Arsip Stop Permanen</a>
       </div>` : '');
 
     mainTableHtml = `
       ${overdueBannerHtml}
       <div class="table-wrap">
-        <table class="data-table">
+        <table class="data-table inv-table">
           <thead>
             <tr>
               <th>No Invoice</th>
@@ -294,88 +311,95 @@ async function invoices(el, filters = null) {
               const pct = Number(i.paid_pct || 0);
               const lateDays = Number(i.overdue_days || 0);
               const lateMonths = Number(i.customer_overdue_months || 0);
+              const discAmt = Number(i.discount_amount || 0);
+              const isOverdueRow = i.status === 'overdue' || (lateDays > 0 && !['paid', 'written_off', 'cancelled', 'void'].includes(i.status));
+              const canSendWa = !['paid', 'written_off', 'cancelled', 'void'].includes(i.status) && (isOverdueSlice || isOverdueRow);
+              const canIsolir = i.customer_status === 'active' && (isOverdueSlice || i.status === 'overdue') && !i.active_promise_id;
               return `
                 <tr>
                   <td>
-                    <div class="mono" style="font-weight:700;">${esc(i.invoice_no)}</div>
-                    <div class="text-muted" style="font-size:11px;">${esc(i.package_name || '-')}</div>
-                    <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px;">
-                      ${i.effective_payment_mode ? `<span class="badge badge-muted" style="font-size:9px;padding:1px 5px;">${i.effective_payment_mode === 'postpaid' ? 'Pasca' : 'Prabayar'}</span>` : ''}
-                      ${Number(i.is_prorata || 0) === 1 ? '<span class="badge badge-success" style="font-size:9px;padding:1px 5px;">Pro-Rata</span>' : ''}
-                      ${Number(i.installation_fee || 0) > 0 ? '<span class="badge badge-warning" style="font-size:9px;padding:1px 5px;">+PSB</span>' : ''}
+                    <div class="inv-no">${esc(i.invoice_no)}</div>
+                    <div class="inv-pkg" title="${esc(i.package_name || '-')}">${esc(i.package_name || '-')}</div>
+                    <div class="inv-meta-tags">
+                      ${i.effective_payment_mode ? `<span class="badge badge-muted inv-tag-xs">${i.effective_payment_mode === 'postpaid' ? 'Pasca' : 'Prabayar'}</span>` : ''}
+                      ${Number(i.is_prorata || 0) === 1 ? '<span class="badge badge-success inv-tag-xs">Pro-Rata</span>' : ''}
+                      ${Number(i.installation_fee || 0) > 0 ? '<span class="badge badge-warning inv-tag-xs">+PSB</span>' : ''}
                     </div>
                   </td>
                   <td>
-                    <div style="font-weight:600;cursor:pointer;color:var(--accent);" onclick="Views.openCustomerDrawer(${i.customer_id})">${esc(i.full_name)} ${i.customer_status === 'terminated' ? '<span class="badge badge-danger" style="font-size:9.5px;padding:1px 5px;margin-left:4px;">⛔ Stop Permanen</span>' : (i.customer_status === 'isolated' ? '<span class="badge badge-warning" style="font-size:9.5px;padding:1px 5px;margin-left:4px;">⚡ Terisolir</span>' : '')}</div>
-                    <div class="text-muted mono" style="font-size:11px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:2px;">
-                      <span style="white-space:nowrap;">${esc(i.customer_code)}</span>
+                    <div class="inv-cust-name" onclick="Views.openCustomerDrawer(${i.customer_id})">
+                      <span>${esc(i.full_name)}</span>
+                      ${i.customer_status === 'terminated' ? '<span class="badge badge-danger inv-tag-xs">⛔ Stop</span>' : (i.customer_status === 'isolated' ? '<span class="badge badge-warning inv-tag-xs">⚡ Terisolir</span>' : '')}
+                    </div>
+                    <div class="inv-cust-meta">
+                      <span>${esc(i.customer_code)}</span>
                       <span>•</span>
-                      <button type="button" style="background:none;border:none;padding:0;color:var(--text-secondary);cursor:pointer;font:inherit;white-space:nowrap;display:inline-flex;align-items:center;gap:3px;" onclick="Views.applyInvoiceAreaChip('${escJs(i.area)}')" title="Klik untuk filter area ini"><span>📍</span><span style="text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px;">${esc(i.area || '-')}</span></button>
+                      <button type="button" class="inv-area-chip" onclick="Views.applyInvoiceAreaChip('${escJs(i.area)}')" title="Klik untuk filter area ini"><span>📍</span><span style="text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px;">${esc(i.area || '-')}</span></button>
                     </div>
                   </td>
-                  <td class="mono" style="font-size:11.5px;">
-                    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-                      <b style="white-space:nowrap;">${esc(i.billing_period)}</b>
-                      <span class="text-muted" style="white-space:nowrap;">• Terbit: ${esc(i.issue_date || '-')}</span>
-                    </div>
-                    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:2px;color:${i.status === 'overdue' ? 'var(--rose)' : 'var(--text-muted)'};">
-                      <span style="white-space:nowrap;">JT: <b>${esc(i.due_date)}</b></span>
-                      ${i.paid_at ? `<span style="color:var(--emerald);white-space:nowrap;">• Bayar: ${esc(String(i.paid_at).slice(0, 10))}</span>` : ''}
+                  <td class="inv-date-row">
+                    <div><b>${esc(i.billing_period)}</b> <span class="text-muted">• Terbit ${esc(i.issue_date || '-')}</span></div>
+                    <div style="margin-top:2px;color:${i.status === 'overdue' ? 'var(--rose)' : 'var(--text-muted)'};">
+                      <span>JT: <b>${esc(i.due_date)}</b></span>
+                      ${i.paid_at ? `<span style="color:var(--emerald);"> • Bayar ${esc(String(i.paid_at).slice(0, 10))}</span>` : ''}
                     </div>
                   </td>
-                  <td class="text-right mono" style="min-width:170px;">
-                    <div style="font-weight:700;">${fmtRp(i.total_amount)}</div>
+                  <td class="text-right mono" style="min-width:155px;white-space:nowrap;">
+                    <div class="inv-amt-total">${fmtRp(i.total_amount)}</div>
                     ${i.status === 'partial'
-                      ? `<div style="margin-top:4px;">
-                           <div style="font-size:10.5px;color:var(--emerald);">Dibayar ${fmtRp(paidAmt)} (${pct}%)</div>
-                           <div class="progress-track" style="height:5px;margin:3px 0;"><div class="progress-fill" style="width:${pct}%;background:var(--purple);"></div></div>
-                           <div style="font-size:10.5px;color:var(--rose);font-weight:700;">Sisa: ${fmtRp(remAmt)}</div>
+                      ? `<div style="margin-top:3px;">
+                           <div style="font-size:10px;color:var(--emerald);">Dibayar ${fmtRp(paidAmt)} (${pct}%)</div>
+                           <div class="progress-track" style="height:4px;margin:2px 0;"><div class="progress-fill" style="width:${pct}%;background:var(--purple);"></div></div>
+                           <div style="font-size:10px;color:var(--rose);font-weight:700;">Sisa: ${fmtRp(remAmt)}${discAmt > 0 ? ` <span style="color:var(--emerald);">(-Diskon ${fmtRp(discAmt)})</span>` : ''}</div>
                          </div>`
-                      : `<div class="text-muted" style="font-size:10.5px;">PPN ${fmtRp(i.tax_amount)}</div>`
+                      : `<div class="text-muted" style="font-size:10px;margin-top:1px;">PPN ${fmtRp(i.tax_amount)}${discAmt > 0 ? ` • <span style="color:var(--emerald);font-weight:700;">Diskon -${fmtRp(discAmt)}</span>` : ''}</div>`
                     }
                   </td>
                   <td>
-                    ${i.status === 'overdue'
-                      ? `<span class="badge ${i.overdue_bucket === 'prev' ? 'badge-danger' : 'badge-warning'}" style="font-size:10px;padding:2px 7px;">${i.overdue_bucket === 'prev' ? `📅 Tunggak Bln Lalu (${esc(i.billing_period)})` : '⏱ Lewat JT Bulan Ini'}</span>`
-                      : statusBadge(i.status)}
-                    ${i.status !== 'paid' && Number(i.pending_amount || 0) > 0 ? `<div style="margin-top:4px;"><span class="badge badge-warning" style="font-size:10px;">⏳ Menunggu Validasi: ${fmtRp(i.pending_amount)}</span></div>` : (i.status !== 'paid' && Number(i.customer_pending_collector_cnt || 0) > 0 ? `<div style="margin-top:4px;"><span class="badge badge-warning" style="font-size:10px;">⏳ Pelanggan Sedang Proses Terima Setoran</span></div>` : '')}
-                    ${lateDays > 0 ? `<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;"><span class="badge badge-danger mono" style="font-size:10px;padding:2px 7px;">⏱ Telat ${lateDays} hari</span>${lateMonths > 1 ? `<span class="badge badge-warning mono" style="font-size:10px;padding:2px 7px;">${lateMonths} bln nunggak</span>` : ''}</div>` : ''}
-                    ${i.active_promise_id ? `<div style="margin-top:4px;"><a class="badge badge-warning mono" href="print.php?type=promise&promise_id=${i.active_promise_id}" target="_blank" style="text-decoration:none;">🤝 ${esc(i.active_promise_letter)} (${esc(i.active_promise_date)})</a></div>` : ''}
-                    ${i.payment_method ? `<div class="text-muted" style="font-size:11px;margin-top:2px;">${esc(i.payment_method)}</div>` : (i.effective_payment_method_label ? `<div class="text-muted" style="font-size:10.5px;margin-top:2px;">Aturan: ${esc(i.effective_payment_method_label)}</div>` : '')}
+                    <div class="inv-status-pills">
+                      ${i.status === 'overdue'
+                        ? `<span class="badge ${i.overdue_bucket === 'prev' ? 'badge-danger' : 'badge-warning'}" style="font-size:9.5px;padding:1.5px 6px;">${i.overdue_bucket === 'prev' ? `📅 Tunggak Bln Lalu (${esc(i.billing_period)})` : '⏱ Lewat JT Bulan Ini'}</span>`
+                        : statusBadge(i.status)}
+                      ${lateDays > 0 ? `<span class="badge badge-danger mono" style="font-size:9.5px;padding:1.5px 6px;">Telat ${lateDays}h</span>` : ''}
+                      ${lateMonths > 1 ? `<span class="badge badge-warning mono" style="font-size:9.5px;padding:1.5px 6px;">${lateMonths} bln</span>` : ''}
+                    </div>
+                    ${i.status !== 'paid' && Number(i.pending_amount || 0) > 0 ? `<div style="margin-top:3px;"><span class="badge badge-warning" style="font-size:9.5px;padding:1.5px 6px;">⏳ Menunggu Validasi: ${fmtRp(i.pending_amount)}</span></div>` : (i.status !== 'paid' && Number(i.customer_pending_collector_cnt || 0) > 0 ? `<div style="margin-top:3px;"><span class="badge badge-warning" style="font-size:9.5px;padding:1.5px 6px;">⏳ Proses Terima Setoran</span></div>` : '')}
+                    ${i.active_promise_id ? `<div style="margin-top:3px;"><a class="badge badge-warning mono" href="print.php?type=promise&promise_id=${i.active_promise_id}" target="_blank" style="text-decoration:none;font-size:9.5px;padding:1.5px 6px;">🤝 ${esc(i.active_promise_letter)} (${esc(i.active_promise_date)})</a></div>` : ''}
+                    ${i.payment_method ? `<div class="inv-rule-hint" title="${esc(i.payment_method)}">${esc(i.payment_method)}</div>` : (i.effective_payment_method_label ? `<div class="inv-rule-hint" title="Aturan: ${esc(i.effective_payment_method_label)}">Aturan: ${esc(i.effective_payment_method_label)}</div>` : '')}
                     ${(i.status === 'paid' || i.status === 'partial') && i.last_receipt_no ? `
-                      <div style="margin-top:4px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
-                        <span class="badge badge-success" style="font-size:9.5px;padding:1px 6px;">✓ Validasi: ${esc(i.last_validated_by || 'Admin')}</span>
-                        ${i.last_cash_account_name ? `<button type="button" class="badge badge-info" style="font-size:9.5px;padding:1px 6px;border:none;cursor:pointer;" title="Buka mutasi ini di Keuangan & Buku Kas Global" onclick="Views.openCashbookFiltered({ period: 'all', source: 'customer_invoice', q: '${escJs(i.last_receipt_no)}' })">🏦 ${esc(i.last_cash_account_name)} ↗</button>` : ''}
+                      <div style="margin-top:3px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+                        <span class="badge badge-success inv-tag-xs">✓ Validasi: ${esc(i.last_validated_by || 'Admin')}</span>
+                        ${i.last_cash_account_name ? `<button type="button" class="badge badge-info inv-tag-xs" style="border:none;cursor:pointer;" title="Buka mutasi ini di Keuangan & Buku Kas Global" onclick="Views.openCashbookFiltered({ period: 'all', source: 'customer_invoice', q: '${escJs(i.last_receipt_no)}' })">🏦 ${esc(i.last_cash_account_name)} ↗</button>` : ''}
                       </div>
                     ` : ''}
                   </td>
                   <td class="text-right">
-                    <div style="display:inline-flex;flex-direction:column;align-items:flex-end;gap:4px;">
+                    <div class="inv-act-stack">
                       ${!['paid', 'written_off', 'cancelled', 'void'].includes(i.status)
-                        ? `<div style="display:inline-flex;gap:4px;align-items:center;flex-wrap:nowrap;justify-content:flex-end;">
+                        ? `<div class="inv-act-row">
                             ${Number(i.claimable_remaining ?? (remAmt - Number(i.pending_amount || 0))) > 0.01
                               ? (() => {
                                   const custLocked = Number(i.customer_pending_collector_cnt || 0) > 0 || Number(i.pending_amount || 0) > 0;
                                   const btnLbl = custLocked ? '⏳ Validasi' : (i.status === 'partial' ? '+ Cicil' : '💳 Bayar/Setor');
                                   const btnCls = custLocked ? 'btn-ghost' : 'btn-emerald';
                                   const btnTitle = custLocked ? 'Sedang diproses di Terima Setoran — pelunasan wajib melalui Validasi Setoran' : 'Terima / Catat Pembayaran';
-                                  return `<button class="btn ${btnCls} btn-sm" title="${btnTitle}" onclick="Views.openPayModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${i.total_amount}, ${paidAmt}, ${Number(i.pending_amount || 0)}, {subtotal:${Number(i.subtotal || 0)},psbFee:${Number(i.installation_fee || 0)},taxAmount:${Number(i.tax_amount || 0)},uniqueCode:${Number(i.unique_code || 0)},isProrata:${Number(i.is_prorata || 0)},payMode:'${escJs(i.effective_payment_mode || '')}',cycleType:'${escJs(i.effective_cycle_type || '')}',payMethodCode:'${escJs(i.effective_payment_method || '')}',payMethodLabel:'${escJs(i.effective_payment_method_label || '')}',custPendCnt:${Number(i.customer_pending_collector_cnt || 0)},custPendAmt:${Number(i.customer_pending_collector_amount || 0)}})">${btnLbl}</button>`;
+                                  return `<button class="btn ${btnCls} btn-sm inv-btn-xs" title="${btnTitle}" onclick="Views.openPayModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${i.total_amount}, ${paidAmt}, ${Number(i.pending_amount || 0)}, {subtotal:${Number(i.subtotal || 0)},psbFee:${Number(i.installation_fee || 0)},taxAmount:${Number(i.tax_amount || 0)},uniqueCode:${Number(i.unique_code || 0)},isProrata:${Number(i.is_prorata || 0)},payMode:'${escJs(i.effective_payment_mode || '')}',cycleType:'${escJs(i.effective_cycle_type || '')}',payMethodCode:'${escJs(i.effective_payment_method || '')}',payMethodLabel:'${escJs(i.effective_payment_method_label || '')}',custPendCnt:${Number(i.customer_pending_collector_cnt || 0)},custPendAmt:${Number(i.customer_pending_collector_amount || 0)}})">${btnLbl}</button>`;
                                 })()
-                              : `<button class="btn btn-ghost btn-sm" style="color:var(--amber);" onclick="App.navigate('customer_settlements')">⏳ Antrean</button>`}
-                            <button class="btn btn-gold btn-sm" onclick="Views.openPromiseLetterModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${remAmt})" title="Terbitkan Surat Janji Bayar">🤝 Janji</button>
-                            ${i.customer_status !== 'terminated' ? `<button class="btn btn-danger btn-sm" onclick="Views.openBillingStopModal(${i.customer_id}, 'Billing, Tagihan &amp; Auto-Isolir')" title="Stop Permanen &amp; Sinkronisasi Semua Modul">⛔ Stop</button>` : ''}
+                              : `<button class="btn btn-ghost btn-sm inv-btn-xs" style="color:var(--amber);" onclick="App.navigate('customer_settlements')">⏳ Antrean</button>`}
+                            <button class="btn btn-gold btn-sm inv-btn-xs" onclick="Views.openPromiseLetterModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${remAmt})" title="Terbitkan Surat Janji Bayar">🤝 Janji</button>
+                            ${i.customer_status !== 'terminated' ? `<button class="btn btn-danger btn-sm inv-btn-xs" onclick="Views.openBillingStopModal(${i.customer_id}, 'Billing, Tagihan &amp; Auto-Isolir')" title="Stop Permanen &amp; Sinkronisasi Semua Modul">⛔ Stop</button>` : ''}
                            </div>
-                           <div style="display:inline-flex;gap:4px;align-items:center;flex-wrap:nowrap;justify-content:flex-end;">
-                            ${isOverdueSlice ? `<button class="btn btn-ghost btn-sm" onclick="Views.quickSendWa(${i.customer_id}, '${escJs(i.full_name)}', '${escJs(i.phone)}', 'Halo ${escJs(i.full_name)}, tagihan ${escJs(i.invoice_no)} (JT ${escJs(i.due_date)}) telah menunggak ${lateDays} hari sebesar ${fmtRp(remAmt)}. Mohon segera lunasi agar layanan tidak terisolir.')" title="Kirim Peringatan WA">💬 WA</button>` : ''}
-                            ${isOverdueSlice && i.customer_status === 'active' ? `<button class="btn btn-danger btn-sm" onclick="Views.toggleIsolir(${i.customer_id}, true)" title="Isolir Pelanggan Ini">⚡ Isolir</button>` : ''}
-                            <a class="btn btn-primary btn-sm" href="pay.php?invoice_id=${i.id}" target="_blank" title="Checkout QRIS / VA">💳 Link</a>
-                            <a class="btn btn-ghost btn-sm" href="print.php?type=invoice&invoice_id=${i.id}" target="_blank" title="Invoice A4">A4</a>
-                            <a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${i.id}" target="_blank" title="Struk Thermal 58mm">🖨 58mm</a>
+                           <div class="inv-act-row">
+                            ${canSendWa ? `<button class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.quickSendWa(${i.customer_id}, '${escJs(i.full_name)}', '${escJs(i.phone)}', 'Halo ${escJs(i.full_name)}, tagihan ${escJs(i.invoice_no)} (JT ${escJs(i.due_date)}) telah menunggak ${lateDays} hari sebesar ${fmtRp(remAmt)}. Mohon segera lunasi agar layanan tidak terisolir.')" title="Kirim Peringatan WA">💬 WA</button>` : ''}
+                            ${canIsolir ? `<button class="btn btn-danger btn-sm inv-btn-xs" onclick="Views.toggleIsolir(${i.customer_id}, true)" title="Isolir Pelanggan Ini">⚡ Isolir</button>` : ''}
+                            <a class="btn btn-primary btn-sm inv-btn-xs" href="pay.php?invoice_id=${i.id}" target="_blank" title="Checkout QRIS / VA">💳 Link</a>
+                            <a class="btn btn-ghost btn-sm inv-btn-xs" href="print.php?type=invoice&invoice_id=${i.id}" target="_blank" title="Invoice A4">A4</a>
+                            <a class="btn btn-ghost btn-sm inv-btn-xs" href="print.php?type=thermal&invoice_id=${i.id}" target="_blank" title="Struk Thermal 58mm">🖨 58mm</a>
                            </div>`
-                        : `<div style="display:inline-flex;gap:4px;align-items:center;flex-wrap:nowrap;justify-content:flex-end;">
-                            ${i.customer_status === 'terminated' ? `<button class="btn btn-ghost btn-sm" onclick="Views.openCustomerDrawer(${i.customer_id})" title="Detail / Re-Aktivasi">Arsip 360°</button>` : ''}
-                            <a class="btn btn-ghost btn-sm" href="print.php?type=invoice&invoice_id=${i.id}" target="_blank" title="Invoice A4">A4</a>
-                            <a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${i.id}" target="_blank" title="Struk Thermal 58mm">🖨 58mm</a>
+                        : `<div class="inv-act-row">
+                            ${i.customer_status === 'terminated' ? `<button class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.openCustomerDrawer(${i.customer_id})" title="Detail / Re-Aktivasi">Arsip 360°</button>` : ''}
+                            <a class="btn btn-ghost btn-sm inv-btn-xs" href="print.php?type=invoice&invoice_id=${i.id}" target="_blank" title="Invoice A4">A4</a>
+                            <a class="btn btn-ghost btn-sm inv-btn-xs" href="print.php?type=thermal&invoice_id=${i.id}" target="_blank" title="Struk Thermal 58mm">🖨 58mm</a>
                            </div>`
                       }
                     </div>
@@ -517,37 +541,50 @@ async function invoices(el, filters = null) {
       </div>
 
       <!-- Compact 4 Executive KPIs -->
-      ${renderFinKpis([
-        {
-          key: 'paid', tone: 'fin-tone-emerald',
-          title: 'Sudah Lunas', value: fmtRp(sum.total_paid || 0),
-          pill: `${sum.cnt_paid || 0} inv`, valStyle: 'color:var(--emerald);',
-          meta: `${sum.cnt_paid || 0} invoice lunas penuh${f.area && f.area !== 'all' ? ' • 📍 ' + esc(f.area) : ''}`,
-          onclick: "Views.switchInvoiceTab('paid')",
-        },
-        {
-          key: 'unpaid', tone: 'fin-tone-amber',
-          title: 'Belum Lunas (Aktif)', value: fmtRp(sum.total_unpaid || 0),
-          pill: `${sum.cnt_unpaid || 0} inv`,
-          meta: `${sum.cnt_unpaid || 0} tagihan aktif menunggu`,
-          onclick: "Views.switchInvoiceTab('unpaid')",
-        },
-        {
-          key: 'overdue', tone: 'fin-tone-rose',
-          title: 'Total Telat (Bln Lalu + Bln Ini)', value: fmtRp(sum.total_overdue || 0),
-          pill: `${sum.cnt_overdue || 0} inv`, valStyle: Number(sum.cnt_overdue || 0) > 0 ? 'color:var(--rose);' : '',
-          meta: `Tunggak bln lalu: ${sum.cnt_overdue_prev || 0} • Lewat JT bln ini: ${sum.cnt_overdue_current || 0}`,
-          onclick: "Views.switchInvoiceTab('overdue')",
-        },
-        {
-          key: 'promise', tone: 'fin-tone-violet',
-          title: 'Janji & Sebagian', value: `${sum.cnt_promise || 0} Janji / ${sum.cnt_partial || 0} Cicil`,
-          pill: 'Monitoring', meta: `Sisa cicilan: ${fmtRp(sum.total_partial_remaining || 0)}`,
-          onclick: "Views.switchInvoiceTab('promise')",
-        },
-      ], ['overdue_prev', 'overdue_current'].includes(_invTab) ? 'overdue' : _invTab, 4)}
+      ${(() => {
+        const cntAll = Math.max(1, Number(sum.cnt_all || 0));
+        const cntPaid = Number(sum.cnt_paid || 0);
+        const cntUnpaid = Number(sum.cnt_unpaid || 0);
+        const cntOverdue = Number(sum.cnt_overdue || 0);
+        const cntMonitor = Number(sum.cnt_promise || 0) + Number(sum.cnt_partial || 0);
+        const discCnt = Number(sum.cnt_discounted || 0);
+        return renderFinKpis([
+          {
+            key: 'paid', tone: 'fin-tone-emerald',
+            title: 'Sudah Lunas', value: fmtRp(sum.total_paid || 0),
+            pill: `${cntPaid} inv`, valStyle: 'color:var(--emerald);',
+            pct: Math.round((cntPaid / cntAll) * 100),
+            meta: `${cntPaid} lunas${discCnt > 0 ? ` • ${discCnt} diskon` : ''}${f.area && f.area !== 'all' ? ' • 📍 ' + esc(f.area) : ''}`,
+            onclick: "Views.switchInvoiceTab('paid')",
+          },
+          {
+            key: 'unpaid', tone: 'fin-tone-amber',
+            title: 'Belum Lunas (Aktif)', value: fmtRp(sum.total_unpaid || 0),
+            pill: `${cntUnpaid} inv`,
+            pct: Math.round((cntUnpaid / cntAll) * 100),
+            meta: `${cntUnpaid} tagihan aktif menunggu`,
+            onclick: "Views.switchInvoiceTab('unpaid')",
+          },
+          {
+            key: 'overdue', tone: 'fin-tone-rose',
+            title: 'Total Telat (Bln Lalu + Kini)', value: fmtRp(sum.total_overdue || 0),
+            pill: `${cntOverdue} inv`, valStyle: cntOverdue > 0 ? 'color:var(--rose);' : '',
+            pct: Math.round((cntOverdue / cntAll) * 100),
+            meta: `Bln lalu: ${sum.cnt_overdue_prev || 0} • Lewat JT: ${sum.cnt_overdue_current || 0}`,
+            onclick: "Views.switchInvoiceTab('overdue')",
+          },
+          {
+            key: 'promise', tone: 'fin-tone-violet',
+            title: 'Janji & Sebagian', value: `${sum.cnt_promise || 0} Janji / ${sum.cnt_partial || 0} Cicil`,
+            pill: 'Monitoring',
+            pct: Math.min(100, Math.round((cntMonitor / cntAll) * 100)),
+            meta: `Sisa cicilan: ${fmtRp(sum.total_partial_remaining || 0)}`,
+            onclick: "Views.switchInvoiceTab('promise')",
+          },
+        ], ['overdue_prev', 'overdue_current'].includes(_invTab) ? 'overdue' : _invTab, 4);
+      })()}
 
-      <div class="card" style="padding:16px 18px;">
+      <div class="card inv-surface-card">
         ${mainTableHtml}
       </div>
     </div>
@@ -599,6 +636,7 @@ async function invoices(el, filters = null) {
 }
 
 function switchInvoiceTab(tab) {
+  _closeInvDropdown();
   _invTab = tab;
   if (tab === 'promise' && _invFilters.date_field === 'due_date' && !_invFilters.date_from && !_invFilters.date_to) {
     _invFilters.date_field = 'promised_date';
@@ -625,6 +663,7 @@ async function broadcastOverdueWa(mode = 'broadcast_overdue') {
 }
 
 function openGenerateInvoicesModal() {
+  _closeInvDropdown();
   const nextMonth = new Date();
   nextMonth.setMonth(nextMonth.getMonth() + 1);
   const defaultPeriod = nextMonth.toISOString().slice(0, 7);
@@ -667,6 +706,7 @@ function openGenerateInvoicesModal() {
 }
 
 function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 0, pendingAmount = 0, ruleMeta = null) {
+  _closeInvDropdown();
   const remaining = Math.max(0, Math.round(Number(amount) - Number(alreadyPaid || 0)));
   const pend = Math.max(0, Math.round(Number(pendingAmount || 0)));
   const claimable = Math.max(0, remaining - pend);
