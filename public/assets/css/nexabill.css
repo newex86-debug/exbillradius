@@ -2783,84 +2783,128 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   }
 }
 
-/* ================= PSB COMMAND HEADER, STAGE STEPPER & CARDS ================= */
+/* ================= PSB COMMAND HEADER, MICRO TELEMETRY & MINI CARDS ================= */
 .psb-cmd-bar {
   background: var(--bg-card);
   border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 12px 16px;
-  margin-bottom: 14px;
-  box-shadow: var(--shadow-card);
+  border-radius: 11px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
   position: relative;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
 }
 .psb-cmd-bar::before {
   content: '';
   position: absolute;
   top: 0; left: 0; right: 0;
-  height: 3px;
+  height: 2px;
   background: linear-gradient(90deg, #0f172a 0%, #ea580c 55%, #f97316 100%);
 }
 .psb-cmd-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 .psb-nav-pills {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
 }
 .psb-nav-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 11px;
-  border-radius: 9px;
+  gap: 5px;
+  padding: 4.5px 9px;
+  border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--bg-elevated);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.14s ease;
 }
-.psb-nav-pill:hover {
+.psb-nav-pill.psb-pill-static { cursor: default; }
+.psb-stage-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--stage-dot, var(--accent));
+  flex-shrink: 0;
+}
+.psb-nav-pill.active .psb-stage-dot {
+  background: #ffffff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28);
+}
+.psb-nav-pill:hover:not(.psb-pill-static) {
   border-color: var(--accent);
   color: var(--text-primary);
-  background: #ffffff;
+  background: var(--bg-card);
 }
 .psb-nav-pill.active {
-  background: var(--btn-primary-bg);
-  border-color: var(--accent);
+  background: #0f172a;
+  border-color: #0f172a;
   color: #ffffff;
   font-weight: 700;
-  box-shadow: 0 2px 8px rgba(234, 88, 12, 0.24);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
 }
 .psb-nav-cnt {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 800;
-  padding: 1px 6px;
+  padding: 1px 5px;
   border-radius: 99px;
   background: rgba(15, 23, 42, 0.08);
   color: var(--text-primary);
 }
 .psb-nav-pill.active .psb-nav-cnt {
-  background: rgba(255, 255, 255, 0.24);
+  background: rgba(249, 115, 22, 0.90);
   color: #ffffff;
 }
 .psb-cmd-actions {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
   flex-wrap: wrap;
+}
+.psb-cmd-actions .btn-sm {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 11px;
+  border-radius: 7px;
+}
+.psb-view-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  gap: 2px;
+}
+.psb-view-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.psb-view-btn:hover { color: var(--text-primary); }
+.psb-view-btn.active {
+  background: #0f172a;
+  color: #ffffff;
 }
 .btn-soft-accent {
   background: var(--accent-soft);
@@ -2874,10 +2918,10 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
 }
 .psb-filter-panel {
   border-top: 1px solid var(--border);
-  padding-top: 11px;
+  padding-top: 8px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 .psb-filter-panel.is-hidden,
 .psb-quick-reset.is-hidden {
@@ -2886,63 +2930,70 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
 .psb-filter-grid {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 .psb-filter-search {
   position: relative;
-  flex: 1 1 230px;
-  min-width: 200px;
+  flex: 1 1 210px;
+  min-width: 190px;
 }
 .psb-filter-search .input {
   width: 100%;
-  padding: 7px 10px 7px 30px;
-  font-size: 12px;
+  height: 30px;
+  padding: 5px 9px 5px 28px;
+  font-size: 11.5px;
 }
 .psb-filter-search-ico {
   position: absolute;
-  left: 10px;
+  left: 9px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 12px;
+  font-size: 11px;
   opacity: 0.65;
   pointer-events: none;
 }
 .psb-filter-sel {
-  flex: 0 1 170px;
-  min-width: 145px;
-  padding: 7px 10px;
-  font-size: 12px;
+  flex: 0 1 155px;
+  min-width: 130px;
+  height: 30px;
+  padding: 4px 8px;
+  font-size: 11.5px;
 }
 .psb-filter-btns {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
   margin-left: auto;
+}
+.psb-filter-btns .btn-sm {
+  height: 30px;
+  padding: 0 9px;
+  font-size: 11px;
 }
 .psb-active-filters {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
-  padding-top: 2px;
+  padding-top: 1px;
 }
 .psb-active-filters-lbl {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   color: var(--text-muted);
 }
 .psb-filter-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
+  gap: 4px;
+  padding: 2px 8px;
   border-radius: 99px;
   border: 1px solid var(--nav-active-border);
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.14s ease;
@@ -2953,25 +3004,195 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
 }
 .psb-chip-x {
   font-weight: 800;
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1;
+}
+
+/* Compact Unique Micro Telemetry Strip (44px high bento cards) */
+.psb-micro-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.psb-micro-card {
+  --tone-c: #0284c7;
+  --tone-bg: rgba(14, 165, 233, 0.10);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--bg-card) 0%, var(--bg-elevated) 100%);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--tone-c);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025);
+  text-align: left;
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.psb-micro-card.is-clickable { cursor: pointer; }
+.psb-micro-card.is-clickable:hover {
+  transform: translateY(-1px);
+  border-color: var(--tone-c);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+}
+.psb-micro-card.is-active {
+  border-color: var(--tone-c);
+  box-shadow: 0 0 0 2px var(--tone-bg);
+}
+.psb-tone-slate   { --tone-c: #334155; --tone-bg: rgba(51, 65, 85, 0.11); }
+.psb-tone-sky     { --tone-c: #0284c7; --tone-bg: rgba(14, 165, 233, 0.12); }
+.psb-tone-amber   { --tone-c: #d97706; --tone-bg: rgba(245, 158, 11, 0.12); }
+.psb-tone-violet  { --tone-c: #7c3aed; --tone-bg: rgba(124, 58, 237, 0.12); }
+.psb-tone-gold    { --tone-c: #ca8a04; --tone-bg: rgba(234, 179, 8, 0.13); }
+.psb-tone-emerald { --tone-c: #059669; --tone-bg: rgba(16, 185, 129, 0.12); }
+.psb-tone-rose    { --tone-c: #e11d48; --tone-bg: rgba(244, 63, 94, 0.12); }
+
+.psb-micro-ico {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--tone-bg);
+  color: var(--tone-c);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.psb-micro-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.psb-micro-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.psb-micro-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.035em;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.psb-pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #e11d48;
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.22);
+  flex-shrink: 0;
+}
+.psb-micro-pill {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: var(--tone-bg);
+  color: var(--tone-c);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.psb-micro-bottom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.psb-micro-val {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text-primary);
+}
+.psb-micro-track {
+  flex: 1;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.07);
+  overflow: hidden;
+}
+.psb-micro-fill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--tone-c);
+  transition: width 0.25s ease;
+}
+
+.psb-surface-card {
+  padding: 10px 12px !important;
+  border-radius: 11px !important;
 }
 .psb-toolbar-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.psb-toolbar-title-wrap {
+  display: flex;
+  align-items: baseline;
   gap: 10px;
   flex-wrap: wrap;
-  padding-bottom: 12px;
-  margin-bottom: 12px;
-  border-bottom: 1px solid var(--border);
+}
+.psb-toolbar-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+.psb-stage-accent-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.psb-toolbar-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.psb-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.psb-tag-pill {
+  font-size: 9.5px !important;
+  padding: 1px 5.5px !important;
+  line-height: 1.35 !important;
 }
 .psb-ready-tabs {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px;
-  border-radius: 10px;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 9px;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
 }
@@ -2979,21 +3200,141 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   border: none;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
-  padding: 5px 10px;
-  border-radius: 7px;
+  padding: 4px 9px;
+  border-radius: 6px;
   cursor: pointer;
   transition: all 0.14s ease;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 .psb-ready-tab:hover { color: var(--text-primary); }
 .psb-ready-tab.active {
-  background: #ffffff;
+  background: #0f172a;
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.16);
+}
+
+/* Compact Tactical Mini Card Grid */
+.psb-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(266px, 1fr));
+  gap: 8px;
+}
+.psb-mini-card {
+  --tone-c: #0284c7;
+  --tone-bg: rgba(14, 165, 233, 0.10);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--tone-c);
+  border-radius: 10px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+.psb-mini-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--tone-c);
+  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.06);
+}
+.psb-mini-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.psb-mini-code-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.psb-mini-code {
+  font-size: 11px;
+  font-weight: 800;
   color: var(--accent);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+.psb-mini-cust {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.psb-mini-cust-info {
+  flex: 1;
+  min-width: 0;
+}
+.psb-mini-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.psb-mini-sub {
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.psb-mini-meta-box {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 5px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10.5px;
+}
+.psb-mini-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.psb-mini-pkg {
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.psb-mini-tech-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.psb-mini-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.psb-mini-actions .btn-sm {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 10.5px;
+  border-radius: 6px;
+}
+.psb-mini-actions .psb-act-main { flex: 1; }
+.psb-row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.psb-row-actions .btn-sm {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 10.5px;
+  border-radius: 6px;
+  white-space: nowrap;
 }
 .psb-link-chip {
   display: inline-flex;
@@ -3081,9 +3422,9 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
 }
 .psb-kpi-card.clickable { cursor: pointer; }
 .psb-avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
   background: var(--accent-soft);
   color: var(--accent);
   border: 1px solid var(--nav-active-border);
@@ -3091,7 +3432,7 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   align-items: center;
   justify-content: center;
   font-family: var(--font-display);
-  font-size: 12px;
+  font-size: 10.5px;
   font-weight: 800;
   flex-shrink: 0;
 }
@@ -3099,12 +3440,12 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 7px;
-  border-radius: 6px;
+  padding: 1.5px 6px;
+  border-radius: 5px;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 10px;
   color: var(--text-secondary);
   white-space: nowrap;
 }
@@ -3112,13 +3453,16 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   width: 100%;
   overflow-x: auto;
 }
-table.psb-table th,
+table.psb-table th {
+  padding: 6px 8px;
+  font-size: 10px;
+}
 table.psb-table td {
-  padding: 10px 9px;
+  padding: 6.5px 8px;
 }
 table.psb-table .psb-addr {
-  font-size: 10.5px;
-  max-width: 175px;
+  font-size: 10px;
+  max-width: 165px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3126,8 +3470,13 @@ table.psb-table .psb-addr {
 @media (max-width: 1200px) {
   .psb-stage-bar, .psb-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+@media (max-width: 960px) {
+  .psb-micro-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 680px) {
   .psb-stage-bar, .psb-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .psb-micro-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .psb-mini-grid { grid-template-columns: 1fr; }
 }
 
 /* ================= DATA JARINGAN ODP (FTTH PORT MATRIX & CARDS) ================= */
