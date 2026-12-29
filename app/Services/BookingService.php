@@ -759,9 +759,21 @@ class BookingService
                 $surveyRes = 'feasible';
             }
 
+            $latVal = array_key_exists('latitude', $in)
+                ? (($in['latitude'] === '' || $in['latitude'] === null) ? null : (float) $in['latitude'])
+                : (isset($b['latitude']) && $b['latitude'] !== '' ? (float) $b['latitude'] : null);
+            $lngVal = array_key_exists('longitude', $in)
+                ? (($in['longitude'] === '' || $in['longitude'] === null) ? null : (float) $in['longitude'])
+                : (isset($b['longitude']) && $b['longitude'] !== '' ? (float) $b['longitude'] : null);
+            if (($latVal !== null && ($latVal < -90 || $latVal > 90)) || ($lngVal !== null && ($lngVal < -180 || $lngVal > 180))) {
+                throw new \InvalidArgumentException('Koordinat GPS tidak valid (Latitude -90..90, Longitude -180..180).');
+            }
+
             $nextStatus = $b['status'] === 'booked' ? 'survey_scheduled' : (string) $b['status'];
 
             $this->db->update('installation_bookings', [
+                'latitude' => $latVal,
+                'longitude' => $lngVal,
                 'scheduled_date' => $schedDate,
                 'scheduled_slot' => $schedSlot,
                 'technician_id' => $techId,
@@ -981,8 +993,19 @@ class BookingService
             ];
 
             $cableUsed = isset($in['cable_used_meter']) ? max(0, (int) $in['cable_used_meter']) : (int) ($b['cable_used_meter'] ?: $b['distance_meter']);
+            $latVal = array_key_exists('latitude', $in)
+                ? (($in['latitude'] === '' || $in['latitude'] === null) ? null : (float) $in['latitude'])
+                : (isset($b['latitude']) && $b['latitude'] !== '' ? (float) $b['latitude'] : null);
+            $lngVal = array_key_exists('longitude', $in)
+                ? (($in['longitude'] === '' || $in['longitude'] === null) ? null : (float) $in['longitude'])
+                : (isset($b['longitude']) && $b['longitude'] !== '' ? (float) $b['longitude'] : null);
+            if (($latVal !== null && ($latVal < -90 || $latVal > 90)) || ($lngVal !== null && ($lngVal < -180 || $lngVal > 180))) {
+                throw new \InvalidArgumentException('Koordinat GPS tidak valid (Latitude -90..90, Longitude -180..180).');
+            }
 
             $this->db->update('installation_bookings', [
+                'latitude' => $latVal,
+                'longitude' => $lngVal,
                 'router_id' => $routerId,
                 'odp_id' => $portAlloc['odp_id'],
                 'odp_port' => $portAlloc['odp_port'],

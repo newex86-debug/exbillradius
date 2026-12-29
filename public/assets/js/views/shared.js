@@ -184,3 +184,462 @@ export function renderFinKpis(cards = [], activeKey = null, cols = 4) {
     </div>
   `;
 }
+
+export function isValidGeoCoord(lat, lng) {
+  if (lat === '' || lat === null || lat === undefined || lng === '' || lng === null || lng === undefined) return false;
+  const la = Number(lat);
+  const ln = Number(lng);
+  if (!Number.isFinite(la) || !Number.isFinite(ln)) return false;
+  if (Math.abs(la) < 0.0001 && Math.abs(ln) < 0.0001) return false;
+  return la >= -90 && la <= 90 && ln >= -180 && ln <= 180;
+}
+
+export function haversineDistanceM(lat1, lng1, lat2, lng2) {
+  const R = 6371000;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2
+    + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+}
+
+export function formatGeoDist(meters) {
+  if (meters === null || meters === undefined || !Number.isFinite(Number(meters))) return '-';
+  const m = Number(meters);
+  return m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`;
+}
+
+export function parseGeoCoordPair(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  const patterns = [
+    /@(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/,
+    /[?&](?:q|ll|query|center)=(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/,
+    /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
+    /(-?\d{1,2}\.\d+)\s*[,\s;]+\s*(-?\d{1,3}\.\d+)/,
+  ];
+  for (const rx of patterns) {
+    const m = s.match(rx);
+    if (m) {
+      const la = Number(m[1]);
+      const ln = Number(m[2]);
+      if (isValidGeoCoord(la, ln)) return { lat: la, lng: ln };
+    }
+  }
+  return null;
+}
+
+/**
+ * Shared Radar Tikor ODP Widget: computes Haversine nearest ODPs from customer GPS,
+ * renders an interactive mini geo-radar canvas, and stays 2-way synced with manual <select>.
+ */
+export function mountOdpRadarWidget(opts = {}) {
+  const {
+    containerEl,
+    selectEl,
+    toggleBtnEl = null,
+    odps: initOdps = [],
+    initialLat = null,
+    initialLng = null,
+    latInputEl = null,
+    lngInputEl = null,
+    cableInputEl = null,
+    customerArea = '',
+    customerLabel = 'Rumah Pelanggan',
+    autoOpenIfGps = true,
+  } = opts;
+
+  if (!containerEl || !selectEl) return null;
+
+  let odpsList = Array.isArray(initOdps) ? initOdps.slice() : [];
+  const hasInitGps = isValidGeoCoord(initialLat, initialLng);
+  let isOpen = Boolean(autoOpenIfGps && hasInitGps);
+  let drawnNodes = [];
+
+  const renderCoordsBlock = (latInputEl && lngInputEl) ? '' : `
+    <input type="number" step="0.0000001" min="-90" max="90" name="latitude" id="radarLatInp_${selectEl.id}" class="input mono odp-radar-coord-inp" value="${hasInitGps ? esc(initialLat) : ''}" placeholder="Latitude (-6.2615)">
+    <input type="number" step="0.0000001" min="-180" max="180" name="longitude" id="radarLngInp_${selectEl.id}" class="input mono odp-radar-coord-inp" value="${hasInitGps ? esc(initialLng) : ''}" placeholder="Longitude (106.8195)">
+  `;
+
+  containerEl.innerHTML = `
+    <div class="odp-radar-box ${isOpen ? '' : 'is-hidden'}" id="radarBox_${selectEl.id}">
+      <div class="odp-radar-head">
+        <div class="odp-radar-title">
+          <span class="odp-radar-pulse"></span>
+          <span>Radar Tikor ODP Terdekat</span>
+          <span class="badge badge-info mono odp-radar-summary" id="radarSummary_${selectEl.id}">Menunggu GPS</span>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm odp-radar-close" id="radarClose_${selectEl.id}" title="Tutup Radar &amp; Pilih Manual">Tutup ▴</button>
+      </div>
+      <div class="odp-radar-controls">
+        <input type="text" class="input mono odp-radar-paste" id="radarPaste_${selectEl.id}" placeholder="Tempel Link Google Maps / Tikor (-6.2615, 106.8195)..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();}">
+        ${renderCoordsBlock}
+        <button type="button" class="btn btn-ghost btn-sm odp-radar-gps-btn" id="radarGpsBtn_${selectEl.id}" title="Ambil Koordinat GPS Perangkat Saat Ini">📍 GPS</button>
+      </div>
+      <div class="odp-radar-body">
+        <div class="odp-radar-canvas-wrap">
+          <canvas class="odp-radar-canvas" id="radarCanvas_${selectEl.id}"></canvas>
+          <div class="odp-radar-legend">
+            <span><i style="background:#f97316;"></i>Rumah</span>
+            <span><i style="background:#10b981;"></i>Tersedia</span>
+            <span><i style="background:#f59e0b;"></i>Hampir Penuh</span>
+            <span><i style="background:#ef4444;"></i>Penuh</span>
+          </div>
+        </div>
+        <div class="odp-radar-list" id="radarList_${selectEl.id}"></div>
+      </div>
+    </div>
+  `;
+
+  const box = document.getElementById(`radarBox_${selectEl.id}`);
+  const summaryEl = document.getElementById(`radarSummary_${selectEl.id}`);
+  const closeBtn = document.getElementById(`radarClose_${selectEl.id}`);
+  const pasteInp = document.getElementById(`radarPaste_${selectEl.id}`);
+  const gpsBtn = document.getElementById(`radarGpsBtn_${selectEl.id}`);
+  const canvas = document.getElementById(`radarCanvas_${selectEl.id}`);
+  const listEl = document.getElementById(`radarList_${selectEl.id}`);
+  const latInp = latInputEl || document.getElementById(`radarLatInp_${selectEl.id}`);
+  const lngInp = lngInputEl || document.getElementById(`radarLngInp_${selectEl.id}`);
+
+  const readHomeCoords = () => {
+    const la = latInp ? latInp.value : '';
+    const ln = lngInp ? lngInp.value : '';
+    return isValidGeoCoord(la, ln) ? { lat: Number(la), lng: Number(ln) } : null;
+  };
+
+  const computeRanked = () => {
+    const home = readHomeCoords();
+    const areaLow = String(customerArea || '').trim().toLowerCase();
+    const ranked = odpsList.map(o => {
+      const total = Math.max(1, Number(o.total_ports || 8));
+      const used = Math.max(0, Number(o.used_ports || 0));
+      const free = Math.max(0, total - used);
+      const hasGps = isValidGeoCoord(o.latitude, o.longitude);
+      const distM = (home && hasGps) ? haversineDistanceM(home.lat, home.lng, Number(o.latitude), Number(o.longitude)) : null;
+      const areaHit = areaLow && String(o.area || o.name || '').toLowerCase().includes(areaLow);
+      return { odp: o, total, used, free, hasGps, distM, areaHit };
+    });
+
+    if (home) {
+      ranked.sort((a, b) => {
+        if (a.distM !== null && b.distM !== null) {
+          if (Math.abs(a.distM - b.distM) > 15) return a.distM - b.distM;
+          return b.free - a.free;
+        }
+        if (a.distM !== null) return -1;
+        if (b.distM !== null) return 1;
+        return (b.free > 0 ? 1 : 0) - (a.free > 0 ? 1 : 0);
+      });
+    } else {
+      ranked.sort((a, b) => {
+        if (a.areaHit !== b.areaHit) return a.areaHit ? -1 : 1;
+        return b.free - a.free;
+      });
+    }
+    return { home, ranked };
+  };
+
+  const selectOdpById = (odpId, distM = null) => {
+    const val = String(odpId || '');
+    if (selectEl.value !== val) {
+      selectEl.value = val;
+      selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    if (cableInputEl && distM !== null && Number.isFinite(distM)) {
+      const estCable = Math.max(15, Math.round(distM * 1.15 + 15));
+      cableInputEl.value = String(estCable);
+    }
+    render();
+  };
+
+  const drawCanvas = (home, ranked) => {
+    if (!canvas || box.classList.contains('is-hidden')) return;
+    const w = canvas.clientWidth || 260;
+    const h = canvas.clientHeight || 156;
+    if (w < 20 || h < 20) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Background obsidian radar
+    ctx.fillStyle = '#0b1120';
+    ctx.fillRect(0, 0, w, h);
+
+    const cx = w / 2;
+    const cy = h / 2;
+    const maxR = Math.min(w, h) * 0.43;
+
+    // Concentric rings
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+    ctx.lineWidth = 1;
+    [0.35, 0.68, 1].forEach(r => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, maxR * r, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    ctx.beginPath();
+    ctx.moveTo(cx - maxR, cy); ctx.lineTo(cx + maxR, cy);
+    ctx.moveTo(cx, cy - maxR); ctx.lineTo(cx, cy + maxR);
+    ctx.stroke();
+
+    drawnNodes = [];
+    const selId = Number(selectEl.value || 0);
+    const gpsOdps = ranked.filter(r => r.hasGps);
+
+    if (!home) {
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.78)';
+      ctx.font = '600 11px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Isi GPS / Tempel Link Maps Rumah', cx, cy - 4);
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
+      ctx.font = '500 10px Inter, system-ui, sans-serif';
+      ctx.fillText('untuk scan jarak ODP terdekat', cx, cy + 12);
+      return;
+    }
+
+    const visible = gpsOdps.slice(0, 8);
+    const selectedItem = gpsOdps.find(r => Number(r.odp.id) === selId);
+    if (selectedItem && !visible.includes(selectedItem)) visible.push(selectedItem);
+
+    const maxDist = Math.max(150, ...visible.map(r => r.distM || 0));
+    const latScale = Math.cos((home.lat * Math.PI) / 180) * 111320;
+    const lngScale = 111320;
+
+    // Range label
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';
+    ctx.font = '600 9px "JetBrains Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(`R: ${formatGeoDist(maxDist)}`, 7, 13);
+
+    visible.forEach(item => {
+      const dxM = (Number(item.odp.longitude) - home.lng) * latScale;
+      const dyM = (Number(item.odp.latitude) - home.lat) * lngScale;
+      const px = cx + (dxM / maxDist) * maxR * 0.92;
+      const py = cy - (dyM / maxDist) * maxR * 0.92;
+      const isSel = Number(item.odp.id) === selId;
+      const col = item.free <= 0 ? '#ef4444' : (item.free <= 2 ? '#f59e0b' : '#10b981');
+
+      if (isSel) {
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.arc(px, py, 9, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(249, 115, 22, 0.28)';
+        ctx.fill();
+      }
+
+      ctx.beginPath();
+      ctx.arc(px, py, isSel ? 5.5 : 4.2, 0, Math.PI * 2);
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.strokeStyle = isSel ? '#ffffff' : '#0b1120';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.fillStyle = isSel ? '#ffffff' : 'rgba(226, 232, 240, 0.85)';
+      ctx.font = `${isSel ? '700' : '600'} 9px "JetBrains Mono", monospace`;
+      ctx.textAlign = px >= cx ? 'left' : 'right';
+      ctx.fillText(item.odp.code, px + (px >= cx ? 7 : -7), py + 3);
+
+      drawnNodes.push({ item, x: px, y: py });
+    });
+
+    // Home marker at center
+    ctx.beginPath();
+    ctx.arc(cx, cy, 8.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(249, 115, 22, 0.26)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#f97316';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  };
+
+  const render = () => {
+    const { home, ranked } = computeRanked();
+    const selId = Number(selectEl.value || 0);
+    const bestFree = ranked.find(r => r.hasGps && r.free > 0) || ranked[0];
+
+    if (summaryEl) {
+      if (home && bestFree && bestFree.distM !== null) {
+        summaryEl.className = 'badge badge-success mono odp-radar-summary';
+        summaryEl.textContent = `Terdekat: ${bestFree.odp.code} (${formatGeoDist(bestFree.distM)})`;
+      } else if (home) {
+        summaryEl.className = 'badge badge-warning mono odp-radar-summary';
+        summaryEl.textContent = 'ODP belum bertikor GPS';
+      } else {
+        summaryEl.className = 'badge badge-muted mono odp-radar-summary';
+        summaryEl.textContent = `${ranked.length} Node • Manual / Isi GPS`;
+      }
+    }
+
+    if (toggleBtnEl) {
+      toggleBtnEl.classList.toggle('is-active', isOpen);
+      const badgeTxt = (home && bestFree && bestFree.distM !== null)
+        ? `🎯 Radar ODP (${formatGeoDist(bestFree.distM)})`
+        : '🎯 Radar ODP Terdekat';
+      toggleBtnEl.textContent = isOpen ? `${badgeTxt} ▴` : `${badgeTxt} ▾`;
+    }
+
+    if (listEl) {
+      const topList = ranked.slice(0, 5);
+      if (!topList.length) {
+        listEl.innerHTML = `<div class="text-muted" style="padding:14px;text-align:center;font-size:11.5px;">Belum ada data ODP di POP ini.</div>`;
+      } else {
+        listEl.innerHTML = topList.map((r, idx) => {
+          const isSel = Number(r.odp.id) === selId;
+          const isBest = idx === 0 && home && r.free > 0 && r.distM !== null;
+          const estDrop = r.distM !== null ? Math.max(15, Math.round(r.distM * 1.15 + 15)) : null;
+          const portBadge = r.free <= 0
+            ? '<span class="badge badge-danger psb-tag-pill">Penuh 0/' + r.total + '</span>'
+            : `<span class="badge ${r.free <= 2 ? 'badge-gold' : 'badge-success'} mono psb-tag-pill">${r.free}/${r.total} Kosong</span>`;
+          return `
+            <button type="button" class="odp-radar-item ${isSel ? 'is-selected' : ''} ${r.free <= 0 ? 'is-full' : ''}" data-oid="${r.odp.id}" data-dist="${r.distM ?? ''}">
+              <div class="odp-radar-item-top">
+                <span class="odp-radar-item-code mono">${esc(r.odp.code)}</span>
+                <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+                  ${isBest ? '<span class="badge badge-info psb-tag-pill">Terdekat</span>' : ''}
+                  ${r.areaHit && !home ? '<span class="badge badge-info psb-tag-pill">Satu Area</span>' : ''}
+                  ${portBadge}
+                </div>
+              </div>
+              <div class="odp-radar-item-name">${esc(r.odp.name)}${r.odp.area ? ` • ${esc(r.odp.area)}` : ''}</div>
+              <div class="odp-radar-item-meta mono">
+                <span>${r.distM !== null ? `📏 Jarak: <b>${formatGeoDist(r.distM)}</b>` : '📍 Belum ada tikor GPS'}</span>
+                <span>${estDrop !== null ? `🔌 Kabel ±${estDrop}m` : (isSel ? '✓ Dipilih' : 'Klik pilih')}</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('.odp-radar-item').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const oid = btn.getAttribute('data-oid');
+            const dRaw = btn.getAttribute('data-dist');
+            selectOdpById(oid, dRaw !== '' ? Number(dRaw) : null);
+          });
+        });
+      }
+    }
+
+    drawCanvas(home, ranked);
+  };
+
+  const setOpen = (next) => {
+    isOpen = Boolean(next);
+    if (box) box.classList.toggle('is-hidden', !isOpen);
+    render();
+    if (isOpen) requestAnimationFrame(() => render());
+  };
+
+  if (toggleBtnEl) {
+    toggleBtnEl.addEventListener('click', () => setOpen(!isOpen));
+  }
+  if (closeBtn) {
+    closeBtn.addEventListener('click', () => setOpen(false));
+  }
+  if (pasteInp) {
+    pasteInp.addEventListener('input', () => {
+      const parsed = parseGeoCoordPair(pasteInp.value);
+      if (parsed) {
+        if (latInp) latInp.value = parsed.lat.toFixed(7);
+        if (lngInp) lngInp.value = parsed.lng.toFixed(7);
+        render();
+        toast(`Koordinat terbaca: ${parsed.lat.toFixed(6)}, ${parsed.lng.toFixed(6)}`, 'success');
+      }
+    });
+  }
+  if (latInp) latInp.addEventListener('input', render);
+  if (lngInp) lngInp.addEventListener('input', render);
+  selectEl.addEventListener('change', render);
+
+  if (gpsBtn) {
+    gpsBtn.addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        toast('Browser tidak mendukung GPS lokasi langsung. Tempel link Google Maps / koordinat secara manual.', 'warning');
+        return;
+      }
+      gpsBtn.disabled = true;
+      gpsBtn.textContent = '⏳...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          gpsBtn.disabled = false;
+          gpsBtn.textContent = '📍 GPS';
+          const la = Number(pos.coords.latitude.toFixed(7));
+          const ln = Number(pos.coords.longitude.toFixed(7));
+          if (latInp) latInp.value = String(la);
+          if (lngInp) lngInp.value = String(ln);
+          render();
+          toast(`Lokasi GPS terdeteksi (${la}, ${ln})`, 'success');
+        },
+        (err) => {
+          gpsBtn.disabled = false;
+          gpsBtn.textContent = '📍 GPS';
+          toast(`Gagal membaca GPS (${err.message || 'izin ditolak'}). Silakan tempel koordinat / link Maps.`, 'warning');
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    });
+  }
+
+  if (canvas) {
+    canvas.addEventListener('mousemove', (ev) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = ev.clientX - rect.left;
+      const y = ev.clientY - rect.top;
+      const hit = drawnNodes.some(n => Math.hypot(n.x - x, n.y - y) <= 15);
+      canvas.style.cursor = hit ? 'pointer' : 'default';
+    });
+    canvas.addEventListener('click', (ev) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = ev.clientX - rect.left;
+      const y = ev.clientY - rect.top;
+      let best = null;
+      let bestD = 16;
+      drawnNodes.forEach(n => {
+        const d = Math.hypot(n.x - x, n.y - y);
+        if (d <= bestD) { bestD = d; best = n; }
+      });
+      if (best) {
+        selectOdpById(best.item.odp.id, best.item.distM);
+        toast(`Dipilih ${best.item.odp.code} (${formatGeoDist(best.item.distM)})`, 'info');
+      }
+    });
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => {
+        if (!document.body.contains(canvas)) { ro.disconnect(); return; }
+        if (!box.classList.contains('is-hidden')) render();
+      });
+      ro.observe(canvas);
+    }
+  }
+
+  render();
+  if (isOpen) requestAnimationFrame(() => render());
+
+  return {
+    setOdps(nextOdps) {
+      odpsList = Array.isArray(nextOdps) ? nextOdps.slice() : [];
+      render();
+    },
+    refresh: render,
+    setOpen,
+  };
+}

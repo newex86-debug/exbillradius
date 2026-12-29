@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.94';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair } from './shared.js?v=10.95';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
@@ -965,6 +965,14 @@ async function openBookingModal() {
             <label class="form-label">Alamat Pemasangan Lengkap *</label>
             <textarea class="input" name="address" rows="2" required placeholder="Jl. Nama Jalan, No. Rumah, RT/RW, Patokan..."></textarea>
           </div>
+          <div class="form-group full">
+            <label class="form-label">Koordinat GPS / Shareloc Rumah <span class="text-muted" style="font-weight:500;">Opsional (untuk Radar Tikor ODP Terdekat)</span></label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <input type="text" id="bkCoordPaste" class="input mono" style="flex:1 1 220px;font-size:11.5px;" placeholder="Tempel Link Google Maps / Tikor (-6.2615, 106.8195)" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();}">
+              <input type="number" step="0.0000001" min="-90" max="90" name="latitude" id="bkLatInp" class="input mono" style="width:125px;font-size:11.5px;" placeholder="Lat">
+              <input type="number" step="0.0000001" min="-180" max="180" name="longitude" id="bkLngInp" class="input mono" style="width:125px;font-size:11.5px;" placeholder="Lng">
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1165,6 +1173,19 @@ async function openBookingModal() {
     });
   });
 
+  const bkPaste = document.getElementById('bkCoordPaste');
+  const bkLat = document.getElementById('bkLatInp');
+  const bkLng = document.getElementById('bkLngInp');
+  if (bkPaste) {
+    bkPaste.addEventListener('input', () => {
+      const p = parseGeoCoordPair(bkPaste.value);
+      if (p) {
+        if (bkLat) bkLat.value = p.lat.toFixed(7);
+        if (bkLng) bkLng.value = p.lng.toFixed(7);
+      }
+    });
+  }
+
   document.getElementById('bkPkgSel').addEventListener('change', syncFee);
   document.getElementById('bkPsbMode').addEventListener('change', syncFee);
   populatePackagesForMode('pppoe');
@@ -1257,7 +1278,10 @@ async function openBookingScheduleModal(id) {
         </div>
 
           <div class="form-group">
-            <label class="form-label">Reservasi Node ODP FTTH / Kabel</label>
+            <label class="form-label" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <span>Reservasi Node ODP FTTH / Kabel</span>
+              <button type="button" id="schedRadarToggleBtn" class="btn btn-ghost btn-sm odp-radar-toggle-btn">🎯 Radar ODP Terdekat ▾</button>
+            </label>
             <select class="input" id="schedOdpSel" name="odp_id">
               <option value="">-- Tentukan Saat Survey Lapangan --</option>
               ${allOdps.map(o => `<option value="${o.id}" ${Number(b.odp_id) === Number(o.id) ? 'selected' : ''}>${esc(o.code)} — ${esc(o.name)} (${o.used_ports}/${o.total_ports} Terpakai • Tersedia ${Math.max(0, Number(o.total_ports || 8) - Number(o.used_ports || 0))})</option>`).join('')}
@@ -1265,8 +1289,9 @@ async function openBookingScheduleModal(id) {
           </div>
           <div class="form-group">
             <label class="form-label">Estimasi Panjang Kabel Dropcore (Meter)</label>
-            <input class="input mono" type="number" min="0" name="distance_meter" value="${b.distance_meter || 75}">
+            <input class="input mono" type="number" min="0" id="schedDistInp" name="distance_meter" value="${b.distance_meter || 75}">
           </div>
+          <div class="form-group full" id="schedOdpRadarWrap"></div>
           <div class="form-group full" id="schedPortMatrixWrap"></div>
 
         <div class="form-group full">
@@ -1312,6 +1337,18 @@ async function openBookingScheduleModal(id) {
   if (odpSel) {
     odpSel.addEventListener('change', refreshMatrix);
     refreshMatrix();
+    mountOdpRadarWidget({
+      containerEl: document.getElementById('schedOdpRadarWrap'),
+      selectEl: odpSel,
+      toggleBtnEl: document.getElementById('schedRadarToggleBtn'),
+      odps: allOdps,
+      initialLat: b.latitude,
+      initialLng: b.longitude,
+      cableInputEl: document.getElementById('schedDistInp'),
+      customerArea: b.area || b.pop_city || '',
+      customerLabel: b.full_name || 'Rumah Pelanggan',
+      autoOpenIfGps: true,
+    });
   }
 
   const schedTechGrid = document.getElementById('schedTechGrid');
@@ -1495,7 +1532,10 @@ async function openBookingCompleteModal(id) {
       <input type="hidden" name="id" value="${b.id}">
       <div class="form-grid">
           <div class="form-group">
-            <label class="form-label">Node ODP Terpasang ${isHotspot ? '(Kabel/FO)' : '*'}</label>
+            <label class="form-label" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <span>Node ODP Terpasang ${isHotspot ? '(Kabel/FO)' : '*'}</span>
+              <button type="button" id="cmpRadarToggleBtn" class="btn btn-ghost btn-sm odp-radar-toggle-btn">🎯 Radar ODP Terdekat ▾</button>
+            </label>
             <select class="input" id="cmpOdpSel" name="odp_id" ${!isHotspot ? 'required' : ''}>
               <option value="">-- ${isHotspot ? 'Opsional (Kabel LAN Langsung) / Pilih ODP' : 'Pilih Node ODP'} --</option>
               ${allOdps.map(o => `<option value="${o.id}" ${Number(b.odp_id) === Number(o.id) ? 'selected' : ''}>${esc(o.code)} — ${esc(o.name)} (${o.used_ports}/${o.total_ports} Terpakai • Tersedia ${Math.max(0, Number(o.total_ports || 8) - Number(o.used_ports || 0))})</option>`).join('')}
@@ -1512,6 +1552,7 @@ async function openBookingCompleteModal(id) {
               `;
             })()}
           </div>
+          <div class="form-group full" id="cmpOdpRadarWrap"></div>
           <div class="form-group full" id="cmpPortMatrixWrap"></div>
           <div class="form-group">
             <label class="form-label" style="display:flex;justify-content:space-between;align-items:center;">
@@ -1552,7 +1593,7 @@ async function openBookingCompleteModal(id) {
           </div>
           <div class="form-group">
             <label class="form-label">Panjang Kabel Terpakai (m)</label>
-            <input class="input mono" type="number" min="0" name="cable_used_meter" value="${b.installed_at ? Number(b.cable_used_meter || 0) : (Number(b.cable_used_meter || 0) || Number(b.distance_meter || 0) || 75)}">
+            <input class="input mono" type="number" min="0" id="cmpCableUsedInp" name="cable_used_meter" value="${b.installed_at ? Number(b.cable_used_meter || 0) : (Number(b.cable_used_meter || 0) || Number(b.distance_meter || 0) || 75)}">
           </div>
 
         <div class="form-group">
@@ -1745,6 +1786,18 @@ async function openBookingCompleteModal(id) {
   if (cmpOdpSel) {
     cmpOdpSel.addEventListener('change', refreshCmpMatrix);
     refreshCmpMatrix();
+    mountOdpRadarWidget({
+      containerEl: document.getElementById('cmpOdpRadarWrap'),
+      selectEl: cmpOdpSel,
+      toggleBtnEl: document.getElementById('cmpRadarToggleBtn'),
+      odps: allOdps,
+      initialLat: b.latitude,
+      initialLng: b.longitude,
+      cableInputEl: document.getElementById('cmpCableUsedInp'),
+      customerArea: b.area || b.pop_city || '',
+      customerLabel: b.full_name || 'Rumah Pelanggan',
+      autoOpenIfGps: false,
+    });
   }
 
   let _cmpSubmitting = false;

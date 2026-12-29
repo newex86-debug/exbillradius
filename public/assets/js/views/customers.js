@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=10.94';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderExecutiveTiles, getInitials, EXEC_ICONS, mountOdpRadarWidget } from './shared.js?v=10.95';
 
 // =========================================================================
 // 3. MANAJEMEN PELANGGAN & CRM
@@ -663,7 +663,10 @@ async function openCustomerModal(existing = null, opts = {}) {
         </div>
         <div class="form-grid">
           <div id="custOdpWrap" class="form-group">
-            <label class="form-label">Node ODP FTTH</label>
+            <label class="form-label" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <span>Node ODP FTTH</span>
+              <button type="button" id="custRadarToggleBtn" class="btn btn-ghost btn-sm odp-radar-toggle-btn">🎯 Radar ODP Terdekat ▾</button>
+            </label>
             <select id="custOdpSelect" class="input" name="odp_id"></select>
           </div>
           <div id="custPortRxWrap" class="form-group">
@@ -673,6 +676,7 @@ async function openCustomerModal(existing = null, opts = {}) {
             </label>
             <input id="custRxInput" class="input mono" type="number" step="0.1" name="rx_power_dbm" placeholder="-19.2" value="${c.rx_power_dbm ?? -19.2}">
           </div>
+          <div class="form-group full" id="custOdpRadarWrap"></div>
           <div class="form-group full" id="custOdpMatrixWrap"></div>
 
           <div id="custOntWrap" class="form-group">
@@ -1001,6 +1005,10 @@ async function openCustomerModal(existing = null, opts = {}) {
   let currentPkgId = Number(c.package_id || 0);
   let currentRouterId = Number(c.router_id || 0);
   let currentOdpId = (c.odp_id !== undefined && c.odp_id !== null) ? Number(c.odp_id || 0) : -1;
+  const custFormEl = document.getElementById('customerForm');
+  const custLatInp = custFormEl ? custFormEl.querySelector('input[name="latitude"]') : null;
+  const custLngInp = custFormEl ? custFormEl.querySelector('input[name="longitude"]') : null;
+  let custOdpRadar = null;
 
   async function refreshCustOdpMatrix(odpId, preferredPort = null) {
     if (!elOdpMatrixWrap) return;
@@ -1071,6 +1079,7 @@ async function openCustomerModal(existing = null, opts = {}) {
     let prevO = preserveSelection ? Number(elOdp.value || 0) : (currentOdpId >= 0 ? currentOdpId : (oList[0] ? Number(oList[0].id) : 0));
     elOdp.innerHTML = '<option value="">-- Tanpa ODP / Nanti --</option>'
       + oList.map(o => `<option value="${o.id}" ${Number(o.id) === prevO ? 'selected' : ''}>${esc(o.code)} — ${esc(o.name)} (${o.used_ports}/${o.total_ports})</option>`).join('');
+    if (custOdpRadar) custOdpRadar.setOdps(oList);
     refreshCustOdpMatrix(elOdp.value, c.id ? c.odp_port : null);
     syncPsbAndPreview();
   }
@@ -1281,6 +1290,19 @@ async function openCustomerModal(existing = null, opts = {}) {
   });
   if (elOdp) {
     elOdp.addEventListener('change', () => refreshCustOdpMatrix(elOdp.value, c.id ? c.odp_port : null));
+    custOdpRadar = mountOdpRadarWidget({
+      containerEl: document.getElementById('custOdpRadarWrap'),
+      selectEl: elOdp,
+      toggleBtnEl: document.getElementById('custRadarToggleBtn'),
+      odps: allOdps,
+      initialLat: c.latitude,
+      initialLng: c.longitude,
+      latInputEl: custLatInp,
+      lngInputEl: custLngInp,
+      customerArea: c.area || '',
+      customerLabel: c.full_name || 'Rumah Pelanggan',
+      autoOpenIfGps: false,
+    });
   }
   if (elRxInp && elRxBadge) {
     elRxInp.addEventListener('input', () => { elRxBadge.innerHTML = opticalBadge(elRxInp.value || -19.2); });

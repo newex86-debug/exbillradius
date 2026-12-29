@@ -4269,6 +4269,188 @@ table.psb-table .psb-addr {
 @media (max-width: 640px) {
   .radar-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .radar-sel-card { max-width: calc(100% - 24px); }
+  .odp-radar-body { grid-template-columns: 1fr; }
+  .odp-radar-canvas { height: 140px; }
+}
+
+/* ================= INLINE RADAR TIKOR ODP NEAREST WIDGET ================= */
+.odp-radar-box {
+  margin-top: 2px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.odp-radar-box.is-hidden { display: none; }
+.odp-radar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.odp-radar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--text-primary);
+  flex-wrap: wrap;
+}
+.odp-radar-pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+  flex-shrink: 0;
+}
+.odp-radar-summary {
+  font-size: 10px !important;
+  padding: 1.5px 7px !important;
+}
+.odp-radar-close {
+  height: 24px !important;
+  padding: 0 8px !important;
+  font-size: 10.5px !important;
+}
+.odp-radar-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.odp-radar-paste {
+  flex: 1 1 220px;
+  min-width: 180px;
+  height: 30px;
+  padding: 4px 9px;
+  font-size: 11px;
+}
+.odp-radar-coord-inp {
+  flex: 0 1 118px;
+  min-width: 100px;
+  height: 30px;
+  padding: 4px 8px;
+  font-size: 11px;
+}
+.odp-radar-gps-btn {
+  height: 30px !important;
+  padding: 0 10px !important;
+  font-size: 11px !important;
+  flex-shrink: 0;
+}
+.odp-radar-body {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+}
+.odp-radar-canvas-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.odp-radar-canvas {
+  width: 100%;
+  height: 158px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  display: block;
+  background: #0b1120;
+}
+.odp-radar-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 9.5px;
+  color: var(--text-muted);
+  flex-wrap: wrap;
+}
+.odp-radar-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.odp-radar-legend i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.odp-radar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.odp-radar-item {
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.13s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.odp-radar-item:hover {
+  border-color: var(--accent);
+  background: var(--bg-card-solid);
+}
+.odp-radar-item.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1.5px var(--accent-soft);
+}
+.odp-radar-item.is-full { opacity: 0.72; }
+.odp-radar-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.odp-radar-item-code {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent);
+}
+.odp-radar-item-name {
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.odp-radar-item-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.odp-radar-toggle-btn {
+  height: 22px !important;
+  padding: 0 7px !important;
+  font-size: 10px !important;
+  border-radius: 99px !important;
+}
+.odp-radar-toggle-btn.is-active {
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+  border-color: var(--nav-active-border) !important;
 }
 @media print {
   html { zoom: 1 !important; height: auto !important; }
