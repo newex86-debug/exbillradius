@@ -58,9 +58,18 @@ return static function (Router $router): void {
     $router->authRoute('voucher_sales_batch_detail', fn (Container $c) => $c->get('opsCtrl')->voucherSalesBatchDetail());
     $router->authRoute('voucher_sales_csv', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->voucherSalesCsv($popScope));
 
-    // Reseller Master Save/Toggle (digunakan Master Data -> Reseller & Staff)
+    // Pendaftaran Mitra Reseller, Master Biller & Riwayat Isi Saldo
+    $router->authRoute('reseller_partners', fn (Container $c, array $actor, ?int $popScope) => $c->get('resCtrl')->partnersOverview($popScope));
     $router->authRoute('reseller_save', fn (Container $c, array $actor, ?int $popScope) => $c->get('resCtrl')->save($actor, $popScope));
     $router->authRoute('reseller_toggle', fn (Container $c, array $actor) => $c->get('resCtrl')->toggleStatus($actor));
+    $router->authRoute('biller_master', fn (Container $c, array $actor, ?int $popScope) => $c->get('resCtrl')->billerMasterOverview($popScope));
+    $router->authRoute('biller_package_fee_save', fn (Container $c, array $actor) => $c->get('resCtrl')->saveBillerPackageFee($actor));
+    $router->authRoute('reseller_bill_search', fn (Container $c, array $actor, ?int $popScope) => $c->get('resCtrl')->searchBills($popScope));
+    $router->authRoute('reseller_bill_pay', fn (Container $c, array $actor, ?int $popScope) => $c->get('resCtrl')->payBill($actor, $popScope));
+    $router->authRoute('reseller_topups', fn (Container $c, array $actor, ?int $popScope) => $c->get('resCtrl')->topupHistory($popScope));
+    $router->authRoute('reseller_topup', fn (Container $c, array $actor, ?int $popScope) => $c->get('resCtrl')->topup($actor, $popScope));
+    $router->authRoute('reseller_topup_review', fn (Container $c, array $actor, ?int $popScope) => $c->get('resCtrl')->reviewTopup($actor, $popScope));
+    $router->authRoute('reseller_topups_csv', fn (Container $c, array $actor, ?int $popScope) => $c->get('resCtrl')->exportTopupsCsv($popScope));
 
     // Penagihan & Pelunasan Reseller Voucher (Kasbon & Konsinyasi Collector Hub + Validasi Kas)
     $router->authRoute('reseller_bills', fn (Container $c, array $actor, ?int $popScope) => $c->get('resBillCtrl')->dashboard($popScope));

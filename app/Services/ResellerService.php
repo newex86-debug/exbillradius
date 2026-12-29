@@ -222,6 +222,9 @@ class ResellerService
         }
 
         $popId = !empty($in['pop_id']) ? (int) $in['pop_id'] : ($popScope ?: 1);
+        if ($popScope && $popId !== $popScope) {
+            $popId = $popScope;
+        }
         $rawType = (string) ($in['agent_type'] ?? 'both');
         $agentType = in_array($rawType, ['both', 'voucher', 'biller'], true) ? $rawType : 'both';
         $rawTier = (string) ($in['tier'] ?? 'silver');
@@ -229,7 +232,7 @@ class ResellerService
         $rawFeeType = (string) ($in['biller_fee_type'] ?? 'flat');
         $feeType = in_array($rawFeeType, ['flat', 'percent'], true) ? $rawFeeType : 'flat';
 
-        $vDisc = max(0.0, min(50.0, (float) ($in['voucher_discount_pct'] ?? 15)));
+        $vDisc = max(0.0, min(60.0, (float) ($in['voucher_discount_pct'] ?? 15)));
         $feeVal = max(0.0, (float) ($in['biller_fee_value'] ?? 2500));
         if ($feeType === 'percent') {
             $feeVal = min(20.0, $feeVal);
@@ -263,6 +266,9 @@ class ResellerService
             $existing = $this->db->queryOne('SELECT * FROM resellers WHERE id = :id', [':id' => $id]);
             if (!$existing) {
                 throw new \RuntimeException('Data mitra tidak ditemukan.');
+            }
+            if ($popScope && !empty($existing['pop_id']) && (int) $existing['pop_id'] !== $popScope) {
+                throw new \RuntimeException('Mitra berada di luar wilayah POP akses Anda.');
             }
             if ($pinPlain !== '') {
                 if (!preg_match('/^\d{4,8}$/', $pinPlain)) {
@@ -346,11 +352,14 @@ class ResellerService
         return ['id' => $resellerId, 'status' => $newStatus, 'name' => $r['name']];
     }
 
-    public function topupOrAdjust(int $resellerId, float $amount, string $txType, string $method, string $notes, array $actor, ?string $refCode = null): array
+    public function topupOrAdjust(int $resellerId, float $amount, string $txType, string $method, string $notes, array $actor, ?string $refCode = null, ?int $popScope = null): array
     {
         $r = $this->db->queryOne('SELECT * FROM resellers WHERE id = :id', [':id' => $resellerId]);
         if (!$r) {
             throw new \RuntimeException('Mitra tidak ditemukan.');
+        }
+        if ($popScope && !empty($r['pop_id']) && (int) $r['pop_id'] !== $popScope) {
+            throw new \RuntimeException('Mitra berada di luar wilayah POP akses Anda.');
         }
         $txType = in_array($txType, ['topup', 'settlement', 'adjustment_credit', 'adjustment_debit'], true) ? $txType : 'topup';
         $amount = round($amount, 2);
@@ -448,40 +457,69 @@ class ResellerService
         return ['id' => $id, 'request_no' => $reqNo, 'amount' => $amount, 'status' => 'pending'];
     }
 
-    public function reviewTopupRequest(int $requestId, string $decision, array $actor): array
+    public function reviewTopupRequest(int $requestId, string $decision, array $actor, ?int $popScope = null): array
     {
-        $req = $this->db->queryOne('SELECT * FROM reseller_topup_requests WHERE id = :id', [':id' => $requestId]);
-        if (!$req) {
-            throw new \RuntimeException('Permintaan top-up tidak ditemukan.');
-        }
-        if ($req['status'] !== 'pending') {
-            throw new \RuntimeException("Permintaan {$req['request_no']} sudah diproses ({$req['status']}).");
-        }
         $decision = $decision === 'approve' ? 'approved' : 'rejected';
         $now = date('Y-m-d H:i:s');
-
+        $pdo = $this->db->pdo();
+        $started = !$pdo->inTransaction();
+        if ($started) {
+            $pdo->beginTransaction();
+        }
         $txResult = null;
-        if ($decision === 'approved') {
-            $txResult = $this->topupOrAdjust(
-                (int) $req['reseller_id'],
-                (float) $req['amount'],
-                'topup',
-                (string) ($req['bank_channel'] ?: 'Transfer Bank'),
-                "Approve Top-up {$req['request_no']} dari {$req['sender_name']}" . (!empty($req['transfer_note']) ? " — {$req['transfer_note']}" : ''),
-                $actor,
-                (string) $req['request_no']
+        $req = null;
+        try {
+            $req = $this->db->queryOne(
+                'SELECT q.*, r.pop_id FROM reseller_topup_requests q JOIN resellers r ON r.id = q.reseller_id WHERE q.id = :id',
+                [':id' => $requestId]
             );
+            if (!$req) {
+                throw new \RuntimeException('Permintaan top-up tidak ditemukan.');
+            }
+            if ($popScope && !empty($req['pop_id']) && (int) $req['pop_id'] !== $popScope) {
+                throw new \RuntimeException('Permintaan top-up berada di luar wilayah POP akses Anda.');
+            }
+            if ($req['status'] !== 'pending') {
+                throw new \RuntimeException("Permintaan {$req['request_no']} sudah diproses ({$req['status']}).");
+            }
+
+            $affected = $this->db->execute(
+                "UPDATE reseller_topup_requests SET status = :st, reviewed_by = :rb, reviewed_at = :ra WHERE id = :id AND status = 'pending'",
+                [
+                    ':st' => $decision,
+                    ':rb' => $actor['full_name'] ?? 'Admin',
+                    ':ra' => $now,
+                    ':id' => $requestId,
+                ]
+            );
+            if ($affected <= 0) {
+                throw new \RuntimeException("Permintaan {$req['request_no']} sudah diproses sebelumnya.");
+            }
+
+            if ($decision === 'approved') {
+                $txResult = $this->topupOrAdjust(
+                    (int) $req['reseller_id'],
+                    (float) $req['amount'],
+                    'topup',
+                    (string) ($req['bank_channel'] ?: 'Transfer Bank'),
+                    "Approve Top-up {$req['request_no']} dari {$req['sender_name']}" . (!empty($req['transfer_note']) ? " — {$req['transfer_note']}" : ''),
+                    $actor,
+                    (string) $req['request_no']
+                );
+            }
+            if ($started) {
+                $pdo->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($started && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
         }
 
-        $this->db->update('reseller_topup_requests', [
-            'status' => $decision,
-            'reviewed_by' => $actor['full_name'] ?? 'Admin',
-            'reviewed_at' => $now,
-        ], 'id = :id', [':id' => $requestId]);
-
         $this->auth->audit(
-            (int) $actor['id'],
-            $actor['full_name'],
+            (int) ($actor['id'] ?? 1),
+            $actor['full_name'] ?? 'Admin',
             'RESELLER_TOPUP_' . strtoupper($decision),
             "Permintaan top-up {$req['request_no']} sebesar Rp " . number_format((float) $req['amount'], 0, ',', '.') . " di-{$decision}",
             'reseller_topup',
@@ -759,10 +797,10 @@ class ResellerService
         $rows = $this->db->query(
             "SELECT i.id, i.invoice_no, i.billing_period, i.due_date, i.total_amount, i.paid_amount, i.status,
                     c.id AS customer_id, c.customer_code, c.full_name, c.phone, c.area, c.pppoe_username, c.status AS customer_status,
-                    p.name AS package_name, pop.code AS pop_code
+                    p.name AS package_name, COALESCE(p.biller_fee, 0) AS pkg_biller_fee, pop.code AS pop_code
              FROM invoices i
              JOIN customers c ON c.id = i.customer_id
-             LEFT JOIN packages p ON p.id = i.package_id
+             LEFT JOIN packages p ON p.id = COALESCE(i.package_id, c.package_id)
              LEFT JOIN pops pop ON pop.id = c.pop_id
              WHERE " . implode(' AND ', $where) . "
              ORDER BY CASE WHEN i.status = 'overdue' THEN 0 WHEN i.status = 'partial' THEN 1 ELSE 2 END, i.due_date ASC
@@ -778,11 +816,14 @@ class ResellerService
         return $rows;
     }
 
-    public function collectBillPayment(int $resellerId, int $invoiceId, ?float $payAmount, string $notes, array $actor): array
+    public function collectBillPayment(int $resellerId, int $invoiceId, ?float $payAmount, string $notes, array $actor, ?int $popScope = null): array
     {
         $agent = $this->db->queryOne('SELECT * FROM resellers WHERE id = :id', [':id' => $resellerId]);
         if (!$agent) {
             throw new \RuntimeException('Mitra biller tidak ditemukan.');
+        }
+        if ($popScope && !empty($agent['pop_id']) && (int) $agent['pop_id'] !== $popScope) {
+            throw new \RuntimeException("Loket Biller {$agent['name']} berada di POP berbeda.");
         }
         if ($agent['status'] !== 'active') {
             throw new \RuntimeException("Loket Biller {$agent['name']} sedang berstatus SUSPENDED.");
@@ -1137,5 +1178,348 @@ class ResellerService
             'created_at' => date('Y-m-d H:i:s'),
         ]);
         return $txNo;
+    }
+
+    public function getPartnersOverview(?int $popScope = null, array $filters = []): array
+    {
+        $dash = $this->getDashboard($popScope, $filters);
+        $popWhere = $popScope ? ' WHERE pop_id = :pid' : '';
+        $popArg = $popScope ? [':pid' => $popScope] : [];
+        $allStats = $this->db->queryOne(
+            "SELECT COUNT(*) AS total_agents,
+                    SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_agents,
+                    SUM(CASE WHEN agent_type = 'voucher' THEN 1 ELSE 0 END) AS voucher_only,
+                    SUM(CASE WHEN agent_type = 'both' THEN 1 ELSE 0 END) AS both_agents,
+                    SUM(CASE WHEN agent_type = 'biller' THEN 1 ELSE 0 END) AS biller_only,
+                    COALESCE(SUM(CASE WHEN balance > 0 THEN balance ELSE 0 END), 0) AS total_deposit,
+                    COALESCE(SUM(credit_limit), 0) AS total_credit_limit,
+                    COALESCE(SUM(commission_balance), 0) AS total_commission
+             FROM resellers{$popWhere}",
+            $popArg
+        ) ?: [];
+        $pops = $this->db->query(
+            'SELECT id, code, name, city FROM pops' . ($popScope ? ' WHERE id = :pid' : '') . ' ORDER BY id ASC',
+            $popArg
+        );
+        return [
+            'kpis' => [
+                'total_agents'       => (int) ($allStats['total_agents'] ?? 0),
+                'active_agents'      => (int) ($allStats['active_agents'] ?? 0),
+                'voucher_only'       => (int) ($allStats['voucher_only'] ?? 0),
+                'both_agents'        => (int) ($allStats['both_agents'] ?? 0),
+                'biller_only'        => (int) ($allStats['biller_only'] ?? 0),
+                'total_deposit'      => (float) ($allStats['total_deposit'] ?? 0),
+                'total_credit_limit' => (float) ($allStats['total_credit_limit'] ?? 0),
+                'total_commission'   => (float) ($allStats['total_commission'] ?? 0),
+                'pending_topups'     => (int) ($dash['kpis']['pending_topups'] ?? 0),
+            ],
+            'agents' => $dash['agents'],
+            'pops'   => $pops,
+        ];
+    }
+
+    public function getBillerMasterOverview(?int $popScope = null, array $filters = []): array
+    {
+        $popArg = $popScope ? [':pid' => $popScope] : [];
+        $where = ["r.agent_type IN ('both', 'biller')"];
+        $params = [];
+        if ($popScope) {
+            $where[] = 'r.pop_id = :pid';
+            $params[':pid'] = $popScope;
+        }
+        $q = trim((string) ($filters['q'] ?? ''));
+        if ($q !== '') {
+            $where[] = '(r.code LIKE :q1 OR r.name LIKE :q2 OR r.owner_name LIKE :q3 OR r.area LIKE :q4)';
+            $like = '%' . $q . '%';
+            $params[':q1'] = $like;
+            $params[':q2'] = $like;
+            $params[':q3'] = $like;
+            $params[':q4'] = $like;
+        }
+        $status = trim((string) ($filters['status'] ?? 'all'));
+        if ($status !== '' && $status !== 'all' && in_array($status, ['active', 'suspended'], true)) {
+            $where[] = 'r.status = :st';
+            $params[':st'] = $status;
+        }
+
+        $rawBillers = $this->db->query(
+            "SELECT r.*, p.code AS pop_code, p.name AS pop_name,
+                    COALESCE((SELECT COUNT(*) FROM reseller_transactions t WHERE t.reseller_id = r.id AND t.tx_type = 'bill_payment' AND t.status = 'completed'), 0) AS bill_count,
+                    COALESCE((SELECT SUM(t.gross_amount) FROM reseller_transactions t WHERE t.reseller_id = r.id AND t.tx_type = 'bill_payment' AND t.status = 'completed'), 0) AS bill_volume,
+                    COALESCE((SELECT SUM(t.commission_amount) FROM reseller_transactions t WHERE t.reseller_id = r.id AND t.tx_type = 'bill_payment' AND t.status = 'completed'), 0) AS bill_fee_earned
+             FROM resellers r
+             LEFT JOIN pops p ON p.id = r.pop_id
+             WHERE " . implode(' AND ', $where) . "
+             ORDER BY r.status ASC, r.balance DESC, r.id DESC",
+            $params
+        );
+        $billers = [];
+        $totalBal = 0.0;
+        $activeBillers = 0;
+        foreach ($rawBillers as $row) {
+            $b = $this->sanitizeAgent($row);
+            $b['bill_count'] = (int) ($row['bill_count'] ?? 0);
+            $b['bill_volume'] = (float) ($row['bill_volume'] ?? 0);
+            $b['bill_fee_earned'] = (float) ($row['bill_fee_earned'] ?? 0);
+            if ($b['status'] === 'active') {
+                $activeBillers++;
+            }
+            $totalBal += max(0.0, $b['balance']);
+            $billers[] = $b;
+        }
+
+        $txWhere = ["t.tx_type = 'bill_payment'", "t.status = 'completed'"];
+        $txParams = [];
+        if ($popScope) {
+            $txWhere[] = 't.pop_id = :pid';
+            $txParams[':pid'] = $popScope;
+        }
+        $filterRid = (int) ($filters['reseller_id'] ?? 0);
+        if ($filterRid > 0) {
+            $txWhere[] = 't.reseller_id = :rid';
+            $txParams[':rid'] = $filterRid;
+        }
+        if ($q !== '') {
+            $txWhere[] = '(t.tx_no LIKE :tq1 OR t.reference_code LIKE :tq2 OR t.customer_name LIKE :tq3 OR r.name LIKE :tq4)';
+            $like = '%' . $q . '%';
+            $txParams[':tq1'] = $like;
+            $txParams[':tq2'] = $like;
+            $txParams[':tq3'] = $like;
+            $txParams[':tq4'] = $like;
+        }
+        $txs = $this->db->query(
+            "SELECT t.*, r.code AS reseller_code, r.name AS reseller_name
+             FROM reseller_transactions t
+             JOIN resellers r ON r.id = t.reseller_id
+             WHERE " . implode(' AND ', $txWhere) . "
+             ORDER BY t.id DESC
+             LIMIT 150",
+            $txParams
+        );
+
+        $txPopSql = $popScope ? ' AND t.pop_id = :pid' : '';
+        $txTotals = $this->db->queryOne(
+            "SELECT COUNT(*) AS cnt,
+                    COALESCE(SUM(t.gross_amount), 0) AS volume,
+                    COALESCE(SUM(t.commission_amount), 0) AS fee_total
+             FROM reseller_transactions t
+             WHERE t.tx_type = 'bill_payment' AND t.status = 'completed'{$txPopSql}",
+            $popArg
+        ) ?: [];
+
+        $invPopJoin = $popScope ? ' JOIN customers c ON c.id = i.customer_id WHERE c.pop_id = :pid AND' : ' WHERE';
+        $invOpenCnt = (int) ($this->db->queryOne(
+            "SELECT COUNT(*) AS c FROM invoices i{$invPopJoin} i.status IN ('unpaid', 'overdue', 'partial')",
+            $popArg
+        )['c'] ?? 0);
+
+        $packages = $this->db->query(
+            "SELECT id, code, name, category, price, COALESCE(biller_fee, 0) AS biller_fee, is_active
+             FROM packages
+             WHERE is_active = 1
+               AND COALESCE(is_free_customer_profile, 0) = 0
+               AND COALESCE(is_unlimited_free, 0) = 0
+               AND category IN ('pppoe', 'dedicated', 'fiber', 'enterprise', 'corporate')
+             ORDER BY price ASC, id ASC"
+        );
+        if (empty($packages)) {
+            $packages = $this->db->query(
+                "SELECT id, code, name, category, price, COALESCE(biller_fee, 0) AS biller_fee, is_active
+                 FROM packages
+                 WHERE is_active = 1 AND COALESCE(is_free_customer_profile, 0) = 0
+                 ORDER BY price ASC LIMIT 40"
+            );
+        }
+
+        return [
+            'kpis' => [
+                'biller_agents_cnt'    => count($billers),
+                'active_billers_cnt'   => $activeBillers,
+                'biller_tx_count'      => (int) ($txTotals['cnt'] ?? 0),
+                'biller_turnover'      => (float) ($txTotals['volume'] ?? 0),
+                'total_fee_earned'     => (float) ($txTotals['fee_total'] ?? 0),
+                'payable_invoices_cnt' => $invOpenCnt,
+                'total_biller_balance' => round($totalBal, 2),
+            ],
+            'billers'         => $billers,
+            'packages'        => $packages,
+            'transactions'    => $txs,
+            'payable_preview' => $this->searchPayableInvoices($q, $popScope),
+        ];
+    }
+
+    public function saveBillerPackageFee(int $packageId, float $billerFee, array $actor): array
+    {
+        if ($packageId <= 0) {
+            throw new \InvalidArgumentException('Paket layanan tidak valid.');
+        }
+        $pkg = $this->db->queryOne('SELECT id, code, name, price FROM packages WHERE id = :id', [':id' => $packageId]);
+        if (!$pkg) {
+            throw new \RuntimeException('Paket tidak ditemukan.');
+        }
+        $fee = max(0.0, round($billerFee, 2));
+        $maxCap = max(50000.0, round(((float) ($pkg['price'] ?? 0)) * 0.5, 2));
+        if ($fee > $maxCap) {
+            throw new \InvalidArgumentException('Fee Biller paket maksimal Rp ' . number_format($maxCap, 0, ',', '.'));
+        }
+        $this->db->update('packages', [
+            'biller_fee' => $fee,
+        ], 'id = :id', [':id' => $packageId]);
+
+        $this->auth->audit(
+            (int) ($actor['id'] ?? 1),
+            $actor['full_name'] ?? 'Admin',
+            'BILLER_PKG_FEE_SAVE',
+            "Mengatur Fee Biller paket {$pkg['name']} ({$pkg['code']}) menjadi Rp " . number_format($fee, 0, ',', '.'),
+            'package',
+            $packageId
+        );
+
+        return ['id' => $packageId, 'name' => $pkg['name'], 'biller_fee' => $fee];
+    }
+
+    public function getTopupHistoryOverview(?int $popScope = null, array $filters = []): array
+    {
+        $popArg = $popScope ? [':pid' => $popScope] : [];
+        $topupPopJoin = $popScope ? ' AND r.pop_id = :pid' : '';
+        $requests = $this->db->query(
+            "SELECT q.*, r.code AS reseller_code, r.name AS reseller_name, r.owner_name, r.phone, r.balance AS current_balance
+             FROM reseller_topup_requests q
+             JOIN resellers r ON r.id = q.reseller_id
+             WHERE 1=1{$topupPopJoin}
+             ORDER BY CASE WHEN q.status = 'pending' THEN 0 ELSE 1 END, q.id DESC
+             LIMIT 120",
+            $popArg
+        );
+        $pendingReqs = [];
+        $pendingAmt = 0.0;
+        foreach ($requests as $rq) {
+            if (($rq['status'] ?? '') === 'pending') {
+                $pendingReqs[] = $rq;
+                $pendingAmt += (float) ($rq['amount'] ?? 0);
+            }
+        }
+
+        $where = ['1=1'];
+        $params = [];
+        if ($popScope) {
+            $where[] = 't.pop_id = :pid';
+            $params[':pid'] = $popScope;
+        }
+        $rid = (int) ($filters['reseller_id'] ?? 0);
+        if ($rid > 0) {
+            $where[] = 't.reseller_id = :rid';
+            $params[':rid'] = $rid;
+        }
+        $txType = trim((string) ($filters['tx_type'] ?? 'topup_only'));
+        if ($txType === 'topup_only' || $txType === '') {
+            $where[] = "t.tx_type IN ('topup', 'adjustment', 'settlement')";
+        } elseif ($txType !== 'all') {
+            $where[] = 't.tx_type = :tt';
+            $params[':tt'] = $txType;
+        }
+        $dateFrom = trim((string) ($filters['date_from'] ?? ''));
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) {
+            $where[] = 'substr(t.created_at, 1, 10) >= :df';
+            $params[':df'] = $dateFrom;
+        }
+        $dateTo = trim((string) ($filters['date_to'] ?? ''));
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) {
+            $where[] = 'substr(t.created_at, 1, 10) <= :dt';
+            $params[':dt'] = $dateTo;
+        }
+        $q = trim((string) ($filters['q'] ?? ''));
+        if ($q !== '') {
+            $where[] = '(t.tx_no LIKE :q1 OR t.reference_code LIKE :q2 OR r.name LIKE :q3 OR r.code LIKE :q4 OR t.payment_method LIKE :q5 OR t.notes LIKE :q6)';
+            $like = '%' . $q . '%';
+            $params[':q1'] = $like;
+            $params[':q2'] = $like;
+            $params[':q3'] = $like;
+            $params[':q4'] = $like;
+            $params[':q5'] = $like;
+            $params[':q6'] = $like;
+        }
+
+        $ledger = $this->db->query(
+            "SELECT t.*, r.code AS reseller_code, r.name AS reseller_name, r.agent_type, r.owner_name
+             FROM reseller_transactions t
+             JOIN resellers r ON r.id = t.reseller_id
+             WHERE " . implode(' AND ', $where) . "
+             ORDER BY t.id DESC
+             LIMIT 300",
+            $params
+        );
+
+        $popWhere = $popScope ? ' AND pop_id = :pid' : '';
+        $balAgg = $this->db->queryOne(
+            "SELECT COALESCE(SUM(CASE WHEN balance > 0 THEN balance ELSE 0 END), 0) AS total_deposit,
+                    COALESCE(SUM(credit_limit), 0) AS total_credit_limit
+             FROM resellers WHERE 1=1{$popWhere}",
+            $popArg
+        ) ?: [];
+        $txAgg = $this->db->queryOne(
+            "SELECT COALESCE(SUM(CASE WHEN tx_type = 'topup' THEN net_amount ELSE 0 END), 0) AS topup_in,
+                    SUM(CASE WHEN tx_type = 'topup' THEN 1 ELSE 0 END) AS topup_cnt,
+                    SUM(CASE WHEN tx_type IN ('adjustment', 'settlement') THEN 1 ELSE 0 END) AS adj_cnt
+             FROM reseller_transactions
+             WHERE status = 'completed'{$popWhere}",
+            $popArg
+        ) ?: [];
+
+        $resellers = $this->db->query(
+            "SELECT id, code, name, owner_name, phone, agent_type, balance, credit_limit, status
+             FROM resellers
+             WHERE 1=1{$popWhere}
+             ORDER BY status ASC, name ASC",
+            $popArg
+        );
+        foreach ($resellers as &$ag) {
+            $ag = $this->sanitizeAgent($ag);
+        }
+
+        return [
+            'kpis' => [
+                'total_topup_in'        => round((float) ($txAgg['topup_in'] ?? 0), 2),
+                'topup_count'           => (int) ($txAgg['topup_cnt'] ?? 0),
+                'pending_count'         => count($pendingReqs),
+                'pending_amount'        => round($pendingAmt, 2),
+                'total_deposit_balance' => round((float) ($balAgg['total_deposit'] ?? 0), 2),
+                'total_credit_limit'    => round((float) ($balAgg['total_credit_limit'] ?? 0), 2),
+                'adj_count'             => (int) ($txAgg['adj_cnt'] ?? 0),
+            ],
+            'pending_requests' => $pendingReqs,
+            'requests'         => $requests,
+            'ledger'           => $ledger,
+            'resellers'        => $resellers,
+        ];
+    }
+
+    public function exportTopupHistoryCsv(?int $popScope = null, array $filters = []): string
+    {
+        $data = $this->getTopupHistoryOverview($popScope, $filters);
+        $fh = fopen('php://temp', 'r+');
+        fprintf($fh, chr(0xEF) . chr(0xBB) . chr(0xBF));
+        fputcsv($fh, ['No Transaksi', 'Tanggal', 'Kode Mitra', 'Nama Mitra', 'Jenis', 'Arah', 'Nominal Net', 'Saldo Sebelum', 'Saldo Sesudah', 'Metode', 'Referensi', 'Petugas', 'Catatan']);
+        foreach ($data['ledger'] as $r) {
+            fputcsv($fh, [
+                $r['tx_no'],
+                $r['created_at'],
+                $r['reseller_code'],
+                $r['reseller_name'],
+                $r['tx_type'],
+                $r['direction'],
+                $r['net_amount'],
+                $r['balance_before'],
+                $r['balance_after'],
+                $r['payment_method'],
+                $r['reference_code'],
+                $r['created_by'],
+                $r['notes'],
+            ]);
+        }
+        rewind($fh);
+        $csv = stream_get_contents($fh);
+        fclose($fh);
+        return (string) $csv;
     }
 }

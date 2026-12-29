@@ -54,7 +54,7 @@ class ResellerController
         }
     }
 
-    public function topup(array $actor): never
+    public function topup(array $actor, ?int $popScope = null): never
     {
         try {
             $in = Response::input();
@@ -63,7 +63,7 @@ class ResellerController
             $txType = (string) ($in['tx_type'] ?? 'topup');
             $method = trim((string) ($in['payment_method'] ?? 'Transfer Bank'));
             $notes = trim((string) ($in['notes'] ?? ''));
-            $res = $this->service->topupOrAdjust($rid, $amount, $txType, $method, $notes, $actor);
+            $res = $this->service->topupOrAdjust($rid, $amount, $txType, $method, $notes, $actor, null, $popScope);
             Response::ok(
                 $res,
                 "Mutasi {$res['tx_no']} berhasil! Saldo {$res['reseller_name']} kini Rp " . number_format($res['balance_after'], 0, ',', '.')
@@ -73,13 +73,13 @@ class ResellerController
         }
     }
 
-    public function reviewTopup(array $actor): never
+    public function reviewTopup(array $actor, ?int $popScope = null): never
     {
         try {
             $in = Response::input();
             $reqId = (int) ($in['id'] ?? 0);
             $decision = (string) ($in['decision'] ?? 'reject');
-            $res = $this->service->reviewTopupRequest($reqId, $decision, $actor);
+            $res = $this->service->reviewTopupRequest($reqId, $decision, $actor, $popScope);
             $msg = $res['status'] === 'approved'
                 ? "Top-up {$res['request_no']} disetujui & saldo mitra langsung bertambah!"
                 : "Pengajuan top-up {$res['request_no']} ditolak.";
@@ -112,7 +112,7 @@ class ResellerController
         Response::ok($this->service->searchPayableInvoices($q, $popId));
     }
 
-    public function payBill(array $actor): never
+    public function payBill(array $actor, ?int $popScope = null): never
     {
         try {
             $in = Response::input();
@@ -120,7 +120,7 @@ class ResellerController
             $invId = (int) ($in['invoice_id'] ?? 0);
             $payAmt = (isset($in['pay_amount']) && $in['pay_amount'] !== '') ? (float) $in['pay_amount'] : null;
             $notes = trim((string) ($in['notes'] ?? ''));
-            $res = $this->service->collectBillPayment($rid, $invId, $payAmt, $notes, $actor);
+            $res = $this->service->collectBillPayment($rid, $invId, $payAmt, $notes, $actor, $popScope);
             $uniso = $res['unisolated'] ? ' • Layanan pelanggan otomatis UN-ISOLIR!' : '';
             Response::ok(
                 $res,
@@ -141,5 +141,55 @@ class ResellerController
             'limit' => (int) ($_GET['limit'] ?? 200),
         ]);
         Response::ok($rows);
+    }
+
+    public function partnersOverview(?int $popScope = null): never
+    {
+        Response::ok($this->service->getPartnersOverview($popScope, [
+            'type'   => $_GET['type'] ?? 'all',
+            'tier'   => $_GET['tier'] ?? 'all',
+            'status' => $_GET['status'] ?? 'all',
+            'q'      => $_GET['q'] ?? '',
+        ]));
+    }
+
+    public function billerMasterOverview(?int $popScope = null): never
+    {
+        Response::ok($this->service->getBillerMasterOverview($popScope, [
+            'reseller_id' => $_GET['reseller_id'] ?? '',
+            'status'      => $_GET['status'] ?? 'all',
+            'q'           => $_GET['q'] ?? '',
+        ]));
+    }
+
+    public function saveBillerPackageFee(array $actor): never
+    {
+        try {
+            $in = Response::input();
+            $res = $this->service->saveBillerPackageFee((int) ($in['package_id'] ?? 0), (float) ($in['biller_fee'] ?? 0), $actor);
+            Response::ok($res, "Fee Biller paket {$res['name']} disimpan (Rp " . number_format((float) $res['biller_fee'], 0, ',', '.') . ').');
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function topupHistory(?int $popScope = null): never
+    {
+        Response::ok($this->service->getTopupHistoryOverview($popScope, [
+            'reseller_id' => $_GET['reseller_id'] ?? '',
+            'tx_type'     => $_GET['tx_type'] ?? 'topup_only',
+            'date_from'   => $_GET['date_from'] ?? '',
+            'date_to'     => $_GET['date_to'] ?? '',
+            'q'           => $_GET['q'] ?? '',
+        ]));
+    }
+
+    public function exportTopupsCsv(?int $popScope = null): never
+    {
+        $csv = $this->service->exportTopupHistoryCsv($popScope, $_GET);
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="riwayat-isi-saldo-mitra-' . date('Y-m-d') . '.csv"');
+        echo $csv;
+        exit;
     }
 }

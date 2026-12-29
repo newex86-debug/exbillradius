@@ -68,9 +68,9 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.37'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.37'),
-                import(/* @vite-ignore */ assets + '/views.js?v=11.37'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.38'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.38'),
+                import(/* @vite-ignore */ assets + '/views.js?v=11.38'),
             ]);
 
             if (!runtime.signal.aborted) {
@@ -249,6 +249,22 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                         <span className="nav-text">Penjualan Voucher</span>
                         <span id="badgeVoucherSalesToday" className="nav-pill gold">POS</span>
                       </button>
+            <button className="nav-item" data-route="reseller_partners" data-search="pendaftaran reseller voucher reseller biller mitra agen registrasi">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+              <span className="nav-text">Pendaftaran Mitra</span>
+              <span className="nav-pill">MITRA</span>
+            </button>
+            <button className="nav-item" data-route="biller_master" data-search="master biller pos loket bayar tagihan fee admin tarif ppob">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 9l2-4h14l2 4"/><path d="M3 9h18v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9z"/><path d="M9 22V12h6v10"/></svg>
+              <span className="nav-text">Master Biller</span>
+              <span className="nav-pill">LOKET</span>
+            </button>
+            <button className="nav-item" data-route="reseller_topups" data-search="riwayat isi saldo topup deposit mutasi reseller approve pending">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+              <span className="nav-text">Riwayat Isi Saldo</span>
+              <span id="badgeTopupPending" className="nav-pill gold" style={{ display: 'none' }}>0</span>
+            </button>
+
                       <button className="nav-item" data-route="reseller_billing" data-search="penagihan reseller voucher kasbon konsinyasi terima uang janji bayar">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><path d="M7 15h3"/></svg>
                         <span className="nav-text">Penagihan Reseller</span>

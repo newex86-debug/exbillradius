@@ -1,7 +1,7 @@
 /**
  * VizBill — Hub Master Data Referensi (Wilayah/Area, Tipe ONT/CPE, POP, Paket, Karyawan, Perangkat & Akses)
  */
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, state } from './shared.js?v=11.37';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, state } from './shared.js?v=11.38';
 
 let _mdTab = 'areas';
 let _mdSearch = '';
@@ -363,6 +363,7 @@ async function master_data(el, forcedTab = null) {
           <div class="toolbar" style="margin-bottom:10px;">
             <b style="font-size:13px;">🏪 Master Reseller &amp; Mitra (${resList.length})</b>
             <div class="toolbar-group">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('reseller_partners')">Kelola Mitra →</button>
               <button type="button" class="btn btn-primary btn-sm" onclick="Views.openResellerModal()">+ Mitra</button>
             </div>
           </div>

@@ -2,9 +2,9 @@
  * VizBill — Modular ES View Loader & Lazy Registry Bridge
  * Splits the 11 domain modules cleanly into assets/js/views/*.js with on-demand browser caching.
  */
-import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.37';
+import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.38';
 
-const VERSION = '11.37';
+const VERSION = '11.38';
 const VIEWS_BASE = new URL('./views/', import.meta.url).href;
 const METHOD_TO_MODULE = {
     "dashboard": "dashboard.js",
@@ -305,6 +305,35 @@ const METHOD_TO_MODULE = {
     "resetIncentiveFilters": "incentives.js",
     "openResellerModal": "master_data.js",
     "openResellerModalById": "master_data.js",
+    "reseller_partners": "reseller_partners.js",
+    "switchPartnerTab": "reseller_partners.js",
+    "applyPartnerFilters": "reseller_partners.js",
+    "resetPartnerFilters": "reseller_partners.js",
+    "openPartnerModal": "reseller_partners.js",
+    "openPartnerModalById": "reseller_partners.js",
+    "openPartnerTopupModal": "reseller_partners.js",
+    "openPartnerTopupModalById": "reseller_partners.js",
+    "togglePartnerStatus": "reseller_partners.js",
+    "biller_master": "biller_master.js",
+    "switchBillerTab": "biller_master.js",
+    "applyBillerFilters": "biller_master.js",
+    "resetBillerFilters": "biller_master.js",
+    "openBillerCreateModal": "biller_master.js",
+    "openBillerEditModal": "biller_master.js",
+    "openBillerTopupModal": "biller_master.js",
+    "saveBillerPkgFee": "biller_master.js",
+    "openBillerPosFor": "biller_master.js",
+    "selectMasterBillerAgent": "biller_master.js",
+    "searchMasterBillerBills": "biller_master.js",
+    "pickMasterBillerBill": "biller_master.js",
+    "recalcMasterBillerPay": "biller_master.js",
+    "submitMasterBillerPayment": "biller_master.js",
+    "reseller_topups": "reseller_topups.js",
+    "switchTopupTab": "reseller_topups.js",
+    "applyTopupFilters": "reseller_topups.js",
+    "resetTopupFilters": "reseller_topups.js",
+    "openTopupDirectModal": "reseller_topups.js",
+    "reviewTopupRequestItem": "reseller_topups.js",
     "reseller_billing": "reseller_billing.js",
     "switchResellerBillingTab": "reseller_billing.js",
     "applyResellerBillingFilters": "reseller_billing.js",
