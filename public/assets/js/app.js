@@ -54,7 +54,6 @@ window.App = (() => {
     invoices:      ['Billing, Tagihan & Auto-Isolir', 'Generate Tagihan Bulanan, Pembayaran QRIS/VA, Struk Thermal & Auto-Isolir'],
     billing_cycle: ['Pengaturan Invoice & Siklus Penagihan', 'Siklus Penagihan Default, Prorata Tagihan Pertama, Timeline Terbit & Jadwal Isolir (WIB)'],
     gateway:       ['Payment Gateway Hub (Tripay, Midtrans, Xendit, Duitku)', 'QRIS Dinamis, Virtual Account Otomatis, Biaya Admin Channel & Live Webhook Callback'],
-    resellers:     ['Reseller Voucher & Loket Biller Hub', 'Manajemen Mitra Agen, Deposit Saldo & Kasbon, POS Loket Pembayaran Tagihan, Order Voucher & Buku Besar'],
     reseller_billing:     ['Penagihan Reseller', 'Menu untuk Penagih menerima pembayaran kasbon & konsinyasi deposit voucher reseller'],
     reseller_settlements: ['Pelunasan Reseller', 'Verifikasi penerimaan setoran Kasbon & Konsinyasi dari Reseller'],
     finance:      ['Keuangan & Buku Kas Global', 'Saldo Multi-Akun Kas & Bank, Mutasi Keluar-Masuk, Transfer Internal & Laporan Laba Rugi'],

@@ -2,9 +2,9 @@
  * VizBill — Modular ES View Loader & Lazy Registry Bridge
  * Splits the 11 domain modules cleanly into assets/js/views/*.js with on-demand browser caching.
  */
-import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.36';
+import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.37';
 
-const VERSION = '11.36';
+const VERSION = '11.37';
 const VIEWS_BASE = new URL('./views/', import.meta.url).href;
 const METHOD_TO_MODULE = {
     "dashboard": "dashboard.js",
@@ -303,26 +303,8 @@ const METHOD_TO_MODULE = {
     "deleteAutoRuleNow": "incentives.js",
     "syncIncentiveAutoRules": "incentives.js",
     "resetIncentiveFilters": "incentives.js",
-    "resellers": "resellers.js",
-    "switchResellerTab": "resellers.js",
-    "applyResellerFilters": "resellers.js",
-    "resetResellerFilters": "resellers.js",
-    "applyResellerLedgerFilters": "resellers.js",
-    "resetResellerLedgerFilters": "resellers.js",
-    "jumpResellerBiller": "resellers.js",
-    "jumpResellerVoucher": "resellers.js",
-    "jumpResellerLedger": "resellers.js",
-    "selectBillerAgent": "resellers.js",
-    "searchBillerBills": "resellers.js",
-    "pickBillerBill": "resellers.js",
-    "dismissResellerReceipt": "resellers.js",
-    "dismissResellerVoucherOrder": "resellers.js",
-    "openResellerModal": "resellers.js",
-    "openResellerModalById": "resellers.js",
-    "openResellerTopupModal": "resellers.js",
-    "toggleResellerStatus": "resellers.js",
-    "reviewResellerTopup": "resellers.js",
-    "exportResellerLedgerCsv": "resellers.js",
+    "openResellerModal": "master_data.js",
+    "openResellerModalById": "master_data.js",
     "reseller_billing": "reseller_billing.js",
     "switchResellerBillingTab": "reseller_billing.js",
     "applyResellerBillingFilters": "reseller_billing.js",

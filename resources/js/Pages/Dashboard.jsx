@@ -68,9 +68,9 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.36'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.36'),
-                import(/* @vite-ignore */ assets + '/views.js?v=11.36'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.37'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.37'),
+                import(/* @vite-ignore */ assets + '/views.js?v=11.37'),
             ]);
 
             if (!runtime.signal.aborted) {
@@ -248,11 +248,6 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
                         <span className="nav-text">Penjualan Voucher</span>
                         <span id="badgeVoucherSalesToday" className="nav-pill gold">POS</span>
-                      </button>
-                      <button className="nav-item" data-route="resellers" data-search="reseller loket biller mitra agen ppob deposit">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 9l2-4h14l2 4"/><path d="M3 9h18v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9z"/><path d="M9 22V12h6v10"/></svg>
-                        <span className="nav-text">Reseller &amp; Loket Biller</span>
-                        <span id="badgePendingTopup" className="nav-pill gold">MITRA</span>
                       </button>
                       <button className="nav-item" data-route="reseller_billing" data-search="penagihan reseller voucher kasbon konsinyasi terima uang janji bayar">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><path d="M7 15h3"/></svg>

@@ -1,7 +1,7 @@
 /**
  * VizBill — Hub Master Data Referensi (Wilayah/Area, Tipe ONT/CPE, POP, Paket, Karyawan, Perangkat & Akses)
  */
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, state } from './shared.js?v=11.36';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, state } from './shared.js?v=11.37';
 
 let _mdTab = 'areas';
 let _mdSearch = '';
@@ -363,7 +363,6 @@ async function master_data(el, forcedTab = null) {
           <div class="toolbar" style="margin-bottom:10px;">
             <b style="font-size:13px;">🏪 Master Reseller &amp; Mitra (${resList.length})</b>
             <div class="toolbar-group">
-              <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('resellers')">Hub Reseller →</button>
               <button type="button" class="btn btn-primary btn-sm" onclick="Views.openResellerModal()">+ Mitra</button>
             </div>
           </div>
@@ -371,7 +370,7 @@ async function master_data(el, forcedTab = null) {
             <table class="data-table">
               <thead><tr><th>Kode</th><th>Nama Mitra</th><th>Wilayah</th><th>Status</th></tr></thead>
               <tbody>
-                ${resList.map(r => `<tr><td class="mono" style="font-weight:700;">${esc(r.code)}</td><td><b>${esc(r.name)}</b><div class="text-muted" style="font-size:11px;">${esc(r.phone || '-')}</div></td><td>${esc(r.area || '-')}</td><td>${statusBadge(r.status || 'active')}</td></tr>`).join('')}
+                ${resList.map(r => `<tr style="cursor:pointer;" onclick="Views.openResellerModalById(${r.id})" title="Klik untuk edit mitra"><td class="mono" style="font-weight:700;">${esc(r.code)}</td><td><b>${esc(r.name)}</b><div class="text-muted" style="font-size:11px;">${esc(r.phone || '-')}</div></td><td>${esc(r.area || '-')}</td><td>${statusBadge(r.status || 'active')}</td></tr>`).join('')}
               </tbody>
             </table>
           </div>
@@ -692,6 +691,107 @@ async function deleteMasterOntStock(id, sn) {
   } catch (err) { toast(err.message, 'error'); }
 }
 
+async function openResellerModal(existing = null) {
+  if (!state.cache.pops || !state.cache.pops.length) {
+    try { const pp = await api('pops'); state.cache.pops = pp.data || []; } catch (_) {}
+  }
+  const pops = state.cache.pops || [];
+  const e = existing || {};
+  const isEdit = !!e.id;
+
+  openModal(isEdit ? `✎ Edit Mitra — ${esc(e.code)}` : '🏪 Daftarkan Mitra Reseller Baru', `
+    <form id="resellerForm">
+      ${isEdit ? `<input type="hidden" name="id" value="${e.id}">` : ''}
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Nama Outlet / Mitra *</label>
+          <input class="input" name="name" value="${esc(e.name || '')}" placeholder="Contoh: Warung Kopi Barokah" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nama Pemilik *</label>
+          <input class="input" name="owner_name" value="${esc(e.owner_name || '')}" placeholder="Nama lengkap pemilik" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nomor HP / WhatsApp *</label>
+          <input class="input mono" name="phone" value="${esc(e.phone || '')}" placeholder="0812..." required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Kode Mitra ${isEdit ? '(Tetap)' : '(Otomatis jika kosong)'}</label>
+          <input class="input mono" name="code" value="${esc(e.code || '')}" placeholder="AGN-JKT-009" ${isEdit ? 'readonly' : ''}>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tipe Mitra</label>
+          <select class="input" name="agent_type">
+            <option value="voucher" ${(e.agent_type || 'voucher') === 'voucher' ? 'selected' : ''}>🎫 Reseller Voucher Hotspot</option>
+            <option value="both" ${e.agent_type === 'both' ? 'selected' : ''}>🏪 Voucher &amp; Penagihan Mitra</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tier Kemitraan</label>
+          <select class="input" name="tier">
+            <option value="bronze" ${e.tier === 'bronze' ? 'selected' : ''}>🥉 Bronze</option>
+            <option value="silver" ${(e.tier || 'silver') === 'silver' ? 'selected' : ''}>🥈 Silver</option>
+            <option value="gold" ${e.tier === 'gold' ? 'selected' : ''}>🏆 Gold</option>
+            <option value="platinum" ${e.tier === 'platinum' ? 'selected' : ''}>💎 Platinum</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">POP / Cabang Induk</label>
+          <select class="input" name="pop_id">
+            ${pops.map(p => `<option value="${p.id}" ${Number(e.pop_id || 0) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Area / Cluster</label>
+          <input class="input" name="area" value="${esc(e.area || '')}" placeholder="Contoh: Kemang / Dago">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Diskon / Komisi Voucher (%)</label>
+          <input class="input mono" type="number" step="0.5" min="0" max="60" name="voucher_discount_pct" value="${e.voucher_discount_pct ?? 15}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Limit Kasbon / Piutang (Rp)</label>
+          <input class="input mono" type="number" step="50000" min="0" name="credit_limit" value="${Math.round(Number(e.credit_limit || 0))}">
+        </div>
+        ${!isEdit ? `
+          <div class="form-group">
+            <label class="form-label">Saldo Deposit Awal (Rp)</label>
+            <input class="input mono" type="number" step="50000" min="0" name="initial_balance" value="0">
+          </div>
+        ` : ''}
+        <div class="form-group">
+          <label class="form-label">Rekening Bank Mitra</label>
+          <input class="input" name="bank_info" value="${esc(e.bank_info || '')}" placeholder="BCA 1234567890 a.n ...">
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Alamat Outlet &amp; Catatan</label>
+          <input class="input" name="address" value="${esc(e.address || '')}" placeholder="Alamat lengkap outlet mitra">
+        </div>
+      </div>
+      <div class="modal-footer-bar">
+        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
+        <button type="submit" class="btn btn-primary">${isEdit ? '💾 Simpan Perubahan' : '✓ Daftarkan Mitra'}</button>
+      </div>
+    </form>
+  `, 680);
+
+  document.getElementById('resellerForm')?.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try {
+      const res = await api('reseller_save', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) });
+      closeModal();
+      toast(res.message, 'success');
+      const vc = document.getElementById('hubSubContent') || document.getElementById('viewContainer');
+      if (vc) master_data(vc, 'partners_users');
+    } catch (err) { toast(err.message, 'error'); }
+  });
+}
+
+function openResellerModalById(id) {
+  const r = (_mdDataCache?.resellers || []).find(x => Number(x.id) === Number(id));
+  if (r) openResellerModal(r);
+}
+
 export const exportsMap = {
   master_data,
   switchMasterTab,
@@ -705,4 +805,6 @@ export const exportsMap = {
   openMasterOntStockModal,
   openMasterOntStockModalById,
   deleteMasterOntStock,
+  openResellerModal,
+  openResellerModalById,
 };
