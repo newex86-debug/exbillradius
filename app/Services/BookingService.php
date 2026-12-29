@@ -1256,6 +1256,66 @@ class BookingService
         $tax = !empty($b['ppn_included']) ? 0.0 : round($taxableBase * ($ppnRate / 100));
         $totalNoUnique = $taxableBase + $tax;
 
+        // Build exact coverage dates and next routine monthly invoice timeline so staff never confuse PSB vs routine internet billing
+        $actTs = strtotime($actDate) ?: time();
+        $daysInActMonth = (int) date('t', $actTs);
+        $actEndOfMonth = date('Y-m-t', $actTs);
+        $nextMonth1Ym = date('Y-m', strtotime($actYm . '-01 +1 month'));
+        $nextMonth2Ym = date('Y-m', strtotime($actYm . '-01 +2 months'));
+        $nextMonth1End = date('Y-m-t', strtotime($nextMonth1Ym . '-01'));
+        $annivEnd = date('Y-m-d', strtotime($actDate . ' +1 month -1 day'));
+        $activeDaysAct = (int) ($prorata['active_days'] ?? 1);
+        $fmtShortDate = static function (string $ymd): string {
+            $months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            $ts = strtotime($ymd);
+            if (!$ts) {
+                return $ymd;
+            }
+            return (int) date('j', $ts) . ' ' . ($months[(int) date('n', $ts) - 1] ?? date('M', $ts)) . ' ' . date('Y', $ts);
+        };
+
+        $mergesNextMonth = ($effectiveCycleType !== 'anniversary' && $prorataMode === 'cutoff_merge_next');
+        if ($effectiveCycleType === 'anniversary') {
+            $coverageStart = $actDate;
+            $coverageEnd = $annivEnd;
+            $periodCoverageLabel = $fmtShortDate($coverageStart) . ' – ' . $fmtShortDate($coverageEnd) . ' (1 Bln Anniversary)';
+        } elseif ($mergesNextMonth) {
+            $coverageStart = $actDate;
+            $coverageEnd = $nextMonth1End;
+            $periodCoverageLabel = $fmtShortDate($coverageStart) . ' – ' . $fmtShortDate($coverageEnd) . " (Pro-Rata {$activeDaysAct} hr + Penuh {$nextMonth1Ym})";
+        } elseif ($prorataMode === 'cutoff_free_next' && $actDay > (int) ($rules['cycle_prorata_cutoff_day'] ?? 25)) {
+            $coverageStart = $actDate;
+            $coverageEnd = $actEndOfMonth;
+            $periodCoverageLabel = $fmtShortDate($coverageStart) . ' – ' . $fmtShortDate($coverageEnd) . ' (Gratis Lewat Cut-Off)';
+        } elseif ($prorataMode !== 'full_no_prorata' && $pkgSub !== $basePkgPrice) {
+            $coverageStart = $actDate;
+            $coverageEnd = $actEndOfMonth;
+            $periodCoverageLabel = ((int) date('j', $actTs) . '–' . $fmtShortDate($coverageEnd)) . " (Pro-Rata {$activeDaysAct}/{$daysInActMonth} hr)";
+        } else {
+            $coverageStart = $actYm . '-01';
+            $coverageEnd = $actEndOfMonth;
+            $periodCoverageLabel = "Periode {$actYm} (Tarif Penuh 1 Bln)";
+        }
+
+        $nextRoutinePeriod = $mergesNextMonth ? $nextMonth2Ym : $nextMonth1Ym;
+        $daysInNextRoutine = (int) date('t', strtotime($nextRoutinePeriod . '-01') ?: time());
+        $nextRoutineIssueDate = $effectiveCycleType === 'anniversary'
+            ? ($nextRoutinePeriod . '-' . str_pad((string) min($daysInNextRoutine, max(1, $actDay)), 2, '0', STR_PAD_LEFT))
+            : ($nextRoutinePeriod . '-' . str_pad((string) min($daysInNextRoutine, $effectiveIssueDay), 2, '0', STR_PAD_LEFT));
+        $nextDueInfo = $this->cycleSvc->resolveDueDateAndMultiplier($nextRoutinePeriod, [
+            'billing_cycle_type' => $effectiveCycleType,
+            'due_mode' => $effectiveDueMode,
+            'due_days_after' => $effectiveDueDaysAfter,
+            'billing_day' => $effectiveDueDay,
+            'join_date' => $actDate,
+        ], $rules);
+        $nextRoutineDueDate = (string) ($nextDueInfo['due_date'] ?? $nextRoutineIssueDate);
+        $nextPkgBase = $basePkgPrice * (int) ($nextDueInfo['multiplier'] ?? 1);
+        $nextPsbExtra = $psbDeferNextCycle ? $psbFee : 0.0;
+        $nextTax = !empty($b['ppn_included']) ? 0.0 : round(($nextPkgBase + $nextPsbExtra) * ($ppnRate / 100));
+        $nextRoutineAmountEst = round($nextPkgBase + $nextPsbExtra + $nextTax);
+        $sameDueWarning = ($effectiveCycleType !== 'anniversary' && !$mergesNextMonth && $computedFirstDueDate === $nextRoutineDueDate);
+
         return [
             'is_free' => false,
             'activation_date' => $actDate,
@@ -1271,6 +1331,16 @@ class BookingService
             'effective_due_days_after' => $effectiveDueDaysAfter,
             'effective_isolir_time' => $effectiveIsolirTime,
             'computed_first_due_date' => $computedFirstDueDate,
+            'period_start' => $coverageStart,
+            'period_end' => $coverageEnd,
+            'period_coverage_label' => $periodCoverageLabel,
+            'merges_next_month' => $mergesNextMonth,
+            'merged_next_period' => $mergesNextMonth ? $nextMonth1Ym : null,
+            'next_routine_period' => $nextRoutinePeriod,
+            'next_routine_issue_date' => $nextRoutineIssueDate,
+            'next_routine_due_date' => $nextRoutineDueDate,
+            'next_routine_amount_est' => $nextRoutineAmountEst,
+            'same_due_warning' => $sameDueWarning,
             'package_price' => (float) ($b['package_price'] ?? 0),
             'monthly_discount' => (float) ($b['monthly_discount'] ?? 0),
             'prorata_mode' => $prorataMode,
@@ -1701,6 +1771,9 @@ class BookingService
                     . ' • ' . ($calc['effective_payment_mode'] === 'postpaid' ? 'Pasca Bayar' : 'Prabayar');
                 $psbPart = $finalPsbFee > 0 ? ' + Biaya PSB Rp ' . number_format($finalPsbFee, 0, ',', '.') : '';
                 $proPart = $calc['is_prorata'] ? " ({$calc['prorata_note']})" : '';
+                $coverMarker = !empty($calc['merges_next_month']) && !empty($calc['merged_next_period'])
+                    ? " [COVER_NEXT:{$calc['merged_next_period']}]"
+                    : '';
                 $firstInvoiceId = $this->db->insert('invoices', [
                     'invoice_no' => $firstInvoiceNo,
                     'customer_id' => $customerId,
@@ -1719,7 +1792,7 @@ class BookingService
                     'total_amount' => $firstInvoiceTotal,
                     'paid_amount' => 0,
                     'status' => 'unpaid',
-                    'notes' => "Tagihan Aktivasi {$b['package_name']} [{$modelDesc}]{$proPart}{$psbPart} [{$b['booking_code']}]",
+                    'notes' => "Tagihan Aktivasi {$b['package_name']} [{$modelDesc}]{$proPart}{$psbPart} [{$b['booking_code']}]{$coverMarker}",
                     'created_at' => $now,
                 ]);
             }

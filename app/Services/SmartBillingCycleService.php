@@ -369,8 +369,13 @@ class SmartBillingCycleService
              JOIN packages p ON p.id = c.package_id
              WHERE c.status IN ('active', 'isolated') AND c.service_type IN ('pppoe', 'hotspot', 'dedicated')
                AND NOT (COALESCE(c.is_free, 0) = 1 AND (c.free_until IS NULL OR c.free_until = '' OR c.free_until >= :td)){$cAnd}
-               AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = c.id AND i.billing_period = :per)",
-            array_merge([':per' => $period, ':td' => $today], $pArg)
+               AND NOT EXISTS (
+                 SELECT 1 FROM invoices i
+                 WHERE i.customer_id = c.id
+                   AND i.status NOT IN ('cancelled', 'void', 'written_off')
+                   AND (i.billing_period = :per OR COALESCE(i.notes, '') LIKE :cover_tag)
+               )",
+            array_merge([':per' => $period, ':cover_tag' => "%[COVER_NEXT:{$period}]%", ':td' => $today], $pArg)
         );
 
         // Open invoices with customer cycle metadata
@@ -520,14 +525,19 @@ class SmartBillingCycleService
         ];
         $logItems = [];
 
-        // STAGE 1: Auto-Issue Missing Monthly Invoices (with Pro-Rata & Anniversary support; skip active Pelanggan Gratis)
+        // STAGE 1: Auto-Issue Missing Monthly Invoices (with Pro-Rata & Anniversary support; skip active Pelanggan Gratis & merged cutoff_merge_next periods)
         $toBill = $this->db->query(
             "SELECT c.*, p.name AS package_name, p.price AS package_price, p.ppn_included
              FROM customers c JOIN packages p ON p.id = c.package_id
              WHERE c.status IN ('active', 'isolated') AND c.service_type IN ('pppoe', 'hotspot', 'dedicated')
                AND NOT (COALESCE(c.is_free, 0) = 1 AND (c.free_until IS NULL OR c.free_until = '' OR c.free_until >= :td)){$cAnd}
-               AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = c.id AND i.billing_period = :per)",
-            array_merge([':per' => $period, ':td' => $today], $pArg)
+               AND NOT EXISTS (
+                 SELECT 1 FROM invoices i
+                 WHERE i.customer_id = c.id
+                   AND i.status NOT IN ('cancelled', 'void', 'written_off')
+                   AND (i.billing_period = :per OR COALESCE(i.notes, '') LIKE :cover_tag)
+               )",
+            array_merge([':per' => $period, ':cover_tag' => "%[COVER_NEXT:{$period}]%", ':td' => $today], $pArg)
         );
         $ymCompact = str_replace('-', '', $period);
 

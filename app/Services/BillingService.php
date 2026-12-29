@@ -50,8 +50,12 @@ class BillingService
 
         foreach ($customers as $c) {
             $exists = $this->db->queryOne(
-                'SELECT id FROM invoices WHERE customer_id = :cid AND billing_period = :per',
-                [':cid' => $c['id'], ':per' => $period]
+                "SELECT id FROM invoices
+                 WHERE customer_id = :cid
+                   AND status NOT IN ('cancelled', 'void', 'written_off')
+                   AND (billing_period = :per OR COALESCE(notes, '') LIKE :cover_tag)
+                 LIMIT 1",
+                [':cid' => $c['id'], ':per' => $period, ':cover_tag' => "%[COVER_NEXT:{$period}]%"]
             );
             if ($exists) {
                 $skipped++;

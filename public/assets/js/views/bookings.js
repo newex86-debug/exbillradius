@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=10.97';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=10.99';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
@@ -2143,6 +2143,18 @@ async function openBookingActivateModal(id) {
                 <div><b style="font-size:12px;">Harian Presisi + Pembulatan Rp 5.000</b><div class="text-muted" style="font-size:10.5px;">Hasil prorata dibulatkan ke atas kelipatan Rp 5.000</div></div>
                 <span class="inv-radio-dot">✓</span>
               </button>
+              <button type="button" class="inv-radio-card ${initProrataMode === 'round_up_10000' ? 'active' : ''}" data-val="round_up_10000" style="padding:8px 11px;">
+                <div><b style="font-size:12px;">Harian Presisi + Pembulatan Rp 10.000</b><div class="text-muted" style="font-size:10.5px;">Hasil prorata dibulatkan ke atas kelipatan Rp 10.000</div></div>
+                <span class="inv-radio-dot">✓</span>
+              </button>
+              <button type="button" class="inv-radio-card ${initProrataMode === 'cutoff_merge_next' ? 'active' : ''}" data-val="cutoff_merge_next" style="padding:8px 11px;">
+                <div><b style="font-size:12px;">Gabung Pro-Rata + 1 Bulan Penuh Berikutnya</b> <span class="badge badge-info" style="font-size:9.5px;padding:1px 6px;">1 Invoice</span><div class="text-muted" style="font-size:10.5px;">Sisa hari bulan ini + bulan depan digabung jadi 1 invoice (bulan depan tidak ditagih lagi)</div></div>
+                <span class="inv-radio-dot">✓</span>
+              </button>
+              <button type="button" class="inv-radio-card ${initProrataMode === 'cutoff_free_next' ? 'active' : ''}" data-val="cutoff_free_next" style="padding:8px 11px;">
+                <div><b style="font-size:12px;">Cut-Off Akhir Bulan (Gratis Bulan Ini)</b><div class="text-muted" style="font-size:10.5px;">Aktif lewat tanggal cut-off → internet bulan ini gratis, mulai tagih bulan depan</div></div>
+                <span class="inv-radio-dot">✓</span>
+              </button>
             </div>
           </div>
         </div>
@@ -2320,13 +2332,19 @@ async function openBookingActivateModal(id) {
             </div>
             <div id="bpPayRuleBanner" style="padding:7px 10px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border);font-size:11.5px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
               <span>💳 Aturan Pembayaran: <b id="bpPayMethodTxt">${esc(bp.effective_payment_method_label || gPayMethLbl)}</b></span>
-              <span class="badge badge-muted mono" id="bpScheduleTxt" style="font-size:10px;">Terbit Rutin Tgl ${esc(bp.effective_issue_day || gr.cycle_issue_day || 1)}</span>
+              <span class="badge badge-muted mono" id="bpScheduleTxt" style="font-size:10px;">Siklus Rutin: Tgl ${esc(bp.effective_issue_day || gr.cycle_issue_day || 1)} Tiap Bln</span>
             </div>
-            <div style="display:flex;justify-content:space-between;font-size:12.5px;"><span>Tagihan Paket</span><b class="mono" id="bpPkgSub">${fmtRp(bp.package_subtotal || 0)}</b></div>
-            <div style="display:flex;justify-content:space-between;font-size:12.5px;"><span>Biaya PSB (Pasang Baru)</span><b class="mono" id="bpPsb">${fmtRp(bp.psb_fee ?? bp.installation_fee ?? 0)}</b></div>
-            <div style="display:flex;justify-content:space-between;font-size:12.5px;"><span>PPN (${bp.ppn_rate || 0}%)</span><b class="mono" id="bpTax">${fmtRp(bp.tax_amount || 0)}</b></div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;gap:8px;"><span id="bpPkgLabel">Internet (${esc(bp.period_coverage_label || 'Periode Berjalan')})</span><b class="mono" id="bpPkgSub">${fmtRp(bp.package_subtotal || 0)}</b></div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;gap:8px;"><span>Biaya PSB (Pasang Baru — 1x bayar)</span><b class="mono" id="bpPsb">${fmtRp(bp.psb_fee ?? bp.installation_fee ?? 0)}</b></div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;gap:8px;"><span>PPN (${bp.ppn_rate || 0}%)</span><b class="mono" id="bpTax">${fmtRp(bp.tax_amount || 0)}</b></div>
             <div id="bpUniqueRow" style="display:${bp.has_unique_code ? 'flex' : 'none'};justify-content:space-between;font-size:12px;" class="text-muted"><span>Kode Unik Transfer Manual</span><b class="mono">+ 3 Digit Acak</b></div>
-            <div style="display:flex;justify-content:space-between;font-size:14.5px;font-weight:800;margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);"><span>Estimasi Total Invoice Pelanggan</span><span class="mono" style="color:var(--gold);" id="bpTot">${fmtRp(bp.total_amount || 0)}</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:14.5px;font-weight:800;margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);"><span>Estimasi Total Tagihan #1 (Aktivasi)</span><span class="mono" style="color:var(--gold);" id="bpTot">${fmtRp(bp.total_amount || 0)}</span></div>
+            <div id="bpPaymentTimelineBox" style="margin-top:10px;padding:9px 11px;border-radius:10px;background:rgba(14,165,233,0.06);border:1px solid rgba(14,165,233,0.22);font-size:11.5px;line-height:1.5;">
+              <div style="font-weight:800;color:var(--accent);font-size:11px;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:4px;">🗓 Jadwal Bayar Pelanggan ke Perusahaan (Tagihan #1 vs Internet Bulanan)</div>
+              <div id="bpTimelineStep1">• Memuat jadwal pembayaran tagihan #1...</div>
+              <div id="bpTimelineStep2" style="margin-top:3px;">• Memuat jadwal penagihan internet rutin...</div>
+              <div id="bpTimelineConflictNote" style="display:none;margin-top:6px;padding:6px 8px;border-radius:7px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);color:var(--text-primary);font-size:11px;"></div>
+            </div>
             <div id="bpEmpFeeNote" style="margin-top:6px;font-size:11.5px;color:var(--emerald);display:${(Number(bp.booking_fee || 0) + Number(bp.tech_install_fee || 0)) > 0 ? 'flex' : 'none'};justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <span id="bpEmpFeeLabel">💼 Fee Karyawan (TIDAK ditagihkan ke pelanggan)</span>
               <b class="mono" id="bpEmpFeeTot">${fmtRp(Number(bp.booking_fee || 0) + Number(bp.tech_install_fee || 0))}</b>
@@ -2532,6 +2550,61 @@ async function openBookingActivateModal(id) {
   const prorataHint = document.getElementById('actProrataHint');
   let _lastEffectivePayMethod = bp.effective_payment_method || gr.cycle_default_payment_method || 'gateway_qris';
   let _lastDueDate = bp.computed_first_due_date || '-';
+  let _lastPreviewData = bp;
+  const renderTimelineExplanation = (d, curActMode, psbDeferOn) => {
+    const t1 = document.getElementById('bpTimelineStep1');
+    const t2 = document.getElementById('bpTimelineStep2');
+    const warn = document.getElementById('bpTimelineConflictNote');
+    if (!t1 || !t2) return;
+    const actDate = d.activation_date || new Date().toISOString().slice(0, 10);
+    const due1 = d.computed_first_due_date || _lastDueDate || '-';
+    const isolirT = d.effective_isolir_time || '23:59';
+    const payMeth = d.effective_payment_method_label || formatPayMethodLabel(_lastEffectivePayMethod);
+    const tot1 = fmtRp(d.total_amount || 0);
+    const psbVal = Math.max(0, Number(d.psb_fee ?? (amtPsb ? amtPsb.value : 0)));
+    const nextPer = d.next_routine_period || '-';
+    const nextIss = d.next_routine_issue_date || '-';
+    const nextDue = d.next_routine_due_date || '-';
+    const nextEst = fmtRp(d.next_routine_amount_est || 0);
+
+    if (curActMode === 'no_invoice') {
+      if (psbDeferOn && psbVal > 0) {
+        t1.innerHTML = `<b>① Tagihan Hari Ini (${esc(actDate)}):</b> <b style="color:var(--emerald);">Rp 0</b> (tidak ada tagihan awal saat pasang; Biaya PSB <b>${fmtRp(psbVal)}</b> ditunda).`;
+        t2.innerHTML = `<b>② Penagihan Internet &amp; PSB (${esc(nextPer)}):</b> Terbit 1 invoice gabungan pada <b>${esc(nextIss)}</b> (Paket + PSB ≈ <b>${nextEst}</b>) • dibayar s/d JT <b>${esc(nextDue)}</b>.`;
+      } else {
+        t1.innerHTML = `<b>① Tagihan Hari Ini (${esc(actDate)}):</b> <b style="color:var(--emerald);">Rp 0</b> (pelanggan aktif tanpa tagihan awal).`;
+        t2.innerHTML = isFree
+          ? `<b>② Penagihan Internet Rutin:</b> Bebas tagihan bulanan selama status Pelanggan Gratis aktif.`
+          : `<b>② Penagihan Internet Rutin (${esc(nextPer)}):</b> Terbit otomatis tgl <b>${esc(nextIss)}</b> (≈ <b>${nextEst}</b>/bln) • JT <b>${esc(nextDue)}</b>.`;
+      }
+      if (warn) warn.style.display = 'none';
+      return;
+    }
+
+    if (curActMode === 'paid_now') {
+      const mNow = paidMethodSel ? paidMethodSel.value : payMeth;
+      t1.innerHTML = `<b>① Tagihan #1 (${tot1}):</b> Dibayar pelanggan <b>SEKARANG (${esc(actDate)})</b> ke perusahaan via <b>${esc(mNow)}</b> → langsung <b>LUNAS</b> hari ini &amp; masuk Buku Kas.`;
+    } else if (curActMode === 'wait_payment') {
+      t1.innerHTML = `<b>① Tagihan #1 (${tot1}):</b> Terbit <b>Hari Ini (${esc(actDate)})</b>. Internet <b>terisolir dulu</b> hingga pelanggan melunasi via <b>${esc(payMeth)}</b> (maks JT <b>${esc(due1)} ${esc(isolirT)} WIB</b>).`;
+    } else {
+      t1.innerHTML = `<b>① Tagihan #1 (${tot1}):</b> Terbit <b>Hari Ini (${esc(actDate)})</b> (internet langsung aktif), dibayar pelanggan ke perusahaan paling lambat <b>${esc(due1)} (${esc(isolirT)} WIB)</b> via <b>${esc(payMeth)}</b>.`;
+    }
+
+    if (d.merges_next_month && d.merged_next_period) {
+      t2.innerHTML = `<b>② Penagihan Internet Rutin:</b> Periode <b>${esc(d.merged_next_period)}</b> <b>SUDAH TERMASUK</b> di Tagihan #1 ini. Tagihan rutin baru terbit lagi tgl <b>${esc(nextIss)}</b> (${esc(nextPer)} • tanpa PSB • JT <b>${esc(nextDue)}</b>).`;
+    } else {
+      t2.innerHTML = `<b>② Penagihan Internet Rutin (${esc(nextPer)}):</b> Terbit terpisah pada tgl <b>${esc(nextIss)}</b> untuk paket bulan <b>${esc(nextPer)}</b> (<b>± ${nextEst}</b>, <u>tanpa Biaya PSB lagi</u>) • JT <b>${esc(nextDue)}</b>.`;
+    }
+
+    if (warn) {
+      if (d.same_due_warning && curActMode === 'post_bill') {
+        warn.style.display = 'block';
+        warn.innerHTML = `💡 <b>Biar Tidak Membingungkan Pelanggan:</b> Karena aktivasi dekat akhir bulan, Tagihan #1 (Prorata+PSB) &amp; Tagihan #2 (${esc(nextPer)}) sama-sama ber-JT <b>${esc(due1)}</b>. Jika ingin pelanggan cukup bayar <b>1 tagihan saja</b>: pilih <b>Kebijakan #2 (Lunas Saat Aktivasi)</b>, atau <b>Kebijakan #4 + Tagih PSB Siklus Berikutnya</b>, atau aktifkan mode Prorata <b>Gabung Pro-Rata + 1 Bulan Penuh Berikutnya</b>.`;
+      } else {
+        warn.style.display = 'none';
+      }
+    }
+  };
   const syncPaidNowFromRule = (effMethod) => {
     const methodMap = {
       gateway_qris: ['QRIS', 'gateway'],
@@ -2554,7 +2627,12 @@ async function openBookingActivateModal(id) {
       if (optMatch) paidCashAccSel.value = optMatch.value;
     }
   };
-  if (paidMethodSel) paidMethodSel.addEventListener('change', () => { paidMethodSel.dataset.userPicked = '1'; });
+  if (paidMethodSel) paidMethodSel.addEventListener('change', () => {
+    paidMethodSel.dataset.userPicked = '1';
+    if (actModeSel && actModeSel.value === 'paid_now') {
+      renderTimelineExplanation(_lastPreviewData, 'paid_now', false);
+    }
+  });
   if (paidCashAccSel) paidCashAccSel.addEventListener('change', () => { paidCashAccSel.dataset.userPicked = '1'; });
 
   const syncModelAndFeeVisuals = () => {
@@ -2692,17 +2770,21 @@ async function openBookingActivateModal(id) {
     const payMethTxtEl = document.getElementById('bpPayMethodTxt');
     const schedTxtEl = document.getElementById('bpScheduleTxt');
     if (payMethTxtEl) payMethTxtEl.textContent = formatPayMethodLabel(_lastEffectivePayMethod);
-    if (schedTxtEl) schedTxtEl.textContent = `Terbit Rutin Tgl ${gr.cycle_issue_day || 1}`;
+    if (schedTxtEl) schedTxtEl.textContent = `Siklus Rutin: Tgl ${gr.cycle_issue_day || 1} Tiap Bln`;
+    const pkgLblEl = document.getElementById('bpPkgLabel');
     if (noInv) {
       document.getElementById('bpProrataTitle').textContent = psbDeferOn
         ? 'Kalkulasi Tagihan Awal (Biaya PSB Ditagih di Siklus Rutin Berikutnya)'
         : 'Kalkulasi Tagihan Awal Pelanggan (Tanpa Invoice Awal)';
       document.getElementById('bpModelSummary').textContent = psbDeferOn ? 'PSB Masuk Siklus Berikutnya' : 'Gratis / Tanpa Invoice';
+      if (pkgLblEl) pkgLblEl.textContent = 'Internet (Tanpa Invoice Awal Hari Ini)';
       document.getElementById('bpPkgSub').textContent = fmtRp(0);
-      document.getElementById('bpPsb').textContent = psbDeferOn ? `${fmtRp(amtPsb ? amtPsb.value : 0)} (Nanti)` : fmtRp(0);
+      document.getElementById('bpPsb').textContent = psbDeferOn ? `${fmtRp(amtPsb ? amtPsb.value : 0)} (Di Siklus ${(_lastPreviewData.next_routine_period || 'Berikutnya')})` : fmtRp(0);
       document.getElementById('bpTax').textContent = fmtRp(0);
       if (uniqueRowEl) uniqueRowEl.style.display = 'none';
       document.getElementById('bpTot').textContent = fmtRp(0);
+      const simNoInv = { ..._lastPreviewData, psb_fee: psbDeferOn ? Number(amtPsb ? amtPsb.value : 0) : 0 };
+      renderTimelineExplanation(simNoInv, curActMode, psbDeferOn);
       return;
     }
     const isCustom = scopeHid && scopeHid.value === 'custom';
@@ -2735,18 +2817,21 @@ async function openBookingActivateModal(id) {
       }
       const pRes = await api('booking_billing_preview', { params });
       const d = pRes.data;
+      _lastPreviewData = d;
       _lastDueDate = d.computed_first_due_date || '-';
       _lastEffectivePayMethod = d.effective_payment_method || _lastEffectivePayMethod;
       const mLbl = `${d.effective_cycle_type === 'anniversary' ? 'Anniversary' : 'Kalender'} • ${d.effective_payment_mode === 'postpaid' ? 'Pasca Bayar' : 'Prabayar'} • JT: ${_lastDueDate} (${d.effective_isolir_time || '23:59'} WIB)`;
       document.getElementById('bpProrataTitle').textContent = `Kalkulasi Tagihan Awal Pelanggan (${d.prorata_note || '-'})`;
       document.getElementById('bpModelSummary').textContent = mLbl;
       if (payMethTxtEl) payMethTxtEl.textContent = d.effective_payment_method_label || formatPayMethodLabel(_lastEffectivePayMethod);
-      if (schedTxtEl) schedTxtEl.textContent = d.effective_cycle_type === 'anniversary' ? 'Terbit Ikut Tgl Aktivasi' : `Terbit Rutin Tgl ${d.effective_issue_day || gr.cycle_issue_day || 1}`;
+      if (schedTxtEl) schedTxtEl.textContent = d.effective_cycle_type === 'anniversary' ? 'Siklus: Ikut Tgl Aktivasi' : `Siklus Rutin: Tgl ${d.effective_issue_day || gr.cycle_issue_day || 1} Tiap Bln`;
+      if (pkgLblEl) pkgLblEl.textContent = `Internet (${d.period_coverage_label || 'Periode Berjalan'})`;
       document.getElementById('bpPkgSub').textContent = fmtRp(d.package_subtotal || 0);
       document.getElementById('bpPsb').textContent = fmtRp(d.psb_fee ?? d.installation_fee ?? 0);
       document.getElementById('bpTax').textContent = fmtRp(d.tax_amount || 0);
       if (uniqueRowEl) uniqueRowEl.style.display = (d.has_unique_code && curActMode !== 'paid_now') ? 'flex' : 'none';
       document.getElementById('bpTot').textContent = fmtRp(d.total_amount || 0);
+      renderTimelineExplanation(d, curActMode, false);
       syncModelAndFeeVisuals();
     } catch (err) { toast(err.message, 'error'); }
   };
