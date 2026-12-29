@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.08';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.09';
 
 // =========================================================================
 // 3. MANAJEMEN PELANGGAN & CRM
@@ -507,8 +507,10 @@ async function openCustomerDrawer(id) {
                 <td class="mono" style="font-weight:700;">${fmtRp(i.total_amount)}</td>
                 <td>${statusBadge(i.status)}</td>
                 <td>
-                  ${i.status !== 'paid'
-                    ? `<button class="btn btn-emerald btn-sm" onclick="Views.openPayModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(c.full_name)}', ${i.total_amount}, ${i.paid_amount || 0})">Bayar</button>`
+                  ${!['paid', 'written_off', 'cancelled', 'void'].includes(i.status)
+                    ? `${Number(i.claimable_remaining ?? (Number(i.total_amount || 0) - Number(i.paid_amount || 0) - Number(i.pending_amount || 0))) > 0.01
+                        ? `<button class="btn ${Number(i.customer_pending_collector_cnt || 0) > 0 || Number(i.pending_amount || 0) > 0 ? 'btn-ghost' : 'btn-emerald'} btn-sm" onclick="Views.openPayModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(c.full_name)}', ${i.total_amount}, ${i.paid_amount || 0}, ${Number(i.pending_amount || 0)}, {custPendCnt:${Number(i.customer_pending_collector_cnt || 0)},custPendAmt:${Number(i.customer_pending_collector_amount || 0)}})">${Number(i.customer_pending_collector_cnt || 0) > 0 || Number(i.pending_amount || 0) > 0 ? '⏳ Antrean' : 'Bayar'}</button>`
+                        : `<button class="btn btn-ghost btn-sm" style="color:var(--amber);" onclick="App.closeDrawer();App.navigate('customer_settlements')">⏳ Validasi</button>`}`
                     : `<a class="btn btn-ghost btn-sm" href="print.php?type=invoice&invoice_id=${i.id}" target="_blank">A4</a>`
                   }
                 </td>

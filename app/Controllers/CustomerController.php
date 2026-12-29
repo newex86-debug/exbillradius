@@ -185,9 +185,25 @@ class CustomerController
         }
 
         $invoices = $this->db->query(
-            'SELECT * FROM invoices WHERE customer_id = :id ORDER BY billing_period DESC, id DESC LIMIT 12',
+            "SELECT i.*,
+                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount,
+                    (SELECT COUNT(*) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector') AS customer_pending_collector_cnt,
+                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector'), 0) AS customer_pending_collector_amount
+             FROM invoices i
+             WHERE i.customer_id = :id
+             ORDER BY i.billing_period DESC, i.id DESC LIMIT 12",
             [':id' => $id]
         );
+        foreach ($invoices as &$ir) {
+            $iRem = max(0.0, round((float) $ir['total_amount'] - (float) ($ir['paid_amount'] ?? 0), 2));
+            $iPend = round((float) ($ir['pending_amount'] ?? 0), 2);
+            $ir['remaining_amount'] = $iRem;
+            $ir['pending_amount'] = $iPend;
+            $ir['claimable_remaining'] = max(0.0, round($iRem - $iPend, 2));
+            $ir['customer_pending_collector_cnt'] = (int) ($ir['customer_pending_collector_cnt'] ?? 0);
+            $ir['customer_pending_collector_amount'] = round((float) ($ir['customer_pending_collector_amount'] ?? 0), 2);
+        }
+        unset($ir);
         $tickets = $this->db->query(
             'SELECT * FROM tickets WHERE customer_id = :id ORDER BY created_at DESC LIMIT 8',
             [':id' => $id]

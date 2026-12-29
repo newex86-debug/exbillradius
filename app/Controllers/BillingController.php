@@ -134,6 +134,8 @@ class BillingController
                     (SELECT pp.promised_date FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_date,
                     (SELECT pp.status FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_status,
                     COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount,
+                    (SELECT COUNT(*) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector') AS customer_pending_collector_cnt,
+                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector'), 0) AS customer_pending_collector_amount,
                     (SELECT pay.receipt_no FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_receipt_no,
                     (SELECT pay.validated_by FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_by,
                     (SELECT pay.validated_at FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_at,
@@ -168,6 +170,8 @@ class BillingController
                 ? (int) floor(($todayTs - $dueTs) / 86400)
                 : 0;
             $r['customer_overdue_months'] = (int) ($r['customer_overdue_months'] ?? 0);
+            $r['customer_pending_collector_cnt'] = (int) ($r['customer_pending_collector_cnt'] ?? 0);
+            $r['customer_pending_collector_amount'] = round((float) ($r['customer_pending_collector_amount'] ?? 0), 2);
             $effCyc = (!empty($r['billing_cycle_type']) && $r['billing_cycle_type'] !== 'inherit') ? (string) $r['billing_cycle_type'] : $defCycleType;
             $effMode = (!empty($r['payment_mode']) && $r['payment_mode'] !== 'inherit') ? (string) $r['payment_mode'] : $defPayMode;
             $effMeth = (!empty($r['default_payment_method']) && $r['default_payment_method'] !== 'inherit') ? (string) $r['default_payment_method'] : $defPayMethod;
@@ -319,7 +323,10 @@ class BillingController
 
         $promises = $this->db->query(
             "SELECT pp.*, i.invoice_no, i.billing_period, i.total_amount, i.paid_amount, i.status AS invoice_status,
-                    c.full_name, c.customer_code, c.phone, c.area, c.status AS customer_status, p.name AS package_name
+                    c.full_name, c.customer_code, c.phone, c.area, c.status AS customer_status, p.name AS package_name,
+                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount,
+                    (SELECT COUNT(*) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector') AS customer_pending_collector_cnt,
+                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector'), 0) AS customer_pending_collector_amount
              FROM payment_promises pp
              JOIN invoices i ON i.id = pp.invoice_id
              JOIN customers c ON c.id = pp.customer_id
@@ -833,6 +840,8 @@ class BillingController
                     (SELECT pp.reason FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_reason,
                     (SELECT pay.received_by FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY pay.id DESC LIMIT 1) AS last_received_by,
                     COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount,
+                    (SELECT COUNT(*) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector') AS customer_pending_collector_cnt,
+                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector'), 0) AS customer_pending_collector_amount,
                     (SELECT pay.receipt_no FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_receipt_no,
                     (SELECT pay.validated_by FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_by,
                     (SELECT pay.validated_at FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_at,
@@ -1255,6 +1264,8 @@ class BillingController
             "SELECT i.id, i.invoice_no, i.billing_period, i.total_amount, i.paid_amount, i.due_date, i.status,
                     c.full_name, c.customer_code, c.phone, c.area,
                     COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount,
+                    (SELECT COUNT(*) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector') AS customer_pending_collector_cnt,
+                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector'), 0) AS customer_pending_collector_amount,
                     (SELECT pay.receipt_no FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_receipt_no,
                     (SELECT pay.validated_by FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_by,
                     (SELECT pay.validated_at FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_at,

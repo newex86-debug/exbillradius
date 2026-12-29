@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel } from './shared.js?v=11.08';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel } from './shared.js?v=11.09';
 
 // =========================================================================
 // 5. TAGIHAN, PEMBAYARAN, SURAT JANJI BAYAR & BAYAR SEBAGIAN
@@ -224,7 +224,11 @@ async function invoices(el, filters = null) {
                   <td>${statusBadge(pr.status)}</td>
                   <td class="text-right" style="white-space:nowrap;">
                     <a class="btn btn-gold btn-sm" href="print.php?type=promise&promise_id=${pr.id}" target="_blank">📄 Surat Janji A4</a>
-                    ${pr.invoice_status !== 'paid' ? `<button class="btn btn-emerald btn-sm" onclick="Views.openPayModal(${pr.invoice_id}, '${escJs(pr.invoice_no)}', '${escJs(pr.full_name)}', ${pr.total_amount}, ${pr.paid_amount || 0})">✓ Bayar</button>` : ''}
+                    ${!['paid', 'written_off', 'cancelled', 'void'].includes(pr.invoice_status)
+                      ? `${Math.max(0, rem - Number(pr.pending_amount || 0)) > 0.01
+                          ? `<button class="btn ${Number(pr.customer_pending_collector_cnt || 0) > 0 || Number(pr.pending_amount || 0) > 0 ? 'btn-ghost' : 'btn-emerald'} btn-sm" onclick="Views.openPayModal(${pr.invoice_id}, '${escJs(pr.invoice_no)}', '${escJs(pr.full_name)}', ${pr.total_amount}, ${pr.paid_amount || 0}, ${Number(pr.pending_amount || 0)}, {custPendCnt:${Number(pr.customer_pending_collector_cnt || 0)},custPendAmt:${Number(pr.customer_pending_collector_amount || 0)}})">${Number(pr.customer_pending_collector_cnt || 0) > 0 || Number(pr.pending_amount || 0) > 0 ? '⏳ Setor Antrean' : '✓ Bayar'}</button>`
+                          : `<button class="btn btn-ghost btn-sm" style="color:var(--amber);" onclick="App.navigate('customer_settlements')">⏳ Antrean Validasi</button>`}`
+                      : ''}
                     ${pr.status === 'active' ? `<button class="btn btn-ghost btn-sm" onclick="Views.quickSendWa(${pr.customer_id}, '${escJs(pr.full_name)}', '${escJs(pr.phone)}', 'Halo ${escJs(pr.full_name)}, mengingatkan Surat Janji Bayar ${escJs(pr.letter_no)} jatuh tempo tanggal ${escJs(pr.promised_date)} sebesar ${fmtRp(rem)}.')">💬 WA</button>` : ''}
                     ${pr.status === 'active' ? `<button class="btn btn-danger btn-sm" onclick="Views.cancelPromiseLetter(${pr.id})">✕</button>` : ''}
                   </td>
@@ -308,7 +312,7 @@ async function invoices(el, filters = null) {
                   </td>
                   <td>
                     ${statusBadge(i.status)}
-                    ${i.status !== 'paid' && Number(i.pending_amount || 0) > 0 ? `<div style="margin-top:4px;"><span class="badge badge-warning" style="font-size:10px;">⏳ Menunggu Validasi: ${fmtRp(i.pending_amount)}</span></div>` : ''}
+                    ${i.status !== 'paid' && Number(i.pending_amount || 0) > 0 ? `<div style="margin-top:4px;"><span class="badge badge-warning" style="font-size:10px;">⏳ Menunggu Validasi: ${fmtRp(i.pending_amount)}</span></div>` : (i.status !== 'paid' && Number(i.customer_pending_collector_cnt || 0) > 0 ? `<div style="margin-top:4px;"><span class="badge badge-warning" style="font-size:10px;">⏳ Pelanggan Sedang Proses Terima Setoran</span></div>` : '')}
                     ${lateDays > 0 ? `<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;"><span class="badge badge-danger mono" style="font-size:10px;padding:2px 7px;">⏱ Telat ${lateDays} hari</span>${lateMonths > 1 ? `<span class="badge badge-warning mono" style="font-size:10px;padding:2px 7px;">${lateMonths} bln nunggak</span>` : ''}</div>` : ''}
                     ${i.active_promise_id ? `<div style="margin-top:4px;"><a class="badge badge-warning mono" href="print.php?type=promise&promise_id=${i.active_promise_id}" target="_blank" style="text-decoration:none;">🤝 ${esc(i.active_promise_letter)} (${esc(i.active_promise_date)})</a></div>` : ''}
                     ${i.payment_method ? `<div class="text-muted" style="font-size:11px;margin-top:2px;">${esc(i.payment_method)}</div>` : (i.effective_payment_method_label ? `<div class="text-muted" style="font-size:10.5px;margin-top:2px;">Aturan: ${esc(i.effective_payment_method_label)}</div>` : '')}
@@ -322,7 +326,13 @@ async function invoices(el, filters = null) {
                   <td class="text-right" style="white-space:nowrap;">
                     ${!['paid', 'written_off', 'cancelled', 'void'].includes(i.status)
                       ? `${Number(i.claimable_remaining ?? (remAmt - Number(i.pending_amount || 0))) > 0.01
-                          ? `<button class="btn btn-emerald btn-sm" onclick="Views.openPayModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${i.total_amount}, ${paidAmt}, ${Number(i.pending_amount || 0)}, {subtotal:${Number(i.subtotal || 0)},psbFee:${Number(i.installation_fee || 0)},taxAmount:${Number(i.tax_amount || 0)},uniqueCode:${Number(i.unique_code || 0)},isProrata:${Number(i.is_prorata || 0)},payMode:'${escJs(i.effective_payment_mode || '')}',cycleType:'${escJs(i.effective_cycle_type || '')}',payMethodCode:'${escJs(i.effective_payment_method || '')}',payMethodLabel:'${escJs(i.effective_payment_method_label || '')}'})">${i.status === 'partial' ? '+ Cicil / Bayar' : '💳 Bayar / Setor'}</button>`
+                          ? (() => {
+                              const custLocked = Number(i.customer_pending_collector_cnt || 0) > 0 || Number(i.pending_amount || 0) > 0;
+                              const btnLbl = custLocked ? '⏳ Kirim Validasi' : (i.status === 'partial' ? '+ Cicil / Bayar' : '💳 Bayar / Setor');
+                              const btnCls = custLocked ? 'btn-ghost' : 'btn-emerald';
+                              const btnTitle = custLocked ? 'Sedang diproses di Terima Setoran — pelunasan wajib melalui Validasi Setoran' : 'Terima / Catat Pembayaran';
+                              return `<button class="btn ${btnCls} btn-sm" title="${btnTitle}" onclick="Views.openPayModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${i.total_amount}, ${paidAmt}, ${Number(i.pending_amount || 0)}, {subtotal:${Number(i.subtotal || 0)},psbFee:${Number(i.installation_fee || 0)},taxAmount:${Number(i.tax_amount || 0)},uniqueCode:${Number(i.unique_code || 0)},isProrata:${Number(i.is_prorata || 0)},payMode:'${escJs(i.effective_payment_mode || '')}',cycleType:'${escJs(i.effective_cycle_type || '')}',payMethodCode:'${escJs(i.effective_payment_method || '')}',payMethodLabel:'${escJs(i.effective_payment_method_label || '')}',custPendCnt:${Number(i.customer_pending_collector_cnt || 0)},custPendAmt:${Number(i.customer_pending_collector_amount || 0)}})">${btnLbl}</button>`;
+                            })()
                           : `<button class="btn btn-ghost btn-sm" style="color:var(--amber);" onclick="App.navigate('customer_settlements')">⏳ Antrean Validasi</button>`}
                          <button class="btn btn-gold btn-sm" onclick="Views.openPromiseLetterModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${remAmt})" title="Terbitkan Surat Janji Bayar">🤝 Janji</button>
                          ${_invTab === 'overdue' ? `<button class="btn btn-ghost btn-sm" onclick="Views.quickSendWa(${i.customer_id}, '${escJs(i.full_name)}', '${escJs(i.phone)}', 'Halo ${escJs(i.full_name)}, tagihan ${escJs(i.invoice_no)} (JT ${escJs(i.due_date)}) telah menunggak ${lateDays} hari sebesar ${fmtRp(remAmt)}. Mohon segera lunasi agar layanan tidak terisolir.')" title="Kirim Peringatan WA">💬 WA</button>` : ''}
@@ -628,7 +638,10 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
   const isBankOrGwRule = defMethodCode === 'manual_transfer' || defMethodCode.startsWith('gateway_');
   const prefFlowMode = isBankOrGwRule ? 'office_tf' : 'office_cash';
   const userRole = String(state?.user?.role || '').toLowerCase();
-  const canOfficeDirect = ['superadmin', 'admin', 'finance'].includes(userRole);
+  const custPendCnt = Number(rm.custPendCnt || 0);
+  const custPendAmt = Number(rm.custPendAmt || 0);
+  const lockedByTerimaSetoran = pend > 0 || custPendCnt > 0;
+  const canOfficeDirect = ['superadmin', 'admin', 'finance'].includes(userRole) && !lockedByTerimaSetoran;
   const accs = _invCashAccountsCache || [];
   const pickAccForType = (type) => {
     const m = accs.find(a => a.account_type === type)
@@ -639,7 +652,7 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
   };
   const hasBreakdown = Number(rm.subtotal || 0) > 0 || Number(rm.psbFee || 0) > 0;
 
-  openModal(canOfficeDirect ? `Pembayaran Tagihan — ${invoiceNo}` : `Ajukan Setoran Pelunasan — ${invoiceNo}`, `
+  openModal(lockedByTerimaSetoran ? `⏳ Wajib Validasi Setoran — ${invoiceNo}` : (canOfficeDirect ? `Pembayaran Tagihan — ${invoiceNo}` : `Ajukan Setoran Pelunasan — ${invoiceNo}`), `
     <form id="payForm">
       <input type="hidden" name="invoice_id" value="${invoiceId}">
       <div style="padding:14px 16px;border-radius:12px;background:var(--bg-elevated);margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -662,6 +675,16 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
           ${Number(rm.psbFee || 0) > 0 ? `<div style="display:flex;justify-content:space-between;margin-top:2px;"><span>Biaya Pasang Baru (PSB)</span><b class="mono">${fmtRp(rm.psbFee)}</b></div>` : ''}
           ${Number(rm.taxAmount || 0) > 0 ? `<div style="display:flex;justify-content:space-between;margin-top:2px;"><span>PPN</span><b class="mono">${fmtRp(rm.taxAmount)}</b></div>` : ''}
           ${Number(rm.uniqueCode || 0) > 0 ? `<div style="display:flex;justify-content:space-between;margin-top:2px;"><span>Kode Unik Transfer</span><b class="mono">+ ${fmtRp(rm.uniqueCode)}</b></div>` : ''}
+        </div>
+      ` : ''}
+
+      ${lockedByTerimaSetoran ? `
+        <div style="padding:10px 12px;border-radius:10px;background:rgba(245,158,11,0.09);border:1px solid rgba(245,158,11,0.38);font-size:12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <b style="color:var(--amber);">🔒 Dikunci ke Antrean Validasi Setoran:</b>
+            Pelanggan ini sedang dalam proses <b>Terima Setoran</b> (${custPendCnt > 0 ? `${custPendCnt} setoran • ` : ''}${fmtRp(custPendAmt > 0 ? custPendAmt : pend)} menunggu validasi). Pelunasan tidak bisa langsung di <b>Tagihan &amp; Auto-Isolir</b> — wajib melalui menu <b>Validasi Setoran</b>.
+          </div>
+          <button type="button" class="btn btn-emerald btn-sm" onclick="App.closeModal();App.navigate('customer_settlements')">✓ Buka Validasi Setoran →</button>
         </div>
       ` : ''}
 

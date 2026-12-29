@@ -187,6 +187,22 @@ class BillingService
         return round((float) ($this->db->queryOne($sql, $params)['s'] ?? 0), 2);
     }
 
+    private function getPendingCollectorLockForCustomer(int $customerId): array
+    {
+        $row = $this->db->queryOne(
+            "SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt
+             FROM payments
+             WHERE customer_id = :cid
+               AND COALESCE(validation_status, 'validated') = 'pending'
+               AND COALESCE(source_type, 'collector') = 'collector'",
+            [':cid' => $customerId]
+        );
+        return [
+            'cnt' => (int) ($row['cnt'] ?? 0),
+            'amt' => round((float) ($row['amt'] ?? 0), 2),
+        ];
+    }
+
     private function resolveDefaultCashAccount(string $method, ?int $requestedAccountId = null): ?array
     {
         if ($requestedAccountId !== null && $requestedAccountId > 0) {
@@ -441,7 +457,17 @@ class BillingService
         $alreadyPaid = (float) ($inv['paid_amount'] ?? 0);
         $remaining = max(0.0, round($totalAmt - $alreadyPaid, 2));
         $pendingSum = $this->getPendingAmountForInvoice($invoiceId);
+        $custColLock = $this->getPendingCollectorLockForCustomer((int) $inv['customer_id']);
         $claimable = max(0.0, round($remaining - $pendingSum, 2));
+
+        if ($validationMode === 'validated') {
+            if ($pendingSum > 0.01) {
+                throw new \RuntimeException("Tagihan {$inv['invoice_no']} sudah memiliki setoran Rp " . number_format($pendingSum, 0, ',', '.') . ' di antrean Validasi Setoran. Pelunasan tidak bisa diproses langsung di Tagihan & Auto-Isolir — wajib melalui menu Validasi Setoran.');
+            }
+            if ($custColLock['cnt'] > 0) {
+                throw new \RuntimeException("Pelanggan {$inv['full_name']} sedang dalam proses Terima Setoran ({$custColLock['cnt']} setoran senilai Rp " . number_format($custColLock['amt'], 0, ',', '.') . ' menunggu di Validasi Setoran). Pelunasan wajib melalui menu Validasi Setoran.');
+            }
+        }
 
         if ($claimable <= 0.01) {
             throw new \RuntimeException("Tagihan {$inv['invoice_no']} sudah memiliki setoran Rp " . number_format($pendingSum, 0, ',', '.') . ' yang menunggu validasi di menu Validasi Setoran.');
