@@ -1431,4 +1431,24 @@ class CustomerController
             Response::error($e->getMessage(), 400);
         }
     }
+
+    public function replaceCustomerOnt(array $actor, ?int $popScope = null): never
+    {
+        $in = Response::input();
+        $id = (int) ($in['id'] ?? $in['customer_id'] ?? $_GET['id'] ?? 0);
+        if ($id <= 0) {
+            Response::error('ID pelanggan tidak valid.', 400);
+        }
+        try {
+            $svc = new \App\Services\OntStockService($this->db, $this->auth);
+            $res = $svc->replaceCustomerOnt($id, $in, $actor, $popScope, $this->radius);
+            Response::ok(
+                $res,
+                "ONT {$res['customer_name']} diganti: " . ($res['old_ont_serial'] ?: '-') . " → {$res['new_ont_serial']} & FreeRADIUS tersinkron."
+            );
+        } catch (\Throwable $e) {
+            $code = str_contains(strtolower($e->getMessage()), 'tidak ditemukan') ? 404 : 400;
+            Response::error($e->getMessage(), $code);
+        }
+    }
 }

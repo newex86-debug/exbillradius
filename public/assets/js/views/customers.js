@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.14';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.15';
 
 // =========================================================================
 // 3. MANAJEMEN PELANGGAN & CRM
@@ -452,6 +452,10 @@ async function openCustomerDrawer(id) {
             : ''
           }
           <button class="btn btn-primary btn-sm" onclick="Views.quickSendWa(${c.id}, '${escJs(c.full_name)}', '${escJs(c.phone)}', 'Halo ${escJs(c.full_name)}, info dari Billing VizBill.')">💬 WA</button>
+          ${c.status !== 'terminated' && String(c.service_type || 'pppoe').toLowerCase() !== 'hotspot'
+            ? `<button class="btn btn-ghost btn-sm" onclick="Views.openReplaceOntModal(${c.id})">🔄 Ganti ONT Error</button>`
+            : ''
+          }
           <button class="btn btn-ghost btn-sm" onclick="App.closeDrawer(); Views.openRemoteOntByIp('${escJs(c.ont_mgmt_ip || c.static_ip || '')}', ${c.id}, ${Number(c.ont_mgmt_port || 80) || 80}, '${escJs(c.ont_mgmt_scheme || 'http')}', '${escJs(c.router_id || '')}')">🌐 Remote ONT</button>
         </div>
       </div>
@@ -1657,6 +1661,180 @@ function openSuspendModal() {
   });
 }
 
+async function openReplaceOntModal(customerOrId, ticketId = 0, defaultReason = '') {
+  let c = (customerOrId && typeof customerOrId === 'object') ? customerOrId : null;
+  if (!c) {
+    const cid = Number(customerOrId || window._lastDrawerCust?.id || 0);
+    if (!cid) {
+      toast('Data pelanggan tidak ditemukan.', 'error');
+      return;
+    }
+    try {
+      const detail = await api('customer_detail', { params: { id: cid } });
+      c = detail?.customer || detail;
+    } catch (err) {
+      toast(err.message || 'Gagal memuat detail pelanggan.', 'error');
+      return;
+    }
+  }
+  if (!c || !c.id) {
+    toast('Pelanggan tidak valid.', 'error');
+    return;
+  }
+  if (c.status === 'terminated') {
+    toast('Pelanggan berstatus Stop Permanen; tidak dapat mengganti ONT.', 'warning');
+    return;
+  }
+  if (String(c.service_type || 'pppoe').toLowerCase() === 'hotspot') {
+    toast('Ganti ONT hanya untuk layanan FTTH/PPPoE atau Dedicated.', 'warning');
+    return;
+  }
+
+  let readyUnits = Array.isArray(state.cache.ontStockReady) ? state.cache.ontStockReady : [];
+  let models = Array.isArray(state.cache.ontModels) ? state.cache.ontModels : [];
+  try {
+    const mRef = await api('master_references');
+    if (Array.isArray(mRef?.data?.ont_stock_ready)) {
+      readyUnits = mRef.data.ont_stock_ready;
+      state.cache.ontStockReady = readyUnits;
+    }
+    if (Array.isArray(mRef?.data?.ont_models)) {
+      models = mRef.data.ont_models;
+      state.cache.ontModels = models;
+    }
+  } catch { /* fallback cache */ }
+
+  const tktId = Number(ticketId || 0);
+  const initReason = String(defaultReason || 'ONT LOS / Error / Perangkat bermasalah').trim();
+
+  openModal(`🔄 Ganti ONT Error (RMA Swap) — ${esc(c.full_name)}`, `
+    <form id="replaceOntForm">
+      <input type="hidden" name="id" value="${c.id}">
+      <input type="hidden" name="ticket_id" value="${tktId}">
+      ${tktId > 0 ? `
+        <div style="padding:8px 12px;border-radius:8px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);font-size:12px;margin-bottom:10px;color:#065f46;">
+          🎫 Terhubung ke <b>Tiket #${tktId}</b> — setelah pergantian ONT disimpan, tiket gangguan otomatis ditandai <b>Selesai (Resolved)</b>.
+        </div>
+      ` : ''}
+      <div style="padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+          <b>${esc(c.customer_code || '')} • ${esc(c.pppoe_username || '-')}</b>
+          <span class="mono" style="color:var(--text-muted);">Rx Saat Ini: <b>${c.rx_power_dbm ?? '-'} dBm</b></span>
+        </div>
+        <div style="color:var(--text-muted);line-height:1.5;">
+          ONT Terpasang: <b class="mono" style="color:var(--text-primary);">${esc(c.ont_serial || 'Belum diisi')}</b>
+          ${c.ont_name ? `(${esc(c.ont_name)})` : ''}
+          • MAC: <span class="mono">${esc(c.mac_address || '-')}</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Disposisi ONT Lama (${esc(c.ont_serial || 'Tanpa SN')})</label>
+        <select class="select" name="old_ont_action">
+          <option value="retired" selected>🔴 Rusak / Afkir (RMA) → Masuk Stok Cabutan status Faulty/Retired</option>
+          <option value="ready">🟢 Masih Normal → Masuk Stok Siap Pakai (Cadangan / Ready)</option>
+          <option value="customer_owned">⚪ Milik Pelanggan / Tidak Masuk Gudang</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Ambil dari Stok ONT Siap Pakai (${readyUnits.length} unit tersedia)</label>
+        <select class="select" id="rmaStockUnit" name="stock_unit_id">
+          <option value="0">— Input Manual SN ONT Baru / Dari Gudang Luar —</option>
+          ${readyUnits.map(u => `
+            <option value="${u.id}" data-sn="${esc(u.ont_serial || '')}" data-name="${esc(u.ont_name || '')}" data-mac="${esc(u.mac_address || '')}">
+              ${esc(u.ont_serial)} • ${esc(u.ont_name || u.vendor || 'ONT')}${u.source_customer_name ? ` (Ex: ${esc(u.source_customer_name)})` : ''}
+            </option>
+          `).join('')}
+        </select>
+      </div>
+
+      <div class="grid-2" style="gap:10px;">
+        <div class="form-group">
+          <label class="form-label">SN ONT Pengganti *</label>
+          <input class="input mono" id="rmaNewSn" name="new_ont_serial" required placeholder="Contoh: ZTEG1234ABCD" style="text-transform:uppercase;">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Merk / Tipe Model ONT Baru</label>
+          <input class="input" id="rmaNewName" name="new_ont_name" list="rmaOntModelsDatalist" placeholder="Contoh: ZTE F609 V3 / Huawei HG8245H">
+          <datalist id="rmaOntModelsDatalist">
+            ${models.map(m => `<option value="${esc((m.vendor ? m.vendor + ' ' : '') + (m.model_name || ''))}"></option>`).join('')}
+          </datalist>
+        </div>
+      </div>
+
+      <div class="grid-2" style="gap:10px;">
+        <div class="form-group">
+          <label class="form-label">MAC Address ONT Baru (Opsional)</label>
+          <input class="input mono" id="rmaNewMac" name="new_mac_address" placeholder="AA:BB:CC:DD:EE:FF" style="text-transform:uppercase;">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Redaman Rx Terukur (dBm)</label>
+          <input class="input mono" id="rmaNewRx" name="rx_power_dbm" type="number" step="0.01" min="-40" max="0" value="${c.rx_power_dbm ?? ''}" placeholder="-19.50">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Alasan Pergantian ONT *</label>
+        <input class="input" id="rmaReason" name="reason" required value="${esc(initReason)}">
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">
+          ${['LOS Merah / Optik Rusak', 'ONT Mati Total / Adaptor', 'WiFi / LAN Port Error', 'Hang / Restart Sendiri', 'Upgrade Tipe ONT'].map(r => `<button type="button" class="btn btn-ghost btn-sm" style="font-size:10.5px;padding:2px 8px;" onclick="document.getElementById('rmaReason').value='${escJs(r)}'">${esc(r)}</button>`).join('')}
+        </div>
+      </div>
+
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;margin-bottom:14px;">
+        <input type="checkbox" name="sync_radius" value="1" checked>
+        <span>⚡ Auto-Reset MAC Binding, Sync FreeRADIUS, Putus Sesi Lama (PoD Kick) &amp; Tutup Remote ONT Lama</span>
+      </label>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
+        <button type="submit" class="btn btn-primary" id="rmaSubmitBtn">🔄 Simpan &amp; Sinkron Ganti ONT</button>
+      </div>
+    </form>
+  `, 600);
+
+  const stockSel = document.getElementById('rmaStockUnit');
+  stockSel?.addEventListener('change', () => {
+    const opt = stockSel.options[stockSel.selectedIndex];
+    if (!opt || Number(opt.value || 0) <= 0) return;
+    const snEl = document.getElementById('rmaNewSn');
+    const nameEl = document.getElementById('rmaNewName');
+    const macEl = document.getElementById('rmaNewMac');
+    if (snEl && opt.dataset.sn) snEl.value = opt.dataset.sn;
+    if (nameEl && opt.dataset.name) nameEl.value = opt.dataset.name;
+    if (macEl && opt.dataset.mac) macEl.value = opt.dataset.mac;
+  });
+
+  document.getElementById('replaceOntForm')?.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const btn = document.getElementById('rmaSubmitBtn');
+    const fd = new FormData(ev.target);
+    const body = Object.fromEntries(fd.entries());
+    body.id = Number(body.id || 0);
+    body.ticket_id = Number(body.ticket_id || 0);
+    body.stock_unit_id = Number(body.stock_unit_id || 0);
+    body.sync_radius = fd.has('sync_radius') ? 1 : 0;
+    if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan & Sinkron...'; }
+    try {
+      const res = await api('customer_replace_ont', { method: 'POST', body });
+      closeModal();
+      toast(res.message || 'Ganti ONT berhasil disinkronkan.', 'success');
+      window.App?.prefetchReferenceData?.().catch(() => {});
+      const drw = document.getElementById('drawer');
+      if (drw && drw.classList.contains('open') && Number(window._lastDrawerCust?.id) === Number(body.id)) {
+        openCustomerDrawer(body.id);
+      }
+      if (['customers', 'tickets', 'monitor', 'master_data'].includes(state.route)) {
+        navigate(state.route);
+      }
+    } catch (err) {
+      toast(err.message || 'Gagal mengganti ONT.', 'error');
+      if (btn) { btn.disabled = false; btn.textContent = '🔄 Simpan & Sinkron Ganti ONT'; }
+    }
+  });
+}
+
 function openTerminateModal() {
   const c = window._lastDrawerCust;
   if (!c) return;
@@ -2041,4 +2219,5 @@ export const exportsMap = {
   openFreeModalById,
   openConvertToFreeModal,
   revokeFreeCustomer,
+  openReplaceOntModal,
 };

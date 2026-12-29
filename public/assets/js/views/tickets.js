@@ -1,4 +1,4 @@
-import { api, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, navigate } from './shared.js?v=11.14';
+import { api, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, navigate } from './shared.js?v=11.15';
 
 let _tktTab = 'all';
 let _tktCache = [];
@@ -75,6 +75,7 @@ async function tickets(el) {
                 <td>${statusBadge(t.status)}</td>
                 <td class="text-right" style="white-space:nowrap;">
                   ${isPickup && !isClosed ? `<button type="button" class="btn btn-emerald btn-sm" onclick="Views.openOntPickupModal(${t.id})" title="Tandai ONT Sudah Ditarik, Lepas IP/ODP &amp; Masukkan ke Stok Siap Pakai">📦 Sudah Ditarik → Stok</button>` : ''}
+                  ${!isPickup && !isClosed && t.customer_id ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.openReplaceOntModal(${t.customer_id}, ${t.id}, '${escJs(t.subject || 'ONT error / gangguan')}')" title="Ganti ONT Error (RMA Swap), Catat Stok &amp; Selesaikan Tiket">🔄 Ganti ONT</button>` : ''}
                   ${t.status === 'open' ? `<button class="btn btn-primary btn-sm" onclick="Views.updateTicketStatus(${t.id}, 'in_progress', '${escJs(t.assigned_to)}')">Proses</button>` : ''}
                   ${!isPickup && !isClosed ? `<button class="btn btn-emerald btn-sm" onclick="Views.updateTicketStatus(${t.id}, 'resolved', '${escJs(t.assigned_to)}')">Selesai</button>` : ''}
                   ${isClosed ? '<span class="text-muted">✓ Closed</span>' : ''}

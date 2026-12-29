@@ -23,6 +23,7 @@ return static function (Router $router): void {
     $router->authRoute('customer_activate', fn (Container $c, array $actor) => $c->get('custCtrl')->activate(Router::idParam(), $actor));
     $router->authRoute('customer_suspend', fn (Container $c, array $actor) => $c->get('custCtrl')->suspendCustomer(Router::idParam(), $actor));
     $router->authRoute('customer_terminate', fn (Container $c, array $actor) => $c->get('custCtrl')->terminateCustomer(Router::idParam(), $actor));
+    $router->authRoute('customer_replace_ont', fn (Container $c, array $actor, ?int $popScope) => $c->get('custCtrl')->replaceCustomerOnt($actor, $popScope));
     $router->authRoute('customer_set_free', fn (Container $c, array $actor) => $c->get('custCtrl')->setFreeStatus(Router::idParam(), $actor));
 
     $router->authRoute('packages', fn (Container $c) => $c->get('custCtrl')->listPackages());
