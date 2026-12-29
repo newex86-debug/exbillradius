@@ -1,10 +1,17 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderExecutiveTiles, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=10.99';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.00';
 
 // =========================================================================
 // 3. MANAJEMEN PELANGGAN & CRM
 // =========================================================================
 let _custCache = [];
 let _custFilters = { q: '', status: 'all', area: 'all', service_type: 'all', free_only: '', online_only: '', unpaid_only: '' };
+let _crmFilterOpen = (() => {
+  try {
+    return localStorage.getItem('vizbill_crm_filters_open') === '1';
+  } catch (_) {
+    return false;
+  }
+})();
 
 function serviceModeBadge(stype) {
   const t = String(stype || 'pppoe').toLowerCase();
@@ -61,7 +68,7 @@ function buildCrmExecutiveTiles(mc = {}, freeSummary = {}, activeKey = 'all') {
       onclick: "Views.applyCrmTileFilter('dedicated')",
     },
     {
-      key: 'online', cls: 'crm-tile-teal', icon: EXEC_ICONS.pulse,
+      key: 'online', cls: 'crm-tile-teal', icon: EXEC_ICONS.pulse, livePulse: online > 0,
       title: 'Online Real-Time', count: online, unit: 'Online', pct: pct(online, Math.max(1, active)),
       pill: `${pct(online, Math.max(1, active))}%`,
       meta: `Terhubung dari ${active} layanan aktif`,
@@ -90,7 +97,7 @@ function buildCrmExecutiveTiles(mc = {}, freeSummary = {}, activeKey = 'all') {
     },
   ];
 
-  return renderExecutiveTiles(tiles, activeKey, 4);
+  return renderMicroCards(tiles, activeKey, 4, 'margin-bottom:10px;');
 }
 
 function getActiveCrmTileKey(f = _custFilters) {
@@ -159,11 +166,19 @@ async function customers(el, filters = null) {
   const modeTab = (id, lbl) =>
     `<button type="button" class="segmented-tab ${(f.service_type || 'all') === id ? 'active' : ''}" onclick="Views.setCustomerModeFilter('${id}')">${lbl}</button>`;
 
+  const advCnt = [
+    f.status && f.status !== 'all',
+    f.area && f.area !== 'all',
+    f.free_only !== '' && f.free_only !== undefined && f.free_only !== null,
+  ].filter(Boolean).length;
+  const hasAnyFilter = Boolean(advCnt > 0 || f.q || f.online_only === '1' || (f.service_type && f.service_type !== 'all'));
+  const crmDrawerOpen = _crmFilterOpen || advCnt > 0;
+
   el.innerHTML = `
     ${buildCrmExecutiveTiles(mc, freeSum, activeTileKey)}
 
-    <div class="card">
-      <div class="toolbar" style="border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:12px;">
+    <div class="card cm-surface-card">
+      <div class="cm-cmd-bar">
         <div class="toolbar-group">
           <div class="segmented-tabs">
             ${modeTab('all', `Semua (${mc.all_cnt || 0})`)}
@@ -172,17 +187,20 @@ async function customers(el, filters = null) {
             ${modeTab('dedicated', `Dedicated (${mc.dedicated_cnt || 0})`)}
             ${modeTab('free', `Gratis (${mc.free_cnt || 0})`)}
           </div>
-          ${f.online_only === '1' ? `<span class="badge badge-success">● Online Saja (${items.length})</span>` : ''}
+          ${f.online_only === '1' ? `<span class="badge badge-success">● Online (${items.length})</span>` : ''}
         </div>
-        <div class="toolbar-group">
-          <a class="btn btn-ghost btn-sm" href="api.php?action=export_csv&type=customers">⬇ Export CSV</a>
-          <button class="btn btn-primary btn-sm" onclick="Views.openCustomerModal()">+ Tambah Pelanggan</button>
+        <div class="cm-cmd-actions">
+          <input id="custSearch" class="input cm-search-input" placeholder="🔍 Cari nama, ID, HP, User, IP..." value="${esc(f.q || '')}">
+          <button id="crmFilterToggleBtn" type="button" class="btn btn-sm fin-filter-toggle ${crmDrawerOpen ? 'is-active' : ''}" aria-expanded="${crmDrawerOpen ? 'true' : 'false'}" onclick="Views.toggleCrmFilterPanel()">
+            ${crmDrawerOpen ? `🔍 Filter${advCnt > 0 ? ` (${advCnt})` : ''} ▴` : `🔍 Filter${advCnt > 0 ? ` (${advCnt})` : ''} ▾`}
+          </button>
+          <a class="btn btn-ghost btn-sm" href="api.php?action=export_csv&type=customers" title="Export CSV">⬇ CSV</a>
+          <button class="btn btn-primary btn-sm" onclick="Views.openCustomerModal()">+ Tambah</button>
         </div>
       </div>
 
-      <div class="toolbar">
-        <div class="toolbar-group" style="flex:1;">
-          <input id="custSearch" class="input" style="width:250px;" placeholder="Cari nama, ID, HP, User, IP, MAC..." value="${esc(f.q || '')}">
+      <div id="crmAdvFilterWrap" class="cm-adv-drawer ${crmDrawerOpen ? '' : 'is-collapsed'}" style="margin-top:8px;">
+        <div class="toolbar-group" style="flex:1;flex-wrap:wrap;gap:8px;">
           <select id="custStatus" class="input" style="width:175px;">
             <option value="all">Semua Status</option>
             <option value="active" ${f.status === 'active' ? 'selected' : ''}>● Aktif</option>
@@ -199,7 +217,8 @@ async function customers(el, filters = null) {
             <option value="0" ${f.free_only === '0' ? 'selected' : ''}>Pelanggan Berbayar</option>
             <option value="1" ${f.free_only === '1' ? 'selected' : ''}>Pelanggan Gratis (${mc.free_cnt || 0})</option>
           </select>
-          <button class="btn btn-ghost btn-sm" id="btnCustFilter">Terapkan</button>
+          <button class="btn btn-primary btn-sm" id="btnCustFilter">Terapkan</button>
+          ${hasAnyFilter ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetCrmFilters()">↺ Reset</button>` : ''}
         </div>
       </div>
 
@@ -1923,6 +1942,27 @@ async function revokeFreeCustomer(id, name) {
 }
 
 
+function toggleCrmFilterPanel() {
+  _crmFilterOpen = !_crmFilterOpen;
+  try {
+    localStorage.setItem('vizbill_crm_filters_open', _crmFilterOpen ? '1' : '0');
+  } catch (_) {}
+  const wrap = document.getElementById('crmAdvFilterWrap');
+  const btn = document.getElementById('crmFilterToggleBtn');
+  if (wrap) wrap.classList.toggle('is-collapsed', !_crmFilterOpen);
+  if (btn) {
+    btn.classList.toggle('is-active', _crmFilterOpen);
+    btn.setAttribute('aria-expanded', _crmFilterOpen ? 'true' : 'false');
+    btn.textContent = _crmFilterOpen ? '🔍 Filter ▴' : '🔍 Filter ▾';
+  }
+}
+
+function resetCrmFilters() {
+  _custFilters = { q: '', status: 'all', area: 'all', service_type: 'all', free_only: '', online_only: '', unpaid_only: '' };
+  const vc = document.getElementById('viewContainer');
+  if (vc) customers(vc, _custFilters);
+}
+
 export const exportsMap = {
   customers,
   free_customers,
@@ -1931,6 +1971,8 @@ export const exportsMap = {
   openCustomerModalById,
   setCustomerModeFilter,
   applyCrmTileFilter,
+  toggleCrmFilterPanel,
+  resetCrmFilters,
   toggleIsolir,
   openSuspendModal,
   openTerminateModal,

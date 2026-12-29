@@ -1,11 +1,18 @@
 /**
  * VizBill — Pelanggan Online & Offline Monitor (PPPoE, Hotspot/Member & Bonus Hotspot)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=10.99';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderMicroCards, getInitials, EXEC_ICONS } from './shared.js?v=11.00';
 
 let _cmTab = 'online';
 let _cmMode = 'all';
 let _cmFilters = { router_id: 'all', package_id: 'all', odp_id: 'all', area: 'all', low_signal_only: false, q: '' };
+let _cmFilterOpen = (() => {
+  try {
+    return localStorage.getItem('vizbill_cm_filters_open') === '1';
+  } catch (_) {
+    return false;
+  }
+})();
 let _cmRowsCache = [];
 let _cmRefCache = { packages: [], routers: [] };
 let _cmAutoRefresh = false;
@@ -91,7 +98,8 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
     _cmTimer = setInterval(() => {
       if (window.App?.state?.route === 'customer_monitor') {
         const vc = document.getElementById('viewContainer');
-        if (vc && !document.getElementById('activeModalBackdrop')) {
+        const activeId = document.activeElement?.id || '';
+        if (vc && !document.getElementById('activeModalBackdrop') && activeId !== 'cmQueryInp') {
           customer_monitor(vc);
         }
       } else {
@@ -100,11 +108,36 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
     }, 15000);
   }
 
-  const hasFilter = Boolean(
-    _cmFilters.router_id !== 'all' || _cmFilters.package_id !== 'all'
-    || _cmFilters.odp_id !== 'all' || _cmFilters.area !== 'all'
-    || _cmFilters.low_signal_only || _cmFilters.q || _cmMode !== 'all'
-  );
+  const advFilterCount = [
+    _cmFilters.router_id !== 'all',
+    _cmFilters.package_id !== 'all',
+    _cmFilters.odp_id !== 'all',
+    _cmFilters.area !== 'all',
+    _cmFilters.low_signal_only,
+  ].filter(Boolean).length;
+  const hasFilter = Boolean(advFilterCount > 0 || _cmFilters.q || _cmMode !== 'all');
+  const drawerOpen = _cmFilterOpen || advFilterCount > 0;
+
+  const filterChips = [];
+  if (_cmMode !== 'all') {
+    const mLbl = ({ pppoe: 'PPPoE', hotspot: 'Hotspot', static: 'Static IP', bonus_hotspot: 'Bonus Hotspot' })[_cmMode] || _cmMode;
+    filterChips.push({ key: 'mode', label: `Mode: ${mLbl}` });
+  }
+  if (_cmFilters.q) filterChips.push({ key: 'q', label: `Cari: "${_cmFilters.q}"` });
+  if (_cmFilters.router_id !== 'all') {
+    const rt = routers.find(r => String(r.id) === String(_cmFilters.router_id));
+    filterChips.push({ key: 'router_id', label: `Router: ${rt ? rt.name : '#' + _cmFilters.router_id}` });
+  }
+  if (_cmFilters.package_id !== 'all') {
+    const pk = pkgs.find(p => String(p.id) === String(_cmFilters.package_id));
+    filterChips.push({ key: 'package_id', label: `Paket: ${pk ? pk.name : '#' + _cmFilters.package_id}` });
+  }
+  if (_cmFilters.odp_id !== 'all') {
+    const od = odps.find(o => String(o.id) === String(_cmFilters.odp_id));
+    filterChips.push({ key: 'odp_id', label: `ODP: ${od ? od.name : '#' + _cmFilters.odp_id}` });
+  }
+  if (_cmFilters.area !== 'all') filterChips.push({ key: 'area', label: `Area: ${_cmFilters.area}` });
+  if (_cmFilters.low_signal_only) filterChips.push({ key: 'low_signal_only', label: 'Redaman ≤ -25.5 dBm' });
 
   const onlinePct = Number(s.total_active_base || 0) > 0
     ? Math.round((Number(s.online_count || 0) / Number(s.total_active_base || 1)) * 100)
@@ -117,15 +150,15 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
 
   const cmTiles = [
     {
-      key: 'online', cls: 'crm-tile-teal', icon: EXEC_ICONS.pulse,
+      key: 'online', cls: 'crm-tile-teal', icon: EXEC_ICONS.pulse, livePulse: Number(s.online_count || 0) > 0,
       title: 'Pelanggan Online', count: Number(s.online_count || 0), unit: `/ ${Number(s.total_active_base || 0)}`,
-      pct: onlinePct, pill: `${onlinePct}% aktif`,
+      pct: onlinePct, pill: `${onlinePct}% ON`,
       meta: `RADIUS Live: ${Number(s.online_live_radius || 0)} • Static: ${Number(s.static_online || 0)}`,
       onclick: "Views.switchCustomerMonitorTab('online')",
     },
     {
       key: 'offline', cls: 'crm-tile-rose', icon: EXEC_ICONS.wifi,
-      title: 'Pelanggan Offline', count: Number(s.offline_count || 0), unit: 'Terputus',
+      title: 'Pelanggan Offline', count: Number(s.offline_count || 0), unit: 'Putus',
       pct: cmPct(s.offline_count, totalBase), pill: `${cmPct(s.offline_count, totalBase)}%`,
       meta: `PPPoE Putus: ${Number(s.pppoe_offline || 0)} • Hotspot Putus: ${Number(s.hotspot_offline || 0)}`,
       onclick: "Views.switchCustomerMonitorTab('offline')",
@@ -148,36 +181,36 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
       key: 'pppoe', cls: 'crm-tile-sky', icon: EXEC_ICONS.fiber,
       title: 'PPPoE FTTH', count: Number(mc.pppoe || 0), unit: 'Akun',
       pct: cmPct(s.pppoe_online, Math.max(1, Number(mc.pppoe || 1))), pill: `${Number(s.pppoe_online || 0)} ON`,
-      meta: `${Number(s.pppoe_online || 0)} online • ${Number(s.pppoe_offline || 0)} offline`,
-      onclick: "Views.switchCustomerMonitorMode('pppoe')",
+      meta: `${Number(s.pppoe_online || 0)} online • ${Number(s.pppoe_offline || 0)} offline (klik toggle filter)`,
+      onclick: `Views.switchCustomerMonitorMode('${_cmMode === 'pppoe' ? 'all' : 'pppoe'}')`,
     },
     {
       key: 'hotspot', cls: 'crm-tile-emerald', icon: EXEC_ICONS.wifi,
       title: 'Hotspot / Member', count: Number(mc.hotspot || 0), unit: 'Member',
       pct: cmPct(s.hotspot_online, Math.max(1, Number(mc.hotspot || 1))), pill: `${Number(s.hotspot_online || 0)} ON`,
-      meta: `${Number(s.hotspot_online || 0)} online • ${Number(s.hotspot_offline || 0)} offline`,
-      onclick: "Views.switchCustomerMonitorMode('hotspot')",
+      meta: `${Number(s.hotspot_online || 0)} online • ${Number(s.hotspot_offline || 0)} offline (klik toggle filter)`,
+      onclick: `Views.switchCustomerMonitorMode('${_cmMode === 'hotspot' ? 'all' : 'hotspot'}')`,
     },
     {
       key: 'bonus_hotspot', cls: 'crm-tile-violet', icon: EXEC_ICONS.gift,
       title: 'Bonus Hotspot', count: Number(s.bonus_hotspot_total || 0), unit: 'User',
       pct: cmPct(s.bonus_hotspot_online, Math.max(1, Number(s.bonus_hotspot_total || 1))), pill: `${Number(s.bonus_hotspot_online || 0)} ON`,
-      meta: 'Akun bonus 1-klik sync paket utama',
-      onclick: "Views.switchCustomerMonitorMode('bonus_hotspot')",
+      meta: 'Akun bonus 1-klik sync paket utama (klik toggle filter)',
+      onclick: `Views.switchCustomerMonitorMode('${_cmMode === 'bonus_hotspot' ? 'all' : 'bonus_hotspot'}')`,
     },
     {
       key: 'low_signal', cls: 'crm-tile-indigo', icon: EXEC_ICONS.server,
       title: 'Traffic & Redaman', count: Number(s.total_rx_mbps || 0).toFixed(1), unit: 'Mbps ↓',
       pct: cmPct(s.low_signal_count, totalBase), pill: `${Number(s.low_signal_count || 0)} kritis`,
-      meta: `↑ ${Number(s.total_tx_mbps || 0).toFixed(1)} Mbps • Klik filter redaman buruk`,
-      onclick: "Views.applyCustMonitorSmartFilter('low_signal')",
+      meta: `↑ ${Number(s.total_tx_mbps || 0).toFixed(1)} Mbps • Klik untuk toggle filter redaman buruk`,
+      onclick: 'Views.toggleCmLowSignalFilter()',
     },
   ];
 
   el.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:14px;">
+    <div style="display:flex;flex-direction:column;gap:10px;">
       ${alerts.length ? `
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;">
+      <div class="cm-alert-strip" style="margin-bottom:0;">
         ${alerts.map(a => {
           let btnHtml = '';
           if (a.action === 'cleanup_stale') {
@@ -188,113 +221,115 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
             btnHtml = `<button type="button" class="btn btn-danger btn-sm" style="white-space:nowrap;" onclick="Views.applyCustMonitorSmartFilter('odp', ${Number(a.odp_id)})">${esc(a.cta)}</button>`;
           }
           return `
-            <div style="padding:11px 14px;border-radius:12px;border:1px solid ${a.level === 'danger' ? 'rgba(244,63,94,0.38)' : 'rgba(245,158,11,0.45)'};background:${a.level === 'danger' ? 'rgba(244,63,94,0.06)' : 'rgba(245,158,11,0.07)'};display:flex;justify-content:space-between;align-items:center;gap:10px;">
-              <div>
-                <div style="font-weight:700;font-size:12.5px;color:${a.level === 'danger' ? 'var(--rose)' : '#b45309'};">${esc(a.title)}</div>
-                <div class="text-secondary" style="font-size:11.5px;margin-top:2px;">${esc(a.detail)}</div>
+            <div style="padding:8px 12px;border-radius:10px;border:1px solid ${a.level === 'danger' ? 'rgba(244,63,94,0.35)' : 'rgba(245,158,11,0.42)'};background:${a.level === 'danger' ? 'rgba(244,63,94,0.06)' : 'rgba(245,158,11,0.07)'};display:flex;justify-content:space-between;align-items:center;gap:10px;">
+              <div style="min-width:0;">
+                <div style="font-weight:700;font-size:12px;color:${a.level === 'danger' ? 'var(--rose)' : '#b45309'};">${esc(a.title)}</div>
+                <div class="text-secondary" style="font-size:11px;margin-top:1px;">${esc(a.detail)}</div>
               </div>
               ${btnHtml}
             </div>`;
         }).join('')}
       </div>` : ''}
 
-      <!-- 8 MINIMAL EXECUTIVE TILES (MATCHING CRM) -->
-      ${renderExecutiveTiles(cmTiles, cmActiveTile, 4, 'margin-bottom:0;')}
+      <!-- 8 COMPACT UNIQUE MICRO-CARDS -->
+      ${renderMicroCards(cmTiles, cmActiveTile, 4, 'margin-bottom:0;')}
 
-      <!-- DUAL MODE SWITCHER (ALL / PPPOE / HOTSPOT MEMBER / STATIC / BONUS HOTSPOT) -->
-      <div class="card" style="padding:14px 16px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-          <div class="segmented-tabs">
-            <button type="button" class="segmented-tab ${_cmMode === 'all' ? 'active' : ''}" onclick="Views.switchCustomerMonitorMode('all')">Semua Mode (${mc.all ?? 0})</button>
-            <button type="button" class="segmented-tab ${_cmMode === 'pppoe' ? 'active' : ''}" onclick="Views.switchCustomerMonitorMode('pppoe')">PPPoE (${mc.pppoe ?? 0})</button>
-            <button type="button" class="segmented-tab ${_cmMode === 'hotspot' ? 'active' : ''}" onclick="Views.switchCustomerMonitorMode('hotspot')">Hotspot (${mc.hotspot ?? 0})</button>
-            <button type="button" class="segmented-tab ${_cmMode === 'static' ? 'active' : ''}" onclick="Views.switchCustomerMonitorMode('static')">Static IP (${mc.static ?? 0})</button>
-            <button type="button" class="segmented-tab ${_cmMode === 'bonus_hotspot' ? 'active' : ''}" onclick="Views.switchCustomerMonitorMode('bonus_hotspot')">Bonus Hotspot (${mc.bonus_hotspot ?? 0})</button>
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('customers')">👥 CRM Pelanggan</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('network_hub')">🛡️ RADIUS &amp; NOC</button>
-          </div>
-        </div>
-
-        <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr 1fr auto;gap:10px;align-items:end;">
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">CARI PELANGGAN / USER / IP / MAC / ONT</label>
-            <input id="cmQueryInp" class="input" value="${esc(_cmFilters.q)}" placeholder="🔍 Nama, username, IP, MAC, SN ONT, HP..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyCustomerMonitorFilters();}">
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">ROUTER / NAS</label>
-            <select id="cmRouterSel" class="input" onchange="Views.applyCustomerMonitorFilters()">
-              <option value="all">Semua Router</option>
-              ${routers.map(r => `<option value="${r.id}" ${String(_cmFilters.router_id) === String(r.id) ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">PAKET INTERNET</label>
-            <select id="cmPkgSel" class="input" onchange="Views.applyCustomerMonitorFilters()">
-              <option value="all">Semua Paket</option>
-              ${pkgs.map(p => `<option value="${p.id}" ${String(_cmFilters.package_id) === String(p.id) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">NODE ODP FTTH</label>
-            <select id="cmOdpSel" class="input" onchange="Views.applyCustomerMonitorFilters()">
-              <option value="all">Semua ODP</option>
-              ${odps.map(o => `<option value="${o.id}" ${String(_cmFilters.odp_id) === String(o.id) ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:10.5px;">WILAYAH / AREA</label>
-            <select id="cmAreaSel" class="input" onchange="Views.applyCustomerMonitorFilters()">
-              <option value="all">Semua Area</option>
-              ${areas.map(a => `<option value="${esc(a)}" ${_cmFilters.area === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
-            </select>
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary" onclick="Views.applyCustomerMonitorFilters()">Filter</button>
-            ${hasFilter ? '<button type="button" class="btn btn-ghost" onclick="Views.resetCustomerMonitorFilters()" title="Reset Filter">↺</button>' : ''}
-          </div>
-        </div>
-
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <button type="button" class="btn ${_cmAutoRefresh ? 'btn-emerald' : 'btn-ghost'} btn-sm" onclick="Views.toggleCustomerMonitorAutoRefresh()">
-              ${_cmAutoRefresh ? '🔄 Auto-Refresh 15d: ON' : '⏸ Auto-Refresh: OFF'}
-            </button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.applyCustomerMonitorFilters()">⟳ Refresh Live</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.cleanupStaleCustomerSessions()">🧹 Putus Sesi Menggantung</button>
-            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;padding:4px 9px;border-radius:8px;border:1px solid var(--border);background:var(--bg-elevated);">
-              <input type="checkbox" id="cmLowSigChk" ${_cmFilters.low_signal_only ? 'checked' : ''} onchange="Views.applyCustomerMonitorFilters()">
-              <span>⚠ Redaman Buruk (&le; -25.5 dBm)</span>
-            </label>
-          </div>
-          <div class="text-muted mono" style="font-size:11px;">
-            Total Data Terdeteksi: <b>${Number(d.total_items || 0)}</b> • Update: ${esc(String(d.now || '').slice(11, 19))}
-          </div>
-        </div>
-      </div>
-
-      <!-- STATUS TABS + BATCH ACTION BAR + DATA TABLE -->
-      <div class="card">
-        <div class="card-header" style="align-items:center;flex-wrap:wrap;gap:10px;">
+      <!-- UNIFIED CLEAN COMMAND SURFACE -->
+      <div class="card cm-surface-card">
+        <div class="cm-cmd-bar">
           <div class="segmented-tabs">
             <button type="button" class="segmented-tab ${_cmTab === 'online' ? 'active' : ''}" onclick="Views.switchCustomerMonitorTab('online')">● Online (${cnt.online ?? 0})</button>
             <button type="button" class="segmented-tab ${_cmTab === 'offline' ? 'active' : ''}" onclick="Views.switchCustomerMonitorTab('offline')">○ Offline (${cnt.offline ?? 0})</button>
-            <button type="button" class="segmented-tab ${_cmTab === 'isolated' ? 'active' : ''}" onclick="Views.switchCustomerMonitorTab('isolated')">🔒 Terisolir (${cnt.isolated ?? 0})</button>
+            <button type="button" class="segmented-tab ${_cmTab === 'isolated' ? 'active' : ''}" onclick="Views.switchCustomerMonitorTab('isolated')">🔒 Isolir (${cnt.isolated ?? 0})</button>
             <button type="button" class="segmented-tab ${_cmTab === 'suspended' ? 'active' : ''}" onclick="Views.switchCustomerMonitorTab('suspended')">⏸ Cuti (${cnt.suspended ?? 0})</button>
             <button type="button" class="segmented-tab ${_cmTab === 'terminated' ? 'active' : ''}" onclick="Views.switchCustomerMonitorTab('terminated')">⛔ Stop (${cnt.terminated ?? 0})</button>
             <button type="button" class="segmented-tab ${_cmTab === 'all' ? 'active' : ''}" onclick="Views.switchCustomerMonitorTab('all')">Semua (${cnt.all ?? 0})</button>
           </div>
 
-          <div id="cmBatchBar" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span class="mono" style="font-size:11.5px;font-weight:700;"><span id="cmSelCnt">0</span> dipilih:</span>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runCustomerMonitorBatch('kick')">⚡ Kick</button>
-            <button type="button" class="btn btn-emerald btn-sm" onclick="Views.runCustomerMonitorBatch('connect')">▶ Hubungkan</button>
-            <button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);" onclick="Views.runCustomerMonitorBatch('isolate')">🔒 Isolir</button>
-            <button type="button" class="btn btn-ghost btn-sm" style="color:var(--emerald);" onclick="Views.runCustomerMonitorBatch('activate')">✅ Aktifkan</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runCustomerMonitorBatch('reset_mac')">🔓 Reset MAC</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runCustomerMonitorBatch('sync_radius')">🔄 Sync RADIUS</button>
+          <div class="cm-cmd-actions">
+            <input id="cmQueryInp" class="input cm-search-input" value="${esc(_cmFilters.q)}" placeholder="🔍 Cari nama, user, IP, MAC..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyCustomerMonitorFilters();}">
+            <button id="cmFilterToggleBtn" type="button" class="btn btn-sm fin-filter-toggle ${drawerOpen ? 'is-active' : ''}" aria-expanded="${drawerOpen ? 'true' : 'false'}" onclick="Views.toggleCmFilterPanel()">
+              ${drawerOpen ? `🔍 Filter${advFilterCount > 0 ? ` (${advFilterCount})` : ''} ▴` : `🔍 Filter${advFilterCount > 0 ? ` (${advFilterCount})` : ''} ▾`}
+            </button>
+            <button type="button" class="btn ${_cmAutoRefresh ? 'btn-emerald' : 'btn-ghost'} btn-sm" onclick="Views.toggleCustomerMonitorAutoRefresh()" title="Auto-Refresh setiap 15 detik">
+              ${_cmAutoRefresh ? '🔄 15d' : '⏸ Auto'}
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.applyCustomerMonitorFilters()" title="Refresh Live Sekarang">⟳</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.cleanupStaleCustomerSessions()" title="Putus Sesi Menggantung">🧹</button>
           </div>
+        </div>
+
+        <div class="cm-mode-strip">
+          <div class="segmented-tabs">
+            <button type="button" class="segmented-tab ${_cmMode === 'all' ? 'active' : ''}" onclick="Views.switchCustomerMonitorMode('all')">Semua (${mc.all ?? 0})</button>
+            <button type="button" class="segmented-tab ${_cmMode === 'pppoe' ? 'active' : ''}" onclick="Views.switchCustomerMonitorMode('pppoe')">PPPoE (${mc.pppoe ?? 0})</button>
+            <button type="button" class="segmented-tab ${_cmMode === 'hotspot' ? 'active' : ''}" onclick="Views.switchCustomerMonitorMode('hotspot')">Hotspot (${mc.hotspot ?? 0})</button>
+            <button type="button" class="segmented-tab ${_cmMode === 'static' ? 'active' : ''}" onclick="Views.switchCustomerMonitorMode('static')">Static IP (${mc.static ?? 0})</button>
+            <button type="button" class="segmented-tab ${_cmMode === 'bonus_hotspot' ? 'active' : ''}" onclick="Views.switchCustomerMonitorMode('bonus_hotspot')">Bonus HS (${mc.bonus_hotspot ?? 0})</button>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="text-muted mono" style="font-size:11px;"><b>${rows.length}</b> / ${Number(d.total_items || 0)} data • ${esc(String(d.now || '').slice(11, 19))}</span>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" onclick="App.navigate('customers')">👥 CRM</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" onclick="App.navigate('network_hub')">🛡️ NOC</button>
+          </div>
+        </div>
+
+        <div id="cmAdvFilterWrap" class="cm-adv-drawer ${drawerOpen ? '' : 'is-collapsed'}">
+          <div class="cm-adv-grid">
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-size:10px;">ROUTER / NAS</label>
+              <select id="cmRouterSel" class="input" onchange="Views.applyCustomerMonitorFilters()">
+                <option value="all">Semua Router</option>
+                ${routers.map(r => `<option value="${r.id}" ${String(_cmFilters.router_id) === String(r.id) ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-size:10px;">PAKET INTERNET</label>
+              <select id="cmPkgSel" class="input" onchange="Views.applyCustomerMonitorFilters()">
+                <option value="all">Semua Paket</option>
+                ${pkgs.map(p => `<option value="${p.id}" ${String(_cmFilters.package_id) === String(p.id) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-size:10px;">NODE ODP FTTH</label>
+              <select id="cmOdpSel" class="input" onchange="Views.applyCustomerMonitorFilters()">
+                <option value="all">Semua ODP</option>
+                ${odps.map(o => `<option value="${o.id}" ${String(_cmFilters.odp_id) === String(o.id) ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-size:10px;">WILAYAH / AREA</label>
+              <select id="cmAreaSel" class="input" onchange="Views.applyCustomerMonitorFilters()">
+                <option value="all">Semua Area</option>
+                ${areas.map(a => `<option value="${esc(a)}" ${_cmFilters.area === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+              </select>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;cursor:pointer;padding:5px 9px;border-radius:8px;border:1px solid var(--border);background:var(--bg-card);white-space:nowrap;">
+                <input type="checkbox" id="cmLowSigChk" ${_cmFilters.low_signal_only ? 'checked' : ''} onchange="Views.applyCustomerMonitorFilters()">
+                <span>⚠ Redaman &le;-25.5</span>
+              </label>
+              <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyCustomerMonitorFilters()">Terapkan</button>
+              ${hasFilter ? '<button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetCustomerMonitorFilters()" title="Reset Semua Filter">↺ Reset</button>' : ''}
+            </div>
+          </div>
+        </div>
+
+        ${filterChips.length ? `
+        <div class="cm-filter-chips">
+          ${filterChips.map(ch => `<span class="cm-chip">${esc(ch.label)} <button type="button" onclick="Views.removeCmFilterChip('${escJs(ch.key)}')" title="Hapus filter">&times;</button></span>`).join('')}
+          <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:10.5px;" onclick="Views.resetCustomerMonitorFilters()">↺ Reset Semua</button>
+        </div>` : ''}
+
+        <div id="cmBatchBar" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 10px;border-radius:9px;background:var(--accent-soft);border:1px solid var(--nav-active-border);margin-bottom:8px;">
+          <span class="mono" style="font-size:11.5px;font-weight:700;"><span id="cmSelCnt">0</span> dipilih:</span>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runCustomerMonitorBatch('kick')">⚡ Kick</button>
+          <button type="button" class="btn btn-emerald btn-sm" onclick="Views.runCustomerMonitorBatch('connect')">▶ Hubungkan</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);" onclick="Views.runCustomerMonitorBatch('isolate')">🔒 Isolir</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="color:var(--emerald);" onclick="Views.runCustomerMonitorBatch('activate')">✅ Aktifkan</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runCustomerMonitorBatch('reset_mac')">🔓 Reset MAC</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runCustomerMonitorBatch('sync_radius')">🔄 Sync RADIUS</button>
         </div>
 
         <div class="table-wrap">
@@ -369,9 +404,10 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
                         </div>` : ''}
                     </td>
                     <td>
-                      <div class="mono" style="font-size:11.5px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-                        <span>IP: <b>${esc(c.active_ip || '-')}</b></span>
-                        ${c.active_ip ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10px;color:var(--accent);" onclick="Views.openRemoteOntByIp('${escJs(c.active_ip)}', ${c.id}, ${Number(c.ont_mgmt_port || 80) || 80}, '${escJs(c.ont_mgmt_scheme || 'http')}', '${escJs(c.router_id || '')}')" title="Remote ONT via IP">🌐 Remote</button>` : ''}
+                      <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                        ${c.active_ip
+                          ? `<button type="button" class="cm-ip-pill" onclick="Views.openRemoteOntByIp('${escJs(c.active_ip)}', ${c.id}, ${Number(c.ont_mgmt_port || 80) || 80}, '${escJs(c.ont_mgmt_scheme || 'http')}', '${escJs(c.router_id || '')}')" title="Klik IP untuk Remote ONT">${esc(c.active_ip)} ↗</button>`
+                          : '<span class="mono text-muted" style="font-size:11.5px;">IP: -</span>'}
                       </div>
                       <div style="display:flex;align-items:center;gap:4px;margin-top:2px;">
                         <span class="mono text-muted" style="font-size:11px;">MAC: ${esc(c.active_mac || '-')}</span>
@@ -424,6 +460,45 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
 
 function switchCustomerMonitorTab(tab) {
   _cmTab = tab;
+  _cmFilters.low_signal_only = false;
+  const vc = document.getElementById('viewContainer');
+  if (vc) customer_monitor(vc);
+}
+
+function toggleCmFilterPanel() {
+  _cmFilterOpen = !_cmFilterOpen;
+  try {
+    localStorage.setItem('vizbill_cm_filters_open', _cmFilterOpen ? '1' : '0');
+  } catch (_) {}
+  const wrap = document.getElementById('cmAdvFilterWrap');
+  const btn = document.getElementById('cmFilterToggleBtn');
+  if (wrap) wrap.classList.toggle('is-collapsed', !_cmFilterOpen);
+  if (btn) {
+    btn.classList.toggle('is-active', _cmFilterOpen);
+    btn.setAttribute('aria-expanded', _cmFilterOpen ? 'true' : 'false');
+    btn.textContent = _cmFilterOpen ? '🔍 Filter ▴' : '🔍 Filter ▾';
+  }
+}
+
+function toggleCmLowSignalFilter() {
+  _cmFilters.low_signal_only = !_cmFilters.low_signal_only;
+  if (_cmFilters.low_signal_only) {
+    _cmTab = 'all';
+  }
+  const vc = document.getElementById('viewContainer');
+  if (vc) customer_monitor(vc);
+}
+
+function removeCmFilterChip(key) {
+  if (key === 'mode') {
+    _cmMode = 'all';
+  } else if (key === 'low_signal_only') {
+    _cmFilters.low_signal_only = false;
+  } else if (key === 'q') {
+    _cmFilters.q = '';
+  } else if (key in _cmFilters) {
+    _cmFilters[key] = 'all';
+  }
   const vc = document.getElementById('viewContainer');
   if (vc) customer_monitor(vc);
 }
@@ -808,6 +883,9 @@ export const exportsMap = {
   applyCustMonitorSmartFilter,
   resetCustomerMonitorFilters,
   toggleCustomerMonitorAutoRefresh,
+  toggleCmFilterPanel,
+  toggleCmLowSignalFilter,
+  removeCmFilterChip,
   toggleSelectAllMonitorCustomers,
   updateCustomerMonitorSelection,
   runCustomerMonitorBatch,

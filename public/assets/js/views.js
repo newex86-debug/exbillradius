@@ -2,9 +2,9 @@
  * VizBill — Modular ES View Loader & Lazy Registry Bridge
  * Splits the 11 domain modules cleanly into assets/js/views/*.js with on-demand browser caching.
  */
-import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=10.99';
+import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.00';
 
-const VERSION = '10.99';
+const VERSION = '11.00';
 const VIEWS_BASE = new URL('./views/', import.meta.url).href;
 const METHOD_TO_MODULE = {
     "dashboard": "dashboard.js",
@@ -22,6 +22,8 @@ const METHOD_TO_MODULE = {
     "openCustomerModalById": "customers.js",
     "setCustomerModeFilter": "customers.js",
     "applyCrmTileFilter": "customers.js",
+    "toggleCrmFilterPanel": "customers.js",
+    "resetCrmFilters": "customers.js",
     "toggleIsolir": "customers.js",
     "openSuspendModal": "customers.js",
     "openTerminateModal": "customers.js",
@@ -36,6 +38,9 @@ const METHOD_TO_MODULE = {
     "applyCustMonitorSmartFilter": "customer_monitor.js",
     "resetCustomerMonitorFilters": "customer_monitor.js",
     "toggleCustomerMonitorAutoRefresh": "customer_monitor.js",
+    "toggleCmFilterPanel": "customer_monitor.js",
+    "toggleCmLowSignalFilter": "customer_monitor.js",
+    "removeCmFilterChip": "customer_monitor.js",
     "toggleSelectAllMonitorCustomers": "customer_monitor.js",
     "updateCustomerMonitorSelection": "customer_monitor.js",
     "runCustomerMonitorBatch": "customer_monitor.js",

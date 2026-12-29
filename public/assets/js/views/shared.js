@@ -113,6 +113,42 @@ export function renderExecutiveTiles(tiles = [], activeKey = null, cols = 4, ext
   `;
 }
 
+export function renderMicroCards(cards = [], activeKey = null, cols = 4, extraStyle = '') {
+  const gridCls = cols === 3 ? 'ux-micro-grid ux-micro-grid--3' : 'ux-micro-grid';
+  return `
+    <div class="${gridCls}" ${extraStyle ? `style="${extraStyle}"` : ''}>
+      ${cards.map(c => {
+        const isAct = activeKey !== null && activeKey !== '' && activeKey === c.key;
+        const tag = c.onclick ? 'button' : 'div';
+        const tipAttr = c.meta ? ` title="${esc(c.meta)}"` : '';
+        const attr = c.onclick ? `type="button" onclick="${c.onclick}"${tipAttr}` : `style="cursor:default;"${tipAttr}`;
+        const pct = Math.max(0, Math.min(100, Number(c.pct ?? 0)));
+        return `
+          <${tag} class="ux-micro-card ${c.cls || 'crm-tile-indigo'} ${isAct ? 'active' : ''}" ${attr}>
+            <span class="ux-micro-ico">
+              ${c.icon || EXEC_ICONS.pulse}
+              ${c.livePulse ? '<span class="ux-micro-live-dot"></span>' : ''}
+            </span>
+            <div class="ux-micro-body">
+              <div class="ux-micro-top">
+                <span class="ux-micro-title">${esc(c.title || '')}</span>
+                ${c.pill ? `<span class="ux-micro-pill">${esc(c.pill)}</span>` : ''}
+              </div>
+              <div class="ux-micro-bottom">
+                <div class="ux-micro-val">
+                  <span class="ux-micro-num" ${c.numStyle ? `style="${c.numStyle}"` : ''}>${esc(String(c.count ?? c.value ?? '0'))}</span>
+                  ${c.unit ? `<span class="ux-micro-unit">${esc(c.unit)}</span>` : ''}
+                </div>
+                ${c.showBar !== false ? `<div class="ux-micro-track"><span class="ux-micro-fill" style="width:${pct}%;"></span></div>` : ''}
+              </div>
+            </div>
+          </${tag}>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
 export function isFinFilterOpen(key) {
   try {
     return localStorage.getItem(`vizbill_fin_filter_${key}`) !== '0';
