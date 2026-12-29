@@ -1293,7 +1293,7 @@ class BillingService
     public function runAutoIsolirBatch(array $actor, ?int $popScope = null): array
     {
         $settings = $this->notifier->getSettings();
-        $graceDays = (int) ($settings['auto_isolir_grace_days'] ?? 3);
+        $graceDays = max(0, min(30, (int) ($settings['cycle_grace_days'] ?? $settings['auto_isolir_grace_days'] ?? 3)));
         $cutoffDate = date('Y-m-d', strtotime("-{$graceDays} days"));
         $today = date('Y-m-d');
 

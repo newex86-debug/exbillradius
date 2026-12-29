@@ -19,20 +19,40 @@ spl_autoload_register(function (string $class): void {
 if (!function_exists('app_base_url')) {
     function app_base_url(): string
     {
-        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-            || (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https')
-            || ((int) ($_SERVER['SERVER_PORT'] ?? 80) === 443);
-        $scheme = $https ? 'https' : 'http';
-        $host = trim((string) ($_SERVER['HTTP_HOST'] ?? 'localhost')) ?: 'localhost';
-        $scriptDir = str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php')));
-        $requestPath = parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
-        if (is_string($requestPath) && str_ends_with($scriptDir, '/public') && !str_starts_with($requestPath, $scriptDir . '/')) {
-            $scriptDir = substr($scriptDir, 0, -strlen('/public'));
+        if (!empty($_SERVER['HTTP_HOST'])) {
+            $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                || (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https')
+                || ((int) ($_SERVER['SERVER_PORT'] ?? 80) === 443);
+            $scheme = $https ? 'https' : 'http';
+            $host = trim((string) $_SERVER['HTTP_HOST']) ?: 'localhost';
+            $scriptDir = str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php')));
+            $basePath = ($scriptDir === '/' || $scriptDir === '.' || $scriptDir === '') ? '' : rtrim($scriptDir, '/');
+            if (str_ends_with($basePath, '/app/Core') || str_ends_with($basePath, '/app/Controllers')) {
+                $basePath = '';
+            }
+            return "{$scheme}://{$host}{$basePath}";
         }
-        $basePath = ($scriptDir === '/' || $scriptDir === '.' || $scriptDir === '') ? '' : rtrim($scriptDir, '/');
-        if (str_ends_with($basePath, '/app/Core') || str_ends_with($basePath, '/app/Controllers')) {
-            $basePath = '';
+
+        static $cliUrl = null;
+        if ($cliUrl === null) {
+            $envUrl = trim((string) ($_ENV['APP_URL'] ?? $_SERVER['APP_URL'] ?? getenv('APP_URL') ?: ''));
+            if ($envUrl === '') {
+                $envFile = __DIR__ . '/../../.env';
+                if (is_file($envFile)) {
+                    foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
+                        $line = trim($line);
+                        if ($line === '' || str_starts_with($line, '#')) {
+                            continue;
+                        }
+                        if (str_starts_with($line, 'APP_URL=')) {
+                            $envUrl = trim(substr($line, 8), " \t\n\r\0\x0B\"'");
+                            break;
+                        }
+                    }
+                }
+            }
+            $cliUrl = $envUrl !== '' ? rtrim($envUrl, '/') : 'http://localhost';
         }
-        return "{$scheme}://{$host}{$basePath}";
+        return $cliUrl;
     }
 }

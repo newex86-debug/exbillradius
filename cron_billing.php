@@ -30,6 +30,13 @@ foreach ($argv ?? [] as $arg) {
     }
 }
 
+$lockFile = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'exradius_cron_billing.lock';
+$lockFp = @fopen($lockFile, 'c+');
+if ($lockFp && !@flock($lockFp, LOCK_EX | LOCK_NB)) {
+    echo "Skipped: previous cron_billing process still running.\n";
+    exit(0);
+}
+
 $db = Database::getInstance();
 $auth = new Auth($db);
 $mt = new MikroTikService($db);

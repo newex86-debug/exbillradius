@@ -492,9 +492,9 @@ class SmartBillingCycleService
             'deposit_logs' => $depositLogs,
             'runs' => $runs,
             'cron_commands' => [
-                'windows_schtasks' => 'schtasks /create /tn "VizBillDailyCycle" /tr "C:\\xampp\\php\\php.exe C:\\xampp\\htdocs\\billing\\cron_billing.php" /sc daily /st ' . $rules['cycle_cron_time'],
-                'linux_cron' => '0 6 * * * /usr/bin/php /var/www/html/billing/cron_billing.php >> /var/log/vizbill_cycle.log 2>&1',
-                'cli_dry_run' => 'php C:\\xampp\\htdocs\\billing\\cron_billing.php --dry-run',
+                'windows_schtasks' => 'schtasks /create /tn "VizBillDailyCycle" /tr "C:\\xampp\\php\\php.exe C:\\xampp\\htdocs\\billing\\cron_billing.php" /sc minute /mo 15',
+                'linux_cron' => '*/15 * * * * root /usr/bin/php /var/www/exbillradius/current/cron_billing.php >> /var/log/exradius_cycle.log 2>&1',
+                'cli_dry_run' => 'php /var/www/exbillradius/current/cron_billing.php --dry-run',
             ],
         ];
     }
@@ -506,10 +506,13 @@ class SmartBillingCycleService
     {
         $rules = $this->getRules();
         $today = date('Y-m-d');
+        $nowHm = date('H:i');
+        $isCron = ($triggerMode === 'cron');
+        $runMorningStages = !$isCron || $dryRun || ($nowHm >= (string) ($rules['cycle_cron_time'] ?? '06:00'));
         $h3Date = date('Y-m-d', strtotime("+{$rules['cycle_reminder_h3']} days"));
         $isolirCutoff = date('Y-m-d', strtotime("-{$rules['cycle_grace_days']} days"));
         $suspendCutoff = date('Y-m-d H:i:s', strtotime("-{$rules['cycle_suspend_after_days']} days"));
-        $host = $_SERVER['HTTP_HOST'] ?? '10.44.180.61';
+        $daysInPeriod = (int) date('t', strtotime($period . '-01') ?: time());
 
         $cAnd = $popId ? ' AND c.pop_id = :pid' : '';
         $pArg = $popId ? [':pid' => $popId] : [];
@@ -526,7 +529,7 @@ class SmartBillingCycleService
         $logItems = [];
 
         // STAGE 1: Auto-Issue Missing Monthly Invoices (with Pro-Rata & Anniversary support; skip active Pelanggan Gratis & merged cutoff_merge_next periods)
-        $toBill = $this->db->query(
+        $toBill = $runMorningStages ? $this->db->query(
             "SELECT c.*, p.name AS package_name, p.price AS package_price, p.ppn_included
              FROM customers c JOIN packages p ON p.id = c.package_id
              WHERE c.status IN ('active', 'isolated') AND c.service_type IN ('pppoe', 'hotspot', 'dedicated')
@@ -538,11 +541,21 @@ class SmartBillingCycleService
                    AND (i.billing_period = :per OR COALESCE(i.notes, '') LIKE :cover_tag)
                )",
             array_merge([':per' => $period, ':cover_tag' => "%[COVER_NEXT:{$period}]%", ':td' => $today], $pArg)
-        );
+        ) : [];
         $ymCompact = str_replace('-', '', $period);
 
         foreach ($toBill as $c) {
             $dueInfo = $this->resolveDueDateAndMultiplier($period, $c, $rules);
+            if ($isCron && !$dryRun) {
+                $globalIssueDay = min($daysInPeriod, max(1, (int) ($rules['cycle_issue_day'] ?? 1)));
+                $custIssueDay = $dueInfo['mode'] === 'anniversary'
+                    ? (!empty($c['join_date']) ? (int) date('j', strtotime((string) $c['join_date'])) : (!empty($c['billing_day']) ? (int) $c['billing_day'] : $globalIssueDay))
+                    : $globalIssueDay;
+                $targetIssueDate = $period . '-' . str_pad((string) min($daysInPeriod, max(1, $custIssueDay)), 2, '0', STR_PAD_LEFT);
+                if ($today < $targetIssueDate) {
+                    continue;
+                }
+            }
             $basePrice = (float) $c['package_price'] * $dueInfo['multiplier'];
             $isProrata = 0;
             $noteExtra = $dueInfo['multiplier'] > 1 ? " (Siklus {$dueInfo['multiplier']} Bulan)" : '';
@@ -591,7 +604,7 @@ class SmartBillingCycleService
                     $seq++;
                     $invNo = "INV/{$ymCompact}/" . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
                 }
-                $this->db->insert('invoices', [
+                $newInvId = $this->db->insert('invoices', [
                     'invoice_no' => $invNo,
                     'customer_id' => $c['id'],
                     'package_id' => $c['package_id'],
@@ -612,58 +625,100 @@ class SmartBillingCycleService
                     'notes' => "Tagihan {$c['package_name']} Periode {$period}{$noteExtra}",
                     'created_at' => date('Y-m-d H:i:s'),
                 ]);
+                if ($isCron && $rules['cycle_auto_reminder_enabled'] && !empty($c['phone'])) {
+                    $payLink = app_base_url() . "/pay.php?invoice_id={$newInvId}";
+                    $msg = $this->notifier->renderTemplate('INVOICE_NEW', [
+                        'nama' => $c['full_name'],
+                        'periode' => $period,
+                        'invoice_no' => $invNo,
+                        'paket' => $c['package_name'],
+                        'total' => number_format($total, 0, ',', '.'),
+                        'jatuh_tempo' => $dueDate,
+                    ]) . "\n\nBayar cepat QRIS/VA: {$payLink}";
+                    $this->notifier->sendWhatsApp((int) $c['id'], $c['full_name'], $c['phone'], $msg, 'INVOICE_NEW');
+                }
             }
             $counts['invoices_generated']++;
             $logItems[] = ['stage' => 'STAGE 1 • TERBIT', 'msg' => "{$c['full_name']} — Rp " . number_format($total, 0, ',', '.') . $noteExtra . " (JT {$dueDate})"];
         }
 
-        // Reload open invoices for Stages 2–6
+        if (!$dryRun) {
+            $this->db->execute(
+                "UPDATE payment_promises SET status = 'breached' WHERE status = 'active' AND promised_date < :today",
+                [':today' => $today]
+            );
+        }
+
+        // Reload open invoices for Stages 2–6 (termasuk invoice berstatus partial yang masih menunggak sisa)
         $openInvoices = $this->db->query(
             "SELECT i.*, c.full_name, c.phone, c.status AS customer_status, c.credit_balance,
                     c.promise_to_pay_until, c.auto_isolir_exempt, c.is_free, c.free_until, c.isolir_time, p.name AS package_name
              FROM invoices i
              JOIN customers c ON c.id = i.customer_id
              LEFT JOIN packages p ON p.id = i.package_id
-             WHERE i.status IN ('unpaid', 'overdue'){$cAnd}
-             ORDER BY i.due_date ASC",
+             WHERE i.status IN ('unpaid', 'overdue', 'partial'){$cAnd}
+             ORDER BY i.due_date ASC, i.id ASC",
             $pArg
         );
-        $nowHm = date('H:i');
+        $isolatedCustIds = [];
 
         foreach ($openInvoices as $inv) {
             $invTotal = (float) $inv['total_amount'];
-
-            // STAGE 2: Auto-Deduct Customer Deposit Wallet
-            if ($rules['cycle_auto_deposit_enabled'] && (float) ($inv['credit_balance'] ?? 0) >= $invTotal) {
-                if (!$dryRun) {
-                    $newBal = round((float) $inv['credit_balance'] - $invTotal, 2);
-                    $this->db->update('customers', ['credit_balance' => $newBal], 'id = :id', [':id' => $inv['customer_id']]);
-                    $this->db->insert('customer_deposit_logs', [
-                        'customer_id' => $inv['customer_id'],
-                        'tx_type' => 'auto_deduct',
-                        'amount' => -$invTotal,
-                        'balance_after' => $newBal,
-                        'reference' => $inv['invoice_no'],
-                        'notes' => "Auto-Pay tagihan {$inv['invoice_no']} dari Saldo Deposit",
-                        'actor_name' => $actor['full_name'] ?? 'VizBill Cycle Engine',
-                        'created_at' => date('Y-m-d H:i:s'),
-                    ]);
-                    $this->billing->payInvoice((int) $inv['id'], 'Auto-Deduct Saldo Deposit', 'Smart Billing Cycle', $actor['full_name'] ?? 'Auto Cycle', 'Lunas otomatis dari Saldo Deposit', (int) ($actor['id'] ?? 1));
-                }
-                $counts['auto_paid_deposit']++;
-                $logItems[] = ['stage' => 'STAGE 2 • AUTO-DEPOSIT', 'msg' => "{$inv['full_name']} ({$inv['invoice_no']}) lunas otomatis Rp " . number_format($invTotal, 0, ',', '.')];
+            $invRemaining = max(0.0, round($invTotal - (float) ($inv['paid_amount'] ?? 0), 2));
+            if ($invRemaining <= 0.01) {
                 continue;
+            }
+
+            // STAGE 2: Auto-Deduct Customer Deposit Wallet (bayar dahulu, potong saldo hanya jika pelunasan berhasil)
+            if ($runMorningStages && $rules['cycle_auto_deposit_enabled'] && (float) ($inv['credit_balance'] ?? 0) >= $invRemaining) {
+                if (!$dryRun) {
+                    try {
+                        $this->billing->payInvoice(
+                            (int) $inv['id'],
+                            'Auto-Deduct Saldo Deposit',
+                            'Smart Billing Cycle',
+                            $actor['full_name'] ?? 'Auto Cycle',
+                            'Lunas otomatis dari Saldo Deposit',
+                            (int) ($actor['id'] ?? 1),
+                            $invRemaining,
+                            'validated',
+                            ['source_type' => 'admin']
+                        );
+                        $freshBalRow = $this->db->queryOne('SELECT credit_balance FROM customers WHERE id = :id', [':id' => $inv['customer_id']]);
+                        $newBal = max(0.0, round((float) ($freshBalRow['credit_balance'] ?? $inv['credit_balance']) - $invRemaining, 2));
+                        $this->db->update('customers', ['credit_balance' => $newBal], 'id = :id', [':id' => $inv['customer_id']]);
+                        $this->db->insert('customer_deposit_logs', [
+                            'customer_id' => $inv['customer_id'],
+                            'tx_type' => 'auto_deduct',
+                            'amount' => -$invRemaining,
+                            'balance_after' => $newBal,
+                            'reference' => $inv['invoice_no'],
+                            'notes' => "Auto-Pay tagihan {$inv['invoice_no']} dari Saldo Deposit",
+                            'actor_name' => $actor['full_name'] ?? 'VizBill Cycle Engine',
+                            'created_at' => date('Y-m-d H:i:s'),
+                        ]);
+                        $counts['auto_paid_deposit']++;
+                        $logItems[] = ['stage' => 'STAGE 2 • AUTO-DEPOSIT', 'msg' => "{$inv['full_name']} ({$inv['invoice_no']}) lunas otomatis Rp " . number_format($invRemaining, 0, ',', '.')];
+                        continue;
+                    } catch (\Throwable $depErr) {
+                        $logItems[] = ['stage' => 'STAGE 2 • SKIP DEPOSIT', 'msg' => "{$inv['full_name']} ({$inv['invoice_no']}) ditunda: {$depErr->getMessage()}"];
+                    }
+                } else {
+                    $counts['auto_paid_deposit']++;
+                    $logItems[] = ['stage' => 'STAGE 2 • AUTO-DEPOSIT', 'msg' => "{$inv['full_name']} ({$inv['invoice_no']}) lunas otomatis Rp " . number_format($invRemaining, 0, ',', '.')];
+                    continue;
+                }
             }
 
             // STAGE 3 & 4: Smart Reminders (H-3 and H-0)
             $remStage = (int) ($inv['reminder_stage'] ?? 0);
-            if ($rules['cycle_auto_reminder_enabled'] && !empty($inv['phone'])) {
+            if ($runMorningStages && $rules['cycle_auto_reminder_enabled'] && !empty($inv['phone'])) {
                 $payLink = app_base_url() . "/pay.php?invoice_id={$inv['id']}";
                 if ($inv['due_date'] > $today && $inv['due_date'] <= $h3Date && $remStage < 1) {
                     if (!$dryRun) {
                         $msg = $this->notifier->renderTemplate('REMINDER_DUE', [
                             'nama' => $inv['full_name'], 'invoice_no' => $inv['invoice_no'],
-                            'total' => number_format($invTotal, 0, ',', '.'), 'jatuh_tempo' => $inv['due_date'],
+                            'total' => number_format($invRemaining, 0, ',', '.'), 'jatuh_tempo' => $inv['due_date'],
                             'link_portal' => $payLink,
                         ]) . "\n\nBayar cepat QRIS/VA: {$payLink}";
                         $this->notifier->sendWhatsApp((int) $inv['customer_id'], $inv['full_name'], $inv['phone'], $msg, 'CYCLE_H3');
@@ -673,7 +728,7 @@ class SmartBillingCycleService
                     $logItems[] = ['stage' => 'STAGE 3 • REMINDER H-3', 'msg' => "WA Pengingat ke {$inv['full_name']} ({$inv['invoice_no']}, JT {$inv['due_date']})"];
                 } elseif ($inv['due_date'] === $today && $remStage < 2) {
                     if (!$dryRun) {
-                        $msg = "Halo *{$inv['full_name']}*, tagihan internet *{$inv['invoice_no']}* (Rp " . number_format($invTotal, 0, ',', '.') . ") jatuh tempo *HARI INI*. Bayar instan via QRIS/VA: {$payLink}";
+                        $msg = "Halo *{$inv['full_name']}*, tagihan internet *{$inv['invoice_no']}* (Rp " . number_format($invRemaining, 0, ',', '.') . ") jatuh tempo *HARI INI*. Bayar instan via QRIS/VA: {$payLink}";
                         $this->notifier->sendWhatsApp((int) $inv['customer_id'], $inv['full_name'], $inv['phone'], $msg, 'CYCLE_H0');
                         $this->db->update('invoices', ['reminder_stage' => 2], 'id = :id', [':id' => $inv['id']]);
                     }
@@ -682,17 +737,18 @@ class SmartBillingCycleService
                 }
             }
 
-            // STAGE 5: Overdue Status & Smart Late Fee (Anti-Double-Charge)
+            // STAGE 5: Overdue Status & Smart Late Fee (Anti-Double-Charge; pertahankan status partial)
             if ($inv['due_date'] < $today) {
-                $needsOverdue = $inv['status'] !== 'overdue';
+                $needsOverdue = $inv['status'] === 'unpaid';
                 $needsFee = (float) ($inv['late_fee'] ?? 0) <= 0 && $rules['cycle_late_fee_value'] > 0;
                 if ($needsOverdue || $needsFee) {
                     $feeVal = $needsFee
                         ? ($rules['cycle_late_fee_type'] === 'percent' ? round(((float) $inv['subtotal']) * ($rules['cycle_late_fee_value'] / 100)) : $rules['cycle_late_fee_value'])
                         : 0;
                     if (!$dryRun) {
+                        $nextStatus = $inv['status'] === 'partial' ? 'partial' : 'overdue';
                         $this->db->update('invoices', [
-                            'status' => 'overdue',
+                            'status' => $nextStatus,
                             'late_fee' => (float) $inv['late_fee'] + $feeVal,
                             'total_amount' => $invTotal + $feeVal,
                         ], 'id = :id', [':id' => $inv['id']]);
@@ -704,8 +760,9 @@ class SmartBillingCycleService
                 }
             }
 
-            // STAGE 6: Smart Auto-Isolir (with VIP Exempt, Pelanggan Gratis, Jam Isolir WIB & Promise-to-Pay Shield)
-            if ($rules['cycle_auto_isolir_enabled'] && $inv['customer_status'] === 'active' && $inv['due_date'] <= $isolirCutoff) {
+            // STAGE 6: Smart Auto-Isolir (with VIP Exempt, Pelanggan Gratis, Jam Isolir WIB, Dedup Pelanggan & Promise-to-Pay Shield)
+            $cid = (int) $inv['customer_id'];
+            if ($rules['cycle_auto_isolir_enabled'] && $inv['customer_status'] === 'active' && !isset($isolatedCustIds[$cid]) && $inv['due_date'] <= $isolirCutoff) {
                 $effIsolirTime = (!empty($inv['isolir_time']) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string) $inv['isolir_time']))
                     ? (string) $inv['isolir_time']
                     : (string) ($rules['cycle_isolir_time'] ?? '23:59');
@@ -716,13 +773,14 @@ class SmartBillingCycleService
                 $isVip = (int) ($inv['auto_isolir_exempt'] ?? 0) === 1 || $isFreeActive;
                 $hasPromise = !empty($inv['promise_to_pay_until']) && $inv['promise_to_pay_until'] >= $today;
 
+                $isolatedCustIds[$cid] = true;
                 if ($isVip || $hasPromise) {
                     $counts['skipped_promise_vip']++;
                     $reason = $isFreeActive ? 'Pelanggan Gratis (Bebas Isolir)' : ($isVip ? 'VIP Bebas Isolir' : "Janji Bayar s/d {$inv['promise_to_pay_until']}");
                     $logItems[] = ['stage' => 'STAGE 6 • DILEWATI', 'msg' => "{$inv['full_name']} dilindungi ({$reason})"];
                 } else {
                     if (!$dryRun) {
-                        $this->billing->isolateCustomer((int) $inv['customer_id'], $actor, "Smart Cycle Auto-Isolir ({$inv['invoice_no']} lewat grace {$rules['cycle_grace_days']}h)");
+                        $this->billing->isolateCustomer($cid, $actor, "Smart Cycle Auto-Isolir ({$inv['invoice_no']} lewat grace {$rules['cycle_grace_days']}h)");
                     }
                     $counts['customers_isolated']++;
                     $logItems[] = ['stage' => 'STAGE 6 • AUTO-ISOLIR', 'msg' => "{$inv['full_name']} → ISOLIR-EXPIRED + CoA PoD 3799 ({$inv['invoice_no']})"];
@@ -786,7 +844,8 @@ class SmartBillingCycleService
             }
         }
 
-        $runCode = 'CYC-' . date('Ymd-His') . ($dryRun ? '-SIM' : '');
+        $sfxRun = strtoupper(substr(md5(uniqid('', true)), 0, 4));
+        $runCode = 'CYC-' . date('Ymd-His') . '-' . $sfxRun . ($dryRun ? '-SIM' : '');
         $runRecord = array_merge($counts, [
             'run_code' => $runCode,
             'trigger_mode' => $triggerMode,
@@ -797,14 +856,18 @@ class SmartBillingCycleService
             'details_json' => json_encode(array_slice($logItems, 0, 60), JSON_UNESCAPED_UNICODE),
             'executed_at' => date('Y-m-d H:i:s'),
         ]);
-        $this->db->insert('billing_cycle_runs', $runRecord);
-
-        $this->auth->audit(
-            isset($actor['id']) ? (int) $actor['id'] : null,
-            $actor['full_name'] ?? 'VizBill Cron',
-            $dryRun ? 'CYCLE_DRY_RUN' : 'CYCLE_EXECUTE',
-            ($dryRun ? '[DRY-RUN] ' : '') . "Siklus Penagihan {$period}: {$counts['invoices_generated']} terbit, {$counts['auto_paid_deposit']} auto-deposit, {$counts['reminders_sent']} WA, {$counts['late_fees_applied']} denda, {$counts['customers_isolated']} isolir, {$counts['skipped_promise_vip']} dilindungi."
-        );
+        $hasActivity = ($counts['invoices_generated'] + $counts['auto_paid_deposit'] + $counts['reminders_sent']
+            + $counts['late_fees_applied'] + $counts['customers_isolated'] + $counts['skipped_promise_vip']
+            + $counts['customers_suspended']) > 0 || !empty($logItems);
+        if (!$isCron || $dryRun || $hasActivity) {
+            $this->db->insert('billing_cycle_runs', $runRecord);
+            $this->auth->audit(
+                isset($actor['id']) ? (int) $actor['id'] : null,
+                $actor['full_name'] ?? 'VizBill Cron',
+                $dryRun ? 'CYCLE_DRY_RUN' : 'CYCLE_EXECUTE',
+                ($dryRun ? '[DRY-RUN] ' : '') . "Siklus Penagihan {$period}: {$counts['invoices_generated']} terbit, {$counts['auto_paid_deposit']} auto-deposit, {$counts['reminders_sent']} WA, {$counts['late_fees_applied']} denda, {$counts['customers_isolated']} isolir, {$counts['skipped_promise_vip']} dilindungi."
+            );
+        }
 
         $runRecord['details'] = $logItems;
         return $runRecord;

@@ -92,6 +92,23 @@ class BillingCycleController
                 $this->db->insert('settings', ['setting_key' => $k, 'setting_value' => $val, 'setting_group' => 'cycle', 'updated_at' => $now]);
             }
         }
+        // Sinkronkan grace period & toggle isolir antara Siklus Penagihan dan Batch Auto-Isolir
+        $mirrorKeys = [
+            'cycle_grace_days' => 'auto_isolir_grace_days',
+            'cycle_auto_isolir_enabled' => 'auto_isolir_enabled',
+        ];
+        foreach ($mirrorKeys as $srcKey => $dstKey) {
+            if (!array_key_exists($srcKey, $in)) {
+                continue;
+            }
+            $mVal = is_bool($in[$srcKey]) ? ($in[$srcKey] ? '1' : '0') : trim((string) $in[$srcKey]);
+            $exDst = $this->db->queryOne('SELECT setting_key FROM settings WHERE setting_key = :k', [':k' => $dstKey]);
+            if ($exDst) {
+                $this->db->update('settings', ['setting_value' => $mVal, 'updated_at' => $now], 'setting_key = :k', [':k' => $dstKey]);
+            } else {
+                $this->db->insert('settings', ['setting_key' => $dstKey, 'setting_value' => $mVal, 'setting_group' => 'billing', 'updated_at' => $now]);
+            }
+        }
         $this->auth->audit((int) $actor['id'], $actor['full_name'], 'CYCLE_RULES_UPDATE', 'Memperbarui aturan Pengaturan Invoice & Siklus Penagihan');
         Response::ok($this->cycle->getRules(), 'Pengaturan Invoice & Siklus Penagihan berhasil disimpan.');
     }
