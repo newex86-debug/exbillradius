@@ -1,10 +1,12 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.28';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.29';
 
 // =========================================================================
 // 8. HOTSPOT & VOUCHER GENERATOR (SMART MIKHMON-CLASS ENGINE)
 // =========================================================================
 let _voucherTab = 'list';
 let _voucherFilter = { batch: 'all', status: 'all', reseller: 'all', q: '' };
+let _vcrPage = 1;
+let _vcrPageSize = 25;
 let _voucherResellersCache = [];
 
 function fmtVoucherDuration(hours) {
@@ -37,6 +39,7 @@ async function vouchers(el, overrideFilter = null) {
 
   const res = await api('vouchers' + (qs.toString() ? '&' + qs.toString() : ''));
   const items = res.data.items || [];
+  const totalMatching = Number(res.data.total_matching ?? items.length);
   const st = res.data.stats || {};
   const batches = res.data.batches || [];
   const resellers = res.data.resellers || [];
@@ -46,13 +49,26 @@ async function vouchers(el, overrideFilter = null) {
   window._voucherResellerAgentsCache = res.data.reseller_agents || [];
   window._voucherProfilesCache = profiles;
   const unpaidKasbonCnt = kasbonBatches.filter(k => k.kasbon_status === 'unpaid').length;
-  const unpaidKasbonSum = kasbonBatches.filter(k => k.kasbon_status === 'unpaid').reduce((s, k) => s + Number(k.total_amount || 0), 0);
+  const unpaidKasbonSum = kasbonBatches.filter(k => k.kasbon_status === 'unpaid').reduce((s, k) => s + Number(k.net_billable ?? k.total_amount ?? 0), 0);
 
   const latestBatch = batches[0] ? batches[0].batch_code : '';
   const soldRev = Number(st.sold_revenue || 0);
-  const commTot = Number(st.commission_total || 0);
+  const potRev = Number(st.potential_revenue || 0);
+  const commTot = Math.round(Number(st.commission_total || 0));
   const netSold = Math.max(0, soldRev - commTot);
-  const activeTotal = Number(st.active_cnt || 0) + Number(st.used_cnt || 0);
+  const totalVcrAll = Math.max(0, Number(st.total || items.length));
+  const unusedCnt = Number(st.unused_cnt || 0);
+  const activeCnt = Number(st.active_cnt || 0);
+  const usedOnlyCnt = Number(st.used_only_cnt ?? st.used_cnt ?? 0);
+  const expiredCnt = Number(st.expired_cnt || 0);
+  const blockedCnt = Number(st.blocked_cnt || 0);
+  const activeTotal = activeCnt + Number(st.used_cnt || 0);
+
+  const totalPages = Math.max(1, Math.ceil(items.length / _vcrPageSize));
+  if (_vcrPage > totalPages) _vcrPage = totalPages;
+  if (_vcrPage < 1) _vcrPage = 1;
+  const vStartIdx = (_vcrPage - 1) * _vcrPageSize;
+  const pageItems = items.slice(vStartIdx, vStartIdx + _vcrPageSize);
 
   const activeVcrCnt = [
     _voucherFilter.batch !== 'all',
@@ -61,6 +77,11 @@ async function vouchers(el, overrideFilter = null) {
     Boolean(_voucherFilter.q),
   ].filter(Boolean).length;
   const vcrFilterOpen = isFinFilterOpen('vcr');
+  const activeKpiKey = _voucherTab === 'list' && _voucherFilter.status === 'unused'
+    ? 'unused'
+    : (_voucherTab === 'list' && _voucherFilter.status === 'active'
+        ? 'active'
+        : (_voucherTab === 'batches' ? 'rev' : (_voucherTab === 'kasbon' || _voucherTab === 'profiles' ? 'kasbon' : '')));
 
   el.innerHTML = `
     <div class="fin-page">
@@ -69,7 +90,7 @@ async function vouchers(el, overrideFilter = null) {
         <div class="fin-cmd-top">
           <div class="fin-tab-pills">
             <button type="button" class="fin-tab-pill ${_voucherTab === 'list' ? 'active' : ''}" onclick="Views.switchVoucherTab('list')">
-              <span>Daftar Voucher</span><span class="fin-tab-cnt">${items.length}</span>
+              <span>Daftar Voucher</span><span class="fin-tab-cnt">${activeVcrCnt > 0 ? totalMatching : totalVcrAll}</span>
             </button>
             <button type="button" class="fin-tab-pill ${_voucherTab === 'batches' ? 'active' : ''}" onclick="Views.switchVoucherTab('batches')">
               <span>Batch &amp; Reseller</span><span class="fin-tab-cnt">${batches.length}</span>
@@ -109,8 +130,10 @@ async function vouchers(el, overrideFilter = null) {
                 <select id="vcrFilterStatus" class="input" onchange="Views.applyVoucherFilters()">
                   <option value="all" ${_voucherFilter.status === 'all' ? 'selected' : ''}>Semua Status</option>
                   <option value="unused" ${_voucherFilter.status === 'unused' ? 'selected' : ''}>Siap Jual</option>
-                  <option value="active" ${_voucherFilter.status === 'active' ? 'selected' : ''}>Aktif / Terjual</option>
+                  <option value="active" ${_voucherFilter.status === 'active' ? 'selected' : ''}>Aktif / Online</option>
                   <option value="used" ${_voucherFilter.status === 'used' ? 'selected' : ''}>Terpakai</option>
+                  <option value="expired" ${_voucherFilter.status === 'expired' ? 'selected' : ''}>Kadaluarsa (Expired)</option>
+                  <option value="blocked" ${_voucherFilter.status === 'blocked' ? 'selected' : ''}>Diblokir (Blocked)</option>
                 </select>
               </div>
               <div>
@@ -133,34 +156,53 @@ async function vouchers(el, overrideFilter = null) {
       ${renderFinKpis([
         {
           key: 'unused', tone: 'fin-tone-sky',
-          title: 'Voucher Siap Jual', value: Number(st.unused_cnt || 0).toLocaleString('id-ID'),
-          pill: 'Stok', meta: `Potensi: ${fmtRp(st.potential_revenue || 0)}`,
+          title: 'Voucher Siap Jual', value: unusedCnt.toLocaleString('id-ID'),
+          pill: 'Stok', pct: totalVcrAll > 0 ? Math.round((unusedCnt / totalVcrAll) * 100) : 0,
+          meta: `Potensi: ${fmtRp(potRev)}`,
+          onclick: "Views.quickFilterVoucherStatus('unused')",
         },
         {
           key: 'active', tone: 'fin-tone-emerald',
           title: 'Terjual / Aktif', value: activeTotal.toLocaleString('id-ID'),
-          pill: `${st.active_cnt || 0} on`, valStyle: 'color:var(--emerald);',
-          meta: `${st.active_cnt || 0} aktif • ${st.used_cnt || 0} selesai`,
+          pill: `${activeCnt} on`, valStyle: 'color:var(--emerald);',
+          pct: totalVcrAll > 0 ? Math.round((activeTotal / totalVcrAll) * 100) : 0,
+          meta: `${activeCnt} aktif • ${usedOnlyCnt} selesai${expiredCnt > 0 ? ` • ${expiredCnt} exp` : ''}${blockedCnt > 0 ? ` • ${blockedCnt} blok` : ''}`,
+          onclick: "Views.quickFilterVoucherStatus('active')",
         },
         {
           key: 'rev', tone: 'fin-tone-amber',
           title: 'Omzet Voucher Terjual', value: fmtRp(soldRev),
           pill: commTot > 0 ? `Fee ${fmtRp(commTot)}` : 'Nett',
+          pct: (soldRev + potRev) > 0 ? Math.round((soldRev / (soldRev + potRev)) * 100) : 0,
           meta: `Net ISP: ${fmtRp(netSold)}`,
+          onclick: "Views.switchVoucherTab('batches')",
         },
         {
           key: 'kasbon', tone: unpaidKasbonCnt > 0 ? 'fin-tone-rose' : 'fin-tone-violet',
           title: 'Profil & Kasbon', value: `${profiles.length} Profil`,
           pill: `${batches.length} batch`,
-          meta: unpaidKasbonCnt > 0 ? `${unpaidKasbonCnt} kasbon (${fmtRp(unpaidKasbonSum)})` : `${resellers.length} mitra aktif`,
+          pct: kasbonBatches.length > 0 ? Math.round(((kasbonBatches.length - unpaidKasbonCnt) / kasbonBatches.length) * 100) : 100,
+          meta: unpaidKasbonCnt > 0
+            ? `${unpaidKasbonCnt} kasbon (${fmtRp(unpaidKasbonSum)})`
+            : `${kasbonBatches.length > 0 ? `${kasbonBatches.length} kasbon lunas • ` : ''}${resellers.length} mitra aktif`,
+          onclick: unpaidKasbonCnt > 0 ? "Views.switchVoucherTab('kasbon')" : "Views.switchVoucherTab('profiles')",
         },
-      ], null, 4)}
+      ], activeKpiKey, 4)}
 
-      <div class="card" style="padding:14px 16px;">
+      <div class="card inv-surface-card">
       ${_voucherTab === 'list' ? `
-
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div class="text-muted" style="font-size:11.5px;">Menampilkan <b>${items.length ? `${vStartIdx + 1}–${Math.min(vStartIdx + _vcrPageSize, items.length)}` : 0}</b> dari <b>${items.length}</b> voucher${totalMatching > items.length ? ` (total cocok: ${totalMatching})` : ''}</div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <select id="vcrPageSizeSel" class="input" style="width:auto;padding:3px 8px;font-size:11.5px;" onchange="Views.changeVoucherPageSize(this.value)">
+              <option value="25" ${_vcrPageSize === 25 ? 'selected' : ''}>25 / hal</option>
+              <option value="50" ${_vcrPageSize === 50 ? 'selected' : ''}>50 / hal</option>
+              <option value="100" ${_vcrPageSize === 100 ? 'selected' : ''}>100 / hal</option>
+            </select>
+          </div>
+        </div>
         <div class="table-wrap">
-          <table class="data-table">
+          <table class="data-table gcb-table">
             <thead>
               <tr>
                 <th>Kode &amp; Login</th>
@@ -173,7 +215,7 @@ async function vouchers(el, overrideFilter = null) {
               </tr>
             </thead>
             <tbody>
-              ${items.length ? items.slice(0, 120).map(v => {
+              ${pageItems.length ? pageItems.map(v => {
                 const isSep = v.user_mode === 'separate' && v.password && v.password !== v.code;
                 const copyPayload = isSep ? `User: ${v.code} | Pass: ${v.password}` : String(v.code || '');
                 const commPct = Number(v.reseller_commission_pct || 0);
@@ -223,8 +265,17 @@ async function vouchers(el, overrideFilter = null) {
             </tbody>
           </table>
         </div>
-        ${items.length > 120 ? `<div class="text-muted" style="font-size:11.5px;margin-top:8px;text-align:right;">Menampilkan 120 dari ${items.length} voucher. Gunakan filter Batch atau Pencarian untuk mempersempit.</div>` : ''}
-      ` : `
+        ${items.length > 0 ? `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:9px;border-top:1px solid var(--border);margin-top:8px;font-size:11.5px;">
+          <div class="text-muted">Menampilkan <b>${vStartIdx + 1}–${Math.min(vStartIdx + _vcrPageSize, items.length)}</b> dari <b>${items.length}</b> voucher</div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" ${_vcrPage <= 1 ? 'disabled' : ''} onclick="Views.goVoucherPage(${_vcrPage - 1})">← Sebelumnya</button>
+            <span class="mono" style="font-size:11px;">Hal ${_vcrPage} / ${totalPages}</span>
+            <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" ${_vcrPage >= totalPages ? 'disabled' : ''} onclick="Views.goVoucherPage(${_vcrPage + 1})">Berikutnya →</button>
+          </div>
+        </div>` : ''}
+      ` : ''}
+      ${_voucherTab === 'batches' ? `
         <div class="table-wrap">
           <table class="data-table">
             <thead>
@@ -285,7 +336,7 @@ async function vouchers(el, overrideFilter = null) {
             </tbody>
           </table>
         </div>
-      `}
+      ` : ''}
       ${_voucherTab === 'profiles' ? `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
           <div class="text-secondary" style="font-size:12.5px;">Kelola profil tarif, durasi sesi MikroTik, limit rate, shared user, margin mitra, visibilitas Portal Beli, &amp; aturan Kasbon.</div>
@@ -414,6 +465,7 @@ function switchVoucherTab(tab) {
 
 function applyVoucherFilters() {
   _voucherTab = 'list';
+  _vcrPage = 1;
   _voucherFilter = {
     q: (document.getElementById('vcrFilterQ')?.value || '').trim(),
     batch: document.getElementById('vcrFilterBatch')?.value || 'all',
@@ -425,13 +477,36 @@ function applyVoucherFilters() {
 }
 
 function resetVoucherFilters() {
+  _vcrPage = 1;
   _voucherFilter = { batch: 'all', status: 'all', reseller: 'all', q: '' };
+  const el = document.getElementById('viewContainer');
+  if (el) vouchers(el);
+}
+
+function quickFilterVoucherStatus(st) {
+  _voucherTab = 'list';
+  _vcrPage = 1;
+  _voucherFilter.status = _voucherFilter.status === st ? 'all' : st;
+  const el = document.getElementById('viewContainer');
+  if (el) vouchers(el);
+}
+
+function changeVoucherPageSize(val) {
+  _vcrPageSize = Math.max(10, Number(val || 25));
+  _vcrPage = 1;
+  const el = document.getElementById('viewContainer');
+  if (el) vouchers(el);
+}
+
+function goVoucherPage(page) {
+  _vcrPage = Math.max(1, Number(page || 1));
   const el = document.getElementById('viewContainer');
   if (el) vouchers(el);
 }
 
 function filterVoucherByBatch(batchCode) {
   _voucherTab = 'list';
+  _vcrPage = 1;
   _voucherFilter = { ..._voucherFilter, batch: batchCode };
   const el = document.getElementById('viewContainer');
   if (el) vouchers(el);
@@ -1794,6 +1869,9 @@ export const exportsMap = {
   switchVoucherTab,
   applyVoucherFilters,
   resetVoucherFilters,
+  quickFilterVoucherStatus,
+  changeVoucherPageSize,
+  goVoucherPage,
   filterVoucherByBatch,
   copyVoucherCred,
   markVoucherSold,

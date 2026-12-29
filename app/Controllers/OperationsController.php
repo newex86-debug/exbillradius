@@ -87,9 +87,17 @@ class OperationsController
              LEFT JOIN packages p ON p.id = v.package_id
              LEFT JOIN routers r ON r.id = v.router_id
              WHERE " . implode(' AND ', $where) . "
-             ORDER BY v.id DESC LIMIT 300",
+             ORDER BY v.id DESC LIMIT 2000",
             $params
         );
+        $cntRow = $this->db->queryOne(
+            "SELECT COUNT(*) AS cnt
+             FROM vouchers v
+             LEFT JOIN routers r ON r.id = v.router_id
+             WHERE " . implode(' AND ', $where),
+            $params
+        );
+        $totalMatching = (int) ($cntRow['cnt'] ?? count($rows));
 
         $popWhere = $popId ? ' WHERE (r.pop_id = :pid OR v.router_id IS NULL)' : '';
         $popArg = $popId ? [':pid' => $popId] : [];
@@ -97,10 +105,13 @@ class OperationsController
             "SELECT COUNT(*) AS total,
                     SUM(CASE WHEN v.status = 'unused' THEN 1 ELSE 0 END) AS unused_cnt,
                     SUM(CASE WHEN v.status = 'active' THEN 1 ELSE 0 END) AS active_cnt,
-                    SUM(CASE WHEN v.status = 'used' THEN 1 ELSE 0 END) AS used_cnt,
-                    COALESCE(SUM(CASE WHEN v.status IN ('active','used') THEN v.price ELSE 0 END), 0) AS sold_revenue,
+                    SUM(CASE WHEN v.status = 'used' THEN 1 ELSE 0 END) AS used_only_cnt,
+                    SUM(CASE WHEN v.status = 'expired' THEN 1 ELSE 0 END) AS expired_cnt,
+                    SUM(CASE WHEN v.status IN ('used', 'expired') THEN 1 ELSE 0 END) AS used_cnt,
+                    SUM(CASE WHEN v.status IN ('blocked', 'disabled') THEN 1 ELSE 0 END) AS blocked_cnt,
+                    COALESCE(SUM(CASE WHEN v.status IN ('active', 'used', 'expired') THEN v.price ELSE 0 END), 0) AS sold_revenue,
                     COALESCE(SUM(CASE WHEN v.status = 'unused' THEN v.price ELSE 0 END), 0) AS potential_revenue,
-                    COALESCE(SUM(CASE WHEN v.status IN ('active','used') THEN (v.price * COALESCE(v.reseller_commission_pct, 0) / 100) ELSE 0 END), 0) AS commission_total
+                    COALESCE(SUM(CASE WHEN v.status IN ('active', 'used', 'expired') THEN (v.price * COALESCE(v.reseller_commission_pct, 0) / 100.0) ELSE 0 END), 0) AS commission_total
              FROM vouchers v LEFT JOIN routers r ON r.id = v.router_id{$popWhere}",
             $popArg
         );
@@ -119,13 +130,13 @@ class OperationsController
                     COUNT(*) AS total_cnt,
                     SUM(CASE WHEN v.status = 'unused' THEN 1 ELSE 0 END) AS unused_cnt,
                     SUM(CASE WHEN v.status = 'active' THEN 1 ELSE 0 END) AS active_cnt,
-                    SUM(CASE WHEN v.status = 'used' THEN 1 ELSE 0 END) AS used_cnt,
+                    SUM(CASE WHEN v.status IN ('used', 'expired') THEN 1 ELSE 0 END) AS used_cnt,
                     COALESCE(SUM(v.price), 0) AS total_value
              FROM vouchers v
              LEFT JOIN packages p ON p.id = v.package_id
              LEFT JOIN routers r ON r.id = v.router_id{$popWhere}
              GROUP BY v.batch_code
-             ORDER BY MAX(v.id) DESC LIMIT 40",
+             ORDER BY MAX(v.id) DESC LIMIT 60",
             $popArg
         );
         foreach ($batches as &$b) {
@@ -136,7 +147,15 @@ class OperationsController
         }
 
         $resellers = array_column(
-            $this->db->query("SELECT DISTINCT reseller_name FROM vouchers WHERE reseller_name IS NOT NULL AND reseller_name != '' ORDER BY reseller_name ASC"),
+            $this->db->query(
+                "SELECT DISTINCT v.reseller_name
+                 FROM vouchers v
+                 LEFT JOIN routers r ON r.id = v.router_id
+                 WHERE v.reseller_name IS NOT NULL AND v.reseller_name != ''"
+                 . ($popId ? ' AND (r.pop_id = :pid OR v.router_id IS NULL)' : '')
+                 . ' ORDER BY v.reseller_name ASC',
+                $popArg
+            ),
             'reseller_name'
         );
 
@@ -167,15 +186,19 @@ class OperationsController
                     MAX(v.kasbon_paid_at) AS kasbon_paid_at,
                     MAX(v.created_at) AS created_at,
                     COUNT(*) AS total_cnt,
-                    SUM(CASE WHEN v.status IN ('active','used') THEN 1 ELSE 0 END) AS used_cnt,
+                    SUM(CASE WHEN v.status IN ('active', 'used', 'expired') THEN 1 ELSE 0 END) AS used_cnt,
                     SUM(CASE WHEN v.status = 'unused' THEN 1 ELSE 0 END) AS unused_cnt,
                     COALESCE(SUM(v.price), 0) AS total_amount
              FROM vouchers v
              LEFT JOIN packages p ON p.id = v.package_id
-             WHERE COALESCE(v.is_kasbon, 0) = 1
+             LEFT JOIN routers r ON r.id = v.router_id
+             WHERE COALESCE(v.is_kasbon, 0) = 1"
+             . ($popId ? ' AND (r.pop_id = :pid OR v.router_id IS NULL)' : '')
+             . "
              GROUP BY v.batch_code
              ORDER BY CASE WHEN MAX(v.kasbon_status) = 'unpaid' THEN 0 ELSE 1 END, MAX(v.id) DESC
-             LIMIT 60"
+             LIMIT 100",
+            $popArg
         );
         foreach ($kasbonBatches as &$kb) {
             $totAmt = (float) ($kb['total_amount'] ?? 0);
@@ -188,12 +211,15 @@ class OperationsController
         $resellerAgents = $this->db->query(
             "SELECT id, code, name, voucher_discount_pct, balance, credit_limit, status
              FROM resellers
-             WHERE agent_type IN ('both', 'voucher') AND status = 'active'
-             ORDER BY name ASC"
+             WHERE agent_type IN ('both', 'voucher') AND status = 'active'"
+             . ($popId ? ' AND pop_id = :pid' : '')
+             . ' ORDER BY name ASC',
+            $popArg
         );
 
         Response::ok([
             'items'           => $rows,
+            'total_matching'  => $totalMatching,
             'stats'           => $stats,
             'batches'         => $batches,
             'resellers'       => $resellers,
@@ -685,41 +711,92 @@ class OperationsController
             Response::error('Kode batch kasbon wajib diisi.', 400);
         }
         $rows = $this->db->query(
-            "SELECT id, price FROM vouchers WHERE batch_code = :b AND COALESCE(is_kasbon, 0) = 1 AND kasbon_status = 'unpaid'",
+            "SELECT id, price, reseller_id, reseller_name, reseller_commission_pct FROM vouchers WHERE batch_code = :b AND COALESCE(is_kasbon, 0) = 1 AND kasbon_status = 'unpaid'",
             [':b' => $batch]
         );
         if (empty($rows)) {
             Response::error("Tidak ada tagihan kasbon belum lunas untuk batch {$batch}.", 404);
         }
-        $total = 0.0;
+        $grossTotal = 0.0;
+        $netTotal = 0.0;
         foreach ($rows as $r) {
-            $total += (float) $r['price'];
+            $p = (float) ($r['price'] ?? 0);
+            $cp = ((string) ($r['reseller_name'] ?? '') !== '' && (float) ($r['reseller_commission_pct'] ?? 0) > 0)
+                ? min(60.0, (float) $r['reseller_commission_pct'])
+                : 0.0;
+            $grossTotal += $p;
+            $netTotal += round($p * (1 - ($cp / 100)), 2);
         }
+        $netTotal = round($netTotal);
         $now = date('Y-m-d H:i:s');
-        $this->db->execute(
-            "UPDATE vouchers SET kasbon_status = 'paid', kasbon_paid_at = :at WHERE batch_code = :b AND COALESCE(is_kasbon, 0) = 1 AND kasbon_status = 'unpaid'",
-            [':at' => $now, ':b' => $batch]
-        );
-        $this->db->execute(
-            "UPDATE reseller_transactions SET status = 'completed' WHERE reference_code = :b AND status = 'unpaid'",
-            [':b' => $batch]
-        );
-        $this->db->execute(
-            "UPDATE reseller_bills SET paid_amount = total_amount, status = 'paid', paid_at = :at, promised_date = NULL, updated_at = :at WHERE batch_code = :b AND status != 'paid'",
-            [':at' => $now, ':b' => $batch]
-        );
+        $payMethod = trim((string) ($in['payment_method'] ?? 'Tunai')) ?: 'Tunai';
+
+        $pdo = $this->db->pdo();
+        $pdo->beginTransaction();
+        try {
+            $this->db->execute(
+                "UPDATE vouchers SET kasbon_status = 'paid', kasbon_paid_at = :at WHERE batch_code = :b AND COALESCE(is_kasbon, 0) = 1 AND kasbon_status = 'unpaid'",
+                [':at' => $now, ':b' => $batch]
+            );
+            $this->db->execute(
+                "UPDATE reseller_transactions SET status = 'completed' WHERE reference_code = :b AND status = 'unpaid'",
+                [':b' => $batch]
+            );
+
+            $openBills = $this->db->query(
+                "SELECT * FROM reseller_bills WHERE batch_code = :b AND status NOT IN ('paid', 'void')",
+                [':b' => $batch]
+            );
+            foreach ($openBills as $bill) {
+                $rem = max(0.0, round((float) ($bill['total_amount'] ?? 0) - (float) ($bill['paid_amount'] ?? 0), 2));
+                $payNo = 'RBP-' . date('YmdHis') . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
+                if ($rem > 0) {
+                    $this->db->insert('reseller_bill_payments', [
+                        'payment_no'        => $payNo,
+                        'bill_id'           => (int) $bill['id'],
+                        'reseller_id'       => !empty($bill['reseller_id']) ? (int) $bill['reseller_id'] : null,
+                        'pop_id'            => (int) ($bill['pop_id'] ?: 1),
+                        'amount'            => $rem,
+                        'payment_method'    => $payMethod,
+                        'collector_name'    => $actor['full_name'] ?? 'Admin',
+                        'notes'             => "Pelunasan langsung Kasbon Batch {$batch}",
+                        'paid_at'           => $now,
+                        'validation_status' => 'validated',
+                        'validated_by'      => $actor['full_name'] ?? 'Admin',
+                        'validated_at'      => $now,
+                        'created_by'        => $actor['full_name'] ?? 'Admin',
+                        'created_at'        => $now,
+                    ]);
+                }
+                $this->db->update('reseller_bills', [
+                    'paid_amount'   => (float) ($bill['total_amount'] ?? 0),
+                    'status'        => 'paid',
+                    'paid_at'       => $now,
+                    'promised_date' => null,
+                    'updated_at'    => $now,
+                ], 'id = :id', [':id' => (int) $bill['id']]);
+            }
+
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            Response::error('Gagal melunasi kasbon: ' . $e->getMessage(), 500);
+        }
+
         $this->auth->audit(
             (int) $actor['id'],
             $actor['full_name'],
             'VOUCHER_KASBON_PAY',
-            "Melunasi Kasbon Batch {$batch} (" . count($rows) . ' voucher • Rp ' . number_format($total, 0, ',', '.') . ')'
+            "Melunasi Kasbon Batch {$batch} (" . count($rows) . ' voucher • Net Rp ' . number_format($netTotal, 0, ',', '.') . ')'
         );
         Response::ok([
             'batch_code' => $batch,
-            'count' => count($rows),
-            'total_paid' => $total,
-            'paid_at' => $now,
-        ], "Kasbon Batch {$batch} (Rp " . number_format($total, 0, ',', '.') . ") berhasil dilunasi!");
+            'count'      => count($rows),
+            'total_paid' => $netTotal,
+            'paid_at'    => $now,
+        ], "Kasbon Batch {$batch} (Rp " . number_format($netTotal, 0, ',', '.') . ") berhasil dilunasi & tercatat ke Buku Kas!");
     }
 
     public function hotspotPortalCatalog(): never

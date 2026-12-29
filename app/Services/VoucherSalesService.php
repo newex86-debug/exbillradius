@@ -197,7 +197,7 @@ class VoucherSalesService
             $grp = $meta['group'];
             $ch = $meta['channel'];
             $rawSt = strtolower((string) ($v['status'] ?? 'unused'));
-            $isActivated = in_array($rawSt, ['active', 'used'], true);
+            $isActivated = in_array($rawSt, ['active', 'used', 'expired'], true);
             $isKasbon = ((int) ($v['is_kasbon'] ?? 0) === 1);
             $kasbonStatus = strtolower((string) ($v['kasbon_status'] ?? 'none'));
 

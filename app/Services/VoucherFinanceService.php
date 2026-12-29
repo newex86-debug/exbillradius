@@ -225,7 +225,7 @@ class VoucherFinanceService
             $comm = round($gross * ($commPct / 100), 2);
             $netIsp = max(0.0, round($gross - $comm, 2));
 
-            $isSold = in_array((string) ($v['status'] ?? 'unused'), ['active', 'used'], true);
+            $isSold = in_array((string) ($v['status'] ?? 'unused'), ['active', 'used', 'expired'], true);
             $isUnused = !$isSold;
 
             // Stock potential reflects currently unsold retail/direct inventory (regardless of period, respecting POP/filters)

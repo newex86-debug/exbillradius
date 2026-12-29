@@ -304,10 +304,10 @@ class GlobalCashbookService
             ];
         }
 
-        // 5. Direct Retail / Kantor / System Sold Vouchers & Upfront Reseller Tunai Voucher Batches (grouped by batch/day)
+        // 5. Direct Retail / Kantor / System Sold Vouchers, Paid Office Kasbon, & Upfront Reseller Tunai Voucher Batches (grouped by batch/day)
         $vcrRows = $this->db->query(
-            "SELECT v.id, v.batch_code, v.profile_name, v.price, v.reseller_name, v.reseller_pay_method, v.reseller_commission_pct,
-                    v.status, v.used_at, v.created_at, v.sale_channel, v.sold_by, p.name AS package_name,
+            "SELECT v.id, v.batch_code, v.package_id, v.profile_name, v.price, v.reseller_name, v.reseller_pay_method, v.reseller_commission_pct,
+                    v.status, v.is_kasbon, v.kasbon_status, v.kasbon_paid_at, v.used_at, v.created_at, v.sale_channel, v.sold_by, p.name AS package_name,
                     COALESCE(rt.pop_id, res.pop_id, 1) AS eff_pop_id,
                     pop.code AS pop_code
              FROM vouchers v
@@ -317,7 +317,8 @@ class GlobalCashbookService
              LEFT JOIN pops pop ON pop.id = COALESCE(rt.pop_id, res.pop_id, 1)
              WHERE v.price > 0 AND COALESCE(v.is_unlimited, 0) = 0
                AND (
-                    (COALESCE(v.reseller_name, '') = '' AND COALESCE(v.is_kasbon, 0) = 0 AND v.status IN ('active', 'used'))
+                    (COALESCE(v.reseller_name, '') = '' AND COALESCE(v.is_kasbon, 0) = 0 AND v.status IN ('active', 'used', 'expired'))
+                    OR (COALESCE(v.reseller_name, '') = '' AND COALESCE(v.is_kasbon, 0) = 1 AND v.kasbon_status = 'paid')
                     OR LOWER(COALESCE(v.reseller_pay_method, '')) = 'tunai'
                )"
         );
@@ -332,7 +333,10 @@ class GlobalCashbookService
             if ($net <= 0) {
                 continue;
             }
-            $dt = (!$isTunai && !empty($v['used_at'])) ? (string) $v['used_at'] : (string) ($v['created_at'] ?? '');
+            $isPaidKasbonOffice = !$isTunai && (int) ($v['is_kasbon'] ?? 0) === 1 && (string) ($v['kasbon_status'] ?? '') === 'paid';
+            $dt = $isPaidKasbonOffice && !empty($v['kasbon_paid_at'])
+                ? (string) $v['kasbon_paid_at']
+                : ((!$isTunai && !empty($v['used_at'])) ? (string) $v['used_at'] : (string) ($v['created_at'] ?? ''));
             $day = substr($dt, 0, 10);
             $ym = substr($dt, 0, 7);
             if ($ym !== '') {
