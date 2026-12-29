@@ -49,11 +49,30 @@ class VoucherSalesService
         return true;
     }
 
+    private function isRealReseller(array $v): bool
+    {
+        if (!empty($v['reseller_id'])) {
+            return true;
+        }
+        $rn = trim((string) ($v['reseller_name'] ?? ''));
+        if ($rn === '') {
+            return false;
+        }
+        $sc = strtolower(trim((string) ($v['sale_channel'] ?? '')));
+        $bc = strtoupper(trim((string) ($v['batch_code'] ?? '')));
+        if ($sc === 'system_portal' || str_starts_with($bc, 'PORTAL-') || stripos($rn, 'Portal Mandiri') !== false || stripos($rn, 'Retail') !== false) {
+            return false;
+        }
+        return true;
+    }
+
     private function resolveChannelMeta(array $v): array
     {
-        $hasRes = trim((string) ($v['reseller_name'] ?? '')) !== '' || !empty($v['reseller_id']);
+        $hasRes = $this->isRealReseller($v);
         $pm = strtolower(trim((string) ($v['reseller_pay_method'] ?? '')));
         $sc = strtolower(trim((string) ($v['sale_channel'] ?? '')));
+        $bc = strtoupper(trim((string) ($v['batch_code'] ?? '')));
+        $rn = (string) ($v['reseller_name'] ?? '');
         $isKasbon = ((int) ($v['is_kasbon'] ?? 0) === 1);
 
         if ($hasRes) {
@@ -80,6 +99,9 @@ class VoucherSalesService
         }
         if ($sc === 'kasbon_kantor' || $isKasbon) {
             return ['group' => 'office', 'channel' => 'kasbon_kantor', 'label' => 'Kantor • Kasbon Internal'];
+        }
+        if ($sc === 'system_portal' || str_starts_with($bc, 'PORTAL-') || stripos($rn, 'Portal Mandiri') !== false) {
+            return ['group' => 'office', 'channel' => 'system_portal', 'label' => 'System / Portal Mandiri'];
         }
         return ['group' => 'office', 'channel' => 'system_portal', 'label' => 'System / Portal Hotspot'];
     }
@@ -513,11 +535,12 @@ class VoucherSalesService
             "SELECT id, name, code, price, mikrotik_profile, session_duration, validity_days, validity_unit, reseller_margin, rate_limit_str, shared_users, is_unlimited_free
              FROM packages
              WHERE is_active = 1 AND COALESCE(is_free_customer_profile, 0) = 0
+               AND COALESCE(is_unlimited_free, 0) = 0 AND price > 0
                AND (category = 'hotspot' OR access_type = 'hotspot' OR category = 'voucher')
              ORDER BY price ASC, id ASC"
         );
         if (empty($hotspotPackages)) {
-            $hotspotPackages = $this->db->query('SELECT id, name, code, price, mikrotik_profile, session_duration, validity_days, validity_unit, reseller_margin, rate_limit_str, shared_users, is_unlimited_free FROM packages WHERE is_active = 1 ORDER BY price ASC LIMIT 25');
+            $hotspotPackages = $this->db->query('SELECT id, name, code, price, mikrotik_profile, session_duration, validity_days, validity_unit, reseller_margin, rate_limit_str, shared_users, is_unlimited_free FROM packages WHERE is_active = 1 AND COALESCE(is_unlimited_free, 0) = 0 AND price > 0 ORDER BY price ASC LIMIT 25');
         }
         $resellerCatalog = $this->db->query(
             "SELECT id, code, name, owner_name, phone, area, pop_id, agent_type, balance, credit_limit, voucher_discount_pct, status
@@ -594,8 +617,13 @@ class VoucherSalesService
                 $sql = "SELECT v.*, p.name AS pkg_name
                         FROM vouchers v
                         LEFT JOIN packages p ON p.id = v.package_id
+                        LEFT JOIN routers r ON r.id = v.router_id
                         WHERE v.status = 'unused' AND COALESCE(v.reseller_name, '') = '' AND v.reseller_id IS NULL AND COALESCE(v.is_kasbon, 0) = 0";
                 $params = [];
+                if ($popScope) {
+                    $sql .= ' AND (r.pop_id = :pid OR v.router_id IS NULL)';
+                    $params[':pid'] = $popScope;
+                }
                 if ($srcBatch !== '') {
                     $sql .= ' AND v.batch_code = :bc';
                     $params[':bc'] = $srcBatch;
@@ -808,6 +836,9 @@ class VoucherSalesService
         }
         if ($ag['status'] !== 'active') {
             throw new \RuntimeException("Mitra {$ag['name']} berstatus SUSPENDED.");
+        }
+        if ($popScope && !empty($ag['pop_id']) && (int) $ag['pop_id'] !== $popScope) {
+            throw new \RuntimeException("Mitra {$ag['name']} berada di POP berbeda dari akses admin Anda.");
         }
         if (!in_array($ag['agent_type'], ['both', 'voucher'], true)) {
             throw new \RuntimeException("Mitra {$ag['name']} hanya Loket Biller dan tidak dapat order voucher.");
@@ -1082,6 +1113,12 @@ class VoucherSalesService
             $upd['kasbon_paid_at'] = $now;
         }
         $this->db->update('vouchers', $upd, 'id = :id', [':id' => $voucherId]);
+        if ($this->radius) {
+            $fresh = $this->db->queryOne('SELECT * FROM vouchers WHERE id = :id', [':id' => $voucherId]);
+            if ($fresh) {
+                $this->radius->syncVoucher($fresh);
+            }
+        }
 
         $this->auth->audit(
             (int) ($actor['id'] ?? 0),
@@ -1101,8 +1138,15 @@ class VoucherSalesService
         if (!$v) {
             throw new \RuntimeException('Voucher tidak ditemukan.');
         }
-        if (!empty($v['reseller_id']) || trim((string) ($v['reseller_name'] ?? '')) !== '') {
+        if ($this->isRealReseller($v)) {
             throw new \RuntimeException('Voucher reseller tidak dapat diretur melalui Retur Kasir Kantor. Kelola melalui Penagihan Reseller.');
+        }
+        $rawStatus = strtolower(trim((string) ($v['status'] ?? 'unused')));
+        if (in_array($rawStatus, ['used', 'expired'], true)) {
+            throw new \RuntimeException("Voucher {$v['code']} berstatus '{$rawStatus}' dan tidak dapat dikembalikan ke stok Siap Jual.");
+        }
+        if ($rawStatus === 'unused' && trim((string) ($v['sale_channel'] ?? '')) === '' && (int) ($v['is_kasbon'] ?? 0) === 0) {
+            throw new \RuntimeException("Voucher {$v['code']} sudah berstatus Siap Jual di stok.");
         }
         $acctHit = $this->db->queryOne('SELECT radacctid FROM radacct WHERE LOWER(username) = LOWER(:u) LIMIT 1', [':u' => $v['code']]);
         if ($acctHit) {

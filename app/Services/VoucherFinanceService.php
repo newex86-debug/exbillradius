@@ -165,7 +165,9 @@ class VoucherFinanceService
                 }
             }
             $rName = trim((string) ($v['reseller_name'] ?? ''));
-            if ($rName !== '') {
+            $isVirtualPortal = empty($v['reseller_id']) && ($rName === '' || stripos($rName, 'Portal Mandiri') !== false || stripos($rName, 'Retail') !== false || strtolower(trim((string) ($v['sale_channel'] ?? ''))) === 'system_portal' || str_starts_with(strtoupper((string) ($v['batch_code'] ?? '')), 'PORTAL-'));
+            $hasRes = !$isVirtualPortal;
+            if ($hasRes && $rName !== '') {
                 $resellerSet[$rName] = true;
             }
             if (!empty($v['package_id'])) {
@@ -179,7 +181,6 @@ class VoucherFinanceService
             }
 
             $pm = strtolower(trim((string) ($v['reseller_pay_method'] ?? '')));
-            $hasRes = ($rName !== '' || !empty($v['reseller_id']));
             $isKasbon = ((int) ($v['is_kasbon'] ?? 0) === 1) || in_array($pm, ['kasbon', 'konsinyasi'], true);
             $ch = match (true) {
                 $pm === 'konsinyasi' => 'konsinyasi',

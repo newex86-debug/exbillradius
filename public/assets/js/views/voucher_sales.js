@@ -1,7 +1,7 @@
 /**
  * VizBill — Penjualan Voucher (Reseller & Kantor / System POS Center)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.35';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.36';
 
 let _vsTab = 'all';
 let _vsFilters = {
@@ -41,11 +41,17 @@ function renderOfficeRows(items) {
   return items.map(v => {
     const isSep = v.user_mode === 'separate' && v.password && v.password !== v.code;
     const credCopy = isSep ? `User: ${v.code} | Pass: ${v.password}` : String(v.code || '');
+    const rawSt = String(v.status || 'unused').toLowerCase();
     const stBadge = v.is_live_session
       ? '<span class="badge badge-success">● ONLINE</span>'
-      : (v.status === 'active' || v.status === 'used'
+      : (rawSt === 'active' || rawSt === 'used'
         ? '<span class="badge badge-info">TERJUAL / AKTIF</span>'
-        : '<span class="badge badge-muted">SIAP JUAL</span>');
+        : (rawSt === 'expired'
+          ? '<span class="badge badge-muted">KADALUARSA</span>'
+          : (rawSt === 'disabled' || rawSt === 'blocked'
+            ? '<span class="badge badge-danger">DIBLOKIR</span>'
+            : '<span class="badge badge-muted">SIAP JUAL</span>')));
+    const canVoid = !v.is_live_session && !['used', 'expired'].includes(rawSt);
     return `
       <tr>
         <td>
@@ -79,7 +85,7 @@ function renderOfficeRows(items) {
             ${(!v.is_paid || v.status === 'unused') ? `<button type="button" class="btn btn-emerald btn-sm" onclick="Views.confirmOfficeVoucherSale(${v.id}, '${escJs(v.code)}')" title="Konfirmasi Terjual &amp; Lunas">✅ Lunas</button>` : ''}
             <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openSendVoucherSaleWaModal(${v.id}, '${escJs(v.code)}', '${escJs(v.buyer_phone || '')}')" title="Kirim via WhatsApp">💬 WA</button>
             <a class="btn btn-ghost btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(v.batch_code)}" target="_blank" title="Cetak Struk / Kartu">🖨️</a>
-            ${!v.is_live_session && v.status !== 'used' ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);" onclick="Views.voidOfficeVoucherSale(${v.id}, '${escJs(v.code)}')" title="Retur / Batalkan ke Stok">↩</button>` : ''}
+            ${canVoid ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);" onclick="Views.voidOfficeVoucherSale(${v.id}, '${escJs(v.code)}')" title="Retur / Batalkan ke Stok">↩</button>` : ''}
           </div>
         </td>
       </tr>`;
@@ -309,17 +315,18 @@ export async function voucher_sales(el, forcedTab = null) {
                   <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#6d28d9;margin-right:4px;"></span>Reseller</span>
                 </div>
               </div>
-              <div style="display:grid;grid-template-columns:repeat(${daily.length}, minmax(18px, 1fr));gap:6px;align-items:end;height:90px;">
+              <div style="display:flex;align-items:flex-end;gap:14px;overflow-x:auto;height:96px;padding:4px 2px 2px;">
                 ${daily.map(x => {
-                  const oH = Math.round((Number(x.office_gross || 0) / maxDaily) * 70);
-                  const rH = Math.round((Number(x.reseller_gross || 0) / maxDaily) * 70);
+                  const oH = Number(x.office_gross || 0) > 0 ? Math.max(4, Math.round((Number(x.office_gross || 0) / maxDaily) * 70)) : 2;
+                  const rH = Number(x.reseller_gross || 0) > 0 ? Math.max(4, Math.round((Number(x.reseller_gross || 0) / maxDaily) * 70)) : 2;
+                  const dtLbl = String(x.date || '').length >= 10 ? `${String(x.date).slice(8, 10)}/${String(x.date).slice(5, 7)}` : String(x.date || '');
                   return `
-                    <div style="display:flex;flex-direction:column;align-items:center;gap:3px;" title="${esc(x.date)}: Kantor ${fmtRp(x.office_gross)} • Reseller ${fmtRp(x.reseller_gross)}">
-                      <div style="display:flex;align-items:flex-end;gap:2px;height:72px;">
-                        <div style="width:8px;height:${Math.max(2, oH)}px;background:var(--emerald);border-radius:2px 2px 0 0;"></div>
-                        <div style="width:8px;height:${Math.max(2, rH)}px;background:#6d28d9;border-radius:2px 2px 0 0;"></div>
+                    <div style="display:flex;flex-direction:column;align-items:center;gap:4px;min-width:34px;" title="${esc(x.date)}: Kantor ${fmtRp(x.office_gross)} • Reseller ${fmtRp(x.reseller_gross)}">
+                      <div style="display:flex;align-items:flex-end;gap:3px;height:72px;">
+                        <div style="width:11px;height:${oH}px;background:var(--emerald);border-radius:3px 3px 0 0;"></div>
+                        <div style="width:11px;height:${rH}px;background:#6d28d9;border-radius:3px 3px 0 0;"></div>
                       </div>
-                      <span class="mono text-muted" style="font-size:9px;">${esc(String(x.date).slice(8))}</span>
+                      <span class="mono text-muted" style="font-size:9.5px;">${esc(dtLbl)}</span>
                     </div>`;
                 }).join('')}
               </div>
@@ -481,7 +488,7 @@ function openOfficeVoucherPosModal() {
         <div id="vsStockBatchWrap" class="form-group" style="display:none;">
           <label class="form-label">Pilih Batch Stok Siap Jual</label>
           <select id="vsOffBatchSel" class="input" name="source_batch_code" onchange="Views.syncOfficePosPrice()">
-            ${stockBatches.length ? stockBatches.map(b => `<option value="${esc(b.batch_code)}" data-price="${b.price}">${esc(b.batch_code)} • ${esc(b.package_name)} (${b.unused_qty} lbr @ ${fmtRp(b.price)})</option>`).join('') : '<option value="">Tidak ada stok siap jual</option>'}
+            ${stockBatches.length ? stockBatches.map(b => `<option value="${esc(b.batch_code)}" data-price="${b.price}" data-qty="${b.unused_qty}">${esc(b.batch_code)} • ${esc(b.package_name)} (${b.unused_qty} lbr @ ${fmtRp(b.price)})</option>`).join('') : '<option value="" data-price="0" data-qty="0">Tidak ada stok siap jual</option>'}
           </select>
         </div>
 
@@ -518,13 +525,14 @@ function openOfficeVoucherPosModal() {
           <input class="input mono" name="buyer_phone" placeholder="0812... / 62812...">
         </div>
 
-        <div id="vsOffTotalPreview" class="form-group full" style="padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.3);display:flex;justify-content:space-between;align-items:center;">
+        <div id="vsOffTotalPreview" class="full" style="padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.3);display:flex;flex-direction:row;justify-content:space-between;align-items:center;margin-bottom:8px;">
           <span style="font-size:12px;font-weight:600;">Total Tagihan Kasir / System:</span>
           <b id="vsOffTotalVal" class="mono" style="font-size:16px;color:var(--emerald);">${fmtRp(pkgs[0]?.price || 0)}</b>
         </div>
+        <div id="vsOffStockWarn" class="full" style="display:none;padding:7px 10px;border-radius:8px;background:rgba(159,41,66,0.08);border:1px solid rgba(159,41,66,0.28);color:var(--rose);font-size:11.5px;margin-bottom:8px;"></div>
 
-        <label class="form-group full" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-          <input type="checkbox" name="send_wa" value="1" checked>
+        <label class="full" style="display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;cursor:pointer;font-size:12px;margin:2px 0 6px;">
+          <input type="checkbox" name="send_wa" value="1" checked style="width:auto;margin:0;">
           <span>💬 Kirim otomatis kode voucher ke WhatsApp pembeli (jika nomor diisi)</span>
         </label>
       </div>
@@ -576,10 +584,25 @@ function toggleOfficePosMode(mode) {
 function syncOfficePosPrice() {
   const isStock = document.querySelector('#vsOfficePosForm input[name="stock_mode"]:checked')?.value === 'from_stock';
   const sel = document.getElementById(isStock ? 'vsOffBatchSel' : 'vsOffPkgSel');
-  const unit = Number(sel?.selectedOptions?.[0]?.dataset?.price || 0);
+  const opt = sel?.selectedOptions?.[0];
+  const unit = Number(opt?.dataset?.price || 0);
+  const avail = Number(opt?.dataset?.qty || 0);
   const qty = Math.max(1, Number(document.getElementById('vsOffQtyInp')?.value || 1));
   const out = document.getElementById('vsOffTotalVal');
+  const warn = document.getElementById('vsOffStockWarn');
   if (out) out.textContent = fmtRp(unit * qty);
+  if (warn) {
+    if (isStock && (!opt?.value || avail <= 0)) {
+      warn.style.display = 'block';
+      warn.textContent = 'Stok voucher siap jual tidak tersedia. Gunakan mode Generate & Jual Baru.';
+    } else if (isStock && qty > avail) {
+      warn.style.display = 'block';
+      warn.textContent = `Qty diminta (${qty}) melebihi stok tersedia (${avail} lbr) pada batch ini.`;
+    } else {
+      warn.style.display = 'none';
+      warn.textContent = '';
+    }
+  }
 }
 
 function openResellerOrderPosModal() {
@@ -608,7 +631,7 @@ function openResellerOrderPosModal() {
         </div>
         <div class="form-group">
           <label class="form-label">Metode Bayar Reseller</label>
-          <select id="vsResMethodSel" class="input" name="pay_method" onchange="document.getElementById('vsResDueWrap').style.display=(this.value==='kasbon'||this.value==='konsinyasi')?'block':'none'">
+          <select id="vsResMethodSel" class="input" name="pay_method" onchange="document.getElementById('vsResDueWrap').style.display=(this.value==='kasbon'||this.value==='konsinyasi')?'block':'none';Views.syncResellerPosCalc();">
             <option value="saldo">💳 Potong Saldo Deposit Mitra</option>
             <option value="tunai">💵 Tunai Kasir Langsung</option>
             <option value="kasbon">📋 Kasbon Reseller (Tagih Nanti)</option>
@@ -630,13 +653,14 @@ function openResellerOrderPosModal() {
           <label class="form-label">Catatan Order</label>
           <input class="input" name="notes" placeholder="Catatan opsional">
         </div>
-        <div class="form-group full" style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12px;">
+        <div class="full" style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12px;margin-bottom:8px;">
           <div style="display:flex;justify-content:space-between;"><span>Total Harga Jual (Gross):</span><b id="vsResGrossVal" class="mono">Rp 0</b></div>
           <div style="display:flex;justify-content:space-between;margin-top:3px;"><span>Komisi / Diskon Mitra (<span id="vsResDiscPct">0</span>%):</span><b id="vsResCommVal" class="mono" style="color:var(--emerald);">Rp 0</b></div>
           <div style="display:flex;justify-content:space-between;margin-top:5px;padding-top:5px;border-top:1px dashed var(--border);"><span><b>Net Tagihan / Potong Saldo ISP:</b></span><b id="vsResNetVal" class="mono" style="color:var(--accent);font-size:15px;">Rp 0</b></div>
+          <div id="vsResBalInfo" style="margin-top:6px;font-size:11px;display:none;"></div>
         </div>
-        <label class="form-group full" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-          <input type="checkbox" name="send_wa" value="1" checked>
+        <label class="full" style="display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;cursor:pointer;font-size:12px;margin:2px 0 6px;">
+          <input type="checkbox" name="send_wa" value="1" checked style="width:auto;margin:0;">
           <span>💬 Kirim notifikasi batch &amp; tagihan ke WhatsApp Reseller</span>
         </label>
       </div>
@@ -687,6 +711,24 @@ function syncResellerPosCalc() {
   if (elP) elP.textContent = String(pct);
   if (elC) elC.textContent = fmtRp(comm);
   if (elN) elN.textContent = fmtRp(net);
+
+  const balInfo = document.getElementById('vsResBalInfo');
+  const method = document.getElementById('vsResMethodSel')?.value || 'saldo';
+  if (balInfo) {
+    const avail = Number(agOpt?.dataset?.bal || 0) + Number(agOpt?.dataset?.cred || 0);
+    if (method === 'saldo' && agOpt?.value && net > avail + 0.01) {
+      balInfo.style.display = 'block';
+      balInfo.style.color = 'var(--rose)';
+      balInfo.textContent = `⚠ Saldo + limit mitra (${fmtRp(avail)}) kurang ${fmtRp(net - avail)}. Ubah metode ke Tunai, Kasbon, atau Konsinyasi.`;
+    } else if (method === 'konsinyasi') {
+      balInfo.style.display = 'block';
+      balInfo.style.color = 'var(--text-secondary)';
+      balInfo.textContent = '🤝 Titip Jual: Stok yang tidak laku dapat diretur kapan saja melalui Hotspot & Voucher Generator → Retur Sisa.';
+    } else {
+      balInfo.style.display = 'none';
+      balInfo.textContent = '';
+    }
+  }
 }
 
 async function confirmOfficeVoucherSale(id, code) {

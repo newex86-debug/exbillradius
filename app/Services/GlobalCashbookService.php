@@ -317,7 +317,7 @@ class GlobalCashbookService
              LEFT JOIN pops pop ON pop.id = COALESCE(rt.pop_id, res.pop_id, 1)
              WHERE v.price > 0 AND COALESCE(v.is_unlimited, 0) = 0
                AND (
-                    (COALESCE(v.reseller_name, '') = '' AND COALESCE(v.is_kasbon, 0) = 0 AND v.status IN ('active', 'used', 'expired'))
+                    ((COALESCE(v.reseller_name, '') = '' OR (v.reseller_id IS NULL AND (v.reseller_name LIKE 'Portal Mandiri%' OR v.batch_code LIKE 'PORTAL-%'))) AND COALESCE(v.is_kasbon, 0) = 0 AND v.status IN ('active', 'used', 'expired'))
                     OR (COALESCE(v.reseller_name, '') = '' AND COALESCE(v.is_kasbon, 0) = 1 AND v.kasbon_status = 'paid')
                     OR LOWER(COALESCE(v.reseller_pay_method, '')) = 'tunai'
                )"
@@ -327,6 +327,9 @@ class GlobalCashbookService
             $pm = strtolower(trim((string) ($v['reseller_pay_method'] ?? '')));
             $sc = strtolower(trim((string) ($v['sale_channel'] ?? '')));
             $isTunai = ($pm === 'tunai');
+            if (!$isTunai && $sc === '' && (stripos((string) ($v['reseller_name'] ?? ''), 'Portal Mandiri') !== false || str_starts_with(strtoupper((string) ($v['batch_code'] ?? '')), 'PORTAL-'))) {
+                $sc = 'system_portal';
+            }
             $gross = round((float) ($v['price'] ?? 0), 2);
             $commPct = ($isTunai && (float) ($v['reseller_commission_pct'] ?? 0) > 0) ? min(60.0, (float) $v['reseller_commission_pct']) : 0.0;
             $net = max(0.0, round($gross * (1 - ($commPct / 100)), 2));
