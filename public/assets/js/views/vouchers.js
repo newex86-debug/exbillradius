@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.31';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.33';
 
 // =========================================================================
 // 8. HOTSPOT & VOUCHER GENERATOR (SMART MIKHMON-CLASS ENGINE)
@@ -104,7 +104,6 @@ async function vouchers(el, overrideFilter = null) {
           </div>
           <div class="fin-cmd-actions">
             ${_voucherTab === 'list' ? renderFinFilterToggle('vcr', 'vcrFilterPanel', 'vcrFilterToggleBtn', 'vcrQuickResetBtn', activeVcrCnt, 'Views.resetVoucherFilters()') : ''}
-            <a class="btn btn-ghost btn-sm" href="hotspot_beli.php" target="_blank" title="Portal Beli Voucher Mandiri">🌐 Portal Beli ↗</a>
             ${latestBatch ? `<a class="btn btn-ghost btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(latestBatch)}&cols=3" target="_blank">🖨 Cetak Terbaru</a>` : ''}
             <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openVoucherProfileModal()">+ Profil</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="Views.openVoucherModal()">⚡ + Generate Batch</button>
