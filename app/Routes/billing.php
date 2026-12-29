@@ -13,11 +13,11 @@ return static function (Router $router): void {
     $router->authRoute('customer_settlement_validate_batch', fn (Container $c, array $actor) => $c->get('billCtrl')->validateBatchCustomerSettlements($actor));
     $router->authRoute('customer_settlement_cancel', fn (Container $c, array $actor) => $c->get('billCtrl')->cancelCustomerSettlement($actor));
     $router->authRoute('customer_settlement_revise', fn (Container $c, array $actor) => $c->get('billCtrl')->reviseCustomerSettlement($actor));
-    $router->authRoute('invoices_generate', fn (Container $c, array $actor) => $c->get('billCtrl')->generateInvoices($actor));
-    $router->authRoute('invoice_pay', fn (Container $c, array $actor) => $c->get('billCtrl')->payInvoice($actor));
-    $router->authRoute('promise_create', fn (Container $c, array $actor) => $c->get('billCtrl')->createPromise($actor));
-    $router->authRoute('promise_cancel', fn (Container $c, array $actor) => $c->get('billCtrl')->cancelPromise($actor));
-    $router->authRoute('auto_isolir_run', fn (Container $c, array $actor) => $c->get('billCtrl')->runAutoIsolir($actor));
+    $router->authRoute('invoices_generate', fn (Container $c, array $actor, ?int $popScope) => $c->get('billCtrl')->generateInvoices($actor, $popScope));
+    $router->authRoute('invoice_pay', fn (Container $c, array $actor, ?int $popScope) => $c->get('billCtrl')->payInvoice($actor, $popScope));
+    $router->authRoute('promise_create', fn (Container $c, array $actor, ?int $popScope) => $c->get('billCtrl')->createPromise($actor, $popScope));
+    $router->authRoute('promise_cancel', fn (Container $c, array $actor, ?int $popScope) => $c->get('billCtrl')->cancelPromise($actor, $popScope));
+    $router->authRoute('auto_isolir_run', fn (Container $c, array $actor, ?int $popScope) => $c->get('billCtrl')->runAutoIsolir($actor, $popScope));
     $router->authRoute('billing_stop_preview', fn (Container $c, array $actor, ?int $popScope) => $c->get('billCtrl')->stopPreview($popScope));
     $router->authRoute('billing_stop_execute', fn (Container $c, array $actor, ?int $popScope) => $c->get('billCtrl')->executeStopPermanen($actor, $popScope));
     $router->authRoute('finance', fn (Container $c, array $actor, ?int $popScope) => $c->get('billCtrl')->financeOverview($popScope));

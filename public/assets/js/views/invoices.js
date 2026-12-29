@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel } from './shared.js?v=11.10';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel } from './shared.js?v=11.11';
 
 // =========================================================================
 // 5. TAGIHAN, PEMBAYARAN, SURAT JANJI BAYAR & BAYAR SEBAGIAN
@@ -293,11 +293,21 @@ async function invoices(el, filters = null) {
                   </td>
                   <td>
                     <div style="font-weight:600;cursor:pointer;color:var(--accent);" onclick="Views.openCustomerDrawer(${i.customer_id})">${esc(i.full_name)} ${i.customer_status === 'terminated' ? '<span class="badge badge-danger" style="font-size:9.5px;padding:1px 5px;margin-left:4px;">⛔ Stop Permanen</span>' : (i.customer_status === 'isolated' ? '<span class="badge badge-warning" style="font-size:9.5px;padding:1px 5px;margin-left:4px;">⚡ Terisolir</span>' : '')}</div>
-                    <div class="text-muted mono" style="font-size:11px;">${esc(i.customer_code)} • <span style="color:var(--text-secondary);cursor:pointer;text-decoration:underline dotted;" onclick="Views.applyInvoiceAreaChip('${escJs(i.area)}')" title="Klik untuk filter area ini">📍 ${esc(i.area)}</span></div>
+                    <div class="text-muted mono" style="font-size:11px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:2px;">
+                      <span style="white-space:nowrap;">${esc(i.customer_code)}</span>
+                      <span>•</span>
+                      <button type="button" style="background:none;border:none;padding:0;color:var(--text-secondary);cursor:pointer;font:inherit;white-space:nowrap;display:inline-flex;align-items:center;gap:3px;" onclick="Views.applyInvoiceAreaChip('${escJs(i.area)}')" title="Klik untuk filter area ini"><span>📍</span><span style="text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px;">${esc(i.area || '-')}</span></button>
+                    </div>
                   </td>
                   <td class="mono" style="font-size:11.5px;">
-                    <div><b>${esc(i.billing_period)}</b> <span class="text-muted">• Terbit: ${esc(i.issue_date || '-')}</span></div>
-                    <div style="color:${i.status === 'overdue' ? 'var(--rose)' : 'var(--text-muted)'};">JT: <b>${esc(i.due_date)}</b>${i.paid_at ? ` • <span style="color:var(--emerald);">Bayar: ${esc(String(i.paid_at).slice(0, 10))}</span>` : ''}</div>
+                    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                      <b style="white-space:nowrap;">${esc(i.billing_period)}</b>
+                      <span class="text-muted" style="white-space:nowrap;">• Terbit: ${esc(i.issue_date || '-')}</span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:2px;color:${i.status === 'overdue' ? 'var(--rose)' : 'var(--text-muted)'};">
+                      <span style="white-space:nowrap;">JT: <b>${esc(i.due_date)}</b></span>
+                      ${i.paid_at ? `<span style="color:var(--emerald);white-space:nowrap;">• Bayar: ${esc(String(i.paid_at).slice(0, 10))}</span>` : ''}
+                    </div>
                   </td>
                   <td class="text-right mono" style="min-width:170px;">
                     <div style="font-weight:700;">${fmtRp(i.total_amount)}</div>
@@ -323,26 +333,36 @@ async function invoices(el, filters = null) {
                       </div>
                     ` : ''}
                   </td>
-                  <td class="text-right" style="white-space:nowrap;">
-                    ${!['paid', 'written_off', 'cancelled', 'void'].includes(i.status)
-                      ? `${Number(i.claimable_remaining ?? (remAmt - Number(i.pending_amount || 0))) > 0.01
-                          ? (() => {
-                              const custLocked = Number(i.customer_pending_collector_cnt || 0) > 0 || Number(i.pending_amount || 0) > 0;
-                              const btnLbl = custLocked ? '⏳ Kirim Validasi' : (i.status === 'partial' ? '+ Cicil / Bayar' : '💳 Bayar / Setor');
-                              const btnCls = custLocked ? 'btn-ghost' : 'btn-emerald';
-                              const btnTitle = custLocked ? 'Sedang diproses di Terima Setoran — pelunasan wajib melalui Validasi Setoran' : 'Terima / Catat Pembayaran';
-                              return `<button class="btn ${btnCls} btn-sm" title="${btnTitle}" onclick="Views.openPayModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${i.total_amount}, ${paidAmt}, ${Number(i.pending_amount || 0)}, {subtotal:${Number(i.subtotal || 0)},psbFee:${Number(i.installation_fee || 0)},taxAmount:${Number(i.tax_amount || 0)},uniqueCode:${Number(i.unique_code || 0)},isProrata:${Number(i.is_prorata || 0)},payMode:'${escJs(i.effective_payment_mode || '')}',cycleType:'${escJs(i.effective_cycle_type || '')}',payMethodCode:'${escJs(i.effective_payment_method || '')}',payMethodLabel:'${escJs(i.effective_payment_method_label || '')}',custPendCnt:${Number(i.customer_pending_collector_cnt || 0)},custPendAmt:${Number(i.customer_pending_collector_amount || 0)}})">${btnLbl}</button>`;
-                            })()
-                          : `<button class="btn btn-ghost btn-sm" style="color:var(--amber);" onclick="App.navigate('customer_settlements')">⏳ Antrean Validasi</button>`}
-                         <button class="btn btn-gold btn-sm" onclick="Views.openPromiseLetterModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${remAmt})" title="Terbitkan Surat Janji Bayar">🤝 Janji</button>
-                         ${_invTab === 'overdue' ? `<button class="btn btn-ghost btn-sm" onclick="Views.quickSendWa(${i.customer_id}, '${escJs(i.full_name)}', '${escJs(i.phone)}', 'Halo ${escJs(i.full_name)}, tagihan ${escJs(i.invoice_no)} (JT ${escJs(i.due_date)}) telah menunggak ${lateDays} hari sebesar ${fmtRp(remAmt)}. Mohon segera lunasi agar layanan tidak terisolir.')" title="Kirim Peringatan WA">💬 WA</button>` : ''}
-                         ${_invTab === 'overdue' && i.customer_status === 'active' ? `<button class="btn btn-danger btn-sm" onclick="Views.toggleIsolir(${i.customer_id}, true)" title="Isolir Pelanggan Ini">⚡ Isolir</button>` : ''}
-                         ${i.customer_status !== 'terminated' ? `<button class="btn btn-danger btn-sm" onclick="Views.openBillingStopModal(${i.customer_id}, 'Billing, Tagihan &amp; Auto-Isolir')" title="Stop Permanen &amp; Sinkronisasi Semua Modul">⛔ Stop</button>` : ''}
-                         <a class="btn btn-primary btn-sm" href="pay.php?invoice_id=${i.id}" target="_blank" title="Checkout QRIS / VA">💳 Link</a>`
-                      : (i.customer_status === 'terminated' ? `<button class="btn btn-ghost btn-sm" onclick="Views.openCustomerDrawer(${i.customer_id})" title="Detail / Re-Aktivasi">Arsip 360°</button>` : '')
-                    }
-                    <a class="btn btn-ghost btn-sm" href="print.php?type=invoice&invoice_id=${i.id}" target="_blank" title="Invoice A4">A4</a>
-                    <a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${i.id}" target="_blank" title="Struk Thermal 58mm">🖨 58mm</a>
+                  <td class="text-right">
+                    <div style="display:inline-flex;flex-direction:column;align-items:flex-end;gap:4px;">
+                      ${!['paid', 'written_off', 'cancelled', 'void'].includes(i.status)
+                        ? `<div style="display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+                            ${Number(i.claimable_remaining ?? (remAmt - Number(i.pending_amount || 0))) > 0.01
+                              ? (() => {
+                                  const custLocked = Number(i.customer_pending_collector_cnt || 0) > 0 || Number(i.pending_amount || 0) > 0;
+                                  const btnLbl = custLocked ? '⏳ Kirim Validasi' : (i.status === 'partial' ? '+ Cicil / Bayar' : '💳 Bayar / Setor');
+                                  const btnCls = custLocked ? 'btn-ghost' : 'btn-emerald';
+                                  const btnTitle = custLocked ? 'Sedang diproses di Terima Setoran — pelunasan wajib melalui Validasi Setoran' : 'Terima / Catat Pembayaran';
+                                  return `<button class="btn ${btnCls} btn-sm" title="${btnTitle}" onclick="Views.openPayModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${i.total_amount}, ${paidAmt}, ${Number(i.pending_amount || 0)}, {subtotal:${Number(i.subtotal || 0)},psbFee:${Number(i.installation_fee || 0)},taxAmount:${Number(i.tax_amount || 0)},uniqueCode:${Number(i.unique_code || 0)},isProrata:${Number(i.is_prorata || 0)},payMode:'${escJs(i.effective_payment_mode || '')}',cycleType:'${escJs(i.effective_cycle_type || '')}',payMethodCode:'${escJs(i.effective_payment_method || '')}',payMethodLabel:'${escJs(i.effective_payment_method_label || '')}',custPendCnt:${Number(i.customer_pending_collector_cnt || 0)},custPendAmt:${Number(i.customer_pending_collector_amount || 0)}})">${btnLbl}</button>`;
+                                })()
+                              : `<button class="btn btn-ghost btn-sm" style="color:var(--amber);" onclick="App.navigate('customer_settlements')">⏳ Antrean Validasi</button>`}
+                            <button class="btn btn-gold btn-sm" onclick="Views.openPromiseLetterModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${remAmt})" title="Terbitkan Surat Janji Bayar">🤝 Janji</button>
+                            ${i.customer_status !== 'terminated' ? `<button class="btn btn-danger btn-sm" onclick="Views.openBillingStopModal(${i.customer_id}, 'Billing, Tagihan &amp; Auto-Isolir')" title="Stop Permanen &amp; Sinkronisasi Semua Modul">⛔ Stop</button>` : ''}
+                           </div>
+                           <div style="display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+                            ${_invTab === 'overdue' ? `<button class="btn btn-ghost btn-sm" onclick="Views.quickSendWa(${i.customer_id}, '${escJs(i.full_name)}', '${escJs(i.phone)}', 'Halo ${escJs(i.full_name)}, tagihan ${escJs(i.invoice_no)} (JT ${escJs(i.due_date)}) telah menunggak ${lateDays} hari sebesar ${fmtRp(remAmt)}. Mohon segera lunasi agar layanan tidak terisolir.')" title="Kirim Peringatan WA">💬 WA</button>` : ''}
+                            ${_invTab === 'overdue' && i.customer_status === 'active' ? `<button class="btn btn-danger btn-sm" onclick="Views.toggleIsolir(${i.customer_id}, true)" title="Isolir Pelanggan Ini">⚡ Isolir</button>` : ''}
+                            <a class="btn btn-primary btn-sm" href="pay.php?invoice_id=${i.id}" target="_blank" title="Checkout QRIS / VA">💳 Link</a>
+                            <a class="btn btn-ghost btn-sm" href="print.php?type=invoice&invoice_id=${i.id}" target="_blank" title="Invoice A4">A4</a>
+                            <a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${i.id}" target="_blank" title="Struk Thermal 58mm">🖨 58mm</a>
+                           </div>`
+                        : `<div style="display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+                            ${i.customer_status === 'terminated' ? `<button class="btn btn-ghost btn-sm" onclick="Views.openCustomerDrawer(${i.customer_id})" title="Detail / Re-Aktivasi">Arsip 360°</button>` : ''}
+                            <a class="btn btn-ghost btn-sm" href="print.php?type=invoice&invoice_id=${i.id}" target="_blank" title="Invoice A4">A4</a>
+                            <a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${i.id}" target="_blank" title="Struk Thermal 58mm">🖨 58mm</a>
+                           </div>`
+                      }
+                    </div>
                   </td>
                 </tr>
               `;
@@ -709,11 +729,11 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
 
       <div id="partialAmtWrap" class="form-group" style="display:none;">
         <label class="form-label">Nominal Bayar Sebagian (Rp)</label>
-        <input id="payAmountInput" class="input mono" type="number" name="pay_amount" min="1000" max="${claimable}" value="${Math.max(1000, Math.round(claimable / 2))}">
+        <input id="payAmountInput" class="input mono" type="number" name="pay_amount" min="${Math.min(1000, claimable)}" max="${claimable}" value="${Math.min(claimable, Math.max(1000, Math.round(claimable / 2)))}" disabled>
         <div style="display:flex;gap:6px;margin-top:6px;">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${Math.max(1000, Math.round(claimable * 0.25))}">25%</button>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${Math.max(1000, Math.round(claimable * 0.5))}">50%</button>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${Math.max(1000, Math.round(claimable * 0.75))}">75%</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${Math.min(claimable, Math.max(Math.min(1000, claimable), Math.round(claimable * 0.25)))}">25%</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${Math.min(claimable, Math.max(Math.min(1000, claimable), Math.round(claimable * 0.5)))}">50%</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${Math.min(claimable, Math.max(Math.min(1000, claimable), Math.round(claimable * 0.75)))}">75%</button>
           <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${claimable}">100%</button>
         </div>
       </div>
@@ -772,7 +792,11 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
   `, 540);
 
   document.getElementById('payModeSel')?.addEventListener('change', (e) => {
-    document.getElementById('partialAmtWrap').style.display = e.target.value === 'partial' ? 'flex' : 'none';
+    const isPart = e.target.value === 'partial';
+    const wrap = document.getElementById('partialAmtWrap');
+    const inp = document.getElementById('payAmountInput');
+    if (wrap) wrap.style.display = isPart ? 'flex' : 'none';
+    if (inp) inp.disabled = !isPart;
   });
 
   const flowSel = document.getElementById('payFlowModeSel');
@@ -835,7 +859,8 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
 }
 
 function openPromiseLetterModal(invoiceId, invoiceNo, customerName, remainingAmount) {
-  const defDate = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
+  const todayIso = _fmtIsoDate(new Date());
+  const defDate = _fmtIsoDate(new Date(Date.now() + 5 * 86400000));
   openModal(`Terbitkan Surat Janji Bayar (SPB) — ${invoiceNo}`, `
     <form id="promiseLetterForm">
       <input type="hidden" name="invoice_id" value="${invoiceId}">
@@ -851,7 +876,7 @@ function openPromiseLetterModal(invoiceId, invoiceNo, customerName, remainingAmo
       </div>
       <div class="form-group">
         <label class="form-label">Tanggal Janji Pelunasan *</label>
-        <input class="input" type="date" name="promised_date" required value="${defDate}">
+        <input class="input" type="date" name="promised_date" min="${todayIso}" required value="${defDate}">
       </div>
       <div class="form-group">
         <label class="form-label">Alasan / Catatan Perjanjian</label>
@@ -889,7 +914,8 @@ async function openCreatePromisePicker() {
   const res = await api('invoices', { params: { tab: 'unpaid_all' } });
   const list = res.data.items || [];
   if (!list.length) return toast('Tidak ada tagihan belum lunas saat ini.', 'info');
-  const first = list[0];
+  const todayIso = _fmtIsoDate(new Date());
+  const defDate = _fmtIsoDate(new Date(Date.now() + 5 * 86400000));
   openModal('Pilih Tagihan untuk Surat Janji Bayar (SPB)', `
     <form id="pickPromiseForm">
       <div class="form-group">
@@ -898,7 +924,7 @@ async function openCreatePromisePicker() {
           ${list.map(i => `<option value="${i.id}">${esc(i.invoice_no)} — ${esc(i.full_name)} (Sisa ${fmtRp(i.remaining_amount)})</option>`).join('')}
         </select>
       </div>
-      <div class="form-group"><label class="form-label">Tanggal Janji Bayar *</label><input class="input" type="date" name="promised_date" required value="${new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10)}"></div>
+      <div class="form-group"><label class="form-label">Tanggal Janji Bayar *</label><input class="input" type="date" name="promised_date" min="${todayIso}" required value="${defDate}"></div>
       <div class="form-group"><label class="form-label">Alasan / Komitmen</label><textarea class="input" name="reason">Berkomitmen melunasi penuh sesuai tanggal janji.</textarea></div>
       <div class="form-group">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" name="auto_unisolir" value="1" checked><span>⚡ Otomatis Buka Isolir Sementara jika pelanggan sedang terisolir</span></label>

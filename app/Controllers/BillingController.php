@@ -91,8 +91,10 @@ class BillingController
 
         if ($tab === 'paid') {
             $where[] = "i.status = 'paid'";
-        } elseif ($tab === 'unpaid' || $tab === 'unpaid_all') {
+        } elseif ($tab === 'unpaid') {
             $where[] = "i.status = 'unpaid'";
+        } elseif ($tab === 'unpaid_all') {
+            $where[] = "i.status IN ('unpaid', 'overdue', 'partial') AND COALESCE(c.status, '') != 'terminated'";
         } elseif ($tab === 'overdue') {
             $where[] = "i.status = 'overdue'";
         } elseif ($tab === 'partial') {
@@ -115,12 +117,13 @@ class BillingController
         }
         $this->applyDateFilter($where, $params, $dateField, $dateFrom, $dateTo, 'inv');
         if ($q !== '') {
-            $where[] = '(i.invoice_no LIKE :q OR c.full_name LIKE :q2 OR c.customer_code LIKE :q3 OR c.area LIKE :q4)';
+            $where[] = '(i.invoice_no LIKE :q OR c.full_name LIKE :q2 OR c.customer_code LIKE :q3 OR c.area LIKE :q4 OR c.phone LIKE :q5)';
             $like = '%' . $q . '%';
             $params[':q'] = $like;
             $params[':q2'] = $like;
             $params[':q3'] = $like;
             $params[':q4'] = $like;
+            $params[':q5'] = $like;
         }
 
         $rows = $this->db->query(
@@ -166,7 +169,7 @@ class BillingController
             $r['claimable_remaining'] = max(0, round($r['remaining_amount'] - $pend, 2));
             $r['paid_pct'] = $tot > 0 ? min(100, round(($paid / $tot) * 100)) : 0;
             $dueTs = !empty($r['due_date']) ? strtotime((string) $r['due_date']) : $todayTs;
-            $r['overdue_days'] = ($r['status'] !== 'paid' && $dueTs < $todayTs)
+            $r['overdue_days'] = (in_array((string) $r['status'], ['unpaid', 'overdue', 'partial'], true) && $dueTs < $todayTs)
                 ? (int) floor(($todayTs - $dueTs) / 86400)
                 : 0;
             $r['customer_overdue_months'] = (int) ($r['customer_overdue_months'] ?? 0);
@@ -255,12 +258,13 @@ class BillingController
         }
         $this->applyDateFilter($sumWhere, $sumParams, $dateField, $dateFrom, $dateTo, 'sum');
         if ($q !== '') {
-            $sumWhere[] = '(i.invoice_no LIKE :sq OR c.full_name LIKE :sq2 OR c.customer_code LIKE :sq3 OR c.area LIKE :sq4)';
+            $sumWhere[] = '(i.invoice_no LIKE :sq OR c.full_name LIKE :sq2 OR c.customer_code LIKE :sq3 OR c.area LIKE :sq4 OR c.phone LIKE :sq5)';
             $like = '%' . $q . '%';
             $sumParams[':sq'] = $like;
             $sumParams[':sq2'] = $like;
             $sumParams[':sq3'] = $like;
             $sumParams[':sq4'] = $like;
+            $sumParams[':sq5'] = $like;
         }
         $summary = $this->db->queryOne(
             "SELECT
@@ -351,16 +355,20 @@ class BillingController
         ]);
     }
 
-    public function generateInvoices(array $actor): never
+    public function generateInvoices(array $actor, ?int $popScope = null): never
     {
         $in = Response::input();
         $period = trim((string) ($in['period'] ?? date('Y-m')));
         $notifyWa = !empty($in['notify_wa']);
-        $res = $this->billing->generateMonthlyInvoices($period, $actor, $notifyWa);
-        Response::ok($res, "Berhasil menerbitkan {$res['created']} invoice periode {$period}.");
+        try {
+            $res = $this->billing->generateMonthlyInvoices($period, $actor, $notifyWa, $popScope);
+            Response::ok($res, "Berhasil menerbitkan {$res['created']} invoice periode {$period}.");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
     }
 
-    public function payInvoice(array $actor): never
+    public function payInvoice(array $actor, ?int $popScope = null): never
     {
         $in = Response::input();
         $invoiceId = (int) ($in['invoice_id'] ?? 0);
@@ -399,6 +407,7 @@ class BillingController
             'transfer_bank'   => trim((string) ($in['transfer_bank'] ?? '')),
             'proof_url'       => trim((string) ($in['proof_url'] ?? '')),
             'cash_account_id' => !empty($in['cash_account_id']) ? (int) $in['cash_account_id'] : null,
+            'pop_scope'       => $popScope,
         ];
 
         try {
@@ -422,7 +431,7 @@ class BillingController
         Response::ok($res, $msg);
     }
 
-    public function createPromise(array $actor): never
+    public function createPromise(array $actor, ?int $popScope = null): never
     {
         $in = Response::input();
         $invoiceId = (int) ($in['invoice_id'] ?? 0);
@@ -433,26 +442,38 @@ class BillingController
         if ($invoiceId <= 0 || $promisedDate === '') {
             Response::error('Invoice dan tanggal janji bayar wajib diisi.');
         }
-        $res = $this->billing->createPaymentPromise($invoiceId, $promisedDate, $reason, $autoUnisolir, $actor);
-        $msg = "Surat Janji Bayar {$res['letter_no']} diterbitkan s/d {$res['promised_date']}." . ($res['auto_unisolated'] ? ' Layanan otomatis dibuka sementara (Auto Un-Isolir)!' : '');
-        Response::ok($res, $msg);
+        try {
+            $res = $this->billing->createPaymentPromise($invoiceId, $promisedDate, $reason, $autoUnisolir, $actor, $popScope);
+            $msg = "Surat Janji Bayar {$res['letter_no']} diterbitkan s/d {$res['promised_date']}." . ($res['auto_unisolated'] ? ' Layanan otomatis dibuka sementara (Auto Un-Isolir)!' : '');
+            Response::ok($res, $msg);
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
     }
 
-    public function cancelPromise(array $actor): never
+    public function cancelPromise(array $actor, ?int $popScope = null): never
     {
         $in = Response::input();
         $id = (int) ($in['id'] ?? 0);
         if ($id <= 0) {
             Response::error('ID Surat Janji tidak valid.');
         }
-        $res = $this->billing->cancelPaymentPromise($id, $actor);
-        Response::ok($res, "Surat Janji Bayar {$res['letter_no']} dibatalkan.");
+        try {
+            $res = $this->billing->cancelPaymentPromise($id, $actor, $popScope);
+            Response::ok($res, "Surat Janji Bayar {$res['letter_no']} dibatalkan.");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
     }
 
-    public function runAutoIsolir(array $actor): never
+    public function runAutoIsolir(array $actor, ?int $popScope = null): never
     {
-        $res = $this->billing->runAutoIsolirBatch($actor);
-        Response::ok($res, "Auto-Isolir selesai: {$res['isolated_count']} pelanggan diisolir.");
+        try {
+            $res = $this->billing->runAutoIsolirBatch($actor, $popScope);
+            Response::ok($res, "Auto-Isolir selesai: {$res['isolated_count']} pelanggan diisolir.");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
     }
 
     public function stopPreview(?int $popScope = null): never
@@ -716,8 +737,10 @@ class BillingController
             }
             if ($tab === 'paid') {
                 $where[] = "i.status = 'paid'";
-            } elseif ($tab === 'unpaid' || $tab === 'unpaid_all') {
+            } elseif ($tab === 'unpaid') {
                 $where[] = "i.status = 'unpaid'";
+            } elseif ($tab === 'unpaid_all') {
+                $where[] = "i.status IN ('unpaid', 'overdue', 'partial') AND COALESCE(c.status, '') != 'terminated'";
             } elseif ($tab === 'overdue') {
                 $where[] = "i.status = 'overdue'";
             } elseif ($tab === 'partial') {
@@ -737,12 +760,13 @@ class BillingController
             }
             $this->applyDateFilter($where, $params, $dateField, $dateFrom, $dateTo, 'csv');
             if ($q !== '') {
-                $where[] = '(i.invoice_no LIKE :q OR c.full_name LIKE :q2 OR c.customer_code LIKE :q3 OR c.area LIKE :q4)';
+                $where[] = '(i.invoice_no LIKE :q OR c.full_name LIKE :q2 OR c.customer_code LIKE :q3 OR c.area LIKE :q4 OR c.phone LIKE :q5)';
                 $like = '%' . $q . '%';
                 $params[':q'] = $like;
                 $params[':q2'] = $like;
                 $params[':q3'] = $like;
                 $params[':q4'] = $like;
+                $params[':q5'] = $like;
             }
 
             $rows = $this->db->query(
@@ -755,7 +779,7 @@ class BillingController
             $todayTs = strtotime(date('Y-m-d'));
             foreach ($rows as &$r) {
                 $dueTs = !empty($r['due_date']) ? strtotime((string) $r['due_date']) : $todayTs;
-                $r['overdue_days'] = ($r['status'] !== 'paid' && $dueTs < $todayTs) ? (int) floor(($todayTs - $dueTs) / 86400) : 0;
+                $r['overdue_days'] = (in_array((string) $r['status'], ['unpaid', 'overdue', 'partial'], true) && $dueTs < $todayTs) ? (int) floor(($todayTs - $dueTs) / 86400) : 0;
             }
             $baseName = $tab === 'overdue' ? 'vizbill_menunggak' : 'vizbill_tagihan';
             $suffix = $area !== '' && $area !== 'all' ? '_' . preg_replace('/[^a-zA-Z0-9]+/', '_', strtolower($area)) : '';

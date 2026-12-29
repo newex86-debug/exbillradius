@@ -21,7 +21,7 @@ class BillingService
         $this->radius = $radius;
     }
 
-    public function generateMonthlyInvoices(string $period, array $actor, bool $notifyWa = false): array
+    public function generateMonthlyInvoices(string $period, array $actor, bool $notifyWa = false, ?int $popScope = null): array
     {
         if (!preg_match('/^\d{4}-\d{2}$/', $period)) {
             throw new \InvalidArgumentException('Format periode harus YYYY-MM (contoh: 2026-12)');
@@ -33,14 +33,20 @@ class BillingService
         $ppnRate = (float) ($rules['ppn_rate'] ?? ($settings['ppn_rate'] ?? 11));
 
         $today = date('Y-m-d');
+        $genParams = [':today' => $today];
+        $popCond = '';
+        if ($popScope && $popScope > 0) {
+            $popCond = ' AND c.pop_id = :gpid';
+            $genParams[':gpid'] = $popScope;
+        }
         $customers = $this->db->query(
             "SELECT c.*, p.name AS package_name, p.price AS package_price, p.ppn_included
              FROM customers c
              JOIN packages p ON p.id = c.package_id
              WHERE c.status IN ('active', 'isolated')
                AND c.service_type IN ('pppoe', 'hotspot', 'dedicated')
-               AND NOT (COALESCE(c.is_free, 0) = 1 AND (c.free_until IS NULL OR c.free_until = '' OR c.free_until >= :today))",
-            [':today' => $today]
+               AND NOT (COALESCE(c.is_free, 0) = 1 AND (c.free_until IS NULL OR c.free_until = '' OR c.free_until >= :today)){$popCond}",
+            $genParams
         );
 
         $created = 0;
@@ -166,7 +172,7 @@ class BillingService
     private function loadInvoiceWithCustomer(int $invoiceId): ?array
     {
         return $this->db->queryOne(
-            'SELECT i.*, c.full_name, c.phone, c.pppoe_username, c.bonus_hotspot_enabled, c.bonus_hotspot_username, c.status AS customer_status, p.name AS package_name, p.mikrotik_profile, p.speed_down_mbps, p.speed_up_mbps, r.host AS nas_ip
+            'SELECT i.*, c.pop_id AS pop_id, c.full_name, c.phone, c.pppoe_username, c.bonus_hotspot_enabled, c.bonus_hotspot_username, c.status AS customer_status, p.name AS package_name, p.mikrotik_profile, p.speed_down_mbps, p.speed_up_mbps, r.host AS nas_ip
              FROM invoices i
              JOIN customers c ON c.id = i.customer_id
              LEFT JOIN packages p ON p.id = i.package_id
@@ -436,6 +442,10 @@ class BillingService
         $inv = $this->loadInvoiceWithCustomer($invoiceId);
         if (!$inv) {
             throw new \RuntimeException('Invoice tidak ditemukan.');
+        }
+        $popScope = !empty($meta['pop_scope']) ? (int) $meta['pop_scope'] : 0;
+        if ($popScope > 0 && !empty($inv['pop_id']) && (int) $inv['pop_id'] !== $popScope) {
+            throw new \RuntimeException('Akses ditolak: tagihan berada di cabang POP lain.');
         }
         if ($inv['status'] === 'paid') {
             throw new \RuntimeException('Invoice ini sudah berstatus LUNAS.');
@@ -1176,17 +1186,31 @@ class BillingService
         return ['ok' => true, 'customer' => $customer['full_name'], 'mikrotik' => $mtRes['message']];
     }
 
-    public function createPaymentPromise(int $invoiceId, string $promisedDate, string $reason, bool $autoUnisolir, array $actor): array
+    public function createPaymentPromise(int $invoiceId, string $promisedDate, string $reason, bool $autoUnisolir, array $actor, ?int $popScope = null): array
     {
+        $promisedDate = trim($promisedDate);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $promisedDate)) {
+            throw new \RuntimeException('Format tanggal janji bayar harus YYYY-MM-DD.');
+        }
+        $today = date('Y-m-d');
+        if ($promisedDate < $today) {
+            throw new \RuntimeException('Tanggal janji bayar tidak boleh mundur sebelum hari ini.');
+        }
         $inv = $this->db->queryOne(
-            'SELECT i.*, c.full_name, c.phone, c.status AS customer_status FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.id = :id',
+            'SELECT i.*, c.pop_id AS pop_id, c.full_name, c.phone, c.status AS customer_status FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.id = :id',
             [':id' => $invoiceId]
         );
         if (!$inv) {
             throw new \RuntimeException('Invoice tidak ditemukan.');
         }
-        if ($inv['status'] === 'paid') {
-            throw new \RuntimeException('Invoice sudah lunas, tidak memerlukan Surat Janji Bayar.');
+        if ($popScope && $popScope > 0 && !empty($inv['pop_id']) && (int) $inv['pop_id'] !== $popScope) {
+            throw new \RuntimeException('Akses ditolak: invoice berada di cabang POP lain.');
+        }
+        if (in_array((string) ($inv['status'] ?? ''), ['paid', 'written_off', 'cancelled', 'void'], true)) {
+            throw new \RuntimeException("Invoice berstatus {$inv['status']}, tidak dapat dibuatkan Surat Janji Bayar.");
+        }
+        if (($inv['customer_status'] ?? '') === 'terminated') {
+            throw new \RuntimeException('Pelanggan berstatus Stop Permanen, tidak dapat dibuatkan Surat Janji Bayar.');
         }
 
         $now = date('Y-m-d H:i:s');
@@ -1244,19 +1268,29 @@ class BillingService
         ];
     }
 
-    public function cancelPaymentPromise(int $promiseId, array $actor): array
+    public function cancelPaymentPromise(int $promiseId, array $actor, ?int $popScope = null): array
     {
-        $pr = $this->db->queryOne('SELECT * FROM payment_promises WHERE id = :id', [':id' => $promiseId]);
+        $pr = $this->db->queryOne(
+            'SELECT pp.*, c.pop_id AS pop_id FROM payment_promises pp JOIN customers c ON c.id = pp.customer_id WHERE pp.id = :id',
+            [':id' => $promiseId]
+        );
         if (!$pr) {
             throw new \RuntimeException('Surat Janji Bayar tidak ditemukan.');
         }
+        if ($popScope && $popScope > 0 && !empty($pr['pop_id']) && (int) $pr['pop_id'] !== $popScope) {
+            throw new \RuntimeException('Akses ditolak: Surat Janji Bayar berada di cabang POP lain.');
+        }
         $this->db->update('payment_promises', ['status' => 'cancelled'], 'id = :id', [':id' => $promiseId]);
-        $this->db->update('customers', ['promise_to_pay_until' => null], 'id = :id', [':id' => $pr['customer_id']]);
+        $remMax = $this->db->queryOne(
+            "SELECT MAX(promised_date) AS max_dt FROM payment_promises WHERE customer_id = :cid AND status = 'active'",
+            [':cid' => $pr['customer_id']]
+        );
+        $this->db->update('customers', ['promise_to_pay_until' => ($remMax && !empty($remMax['max_dt'])) ? $remMax['max_dt'] : null], 'id = :id', [':id' => $pr['customer_id']]);
         $this->auth->audit((int) ($actor['id'] ?? 1), $actor['full_name'] ?? 'Admin', 'PROMISE_LETTER_CANCEL', "Membatalkan Surat Janji Bayar {$pr['letter_no']}", 'payment_promise', $promiseId);
         return ['id' => $promiseId, 'letter_no' => $pr['letter_no']];
     }
 
-    public function runAutoIsolirBatch(array $actor): array
+    public function runAutoIsolirBatch(array $actor, ?int $popScope = null): array
     {
         $settings = $this->notifier->getSettings();
         $graceDays = (int) ($settings['auto_isolir_grace_days'] ?? 3);
@@ -1275,16 +1309,28 @@ class BillingService
             [':today' => $today]
         );
 
+        $isoParams = [':cutoff' => $cutoffDate];
+        $popCond = '';
+        if ($popScope && $popScope > 0) {
+            $popCond = ' AND c.pop_id = :ipid';
+            $isoParams[':ipid'] = $popScope;
+        }
         $targets = $this->db->query(
-            "SELECT DISTINCT c.id, c.full_name, c.customer_code, c.auto_isolir_exempt, c.is_free, c.free_until, c.promise_to_pay_until, i.invoice_no, i.due_date, i.total_amount
+            "SELECT c.id, c.full_name, c.customer_code, c.auto_isolir_exempt, c.is_free, c.free_until, c.promise_to_pay_until, i.invoice_no, i.due_date, i.total_amount
              FROM customers c
              JOIN invoices i ON i.customer_id = c.id
-             WHERE c.status = 'active' AND i.status IN ('unpaid', 'overdue', 'partial') AND i.due_date <= :cutoff",
-            [':cutoff' => $cutoffDate]
+             WHERE c.status = 'active' AND i.status IN ('unpaid', 'overdue', 'partial') AND i.due_date <= :cutoff{$popCond}
+             ORDER BY i.due_date ASC, i.id ASC",
+            $isoParams
         );
 
         $isolatedList = [];
+        $seenCustIds = [];
         foreach ($targets as $t) {
+            $cid = (int) $t['id'];
+            if (isset($seenCustIds[$cid])) {
+                continue;
+            }
             if ((int) ($t['auto_isolir_exempt'] ?? 0) === 1) {
                 continue;
             }
@@ -1294,7 +1340,8 @@ class BillingService
             if (!empty($t['promise_to_pay_until']) && $t['promise_to_pay_until'] >= $today) {
                 continue;
             }
-            $this->isolateCustomer((int) $t['id'], $actor, "Auto-Isolir melewati grace period {$graceDays} hari (Invoice {$t['invoice_no']})");
+            $seenCustIds[$cid] = true;
+            $this->isolateCustomer($cid, $actor, "Auto-Isolir melewati grace period {$graceDays} hari (Invoice {$t['invoice_no']})");
             $isolatedList[] = $t;
         }
 
