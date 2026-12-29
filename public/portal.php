@@ -26,7 +26,7 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/nexabill.css?v=11.12">
+  <link rel="stylesheet" href="assets/css/nexabill.css?v=11.13">
   <script>(function(){document.documentElement.setAttribute('data-theme','light');try{localStorage.setItem('nexabill_theme','light');}catch(_){}})();</script>
   <style>
     .portal-wrap { max-width: 1020px; margin: 0 auto; padding: 28px 20px 60px; position: relative; z-index: 1; }

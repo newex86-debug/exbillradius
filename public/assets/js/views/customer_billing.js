@@ -1,7 +1,7 @@
 /**
  * VizBill — Penagihan Pelanggan (Menu Penagih / Kolektor Tagihan Internet)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.12';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.13';
 
 let _cbScope = 'global';
 let _cbTab = 'unpaid';
@@ -263,8 +263,8 @@ async function customer_billing(el, forcedTab = null) {
         },
         {
           key: 'overdue', tone: 'fin-tone-rose',
-          title: 'Jatuh Tempo', value: fmtRp(s.total_overdue || 0),
-          pill: `${Number(s.cnt_overdue || 0)} inv`, meta: `Bln lalu: ${Number(s.cnt_overdue_prev || 0)} (${fmtRp(s.total_overdue_prev || 0)}) • JT bln ini: ${Number(s.cnt_overdue_current || 0)}`,
+          title: 'Total Telat (Bln Lalu + JT)', value: fmtRp(s.total_overdue || 0),
+          pill: `${Number(s.cnt_overdue || 0)} inv`, meta: `Tunggak bln lalu: ${Number(s.cnt_overdue_prev || 0)} • Lewat JT bln ini: ${Number(s.cnt_overdue_current || 0)}`,
           valStyle: Number(s.cnt_overdue || 0) > 0 ? 'color:var(--rose);' : '',
           onclick: "Views.switchCustomerBillingTab('overdue')",
         },
@@ -298,7 +298,6 @@ async function customer_billing(el, forcedTab = null) {
               ['unpaid', 'Belum Lunas', tc.unpaid || 0],
               ['partial', 'Sebagian', tc.partial || 0],
               ['promise', 'Janji Bayar', tc.promise || 0],
-              ['overdue', 'Jatuh Tempo', tc.overdue || 0],
               ['overdue_prev', 'Tunggak Bln Lalu', tc.overdue_prev || 0],
               ['overdue_current', 'Lewat JT Bln Ini', tc.overdue_current || 0],
               ['paid', 'Sudah Lunas', tc.paid || 0],
