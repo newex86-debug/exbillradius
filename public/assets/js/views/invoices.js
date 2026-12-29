@@ -1,10 +1,11 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.21';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.22';
 
 // =========================================================================
 // 5. TAGIHAN, PEMBAYARAN, SURAT JANJI BAYAR & BAYAR SEBAGIAN
 // =========================================================================
 let _invTab = 'all';
 let _invCashAccountsCache = [];
+let _invCompanyBanksCache = [];
 let _invFilters = {
   q: '',
   period: 'all',
@@ -146,6 +147,7 @@ async function invoices(el, filters = null) {
   const areas = res.data.areas || [];
   const sum = res.data.summary || {};
   _invCashAccountsCache = res.data.cash_accounts || [];
+  _invCompanyBanksCache = res.data.company_banks || [];
 
   const tabBtn = (id, label, cnt) =>
     `<button type="button" class="fin-tab-pill ${_invTab === id ? 'active' : ''}" onclick="Views.switchInvoiceTab('${id}')"><span>${label}</span><span class="fin-tab-cnt">${cnt ?? 0}</span></button>`;
@@ -705,7 +707,19 @@ function openGenerateInvoicesModal() {
   });
 }
 
-function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 0, pendingAmount = 0, ruleMeta = null) {
+function _formatCashAccLabel(a) {
+  const ico = a.account_type === 'bank' ? '🏦' : (a.account_type === 'gateway' ? '📱' : (a.account_type === 'ewallet' ? '💳' : '💵'));
+  const parts = [a.name];
+  if (a.bank_name && !String(a.name || '').toLowerCase().includes(String(a.bank_name).toLowerCase())) {
+    parts.push(a.bank_name);
+  }
+  if (a.account_number) {
+    parts.push(a.account_number);
+  }
+  return `${ico} ${parts.join(' — ')} (${(a.account_type || 'cash').toUpperCase()})`;
+}
+
+async function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 0, pendingAmount = 0, ruleMeta = null) {
   _closeInvDropdown();
   const remaining = Math.max(0, Math.round(Number(amount) - Number(alreadyPaid || 0)));
   const pend = Math.max(0, Math.round(Number(pendingAmount || 0)));
@@ -713,6 +727,14 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
   if (claimable <= 0) {
     toast(`Tagihan ${invoiceNo} sudah memiliki setoran ${fmtRp(pend)} menunggu validasi di menu Validasi Setoran.`, 'warning');
     return;
+  }
+
+  if (!_invCashAccountsCache.length || !_invCompanyBanksCache.length) {
+    try {
+      const bootRes = await api('invoices', { params: { tab: 'unpaid', period: 'all' } });
+      _invCashAccountsCache = bootRes.data?.cash_accounts || [];
+      _invCompanyBanksCache = bootRes.data?.company_banks || [];
+    } catch (_) {}
   }
 
   const rm = (ruleMeta && typeof ruleMeta === 'object') ? ruleMeta : {};
@@ -726,12 +748,18 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
   const lockedByTerimaSetoran = pend > 0 || custPendCnt > 0;
   const canOfficeDirect = ['superadmin', 'admin', 'finance'].includes(userRole) && !lockedByTerimaSetoran;
   const accs = _invCashAccountsCache || [];
+  const companyBanks = _invCompanyBanksCache || [];
   const pickAccForType = (type) => {
     const m = accs.find(a => a.account_type === type)
       || (type === 'gateway' ? accs.find(a => a.account_type === 'bank') : null)
       || accs.find(a => Number(a.is_default) === 1)
       || accs[0];
     return m ? String(m.id) : '';
+  };
+  const pickCompanyBankForType = (wantedType) => {
+    if (!companyBanks.length) return '';
+    const m = companyBanks.find(b => b.account_type === wantedType) || companyBanks[0];
+    return m ? String(m.key) : '';
   };
   const hasBreakdown = Number(rm.subtotal || 0) > 0 || Number(rm.psbFee || 0) > 0;
 
@@ -823,20 +851,43 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
           <label class="form-label">Masuk ke Akun Kas / Bank (Buku Kas Global) *</label>
           <select id="payCashAccSel" class="input" name="cash_account_id">
             ${accs.length
-              ? accs.map(a => `<option value="${a.id}" data-type="${esc(a.account_type || 'cash')}" ${String(a.id) === pickAccForType('cash') ? 'selected' : ''}>🏦 ${esc(a.name)} (${esc((a.account_type || 'cash').toUpperCase())})</option>`).join('')
+              ? accs.map(a => `<option value="${a.id}" data-type="${esc(a.account_type || 'cash')}" ${String(a.id) === pickAccForType('cash') ? 'selected' : ''}>${esc(_formatCashAccLabel(a))}</option>`).join('')
               : '<option value="">Kas / Bank Default</option>'
             }
           </select>
+        </div>
+        <div id="payCompanyBankWrap" class="pay-bank-box" style="display:none;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <label class="form-label" style="margin:0;">🏢 Pilih Bank / Rekening Perusahaan Tujuan *</label>
+            <span class="text-muted" style="font-size:10px;">Dari Pengaturan &amp; Buku Kas Global</span>
+          </div>
+          ${companyBanks.length ? `
+            <div id="payBankChipsWrap" class="pay-bank-grid">
+              ${companyBanks.map((b, idx) => `
+                <button type="button" class="pay-bank-chip ${idx === 0 ? 'active' : ''}" data-bank-key="${esc(b.key)}" data-acc-id="${esc(String(b.cash_account_id || ''))}" data-bank-type="${esc(b.account_type || 'bank')}">
+                  <div class="pay-bank-chip-top">
+                    <span>${b.account_type === 'gateway' ? '📱' : '🏦'} ${esc(b.short_name)}</span>
+                    <span class="badge badge-muted" style="font-size:9px;padding:1px 5px;">${esc(b.badge || 'Bank')}</span>
+                  </div>
+                  <div class="pay-bank-chip-sub" title="${esc(b.label)}">${esc(b.account_number || b.label)}</div>
+                </button>
+              `).join('')}
+            </div>
+            <select id="payCompanyBankSel" class="input" name="company_bank" style="font-size:12px;">
+              ${companyBanks.map((b, idx) => `<option value="${esc(b.key)}" data-acc-id="${esc(String(b.cash_account_id || ''))}" data-bank-type="${esc(b.account_type || 'bank')}" data-label="${esc(b.label)}" data-short="${esc(b.short_name)}" ${idx === 0 ? 'selected' : ''}>${b.account_type === 'gateway' ? '📱' : '🏦'} ${esc(b.label)}</option>`).join('')}
+              <option value="__manual__" data-label="" data-short="">✍️ Bank / Tujuan Lainnya (Input Manual di bawah)</option>
+            </select>
+          ` : `<div class="text-muted" style="font-size:11.5px;margin-top:4px;">Belum ada rekening bank perusahaan terdaftar di Pengaturan. Gunakan kolom manual di bawah.</div>`}
         </div>
         <div id="payTfExtraWrap" style="display:none;">
           <div class="form-grid" style="gap:10px;">
             <div class="form-group">
               <label class="form-label">Nama Pengirim Rekening</label>
-              <input class="input" name="sender_name" placeholder="Nama pemilik rekening">
+              <input id="paySenderNameInp" class="input" name="sender_name" placeholder="Nama pemilik rekening">
             </div>
             <div class="form-group">
-              <label class="form-label">Bank Pengirim / Tujuan</label>
-              <input class="input" name="transfer_bank" placeholder="BCA / BRI / Mandiri / QRIS">
+              <label class="form-label">Bank Pengirim / Catatan Tujuan</label>
+              <input id="payTransferBankInp" class="input" name="transfer_bank" placeholder="Opsional jika pengirim beda bank (mis: BRI)">
             </div>
           </div>
         </div>
@@ -872,20 +923,52 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
   `, 540);
 
   const flowSel = document.getElementById('payFlowModeSel');
+  const accSel = document.getElementById('payCashAccSel');
+  const compBankSel = document.getElementById('payCompanyBankSel');
+  let _syncingPayBank = false;
+
+  const selectCompanyBankByKey = (bankKey, syncCashAcc = true) => {
+    if (!compBankSel) return;
+    _syncingPayBank = true;
+    try {
+      if (bankKey) compBankSel.value = bankKey;
+      const curKey = compBankSel.value;
+      document.querySelectorAll('#payBankChipsWrap .pay-bank-chip').forEach(ch => {
+        ch.classList.toggle('active', ch.getAttribute('data-bank-key') === curKey);
+      });
+      const selOpt = compBankSel.selectedOptions[0];
+      const linkedAccId = selOpt?.getAttribute('data-acc-id') || '';
+      if (syncCashAcc && accSel && linkedAccId && accSel.querySelector(`option[value="${CSS.escape(linkedAccId)}"]`)) {
+        accSel.value = linkedAccId;
+      }
+    } finally {
+      _syncingPayBank = false;
+    }
+  };
+
+  const syncBankBoxVisibility = () => {
+    const mode = canOfficeDirect ? (flowSel?.value || 'office_cash') : 'collector_queue';
+    const isOffice = mode === 'office_cash' || mode === 'office_tf';
+    const selAccType = accSel?.selectedOptions[0]?.getAttribute('data-type') || 'cash';
+    const showBankDetails = isOffice && (mode === 'office_tf' || ['bank', 'gateway', 'ewallet'].includes(selAccType));
+    const cbWrap = document.getElementById('payCompanyBankWrap');
+    const tfWrap = document.getElementById('payTfExtraWrap');
+    if (cbWrap) cbWrap.style.display = showBankDetails ? '' : 'none';
+    if (tfWrap) tfWrap.style.display = showBankDetails ? '' : 'none';
+    return showBankDetails;
+  };
+
   const syncFlowUi = () => {
     const mode = canOfficeDirect ? (flowSel?.value || 'office_cash') : 'collector_queue';
     const isOffice = mode === 'office_cash' || mode === 'office_tf';
     const isPart = document.getElementById('payModeSel')?.value === 'partial';
     const officeWrap = document.getElementById('payOfficeFieldsWrap');
-    const tfWrap = document.getElementById('payTfExtraWrap');
     const colWrap = document.getElementById('payCollectorMethodWrap');
     const offBanner = document.getElementById('payInfoOfficeBanner');
     const qBanner = document.getElementById('payInfoQueueBanner');
     const subBtn = document.getElementById('paySubmitBtn');
-    const accSel = document.getElementById('payCashAccSel');
 
     if (officeWrap) officeWrap.style.display = isOffice ? '' : 'none';
-    if (tfWrap) tfWrap.style.display = mode === 'office_tf' ? '' : 'none';
     if (colWrap) colWrap.style.display = isOffice ? 'none' : '';
     if (offBanner) {
       offBanner.style.display = isOffice ? '' : 'none';
@@ -904,8 +987,39 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
       const wantedType = mode === 'office_tf' ? (defMethodCode.startsWith('gateway_') ? 'gateway' : 'bank') : 'cash';
       const wanted = pickAccForType(wantedType);
       if (wanted) accSel.value = wanted;
+      if (mode === 'office_tf') {
+        const defBankKey = pickCompanyBankForType(wantedType);
+        if (defBankKey) selectCompanyBankByKey(defBankKey, true);
+      }
     }
+    syncBankBoxVisibility();
   };
+
+  document.querySelectorAll('#payBankChipsWrap .pay-bank-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectCompanyBankByKey(btn.getAttribute('data-bank-key') || '', true);
+    });
+  });
+
+  compBankSel?.addEventListener('change', () => {
+    if (_syncingPayBank) return;
+    selectCompanyBankByKey(compBankSel.value, true);
+  });
+
+  accSel?.addEventListener('change', () => {
+    if (_syncingPayBank) return;
+    const accId = accSel.value;
+    const accType = accSel.selectedOptions[0]?.getAttribute('data-type') || 'cash';
+    const isVisible = syncBankBoxVisibility();
+    if (isVisible && compBankSel) {
+      const curAcc = compBankSel.selectedOptions[0]?.getAttribute('data-acc-id') || '';
+      if (curAcc !== accId) {
+        const matchOpt = [...compBankSel.options].find(o => o.getAttribute('data-acc-id') === accId)
+          || [...compBankSel.options].find(o => o.getAttribute('data-bank-type') === accType);
+        if (matchOpt) selectCompanyBankByKey(matchOpt.value, false);
+      }
+    }
+  });
   document.getElementById('payModeSel')?.addEventListener('change', (e) => {
     const isPart = e.target.value === 'partial';
     const wrap = document.getElementById('partialAmtWrap');
@@ -939,20 +1053,35 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
     try {
       const body = Object.fromEntries(new FormData(e.target).entries());
       const flowMode = canOfficeDirect ? (flowSel?.value || 'office_cash') : 'collector_queue';
-      if (flowMode === 'office_cash') {
+      const selAccType = accSel?.selectedOptions[0]?.getAttribute('data-type') || 'cash';
+      const isTfActive = (flowMode === 'office_tf') || (flowMode === 'office_cash' && ['bank', 'gateway', 'ewallet'].includes(selAccType));
+      if (flowMode === 'office_cash' && !isTfActive) {
         body.validation_mode = 'validated';
         body.source_type = 'admin';
         body.method = 'Cash Kantor';
         body.channel = 'Loket Kantor (Cash)';
-      } else if (flowMode === 'office_tf') {
+        delete body.sender_name;
+        delete body.transfer_bank;
+      } else if (flowMode === 'office_tf' || (flowMode === 'office_cash' && isTfActive)) {
+        const compOpt = compBankSel?.selectedOptions[0];
+        const compLabel = (compOpt?.getAttribute('data-label') || '').trim();
+        const compShort = (compOpt?.getAttribute('data-short') || '').trim();
+        const compType = compOpt?.getAttribute('data-bank-type') || selAccType;
+        const senderBankTxt = String(body.transfer_bank || '').trim();
+        if (compLabel && senderBankTxt) {
+          body.transfer_bank = `${senderBankTxt} → ${compLabel}`.slice(0, 120);
+        } else if (compLabel) {
+          body.transfer_bank = compLabel.slice(0, 120);
+        }
         body.validation_mode = 'validated';
         body.source_type = 'admin';
-        body.method = 'Transfer Bank';
-        body.channel = 'Loket Kantor (Transfer)';
+        body.method = compType === 'gateway' ? 'QRIS / Gateway' : 'Transfer Bank';
+        body.channel = compShort ? `Loket Kantor (${compShort})` : 'Loket Kantor (Transfer)';
       } else {
         body.validation_mode = 'pending';
         body.source_type = 'collector';
       }
+      delete body.company_bank;
       if (body.cash_account_id) body.cash_account_id = Number(body.cash_account_id);
       const res = await api('invoice_pay', { method: 'POST', body });
       closeModal();

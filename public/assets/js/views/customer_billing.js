@@ -1,7 +1,7 @@
 /**
  * VizBill — Penagihan Pelanggan (Menu Penagih / Kolektor Tagihan Internet)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.21';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.22';
 
 let _cbScope = 'global';
 let _cbTab = 'unpaid';
@@ -1030,6 +1030,16 @@ function dismissCsSyncBanner() {
   if (el) customer_settlements(el);
 }
 
+function _csFormatCashAccLabel(a) {
+  const ico = a.account_type === 'bank' ? '🏦' : (a.account_type === 'gateway' ? '📱' : (a.account_type === 'ewallet' ? '💳' : '💵'));
+  const parts = [a.name];
+  if (a.bank_name && !String(a.name || '').toLowerCase().includes(String(a.bank_name).toLowerCase())) {
+    parts.push(a.bank_name);
+  }
+  if (a.account_number) parts.push(a.account_number);
+  return `${ico} ${parts.join(' — ')} (${(a.account_type || 'cash').toUpperCase()})`;
+}
+
 async function validateCustomerSettlement(paymentId, receiptNo, customerName, amount) {
   const row = _csRowsCache.find(x => Number(x.id) === Number(paymentId)) || {};
   const accs = _csCashAccountsCache || [];
@@ -1060,7 +1070,7 @@ async function validateCustomerSettlement(paymentId, receiptNo, customerName, am
         <label class="form-label">Pilih Akun Kas / Bank Tujuan di Buku Kas Global *</label>
         <select class="input" name="cash_account_id" required>
           ${accs.length
-            ? accs.map(a => `<option value="${a.id}" ${String(a.id) === defAccId ? 'selected' : ''}>🏦 ${esc(a.name)} (${esc((a.account_type || 'cash').toUpperCase())})</option>`).join('')
+            ? accs.map(a => `<option value="${a.id}" ${String(a.id) === defAccId ? 'selected' : ''}>${esc(_csFormatCashAccLabel(a))}</option>`).join('')
             : '<option value="">Kas / Bank Default (Auto-Map dari Metode Bayar)</option>'
           }
         </select>
@@ -1127,7 +1137,7 @@ async function validateBatchCustSettlements() {
         <label class="form-label">Akun Kas / Bank Tujuan (Opsional — Kosongkan untuk Auto-Map per Metode)</label>
         <select class="input" name="cash_account_id">
           <option value="">✨ Otomatis Sesuai Metode Pembayaran Masing-Masing (Tunai → Kas, Transfer → Bank)</option>
-          ${accs.map(a => `<option value="${a.id}">🏦 Semua Masuk ke: ${esc(a.name)} (${esc((a.account_type || 'cash').toUpperCase())})</option>`).join('')}
+          ${accs.map(a => `<option value="${a.id}">Semua Masuk ke: ${esc(_csFormatCashAccLabel(a))}</option>`).join('')}
         </select>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">

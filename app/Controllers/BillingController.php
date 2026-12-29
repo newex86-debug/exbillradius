@@ -381,9 +381,7 @@ class BillingController
         unset($prRow);
         $summary['cnt_promise'] = count(array_filter($promises, fn($x) => in_array($x['status'], ['active', 'breached'], true)));
 
-        $cashAccounts = $this->db->query(
-            'SELECT id, code, name, account_type, is_default, pop_id FROM cash_accounts ORDER BY is_default DESC, id ASC'
-        );
+        [$cashAccounts, $companyBanks] = $this->getCashAccountsAndCompanyBanks();
 
         Response::ok([
             'items'         => $rows,
@@ -392,7 +390,155 @@ class BillingController
             'areas'         => $areas,
             'summary'       => $summary,
             'cash_accounts' => $cashAccounts,
+            'company_banks' => $companyBanks,
         ]);
+    }
+
+    /**
+     * Load active cash_accounts + company bank accounts configured in Settings & Buku Kas Global.
+     */
+    private function getCashAccountsAndCompanyBanks(): array
+    {
+        $cashAccounts = $this->db->query(
+            'SELECT id, code, name, account_type, bank_name, account_number, is_default, pop_id
+             FROM cash_accounts
+             WHERE COALESCE(is_active, 1) = 1
+             ORDER BY is_default DESC, id ASC'
+        );
+
+        $settingRows = $this->db->query(
+            "SELECT setting_key, setting_value
+             FROM settings
+             WHERE setting_key IN ('bank_primary', 'bank_secondary', 'isp_legal_name', 'isp_name')"
+        );
+        $stMap = [];
+        foreach ($settingRows as $sr) {
+            $stMap[(string) $sr['setting_key']] = trim((string) ($sr['setting_value'] ?? ''));
+        }
+
+        $firstByType = [];
+        foreach ($cashAccounts as $ca) {
+            $t = strtolower(trim((string) ($ca['account_type'] ?? 'cash')));
+            if (!isset($firstByType[$t])) {
+                $firstByType[$t] = (int) $ca['id'];
+            }
+        }
+        $defaultBankAccId = $firstByType['bank'] ?? ($firstByType['cash'] ?? (int) ($cashAccounts[0]['id'] ?? 0));
+
+        $matchBankAccountId = static function (string $bankHint) use ($cashAccounts, $defaultBankAccId): int {
+            $needle = strtolower(trim($bankHint));
+            if ($needle !== '') {
+                foreach ($cashAccounts as $ca) {
+                    if (strtolower((string) ($ca['account_type'] ?? '')) !== 'bank') {
+                        continue;
+                    }
+                    $hay = strtolower(trim((string) ($ca['bank_name'] ?? '') . ' ' . (string) ($ca['name'] ?? '')));
+                    if (!str_contains($hay, '/') && str_contains($hay, $needle)) {
+                        return (int) $ca['id'];
+                    }
+                }
+            }
+            return $defaultBankAccId;
+        };
+
+        $extractShortBank = static function (string $raw): string {
+            $s = trim($raw);
+            if ($s === '') {
+                return '';
+            }
+            $parts = preg_split('/[\s\-\/(:]+/', $s);
+            return mb_substr(trim((string) ($parts[0] ?? $s)), 0, 40);
+        };
+
+        $extractAccNo = static function (string $raw): string {
+            if (preg_match('/\b(\d[\d\-]{4,24}\d)\b/', $raw, $m)) {
+                return $m[1];
+            }
+            return '';
+        };
+
+        $companyBanks = [];
+        $seenLabels = [];
+
+        foreach (['bank_primary' => 'Utama', 'bank_secondary' => 'Alternatif'] as $sKey => $badge) {
+            $val = $stMap[$sKey] ?? '';
+            if ($val === '') {
+                continue;
+            }
+            $short = $extractShortBank($val);
+            $accNo = $extractAccNo($val);
+            $seenLabels[strtolower($val)] = true;
+            $companyBanks[] = [
+                'key'             => $sKey,
+                'label'           => $val,
+                'short_name'      => $short ?: 'Bank',
+                'account_number'  => $accNo,
+                'badge'           => $badge,
+                'account_type'    => 'bank',
+                'cash_account_id' => $matchBankAccountId($short),
+                'source'          => 'settings',
+            ];
+        }
+
+        foreach ($cashAccounts as $ca) {
+            $t = strtolower(trim((string) ($ca['account_type'] ?? 'cash')));
+            if (!in_array($t, ['bank', 'gateway', 'ewallet'], true)) {
+                continue;
+            }
+            $bName = trim((string) ($ca['bank_name'] ?? ''));
+            $bNo = trim((string) ($ca['account_number'] ?? ''));
+            $caName = trim((string) ($ca['name'] ?? ''));
+
+            // Skip generic placeholder if specific company banks from settings already exist
+            if ($t === 'bank' && count($companyBanks) > 0 && $bNo === '' && ($bName === '' || str_contains($bName, '/'))) {
+                continue;
+            }
+
+            $disp = $bName !== '' ? $bName : $caName;
+            if ($bNo !== '') {
+                $disp .= " {$bNo}";
+            }
+            if ($caName !== '' && stripos($disp, $caName) === false) {
+                $disp .= " ({$caName})";
+            }
+            $norm = strtolower($disp);
+            if (isset($seenLabels[$norm])) {
+                continue;
+            }
+            $seenLabels[$norm] = true;
+
+            $companyBanks[] = [
+                'key'             => 'acc_' . (int) $ca['id'],
+                'label'           => $disp,
+                'short_name'      => $bName !== '' ? $bName : $caName,
+                'account_number'  => $bNo,
+                'badge'           => $t === 'gateway' ? 'Gateway' : ($t === 'ewallet' ? 'E-Wallet' : 'Buku Kas'),
+                'account_type'    => $t,
+                'cash_account_id' => (int) $ca['id'],
+                'source'          => 'cash_account',
+            ];
+        }
+
+        if (empty($companyBanks) && $defaultBankAccId > 0) {
+            foreach ($cashAccounts as $ca) {
+                if ((int) $ca['id'] === $defaultBankAccId) {
+                    $bName = trim((string) ($ca['bank_name'] ?? '')) ?: (string) $ca['name'];
+                    $companyBanks[] = [
+                        'key'             => 'acc_' . (int) $ca['id'],
+                        'label'           => $bName,
+                        'short_name'      => $bName,
+                        'account_number'  => (string) ($ca['account_number'] ?? ''),
+                        'badge'           => 'Bank',
+                        'account_type'    => (string) ($ca['account_type'] ?? 'bank'),
+                        'cash_account_id' => (int) $ca['id'],
+                        'source'          => 'cash_account',
+                    ];
+                    break;
+                }
+            }
+        }
+
+        return [$cashAccounts, $companyBanks];
     }
 
     public function generateInvoices(array $actor, ?int $popScope = null): never
@@ -1437,9 +1583,7 @@ class BillingController
         $methods = array_keys($methodSet);
         sort($methods);
 
-        $cashAccounts = $this->db->query(
-            'SELECT id, code, name, account_type, is_default, pop_id FROM cash_accounts ORDER BY is_default DESC, id ASC'
-        );
+        [$cashAccounts, $companyBanks] = $this->getCashAccountsAndCompanyBanks();
 
         return [
             'items'         => $items,
@@ -1449,6 +1593,7 @@ class BillingController
             'collectors'    => $collectors,
             'methods'       => $methods,
             'cash_accounts' => $cashAccounts,
+            'company_banks' => $companyBanks,
             'open_invoices' => $openInvoices,
             'today'         => $today,
             'current_month' => $curMonth,
