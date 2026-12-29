@@ -280,7 +280,9 @@ class OperationsController
             }
         } else {
             $price = isset($in['price']) && $in['price'] !== '' ? max(0, (float) $in['price']) : (float) ($pkg['price'] ?? 10000);
-            if ($resellerName !== '' && !isset($in['reseller_commission_pct'])) {
+            if ($resellerName === '') {
+                $commPct = 0.0;
+            } elseif (!isset($in['reseller_commission_pct']) || $in['reseller_commission_pct'] === '') {
                 if ((float) ($pkg['reseller_margin'] ?? 0) > 0 && $price > 0) {
                     $commPct = min(60.0, round(min($price, (float) $pkg['reseller_margin']) / $price * 100, 2));
                 } elseif ($resellerRow) {
@@ -289,7 +291,7 @@ class OperationsController
                     $commPct = 0.0;
                 }
             } else {
-                $commPct = max(0.0, min(60.0, (float) ($in['reseller_commission_pct'] ?? 0)));
+                $commPct = max(0.0, min(60.0, (float) $in['reseller_commission_pct']));
             }
         }
 
@@ -366,6 +368,9 @@ class OperationsController
             }
             if ($this->db->queryOne('SELECT id FROM customers WHERE LOWER(pppoe_username) = LOWER(:c)', [':c' => $customCode])) {
                 Response::error("Username '{$customCode}' bentrok dengan akun pelanggan aktif.", 400);
+            }
+            if ($this->db->queryOne("SELECT id FROM radcheck WHERE LOWER(username) = LOWER(:c) AND attribute = 'Cleartext-Password'", [':c' => $customCode])) {
+                Response::error("Username '{$customCode}' sudah terdaftar di FreeRADIUS.", 400);
             }
             if ($userMode === 'separate' && $customPassword !== '' && strlen($customPassword) < 3) {
                 Response::error('Password voucher minimal 3 karakter.', 400);

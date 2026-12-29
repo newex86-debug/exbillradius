@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.29';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.30';
 
 // =========================================================================
 // 8. HOTSPOT & VOUCHER GENERATOR (SMART MIKHMON-CLASS ENGINE)
@@ -957,7 +957,7 @@ async function openVoucherModal(preselectPkgId = null) {
 
   const initSingleCode = genRandCode('alnum_upper', 7);
   const initSinglePass = genRandCode('alnum_upper', 6);
-  const initSinglePkgId = preselectPkgId ? String(preselectPkgId) : '';
+  const initSinglePkgId = preselectPkgId ? String(preselectPkgId) : (firstPkg && firstPkg.id ? String(firstPkg.id) : '');
 
   const fmtShortDur = (p) => {
     if (!p) return '-';
@@ -972,11 +972,14 @@ async function openVoucherModal(preselectPkgId = null) {
     ${(_voucherResellersCache || []).filter(n => !resellerAgents.some(a => a.name === n)).map(n => `<option value="name:${esc(n)}" data-id="" data-name="${esc(n)}" data-disc="0" data-balance="0" data-limit="0">${esc(n)}</option>`).join('')}
   `;
 
-  openModal(`🎫 Generator Voucher Hotspot <span class="badge badge-info" style="font-size:10px;vertical-align:middle;margin-left:6px;">MikroTik / RADIUS</span>`, `
-    <div class="text-muted" style="font-size:12px;margin:-6px 0 12px;">Buat voucher kustom satuan atau cetak voucher massal otomatis</div>
+  openModal('🎫 Generator Voucher Hotspot', `
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:-8px 0 10px;">
+      <span class="text-muted" style="font-size:12px;">Buat voucher kustom satuan atau cetak voucher massal otomatis</span>
+      <span class="badge badge-info" style="font-size:10px;">MikroTik / RADIUS</span>
+    </div>
 
     <!-- Tab Switcher -->
-    <div style="display:flex;gap:8px;border-bottom:1.5px solid var(--border);margin-bottom:14px;padding-bottom:8px;">
+    <div style="display:flex;gap:8px;border-bottom:1.5px solid var(--border);margin-bottom:12px;padding-bottom:8px;">
       <button type="button" id="vgTabSingle" class="btn btn-primary btn-sm" style="gap:6px;">
         <span>👤 Single Voucher (Satuan)</span>
         <span class="badge" style="background:rgba(255,255,255,0.18);color:inherit;font-size:9.5px;padding:1px 6px;">Kustom</span>
@@ -1037,6 +1040,7 @@ async function openVoucherModal(preselectPkgId = null) {
               <button type="button" id="vsRandCodeBtn" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;color:var(--accent);">↻ Acak</button>
             </div>
             <input id="vsCodeInp" name="custom_code" class="input mono" required maxlength="40" value="${esc(initSingleCode)}" placeholder="Contoh: VCSJYG5" style="font-size:15px;font-weight:800;letter-spacing:0.06em;">
+            <div id="vsCodeHint" style="display:none;margin-top:4px;font-size:10.5px;color:var(--rose);font-weight:600;"></div>
             <div id="vsPassWrap" style="display:none;margin-top:10px;padding-top:8px;border-top:1px dashed var(--border);">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
                 <label class="form-label" style="margin:0;">Password Login *</label>
@@ -1130,7 +1134,7 @@ async function openVoucherModal(preselectPkgId = null) {
         </div>
       </div>
 
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:16px;padding-top:12px;border-top:1px solid var(--border);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;padding-top:12px;padding-bottom:4px;border-top:1px solid var(--border);">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
         <button type="submit" id="vsSubmitBtn" class="btn btn-primary" ${initSinglePkgId ? '' : 'disabled'}>Buat 1 Voucher</button>
       </div>
@@ -1329,7 +1333,7 @@ async function openVoucherModal(preselectPkgId = null) {
       </div>
 
       <!-- Footer -->
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-top:10px;border-top:1px solid var(--border);">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-top:10px;padding-bottom:4px;border-top:1px solid var(--border);">
         <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;color:var(--text-main);">
           <input type="checkbox" id="vcrAutoPrint" checked>
           <span>🖨 Langsung buka cetak kartu</span>
@@ -1420,6 +1424,7 @@ async function openVoucherModal(preselectPkgId = null) {
     vsResellerPayWrap.style.display = (!isFree && hasReseller) ? 'block' : 'none';
     vsOfficePayWrap.style.display = (!isFree && !hasReseller) ? 'block' : 'none';
 
+    let singleSaldoBlocked = false;
     if (vsResellerPayNote) {
       if (!isFree && hasReseller && pkg) {
         const rOpt = vsResellerSel.options[vsResellerSel.selectedIndex];
@@ -1428,16 +1433,19 @@ async function openVoucherModal(preselectPkgId = null) {
         const rLim = Number(rOpt?.dataset?.limit || 0);
         const rDisc = Number(rOpt?.dataset?.disc || 0);
         const pkgMarg = Number(pkg.reseller_margin || 0);
-        const discAmt = pkgMarg > 0 ? Math.min(price, pkgMarg) : Math.round(price * (rDisc / 100));
+        const effCommPct = pkgMarg > 0 && price > 0 ? Math.min(60, Math.round((Math.min(price, pkgMarg) / price) * 10000) / 100) : Math.min(60, Math.max(0, rDisc));
+        const discAmt = Math.round(price * (effCommPct / 100));
         const modal = Math.max(0, price - discAmt);
         const payMode = vsResellerPayHid.value || 'saldo';
         vsResellerPayNote.style.display = 'block';
         if (payMode === 'saldo') {
           if (!rId) {
+            singleSaldoBlocked = true;
             vsResellerPayNote.style.background = 'rgba(245,158,11,0.12)';
             vsResellerPayNote.style.color = '#b45309';
             vsResellerPayNote.innerHTML = `ℹ Reseller belum terdaftar di dompet saldo — pilih <b>Tunai / Kasbon / Konsinyasi</b>.`;
           } else if ((rBal + rLim) < modal) {
+            singleSaldoBlocked = true;
             vsResellerPayNote.style.background = 'rgba(244,63,94,0.1)';
             vsResellerPayNote.style.color = '#be123c';
             vsResellerPayNote.innerHTML = `⚠ Saldo <b>${fmtRp(rBal)}</b> kurang dari modal <b>${fmtRp(modal)}</b>${discAmt > 0 ? ` (Margin ${fmtRp(discAmt)})` : ''}. Pilih Tunai/Kasbon/Konsinyasi atau topup saldo.`;
@@ -1467,7 +1475,18 @@ async function openVoucherModal(preselectPkgId = null) {
     const isSep = vsCredModeHid.value === 'separate';
     vsPassWrap.style.display = isSep ? 'block' : 'none';
 
-    const codeVal = (vsCodeInp.value || '').trim() || '-';
+    const rawCodeVal = (vsCodeInp.value || '').trim();
+    const codeValid = /^[a-zA-Z0-9._@-]{3,40}$/.test(rawCodeVal);
+    const vsCodeHint = document.getElementById('vsCodeHint');
+    if (vsCodeHint) {
+      if (rawCodeVal && !codeValid) {
+        vsCodeHint.style.display = 'block';
+        vsCodeHint.textContent = 'Harus 3–40 karakter tanpa spasi (huruf, angka, ., _, @, -).';
+      } else {
+        vsCodeHint.style.display = 'none';
+      }
+    }
+    const codeVal = rawCodeVal || '-';
     const passVal = isSep ? ((vsPassInp.value || '').trim() || '-') : codeVal;
 
     document.getElementById('vsPrevPriceBadge').textContent = isFree ? 'Rp 0' : fmtRp(price);
@@ -1485,7 +1504,7 @@ async function openVoucherModal(preselectPkgId = null) {
       document.getElementById('vsPrevMeta').textContent = '-';
     }
 
-    vsSubmitBtn.disabled = !pkg || codeVal === '-' || codeVal.length < 3 || (isSep && passVal.length < 3);
+    vsSubmitBtn.disabled = !pkg || !codeValid || (isSep && passVal.length < 3) || singleSaldoBlocked;
   };
 
   bindSingleCards('vsTariffCards', vsTariffHid);
@@ -1493,22 +1512,26 @@ async function openVoucherModal(preselectPkgId = null) {
   bindSingleCards('vsResellerPayCards', vsResellerPayHid);
   bindSingleCards('vsOfficePayCards', vsOfficePayHid);
 
-  vsPkgSel.addEventListener('change', () => {
-    const pkg = pkgOptions.find(p => Number(p.id) === Number(vsPkgSel.value));
-    if (pkg) {
-      if (Number(pkg.is_unlimited_free || 0) === 1 || Number(pkg.is_free_customer_profile || 0) === 1 || Number(pkg.price || 0) <= 0) {
-        setActiveCardVal('vsTariffCards', vsTariffHid, 'free');
-      } else {
-        setActiveCardVal('vsTariffCards', vsTariffHid, 'paid');
-      }
-      if (Number(pkg.require_kasbon || 0) === 1) {
-        setActiveCardVal('vsOfficePayCards', vsOfficePayHid, 'kasbon');
-      } else {
-        setActiveCardVal('vsOfficePayCards', vsOfficePayHid, 'paid');
-      }
+  const syncSinglePkgDefaults = (pkg) => {
+    if (!pkg) return;
+    if (Number(pkg.is_unlimited_free || 0) === 1 || Number(pkg.is_free_customer_profile || 0) === 1 || Number(pkg.price || 0) <= 0) {
+      setActiveCardVal('vsTariffCards', vsTariffHid, 'free');
+    } else {
+      setActiveCardVal('vsTariffCards', vsTariffHid, 'paid');
     }
+    if (Number(pkg.require_kasbon || 0) === 1) {
+      setActiveCardVal('vsOfficePayCards', vsOfficePayHid, 'kasbon');
+    } else {
+      setActiveCardVal('vsOfficePayCards', vsOfficePayHid, 'paid');
+    }
+  };
+  vsPkgSel.addEventListener('change', () => {
+    syncSinglePkgDefaults(pkgOptions.find(p => Number(p.id) === Number(vsPkgSel.value)));
     syncSinglePreview();
   });
+  if (initSinglePkgId) {
+    syncSinglePkgDefaults(pkgOptions.find(p => Number(p.id) === Number(initSinglePkgId)));
+  }
 
   document.getElementById('vsRandCodeBtn').addEventListener('click', () => {
     vsCodeInp.value = genRandCode('alnum_upper', 7);
@@ -1567,7 +1590,7 @@ async function openVoucherModal(preselectPkgId = null) {
         <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
           <button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyVoucherCred('${escJs(sv.user_mode === 'separate' ? `User: ${sv.code} | Pass: ${sv.password}` : sv.code)}')">📋 Salin Kode</button>
           ${res.data?.batch_code ? `<a class="btn btn-primary btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(res.data.batch_code)}&cols=3" target="_blank">🖨 Cetak Kartu</a>` : ''}
-          <button type="button" class="btn btn-emerald btn-sm" onclick="App.closeModal();App.navigate('vouchers')">Selesai</button>
+          <button type="button" class="btn btn-emerald btn-sm" onclick="App.closeModal();Views.switchVoucherTab('list');">Selesai</button>
         </div>
       `, 480);
     } catch (err) {
@@ -1641,11 +1664,18 @@ async function openVoucherModal(preselectPkgId = null) {
       elResellerIdHid.value = bOpt?.dataset?.id || '';
       elReseller.value = bOpt?.dataset?.name || '';
     }
+    const hasBatchReseller = Boolean((elReseller.value || '').trim());
+    if (!isUnlPkg) {
+      elComm.readOnly = !hasBatchReseller;
+      elComm.style.opacity = hasBatchReseller ? '1' : '0.6';
+      form.querySelectorAll('[data-vcomm]').forEach(b => { b.disabled = !hasBatchReseller; });
+      if (!hasBatchReseller) elComm.value = 0;
+    }
     const price = isUnlPkg ? 0 : Math.max(0, Number(elPrice.value || 0));
     const hours = isUnlPkg ? 0 : Math.max(1, Number(elHours.value || 24));
     const quotaMb = Math.max(0, Number(elQuota.value || 0));
     const shared = Math.max(1, Math.min(50, Number(elShared.value || 1)));
-    const commPct = Math.max(0, Math.min(60, Number(elComm.value || 0)));
+    const commPct = hasBatchReseller ? Math.max(0, Math.min(60, Number(elComm.value || 0))) : 0;
     const prefix = String(elPrefix.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
     const len = Math.max(4, Math.min(10, Number(elLen.value || 6)));
     const userMode = elUserMode.value;
@@ -1756,29 +1786,43 @@ async function openVoucherModal(preselectPkgId = null) {
         <span class="mono" style="font-weight:800;color:var(--emerald);">${fmtRp(net)}</span>
       </div>
       <div style="margin-top:8px;padding-top:7px;border-top:1px solid var(--border);font-size:10.5px;color:var(--text-muted);line-height:1.5;">
-        <div>🛡 FreeRADIUS Profile: <b class="mono" style="color:var(--text-main);">${esc(pkg.mikrotik_profile || 'PROF-HS-24H')}</b> • Rate: <b class="mono">${esc(pkg.rate_limit_str || pkg.mikrotik_rate_limit || '-')}</b></div>
+        <div>🛡 FreeRADIUS Profile: <b class="mono" style="color:var(--text-main);">${esc(pkg.mikrotik_profile || 'PROF-HS-24H')}</b></div>
+        <div style="word-break:break-word;">📶 Rate Limit: <b class="mono">${esc(pkg.rate_limit_str || pkg.mikrotik_rate_limit || '-')}</b></div>
         <div>⚡ Timeout: <b class="mono">${isUnlPkg ? '∞ Tanpa Timeout' : `${hours * 3600}s`}</b> • Shared: <b>${shared}</b> • Quota: <b>${fmtVoucherQuota(quotaMb)}</b></div>
         ${resName && resPayMethod === 'saldo' && batchSaldoShort ? `<div style="color:var(--rose);font-weight:700;margin-top:2px;">⚠ Saldo ${esc(resName)} (${fmtRp(bResBal)}) kurang dari modal ${fmtRp(net)}!</div>` : ''}
         ${resName && resPayMethod === 'tunai' ? `<div style="color:var(--emerald);font-weight:700;margin-top:2px;">💵 Lunas Tunai (${esc(resName)}) — saldo agen tidak dipotong</div>` : ''}
         ${isKasbonBatch ? `<div style="color:var(--rose);font-weight:700;margin-top:2px;">${resPayMethod === 'konsinyasi' ? '🤝 Batch Titip Jual Konsinyasi — masuk pantauan Konsinyasi' : '⏳ Batch ini masuk ke Penagihan Kasbon'}</div>` : ''}
       </div>
     `;
+    const batchSubmitBtn = document.getElementById('vcrSubmitBtn');
+    if (batchSubmitBtn) {
+      batchSubmitBtn.disabled = Boolean(batchSaldoShort && !isUnlPkg && price > 0);
+    }
   };
 
   bindSingleCards('vcrBatchResellerPayCards', elBatchResellerPayHid, () => updatePreview());
   bindSingleCards('vcrBatchOfficePayCards', elBatchOfficePay, () => updatePreview());
+  const applyBatchCommissionDefault = () => {
+    const bOpt = elResellerSel ? elResellerSel.options[elResellerSel.selectedIndex] : null;
+    if (!bOpt?.value) {
+      elComm.value = 0;
+      return;
+    }
+    const disc = Number(bOpt?.dataset?.disc || 0);
+    const pkg = pkgOptions.find(p => Number(p.id) === Number(elPkg.value));
+    const pPrice = Number(elPrice.value || pkg?.price || 0);
+    const pMarg = Number(pkg?.reseller_margin || 0);
+    if (pPrice > 0 && pMarg > 0) {
+      elComm.value = Math.min(60, Math.round((Math.min(pPrice, pMarg) / pPrice) * 1000) / 10);
+    } else if (disc > 0) {
+      elComm.value = Math.min(60, disc);
+    } else {
+      elComm.value = 0;
+    }
+  };
   if (elResellerSel) {
     elResellerSel.addEventListener('change', () => {
-      const bOpt = elResellerSel.options[elResellerSel.selectedIndex];
-      const disc = Number(bOpt?.dataset?.disc || 0);
-      if (bOpt?.value && disc > 0 && Number(elComm.value || 0) === 0) {
-        elComm.value = disc;
-      } else if (!bOpt?.value) {
-        const pkg = pkgOptions.find(p => Number(p.id) === Number(elPkg.value));
-        const pPrice = Number(pkg?.price || 0);
-        const pMarg = Number(pkg?.reseller_margin || 0);
-        elComm.value = (pPrice > 0 && pMarg > 0) ? Math.min(60, Math.round((pMarg / pPrice) * 1000) / 10) : 0;
-      }
+      applyBatchCommissionDefault();
       updatePreview();
     });
   }
@@ -1786,18 +1830,17 @@ async function openVoucherModal(preselectPkgId = null) {
   const syncBatchPkgDefaults = (pkg) => {
     if (!pkg) return;
     const pPrice = Number(pkg.price || 0);
-    const pMarg = Number(pkg.reseller_margin || 0);
     elPrice.value = Math.round(pPrice);
     elHours.value = pkg.validity_unit === 'hours' ? Number(pkg.validity_days || 1) : Number(pkg.validity_days || 1) * 24;
     elShared.value = Number(pkg.shared_users || 1);
-    elComm.value = (pPrice > 0 && pMarg > 0) ? Math.min(60, Math.round((pMarg / pPrice) * 1000) / 10) : 0;
+    applyBatchCommissionDefault();
     setActiveCardVal('vcrBatchOfficePayCards', elBatchOfficePay, Number(pkg.require_kasbon || 0) === 1 ? 'kasbon' : 'paid');
   };
   elPkg.addEventListener('change', () => {
     syncBatchPkgDefaults(pkgOptions.find(p => Number(p.id) === Number(elPkg.value)));
     updatePreview();
   });
-  if (preselectPkgId) syncBatchPkgDefaults(firstPkg);
+  syncBatchPkgDefaults(firstPkg);
 
   form.querySelectorAll('input, select').forEach(inp => {
     inp.addEventListener('input', updatePreview);
@@ -1822,10 +1865,11 @@ async function openVoucherModal(preselectPkgId = null) {
     else if (p === '30d') { elQty.value = 10; elHours.value = 720; elPrice.value = 60000; elCharMode.value = 'alnum_upper'; elUserMode.value = 'separate'; elLen.value = 6; elQuota.value = 0; }
     else if (p === 'reseller') {
       elQty.value = 50;
-      elComm.value = 15;
       if (elResellerSel && !elResellerSel.value && resellerAgents[0]) {
         elResellerSel.value = `agent:${resellerAgents[0].id}`;
       }
+      applyBatchCommissionDefault();
+      if (Number(elComm.value || 0) <= 0) elComm.value = 15;
     }
     updatePreview();
   }));
