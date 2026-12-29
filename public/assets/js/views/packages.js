@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=11.01';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=11.02';
 
 // =========================================================================
 // 4. PAKET INTERNET & LAYANAN (MODERN ISP PACKAGE CONFIGURATION ENGINE)

@@ -68,8 +68,12 @@ class CustomerController
             $params[':q10'] = $like;
         }
         if ($status !== '' && $status !== 'all') {
-            $where[] = 'c.status = :status';
-            $params[':status'] = $status;
+            if ($status === 'paused') {
+                $where[] = "c.status IN ('suspended', 'terminated')";
+            } else {
+                $where[] = 'c.status = :status';
+                $params[':status'] = $status;
+            }
         }
         if ($area !== '' && $area !== 'all') {
             $where[] = 'c.area = :area';

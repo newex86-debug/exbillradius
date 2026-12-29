@@ -1,7 +1,7 @@
 /**
  * VizBill — Pelanggan Online & Offline Monitor (PPPoE, Hotspot/Member & Bonus Hotspot)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderMicroCards, getInitials, EXEC_ICONS } from './shared.js?v=11.01';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderMicroCards, getInitials, EXEC_ICONS } from './shared.js?v=11.02';
 
 let _cmTab = 'online';
 let _cmMode = 'all';
@@ -116,7 +116,7 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
     _cmFilters.low_signal_only,
   ].filter(Boolean).length;
   const hasFilter = Boolean(advFilterCount > 0 || _cmFilters.q || _cmMode !== 'all');
-  const drawerOpen = _cmFilterOpen || advFilterCount > 0;
+  const drawerOpen = _cmFilterOpen;
 
   const filterChips = [];
   if (_cmMode !== 'all') {
@@ -248,7 +248,7 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
 
           <div class="cm-cmd-actions">
             <input id="cmQueryInp" class="input cm-search-input" value="${esc(_cmFilters.q)}" placeholder="🔍 Cari nama, user, IP, MAC..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyCustomerMonitorFilters();}">
-            <button id="cmFilterToggleBtn" type="button" class="btn btn-sm fin-filter-toggle ${drawerOpen ? 'is-active' : ''}" aria-expanded="${drawerOpen ? 'true' : 'false'}" onclick="Views.toggleCmFilterPanel()">
+            <button id="cmFilterToggleBtn" type="button" data-adv-cnt="${advFilterCount}" class="btn btn-sm fin-filter-toggle ${drawerOpen ? 'is-active' : ''}" aria-expanded="${drawerOpen ? 'true' : 'false'}" onclick="Views.toggleCmFilterPanel()">
               ${drawerOpen ? `🔍 Filter${advFilterCount > 0 ? ` (${advFilterCount})` : ''} ▴` : `🔍 Filter${advFilterCount > 0 ? ` (${advFilterCount})` : ''} ▾`}
             </button>
             <button type="button" class="btn ${_cmAutoRefresh ? 'btn-emerald' : 'btn-ghost'} btn-sm" onclick="Views.toggleCustomerMonitorAutoRefresh()" title="Auto-Refresh setiap 15 detik">
@@ -474,9 +474,11 @@ function toggleCmFilterPanel() {
   const btn = document.getElementById('cmFilterToggleBtn');
   if (wrap) wrap.classList.toggle('is-collapsed', !_cmFilterOpen);
   if (btn) {
+    const cnt = Number(btn.getAttribute('data-adv-cnt') || 0);
+    const cntTxt = cnt > 0 ? ` (${cnt})` : '';
     btn.classList.toggle('is-active', _cmFilterOpen);
     btn.setAttribute('aria-expanded', _cmFilterOpen ? 'true' : 'false');
-    btn.textContent = _cmFilterOpen ? '🔍 Filter ▴' : '🔍 Filter ▾';
+    btn.textContent = _cmFilterOpen ? `🔍 Filter${cntTxt} ▴` : `🔍 Filter${cntTxt} ▾`;
   }
 }
 

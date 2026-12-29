@@ -628,13 +628,66 @@ class BillingController
     public function exportCsv(string $type, ?int $popId = null): never
     {
         if ($type === 'customers') {
+            $q = trim((string) ($_GET['q'] ?? ''));
+            $status = trim((string) ($_GET['status'] ?? ''));
+            $area = trim((string) ($_GET['area'] ?? ''));
+            $serviceType = trim((string) ($_GET['service_type'] ?? ''));
+            $freeOnly = trim((string) ($_GET['free_only'] ?? ''));
+            $onlineOnly = trim((string) ($_GET['online_only'] ?? ''));
+            $unpaidOnly = trim((string) ($_GET['unpaid_only'] ?? ''));
+
+            $where = ['1=1'];
+            $params = [];
+            if ($popId) {
+                $where[] = 'c.pop_id = :pid';
+                $params[':pid'] = $popId;
+            }
+            if ($q !== '') {
+                $where[] = '(c.full_name LIKE :q OR c.customer_code LIKE :q2 OR c.phone LIKE :q3 OR c.pppoe_username LIKE :q4 OR c.address LIKE :q5 OR c.static_ip LIKE :q6 OR c.mac_address LIKE :q7)';
+                $like = '%' . $q . '%';
+                $params[':q'] = $like;
+                $params[':q2'] = $like;
+                $params[':q3'] = $like;
+                $params[':q4'] = $like;
+                $params[':q5'] = $like;
+                $params[':q6'] = $like;
+                $params[':q7'] = $like;
+            }
+            if ($status !== '' && $status !== 'all') {
+                if ($status === 'paused') {
+                    $where[] = "c.status IN ('suspended', 'terminated')";
+                } else {
+                    $where[] = 'c.status = :status';
+                    $params[':status'] = $status;
+                }
+            }
+            if ($area !== '' && $area !== 'all') {
+                $where[] = 'c.area = :area';
+                $params[':area'] = $area;
+            }
+            if ($serviceType !== '' && $serviceType !== 'all' && in_array($serviceType, ['pppoe', 'hotspot', 'dedicated'], true)) {
+                $where[] = 'c.service_type = :stype';
+                $params[':stype'] = $serviceType;
+            }
+            if ($freeOnly === '1') {
+                $where[] = 'COALESCE(c.is_free, 0) = 1';
+            } elseif ($freeOnly === '0') {
+                $where[] = 'COALESCE(c.is_free, 0) = 0';
+            }
+            if ($onlineOnly === '1') {
+                $where[] = "c.is_online = 1 AND c.status = 'active'";
+            }
+            if ($unpaidOnly === '1') {
+                $where[] = "EXISTS (SELECT 1 FROM invoices iv WHERE iv.customer_id = c.id AND iv.status IN ('unpaid','overdue','partial'))";
+            }
+
             $rows = $this->db->query(
-                "SELECT c.customer_code, c.full_name, c.phone, c.area, p.name AS pkg, p.price, c.pppoe_username, c.rx_power_dbm, c.status, c.join_date
-                 FROM customers c LEFT JOIN packages p ON p.id = c.package_id"
-                . ($popId ? ' WHERE c.pop_id = :pid' : '') . " ORDER BY c.id ASC",
-                $popId ? [':pid' => $popId] : []
+                "SELECT c.customer_code, c.full_name, c.phone, c.area, c.service_type, p.name AS pkg, p.price, c.pppoe_username, c.rx_power_dbm, c.status, c.join_date
+                 FROM customers c LEFT JOIN packages p ON p.id = c.package_id
+                 WHERE " . implode(' AND ', $where) . " ORDER BY c.id ASC",
+                $params
             );
-            Response::csv('vizbill_pelanggan_' . date('Ymd') . '.csv', ['Kode', 'Nama', 'Telepon', 'Area', 'Paket', 'Harga', 'PPPoE', 'Rx dBm', 'Status', 'Tgl Gabung'], $rows);
+            Response::csv('exradius_pelanggan_' . date('Ymd') . '.csv', ['Kode', 'Nama', 'Telepon', 'Area', 'Mode', 'Paket', 'Harga', 'PPPoE/User', 'Rx dBm', 'Status', 'Tgl Gabung'], $rows);
         }
 
         if ($type === 'invoices') {

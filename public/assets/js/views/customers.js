@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.01';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.02';
 
 // =========================================================================
 // 3. MANAJEMEN PELANGGAN & CRM
@@ -77,8 +77,8 @@ function buildCrmExecutiveTiles(mc = {}, freeSummary = {}, activeKey = 'all') {
     {
       key: 'isolated', cls: 'crm-tile-rose', icon: EXEC_ICONS.shield,
       title: 'Terisolir', count: iso, unit: 'Isolir', pct: pct(iso),
-      pill: `${unpaidCust} tagihan`,
-      meta: `${unpaidCust} pelanggan punya tunggakan`,
+      pill: `${pct(iso)}%`,
+      meta: `${iso} terisolir • ${unpaidCust} punya tunggakan`,
       onclick: "Views.applyCrmTileFilter('isolated')",
     },
     {
@@ -104,7 +104,7 @@ function getActiveCrmTileKey(f = _custFilters) {
   if (f.service_type === 'free') return 'free';
   if (f.online_only === '1') return 'online';
   if (f.status === 'isolated') return 'isolated';
-  if (f.status === 'suspended' || f.status === 'terminated') return 'suspended';
+  if (f.status === 'paused' || f.status === 'suspended' || f.status === 'terminated') return 'suspended';
   if (f.service_type === 'pppoe') return 'pppoe';
   if (f.service_type === 'hotspot') return 'hotspot';
   if (f.service_type === 'dedicated') return 'dedicated';
@@ -119,7 +119,7 @@ function applyCrmTileFilter(key) {
   } else if (key === 'isolated') {
     base.status = 'isolated';
   } else if (key === 'suspended') {
-    base.status = 'suspended';
+    base.status = 'paused';
   } else if (key === 'online') {
     base.online_only = '1';
   }
@@ -170,9 +170,36 @@ async function customers(el, filters = null) {
     f.status && f.status !== 'all',
     f.area && f.area !== 'all',
     f.free_only !== '' && f.free_only !== undefined && f.free_only !== null,
+    f.unpaid_only === '1',
   ].filter(Boolean).length;
   const hasAnyFilter = Boolean(advCnt > 0 || f.q || f.online_only === '1' || (f.service_type && f.service_type !== 'all'));
-  const crmDrawerOpen = _crmFilterOpen || advCnt > 0;
+  const crmDrawerOpen = _crmFilterOpen;
+
+  const statusLabels = {
+    active: 'Aktif',
+    isolated: 'Terisolir',
+    paused: 'Cuti & Berhenti',
+    suspended: 'Cuti / Suspend',
+    terminated: 'Berhenti Permanen',
+  };
+  const crmChips = [];
+  if (f.online_only === '1') crmChips.push({ key: 'online_only', label: `● Online (${items.length})` });
+  if (f.unpaid_only === '1') crmChips.push({ key: 'unpaid_only', label: '💳 Punya Tunggakan' });
+  if (f.status && f.status !== 'all') crmChips.push({ key: 'status', label: `Status: ${statusLabels[f.status] || f.status}` });
+  if (f.area && f.area !== 'all') crmChips.push({ key: 'area', label: `Area: ${f.area}` });
+  if (f.free_only === '1') crmChips.push({ key: 'free_only', label: 'Billing: Gratis' });
+  else if (f.free_only === '0') crmChips.push({ key: 'free_only', label: 'Billing: Berbayar' });
+  if (f.q) crmChips.push({ key: 'q', label: `Cari: "${f.q}"` });
+
+  const exportParams = new URLSearchParams({ action: 'export_csv', type: 'customers' });
+  if (state.selectedPopId) exportParams.set('pop_id', state.selectedPopId);
+  if (f.q) exportParams.set('q', f.q);
+  if (f.status && f.status !== 'all') exportParams.set('status', f.status);
+  if (f.area && f.area !== 'all') exportParams.set('area', f.area);
+  if (f.service_type && f.service_type !== 'all') exportParams.set('service_type', f.service_type);
+  if (f.free_only !== '' && f.free_only !== undefined && f.free_only !== null) exportParams.set('free_only', f.free_only);
+  if (f.online_only === '1') exportParams.set('online_only', '1');
+  if (f.unpaid_only === '1') exportParams.set('unpaid_only', '1');
 
   el.innerHTML = `
     ${buildCrmExecutiveTiles(mc, freeSum, activeTileKey)}
@@ -187,24 +214,24 @@ async function customers(el, filters = null) {
             ${modeTab('dedicated', `Dedicated (${mc.dedicated_cnt || 0})`)}
             ${modeTab('free', `Gratis (${mc.free_cnt || 0})`)}
           </div>
-          ${f.online_only === '1' ? `<span class="badge badge-success">● Online (${items.length})</span>` : ''}
         </div>
         <div class="cm-cmd-actions">
           <input id="custSearch" class="input cm-search-input" placeholder="🔍 Cari nama, ID, HP, User, IP..." value="${esc(f.q || '')}">
-          <button id="crmFilterToggleBtn" type="button" class="btn btn-sm fin-filter-toggle ${crmDrawerOpen ? 'is-active' : ''}" aria-expanded="${crmDrawerOpen ? 'true' : 'false'}" onclick="Views.toggleCrmFilterPanel()">
+          <button id="crmFilterToggleBtn" type="button" data-adv-cnt="${advCnt}" class="btn btn-sm fin-filter-toggle ${crmDrawerOpen ? 'is-active' : ''}" aria-expanded="${crmDrawerOpen ? 'true' : 'false'}" onclick="Views.toggleCrmFilterPanel()">
             ${crmDrawerOpen ? `🔍 Filter${advCnt > 0 ? ` (${advCnt})` : ''} ▴` : `🔍 Filter${advCnt > 0 ? ` (${advCnt})` : ''} ▾`}
           </button>
-          <a class="btn btn-ghost btn-sm" href="api.php?action=export_csv&type=customers" title="Export CSV">⬇ CSV</a>
+          <a class="btn btn-ghost btn-sm" href="api.php?${exportParams.toString()}" title="Export CSV sesuai filter aktif">⬇ CSV</a>
           <button class="btn btn-primary btn-sm" onclick="Views.openCustomerModal()">+ Tambah</button>
         </div>
       </div>
 
       <div id="crmAdvFilterWrap" class="cm-adv-drawer ${crmDrawerOpen ? '' : 'is-collapsed'}" style="margin-top:8px;">
         <div class="toolbar-group" style="flex:1;flex-wrap:wrap;gap:8px;">
-          <select id="custStatus" class="input" style="width:175px;">
+          <select id="custStatus" class="input" style="width:185px;">
             <option value="all">Semua Status</option>
             <option value="active" ${f.status === 'active' ? 'selected' : ''}>● Aktif</option>
             <option value="isolated" ${f.status === 'isolated' ? 'selected' : ''}>✕ Terisolir</option>
+            <option value="paused" ${f.status === 'paused' ? 'selected' : ''}>⏸⛔ Cuti &amp; Berhenti</option>
             <option value="suspended" ${f.status === 'suspended' ? 'selected' : ''}>⏸ Cuti / Stop Sementara</option>
             <option value="terminated" ${f.status === 'terminated' ? 'selected' : ''}>⛔ Berhenti Permanen</option>
           </select>
@@ -212,15 +239,25 @@ async function customers(el, filters = null) {
             <option value="all">Semua Area</option>
             ${areas.map(a => `<option value="${esc(a)}" ${f.area === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
           </select>
-          <select id="custFreeFilter" class="input" style="width:190px;">
+          <select id="custFreeFilter" class="input" style="width:185px;">
             <option value="" ${!f.free_only ? 'selected' : ''}>Semua Jenis Billing</option>
             <option value="0" ${f.free_only === '0' ? 'selected' : ''}>Pelanggan Berbayar</option>
             <option value="1" ${f.free_only === '1' ? 'selected' : ''}>Pelanggan Gratis (${mc.free_cnt || 0})</option>
+          </select>
+          <select id="custUnpaidFilter" class="input" style="width:180px;">
+            <option value="" ${f.unpaid_only !== '1' ? 'selected' : ''}>Semua Status Tagihan</option>
+            <option value="1" ${f.unpaid_only === '1' ? 'selected' : ''}>💳 Menunggak (${mc.unpaid_cust_cnt || 0})</option>
           </select>
           <button class="btn btn-primary btn-sm" id="btnCustFilter">Terapkan</button>
           ${hasAnyFilter ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetCrmFilters()">↺ Reset</button>` : ''}
         </div>
       </div>
+
+      ${crmChips.length ? `
+      <div class="cm-filter-chips" style="margin-top:8px;">
+        ${crmChips.map(ch => `<span class="cm-chip">${esc(ch.label)} <button type="button" onclick="Views.removeCrmFilterChip('${escJs(ch.key)}')" title="Hapus filter">&times;</button></span>`).join('')}
+        <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:10.5px;" onclick="Views.resetCrmFilters()">↺ Reset Semua</button>
+      </div>` : ''}
 
       <div class="table-wrap">
         <table class="data-table">
@@ -276,7 +313,7 @@ async function customers(el, filters = null) {
                   <div class="text-muted mono" style="font-size:11.5px;margin-top:3px;">${esc(c.pppoe_username || '-')} (${Number(c.is_free) === 1 ? 'Rp 0 / Gratis' : fmtRp(c.package_price) + '/bln'})</div>
                 </td>
                 <td>${netCell}</td>
-                <td class="mono" style="font-weight:700;color:${Number(c.is_free) === 1 ? 'var(--emerald)' : (Number(c.unpaid_balance) > 0 ? 'var(--rose)' : 'var(--emerald)')};">
+                <td class="mono" style="white-space:nowrap;font-weight:700;color:${Number(c.is_free) === 1 ? 'var(--emerald)' : (Number(c.unpaid_balance) > 0 ? 'var(--rose)' : 'var(--emerald)')};">
                   ${Number(c.is_free) === 1 ? '🎁 Bebas Invoice' : (Number(c.unpaid_balance) > 0 ? fmtRp(c.unpaid_balance) : 'Lunas')}
                 </td>
                 <td>
@@ -308,14 +345,16 @@ async function customers(el, filters = null) {
   `;
 
   const applyFilter = () => {
+    const pickedStatus = document.getElementById('custStatus').value;
+    const incompatibleOnline = ['isolated', 'paused', 'suspended', 'terminated'].includes(pickedStatus);
     customers(el, {
       q: document.getElementById('custSearch').value,
-      status: document.getElementById('custStatus').value,
+      status: pickedStatus,
       area: document.getElementById('custArea').value,
       free_only: document.getElementById('custFreeFilter').value,
+      unpaid_only: document.getElementById('custUnpaidFilter')?.value || '',
       service_type: _custFilters.service_type || 'all',
-      online_only: '',
-      unpaid_only: '',
+      online_only: incompatibleOnline ? '' : (_custFilters.online_only || ''),
     });
   };
   document.getElementById('btnCustFilter').addEventListener('click', applyFilter);
@@ -323,6 +362,7 @@ async function customers(el, filters = null) {
   document.getElementById('custStatus').addEventListener('change', applyFilter);
   document.getElementById('custArea').addEventListener('change', applyFilter);
   document.getElementById('custFreeFilter').addEventListener('change', applyFilter);
+  document.getElementById('custUnpaidFilter')?.addEventListener('change', applyFilter);
 }
 
 async function openCustomerDrawer(id) {
@@ -1951,10 +1991,22 @@ function toggleCrmFilterPanel() {
   const btn = document.getElementById('crmFilterToggleBtn');
   if (wrap) wrap.classList.toggle('is-collapsed', !_crmFilterOpen);
   if (btn) {
+    const cnt = Number(btn.getAttribute('data-adv-cnt') || 0);
+    const cntTxt = cnt > 0 ? ` (${cnt})` : '';
     btn.classList.toggle('is-active', _crmFilterOpen);
     btn.setAttribute('aria-expanded', _crmFilterOpen ? 'true' : 'false');
-    btn.textContent = _crmFilterOpen ? '🔍 Filter ▴' : '🔍 Filter ▾';
+    btn.textContent = _crmFilterOpen ? `🔍 Filter${cntTxt} ▴` : `🔍 Filter${cntTxt} ▾`;
   }
+}
+
+function removeCrmFilterChip(key) {
+  if (key === 'online_only' || key === 'unpaid_only' || key === 'free_only' || key === 'q') {
+    _custFilters[key] = '';
+  } else if (key === 'status' || key === 'area' || key === 'service_type') {
+    _custFilters[key] = 'all';
+  }
+  const vc = document.getElementById('viewContainer');
+  if (vc) customers(vc, _custFilters);
 }
 
 function resetCrmFilters() {
@@ -1972,6 +2024,7 @@ export const exportsMap = {
   setCustomerModeFilter,
   applyCrmTileFilter,
   toggleCrmFilterPanel,
+  removeCrmFilterChip,
   resetCrmFilters,
   toggleIsolir,
   openSuspendModal,

@@ -542,7 +542,7 @@ window.App = (() => {
       sel.disabled = true;
     } else {
       sel.disabled = false;
-      sel.innerHTML = `<option value="">🌐 Semua POP (${state.cache.pops.length} Cabang)</option>` +
+      sel.innerHTML = `<option value="">🌐 Semua POP (${state.cache.pops.length})</option>` +
         state.cache.pops.map(p => `<option value="${p.id}" ${String(state.selectedPopId) === String(p.id) ? 'selected' : ''}>📍 ${esc(p.code)} — ${esc(p.city)}</option>`).join('');
     }
   }
