@@ -146,9 +146,9 @@ class VoucherMonitorService
             $hasLiveAcct = ($acct && $acct['open_sessions'] > 0);
             $rawSt = (string) ($v['status'] ?? 'unused');
 
-            if ($rawSt === 'disabled') {
+            if (in_array($rawSt, ['disabled', 'blocked'], true)) {
                 $liveState = 'disabled';
-            } elseif ($isExpired && $rawSt !== 'unused') {
+            } elseif (($isExpired && $rawSt !== 'unused') || $rawSt === 'expired') {
                 $liveState = 'expired';
             } elseif ($hasLiveAcct || ($rawSt === 'active' && !$isExpired)) {
                 $liveState = 'online';
@@ -250,7 +250,11 @@ class VoucherMonitorService
             $v['last_stop_at'] = (string) ($lastAcct['acctstoptime'] ?? ($v['last_seen_at'] ?? ''));
             $v['terminate_cause'] = (string) ($lastAcct['acctterminatecause'] ?? '');
             $v['remaining_seconds'] = $remSeconds;
-            $v['eff_rate_limit'] = (string) ($v['rate_limit_str'] ?: ($v['pkg_rate_limit'] ?: 'Default Profil'));
+            $effRate = trim((string) ($v['rate_limit_str'] ?: ($v['pkg_rate_limit'] ?: '')));
+            if ($effRate === '' && (!empty($v['speed_up_mbps']) || !empty($v['speed_down_mbps']))) {
+                $effRate = RadiusService::buildRateLimitString($v);
+            }
+            $v['eff_rate_limit'] = $effRate !== '' ? $effRate : 'Default Profil';
 
             $items[] = $v;
         }
@@ -307,7 +311,7 @@ class VoucherMonitorService
             'tab'         => $tab,
             'summary'     => $summary,
             'counts'      => $counts,
-            'items'       => array_slice($items, 0, 300),
+            'items'       => array_slice($items, 0, 1000),
             'total_items' => count($items),
             'smart_alerts'=> $smartAlerts,
             'routers'     => $routersList,
@@ -496,7 +500,9 @@ class VoucherMonitorService
             throw new \RuntimeException("Voucher {$v['code']} tidak sedang diblokir.");
         }
         $hasUsedBefore = !empty($v['used_at']);
-        $nextStatus = $hasUsedBefore ? 'used' : 'unused';
+        $isUnl = !empty($v['is_unlimited']) || strtolower((string) ($v['session_duration'] ?? '')) === 'unlimited';
+        $isExpired = !$isUnl && !empty($v['expires_at']) && (strtotime((string) $v['expires_at']) ?: 0) <= time();
+        $nextStatus = $isExpired ? 'expired' : ($hasUsedBefore ? 'used' : 'unused');
 
         $this->db->update('vouchers', [
             'status'          => $nextStatus,
@@ -549,6 +555,13 @@ class VoucherMonitorService
         if ($addHours <= 0 && $addQuotaMb <= 0 && $rateLimit === '' && !$resetMac) {
             throw new \RuntimeException('Masukkan penambahan waktu, kuota, limit speed, atau opsi Reset MAC.');
         }
+        if ($rateLimit !== '') {
+            $parsedRate = RadiusService::parseRateLimitPair($rateLimit);
+            if (!$parsedRate) {
+                throw new \RuntimeException("Format Limit Speed '{$rateLimit}' tidak valid. Contoh: 5M/10M atau 512k/1M.");
+            }
+            $rateLimit = $parsedRate['normalized'];
+        }
 
         $upd = [];
         if ($addHours > 0) {
@@ -560,10 +573,8 @@ class VoucherMonitorService
                 $baseTs = max(time(), strtotime((string) $v['expires_at']) ?: time());
                 $upd['expires_at'] = date('Y-m-d H:i:s', $baseTs + ($addHours * 3600));
             }
-            if ($v['status'] === 'disabled') {
-                // Keep disabled until explicitly unblocked
-            } elseif (!empty($v['used_at']) && $v['status'] === 'used') {
-                // Remains offline/ready for login
+            if ($v['status'] === 'expired') {
+                $upd['status'] = !empty($v['used_at']) ? 'used' : 'unused';
             }
         }
         if ($addQuotaMb > 0) {
@@ -669,7 +680,7 @@ class VoucherMonitorService
         $cleaned = 0;
         foreach ($stale as $row) {
             $this->closeOpenRadiusSessions((string) $row['code'], 'Session-Timeout', $now);
-            $this->db->update('vouchers', ['status' => 'used', 'last_seen_at' => $now], 'id = :id', [':id' => (int) $row['id']]);
+            $this->db->update('vouchers', ['status' => 'expired', 'last_seen_at' => $now], 'id = :id', [':id' => (int) $row['id']]);
             $cleaned++;
         }
         if ($cleaned > 0) {

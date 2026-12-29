@@ -1,10 +1,12 @@
 /**
  * VizBill — Voucher Online & Offline Monitor + RADIUS/MikroTik Action Center
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.33';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.34';
 
 let _vmTab = 'online';
 let _vmFilters = { router_id: 'all', batch: 'all', package_id: 'all', reseller: 'all', q: '' };
+let _vmPage = 1;
+let _vmPageSize = 25;
 let _vmRowsCache = [];
 let _vmAutoRefresh = false;
 let _vmTimer = null;
@@ -52,13 +54,21 @@ export async function voucher_monitor(el, forcedTab = null) {
   const d = res.data || {};
   const s = d.summary || {};
   const cnt = d.counts || {};
-  const rows = d.items || [];
+  const rowsAll = d.items || [];
+  const totalItemsAll = Number(d.total_items ?? rowsAll.length);
+  const totalPages = Math.max(1, Math.ceil(rowsAll.length / _vmPageSize));
+  if (_vmPage > totalPages) _vmPage = totalPages;
+  if (_vmPage < 1) _vmPage = 1;
+  const vmStartIdx = (_vmPage - 1) * _vmPageSize;
+  const rows = rowsAll.slice(vmStartIdx, vmStartIdx + _vmPageSize);
   const alerts = d.smart_alerts || [];
   const routers = d.routers || [];
   const batches = d.batches || [];
   const pkgs = d.packages || [];
   const resellers = d.resellers || [];
-  _vmRowsCache = rows;
+  _vmRowsCache = rowsAll;
+  const tabLabelMap = { online: 'Online', offline: 'Offline', expired: 'Kadaluarsa', disabled: 'Diblokir', unused: 'Siap Jual', all: 'Semua' };
+  const tabLabel = tabLabelMap[_vmTab] || _vmTab;
 
   const sbBadge = document.getElementById('badgeVoucherOnline');
   if (sbBadge) {
@@ -203,18 +213,28 @@ export async function voucher_monitor(el, forcedTab = null) {
       ], _vmTab, 4)}
 
       <!-- BATCH ACTION BAR + TABLE -->
-      <div class="card" style="padding:14px 16px;">
-        <div id="vmBatchBar" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;padding:7px 10px;border-radius:9px;background:var(--bg-elevated);border:1px solid var(--border);">
-          <span class="mono" style="font-size:11.5px;font-weight:700;"><span id="vmSelCnt">0</span> dipilih:</span>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runVoucherBatch('kick')">⚡ Kick</button>
-          <button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);" onclick="Views.runVoucherBatch('block')">🚫 Blokir</button>
-          <button type="button" class="btn btn-ghost btn-sm" style="color:var(--emerald);" onclick="Views.runVoucherBatch('unblock')">♻️ Buka Blokir</button>
-          <button type="button" class="btn btn-ghost btn-sm" style="color:var(--amber);" onclick="Views.runVoucherBatch('reset_mac')">🔓 Reset MAC</button>
-          <button type="button" class="btn btn-danger btn-sm" onclick="Views.runVoucherBatch('delete')">🗑 Hapus</button>
+      <div class="card inv-surface-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div id="vmBatchBar" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;padding:5px 9px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border);">
+            <span class="mono" style="font-size:11px;font-weight:700;"><span id="vmSelCnt">0</span> dipilih:</span>
+            <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.runVoucherBatch('kick')">⚡ Kick</button>
+            <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" style="color:var(--rose);" onclick="Views.runVoucherBatch('block')">🚫 Blokir</button>
+            <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" style="color:var(--emerald);" onclick="Views.runVoucherBatch('unblock')">♻️ Buka Blokir</button>
+            <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" style="color:var(--amber);" onclick="Views.runVoucherBatch('reset_mac')">🔓 Reset MAC</button>
+            <button type="button" class="btn btn-danger btn-sm inv-btn-xs" onclick="Views.runVoucherBatch('delete')">🗑 Hapus</button>
+          </div>
+          <div class="text-muted" style="font-size:11.5px;margin-left:auto;">
+            Menampilkan <b>${rowsAll.length ? `${vmStartIdx + 1}–${Math.min(vmStartIdx + _vmPageSize, rowsAll.length)}` : 0}</b> dari <b>${rowsAll.length}</b> voucher${totalItemsAll > rowsAll.length ? ` (total: ${totalItemsAll})` : ''}
+            <select id="vmPageSizeSel" class="input" style="width:auto;padding:3px 7px;font-size:11px;margin-left:6px;" onchange="Views.changeVoucherMonitorPageSize(this.value)">
+              <option value="25" ${_vmPageSize === 25 ? 'selected' : ''}>25 / hal</option>
+              <option value="50" ${_vmPageSize === 50 ? 'selected' : ''}>50 / hal</option>
+              <option value="100" ${_vmPageSize === 100 ? 'selected' : ''}>100 / hal</option>
+            </select>
+          </div>
         </div>
 
         <div class="table-wrap">
-          <table class="data-table">
+          <table class="data-table gcb-table">
             <thead>
               <tr>
                 ${rows.length ? '<th style="width:32px;"><input type="checkbox" id="vmChkAll" onchange="Views.toggleSelectAllMonitorVouchers(this.checked)"></th>' : ''}
@@ -279,22 +299,31 @@ export async function voucher_monitor(el, forcedTab = null) {
                       </div>
                     </td>
                     <td class="text-right" style="white-space:nowrap;">
-                      <div style="display:inline-flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
-                        ${ls === 'online' ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(244,63,94,0.35);" onclick="Views.kickVoucherNow(${v.id}, '${escJs(v.code)}')" title="Putus Sesi / CoA Disconnect">⚡ Kick</button>` : ''}
-                        ${(ls === 'offline' || ls === 'unused') ? `<button type="button" class="btn btn-emerald btn-sm" onclick="Views.connectVoucherNow(${v.id}, '${escJs(v.code)}')" title="Aktifkan &amp; Hubungkan Sesi">▶ Online</button>` : ''}
-                        ${ls !== 'disabled' ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.openExtendVoucherModal(${v.id})" title="Perpanjang Waktu / Kuota / Ubah Speed CoA">⏱️ Edit</button>` : ''}
+                      <div style="display:inline-flex;gap:4px;flex-wrap:nowrap;justify-content:flex-end;align-items:center;">
+                        ${ls === 'online' ? `<button type="button" class="btn btn-ghost btn-sm inv-btn-xs" style="color:var(--rose);border-color:rgba(244,63,94,0.35);" onclick="Views.kickVoucherNow(${v.id}, '${escJs(v.code)}')" title="${v.is_live_session ? 'Putus Sesi / CoA Disconnect' : 'Putus / Kembalikan ke Offline'}">⚡ Kick</button>` : ''}
+                        ${(ls === 'offline' || ls === 'unused') ? `<button type="button" class="btn btn-emerald btn-sm inv-btn-xs" onclick="Views.connectVoucherNow(${v.id}, '${escJs(v.code)}')" title="Aktifkan &amp; Hubungkan Sesi">▶ Online</button>` : ''}
+                        ${ls !== 'disabled' ? `<button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.openExtendVoucherModal(${v.id})" title="Perpanjang Waktu / Kuota / Ubah Speed CoA">⏱️ Edit</button>` : ''}
                         ${ls !== 'disabled'
-                          ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);" onclick="Views.openBlockVoucherModal(${v.id}, '${escJs(v.code)}')" title="Blokir / Suspend Voucher">🚫 Blokir</button>`
-                          : `<button type="button" class="btn btn-emerald btn-sm" onclick="Views.unblockVoucherNow(${v.id}, '${escJs(v.code)}')">♻️ Buka Blokir</button>`}
-                        <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openVoucherMonitorDetail(${v.id})" title="Log Sesi &amp; RADIUS">🔍</button>
-                        ${ls !== 'online' ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);" onclick="Views.deleteSingleVoucher(${v.id}, '${escJs(v.code)}')" title="Hapus Permanen">🗑</button>` : ''}
+                          ? `<button type="button" class="btn btn-ghost btn-sm inv-btn-xs" style="color:var(--rose);" onclick="Views.openBlockVoucherModal(${v.id}, '${escJs(v.code)}')" title="Blokir / Suspend Voucher">🚫 Blokir</button>`
+                          : `<button type="button" class="btn btn-emerald btn-sm inv-btn-xs" onclick="Views.unblockVoucherNow(${v.id}, '${escJs(v.code)}')">♻️ Buka Blokir</button>`}
+                        <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.openVoucherMonitorDetail(${v.id})" title="Log Sesi &amp; RADIUS">🔍</button>
+                        ${ls !== 'online' ? `<button type="button" class="btn btn-ghost btn-sm inv-btn-xs" style="color:var(--rose);" onclick="Views.deleteSingleVoucher(${v.id}, '${escJs(v.code)}')" title="Hapus Permanen">🗑</button>` : ''}
                       </div>
                     </td>
                   </tr>`;
-              }).join('') : `<tr><td colspan="5" class="text-center text-muted" style="padding:38px;">Tidak ada voucher pada tab <b>${esc(_vmTab.toUpperCase())}</b> &amp; filter ini.</td></tr>`}
+              }).join('') : `<tr><td colspan="5" class="text-center text-muted" style="padding:36px;">Tidak ada voucher pada tab <b>${esc(tabLabel)}</b> &amp; filter ini.</td></tr>`}
             </tbody>
           </table>
         </div>
+        ${rowsAll.length > 0 ? `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:9px;border-top:1px solid var(--border);margin-top:8px;font-size:11.5px;">
+          <div class="text-muted">Menampilkan <b>${vmStartIdx + 1}–${Math.min(vmStartIdx + _vmPageSize, rowsAll.length)}</b> dari <b>${rowsAll.length}</b> voucher</div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" ${_vmPage <= 1 ? 'disabled' : ''} onclick="Views.goVoucherMonitorPage(${_vmPage - 1})">← Sebelumnya</button>
+            <span class="mono" style="font-size:11px;">Hal ${_vmPage} / ${totalPages}</span>
+            <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" ${_vmPage >= totalPages ? 'disabled' : ''} onclick="Views.goVoucherMonitorPage(${_vmPage + 1})">Berikutnya →</button>
+          </div>
+        </div>` : ''}
       </div>
     </div>
   `;
@@ -302,11 +331,13 @@ export async function voucher_monitor(el, forcedTab = null) {
 
 function switchVoucherMonitorTab(tab) {
   _vmTab = tab;
+  _vmPage = 1;
   const vc = document.getElementById('viewContainer');
   if (vc) voucher_monitor(vc);
 }
 
 function applyVoucherMonitorFilters() {
+  _vmPage = 1;
   _vmFilters = {
     q: (document.getElementById('vmQueryInp')?.value || '').trim(),
     router_id: document.getElementById('vmRouterSel')?.value || 'all',
@@ -319,7 +350,21 @@ function applyVoucherMonitorFilters() {
 }
 
 function resetVoucherMonitorFilters() {
+  _vmPage = 1;
   _vmFilters = { router_id: 'all', batch: 'all', package_id: 'all', reseller: 'all', q: '' };
+  const vc = document.getElementById('viewContainer');
+  if (vc) voucher_monitor(vc);
+}
+
+function changeVoucherMonitorPageSize(val) {
+  _vmPageSize = Math.max(10, Number(val || 25));
+  _vmPage = 1;
+  const vc = document.getElementById('viewContainer');
+  if (vc) voucher_monitor(vc);
+}
+
+function goVoucherMonitorPage(page) {
+  _vmPage = Math.max(1, Number(page || 1));
   const vc = document.getElementById('viewContainer');
   if (vc) voucher_monitor(vc);
 }
@@ -549,6 +594,8 @@ export const exportsMap = {
   switchVoucherMonitorTab,
   applyVoucherMonitorFilters,
   resetVoucherMonitorFilters,
+  changeVoucherMonitorPageSize,
+  goVoucherMonitorPage,
   toggleVoucherMonitorAutoRefresh,
   toggleSelectAllMonitorVouchers,
   updateVoucherMonitorSelection,
