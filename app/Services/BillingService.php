@@ -172,7 +172,7 @@ class BillingService
     private function loadInvoiceWithCustomer(int $invoiceId): ?array
     {
         return $this->db->queryOne(
-            'SELECT i.*, c.pop_id AS pop_id, c.full_name, c.phone, c.pppoe_username, c.bonus_hotspot_enabled, c.bonus_hotspot_username, c.status AS customer_status, p.name AS package_name, p.mikrotik_profile, p.speed_down_mbps, p.speed_up_mbps, r.host AS nas_ip
+            'SELECT i.*, c.pop_id AS pop_id, c.full_name, c.phone, c.pppoe_username, c.bonus_hotspot_enabled, c.bonus_hotspot_username, c.status AS customer_status, c.promise_to_pay_until AS customer_promise_until, p.name AS package_name, p.mikrotik_profile, p.speed_down_mbps, p.speed_up_mbps, r.host AS nas_ip
              FROM invoices i
              JOIN customers c ON c.id = i.customer_id
              LEFT JOIN packages p ON p.id = i.package_id
@@ -257,7 +257,8 @@ class BillingService
         string $serviceAction = 'keep',
         ?string $shieldUntil = null,
         string $actorName = 'Admin',
-        float $discountAmount = 0.0
+        float $discountAmount = 0.0,
+        ?int $actorId = null
     ): array {
         $invoiceId = (int) $inv['id'];
         $totalAmt = (float) $inv['total_amount'];
@@ -345,8 +346,15 @@ class BillingService
         } elseif (($inv['customer_status'] ?? '') !== 'terminated') {
             $sa = in_array($serviceAction, ['on', 'off', 'keep'], true) ? $serviceAction : 'keep';
             if ($sa === 'on') {
+                $curShield = trim((string) ($inv['customer_promise_until'] ?? ''));
+                $targetShield = null;
                 if ($shieldUntil !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $shieldUntil) && $shieldUntil >= $today) {
-                    $this->db->update('customers', ['promise_to_pay_until' => $shieldUntil], 'id = :id', [':id' => $inv['customer_id']]);
+                    $targetShield = ($curShield >= $today && $curShield > $shieldUntil) ? $curShield : $shieldUntil;
+                } elseif (!empty($inv['due_date']) && (string) $inv['due_date'] < $today) {
+                    $targetShield = ($curShield >= $today) ? $curShield : $today;
+                }
+                if ($targetShield !== null) {
+                    $this->db->update('customers', ['promise_to_pay_until' => $targetShield], 'id = :id', [':id' => $inv['customer_id']]);
                 }
                 if ($inv['customer_status'] === 'isolated') {
                     $rx = round(max(6, ((float) ($inv['speed_down_mbps'] ?? 50)) * 0.55), 2);
@@ -376,6 +384,7 @@ class BillingService
                     $autoIsolated = true;
                     $isolateContext = [
                         'customer_id' => (int) $inv['customer_id'],
+                        'actor_id'    => $actorId ?? 1,
                         'actor_name'  => $actorName,
                         'reason'      => "Bayar Sebagian {$inv['invoice_no']} (Internet Mati s/d Lunas)",
                     ];
@@ -408,7 +417,7 @@ class BillingService
             try {
                 $isoRes = $this->isolateCustomer(
                     (int) $isoCtx['customer_id'],
-                    ['id' => 1, 'full_name' => $isoCtx['actor_name'] ?? 'Billing Engine'],
+                    ['id' => (int) ($isoCtx['actor_id'] ?? 1), 'full_name' => $isoCtx['actor_name'] ?? 'Billing Engine'],
                     (string) ($isoCtx['reason'] ?? 'Bayar Sebagian (Internet Mati s/d Lunas)')
                 );
                 $applied['mikrotik_sync'] = $isoRes['mikrotik'] ?? 'Isolated + PoD';
@@ -662,7 +671,7 @@ class BillingService
                 ];
             }
 
-            $applied = $this->applyValidatedInvoiceEffects($inv, $actualPay, $method, $refNo, $now, $serviceAction, $serviceShieldUntil, $receivedBy, $discAmt);
+            $applied = $this->applyValidatedInvoiceEffects($inv, $actualPay, $method, $refNo, $now, $serviceAction, $serviceShieldUntil, $receivedBy, $discAmt, $actorId);
             $this->db->commit();
 
             $applied = $this->syncAutoUnisolirNetwork($applied);
@@ -757,7 +766,8 @@ class BillingService
                 (string) ($pm['service_action'] ?? 'keep'),
                 !empty($pm['service_shield_until']) ? (string) $pm['service_shield_until'] : null,
                 $actorName,
-                $actualDisc
+                $actualDisc,
+                $actorId
             );
 
             $this->db->update('payments', [
@@ -1078,6 +1088,17 @@ class BillingService
                 }
             }
 
+            $maxSpbRow = $this->db->queryOne(
+                "SELECT MAX(promised_date) AS mx FROM payment_promises WHERE customer_id = :cid AND status = 'active' AND COALESCE(service_action, 'on') = 'on' AND promised_date >= :td",
+                [':cid' => $wrongCustomerId, ':td' => $today]
+            );
+            $maxPayShieldRow = $this->db->queryOne(
+                "SELECT MAX(service_shield_until) AS mx FROM payments WHERE customer_id = :cid AND COALESCE(validation_status, 'validated') = 'validated' AND COALESCE(service_action, 'keep') = 'on' AND COALESCE(service_shield_until, '') >= :td",
+                [':cid' => $wrongCustomerId, ':td' => $today]
+            );
+            $recomputedShield = max((string) ($maxSpbRow['mx'] ?? ''), (string) ($maxPayShieldRow['mx'] ?? ''));
+            $this->db->update('customers', ['promise_to_pay_until' => $recomputedShield !== '' ? $recomputedShield : null], 'id = :id', [':id' => $wrongCustomerId]);
+
             // Re-evaluate whether wrong customer must return to isolated status
             if (($pm['cust_status'] ?? '') === 'active' && empty($pm['is_free']) && empty($pm['auto_isolir_exempt'])) {
                 $overdueCnt = (int) ($this->db->queryOne(
@@ -1086,11 +1107,7 @@ class BillingService
                        AND (status = 'overdue' OR (status IN ('unpaid', 'partial') AND COALESCE(due_date, '') != '' AND due_date < :td))",
                     [':cid' => $wrongCustomerId, ':td' => $today]
                 )['c'] ?? 0);
-                $activePromValid = (int) ($this->db->queryOne(
-                    "SELECT COUNT(*) AS c FROM payment_promises WHERE customer_id = :cid AND status = 'active' AND promised_date >= :td",
-                    [':cid' => $wrongCustomerId, ':td' => $today]
-                )['c'] ?? 0);
-                if ($overdueCnt > 0 && $activePromValid === 0) {
+                if ($overdueCnt > 0 && $recomputedShield === '') {
                     $wrongCustomerShouldIsolate = true;
                 }
             }
@@ -1368,8 +1385,10 @@ class BillingService
         $unisolated = false;
         $isolated = false;
         if ($effectiveAction === 'on') {
-            // Internet Nyala: lindungi dari Auto-Isolir s/d tanggal janji & buka isolir bila terisolir
-            $this->db->update('customers', ['promise_to_pay_until' => $promisedDate], 'id = :id', [':id' => $inv['customer_id']]);
+            // Internet Nyala: lindungi dari Auto-Isolir (pertahankan tanggal shield terpanjang bila ada janji aktif lain) & buka isolir bila terisolir
+            $curCustProm = (string) ($this->db->queryOne('SELECT promise_to_pay_until FROM customers WHERE id = :id', [':id' => $inv['customer_id']])['promise_to_pay_until'] ?? '');
+            $nextShield = ($curCustProm >= $today && $curCustProm > $promisedDate) ? $curCustProm : $promisedDate;
+            $this->db->update('customers', ['promise_to_pay_until' => $nextShield], 'id = :id', [':id' => $inv['customer_id']]);
             if ($inv['customer_status'] === 'isolated') {
                 $this->activateCustomer((int) $inv['customer_id'], $actor);
                 $unisolated = true;

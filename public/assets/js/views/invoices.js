@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.19';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.20';
 
 // =========================================================================
 // 5. TAGIHAN, PEMBAYARAN, SURAT JANJI BAYAR & BAYAR SEBAGIAN
@@ -893,6 +893,9 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
 
   document.getElementById('payForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const btn = document.getElementById('paySubmitBtn');
+    const origTxt = btn?.textContent || '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Memproses...'; }
     try {
       const body = Object.fromEntries(new FormData(e.target).entries());
       const flowMode = canOfficeDirect ? (flowSel?.value || 'office_cash') : 'collector_queue';
@@ -916,7 +919,10 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
       closeDrawer();
       toast(res.message, 'success');
       navigate(state.route);
-    } catch (err) { toast(err.message, 'error'); }
+    } catch (err) {
+      toast(err.message, 'error');
+      if (btn) { btn.disabled = false; btn.textContent = origTxt; }
+    }
   });
 }
 

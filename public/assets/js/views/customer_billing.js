@@ -1,7 +1,7 @@
 /**
  * VizBill — Penagihan Pelanggan (Menu Penagih / Kolektor Tagihan Internet)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.19';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.20';
 
 let _cbScope = 'global';
 let _cbTab = 'unpaid';
@@ -536,6 +536,9 @@ function openCustCollectPayModal(invoiceId) {
 
   document.getElementById('cbPayForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const subBtn = e.target.querySelector('button[type="submit"]');
+    const origTxt = subBtn?.textContent || '';
+    if (subBtn) { subBtn.disabled = true; subBtn.textContent = 'Mengirim...'; }
     const body = Object.fromEntries(new FormData(e.target).entries());
     const amt = Number(body.pay_amount || 0);
     const disc = Number(body.discount_amount || 0);
@@ -549,7 +552,10 @@ function openCustCollectPayModal(invoiceId) {
       toast(res.message, 'success');
       const vc = document.getElementById('viewContainer');
       if (vc) customer_billing(vc);
-    } catch (err) { toast(err.message, 'error'); }
+    } catch (err) {
+      toast(err.message, 'error');
+      if (subBtn) { subBtn.disabled = false; subBtn.textContent = origTxt; }
+    }
   });
 }
 
@@ -1417,6 +1423,9 @@ function openSubmitCustSettlementModal() {
 
   document.getElementById('csSubmitForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const subBtn = e.target.querySelector('button[type="submit"]');
+    const origTxt = subBtn?.textContent || '';
+    if (subBtn) { subBtn.disabled = true; subBtn.textContent = 'Mengirim...'; }
     const sel = document.getElementById('csSubmitInvSel');
     const rem = Number(sel?.selectedOptions[0]?.dataset?.rem || 0);
     const body = Object.fromEntries(new FormData(e.target).entries());
@@ -1434,7 +1443,10 @@ function openSubmitCustSettlementModal() {
       toast(res.message, 'success');
       const vc = document.getElementById('viewContainer');
       if (vc) customer_settlements(vc);
-    } catch (err) { toast(err.message, 'error'); }
+    } catch (err) {
+      toast(err.message, 'error');
+      if (subBtn) { subBtn.disabled = false; subBtn.textContent = origTxt; }
+    }
   });
 }
 
