@@ -43,9 +43,17 @@ function MenuSearch() {
     );
 }
 
-export default function Dashboard({ basePath, title, faviconUrl, authBrand, sidebarBrand }) {
+export default function Dashboard({ basePath, title, faviconUrl, authBrand, sidebarBrand, initialAuth = null }) {
     const [status, setStatus] = useState('starting');
+    const [authPhase, setAuthPhase] = useState(() => (
+        initialAuth ? (initialAuth.authenticated && initialAuth.user ? 'authenticated' : 'guest') : 'checking'
+    ));
     const lifecycle = useRef(null);
+    const initialUser = initialAuth?.authenticated ? initialAuth.user : null;
+    const initialName = initialUser?.full_name || 'Admin';
+    const initialRole = initialUser?.role || 'SUPERADMIN';
+    const initialAvatar = (initialName.trim()[0] || 'A').toUpperCase();
+    const initialDbDriver = initialAuth?.db_driver || 'DB';
 
     useEffect(() => {
         const runtime = new AbortController();
@@ -53,15 +61,20 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
         setStatus('starting');
         const assets = basePath + '/assets/js';
 
+        const handleAuthState = (event) => {
+            setAuthPhase(event?.detail?.authenticated ? 'authenticated' : 'guest');
+        };
+        window.addEventListener('exradius:auth-state', handleAuthState, { signal: runtime.signal });
+
         async function startDashboard() {
             await Promise.all([
                 import(/* @vite-ignore */ assets + '/charts.js?v=10.88-react-ui'),
-                import(/* @vite-ignore */ assets + '/app.js?v=10.97'),
+                import(/* @vite-ignore */ assets + '/app.js?v=10.98'),
+                import(/* @vite-ignore */ assets + '/views.js?v=10.97'),
             ]);
-            await import(/* @vite-ignore */ assets + '/views.js?v=10.97');
 
             if (!runtime.signal.aborted) {
-                await window.App.boot(runtime.signal);
+                await window.App.boot(runtime.signal, initialAuth);
                 if (!runtime.signal.aborted) setStatus('ready');
             }
         }
@@ -69,22 +82,23 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
         startDashboard().catch(error => {
             if (runtime.signal.aborted) return;
             setStatus('failed');
+            setAuthPhase(prev => (prev === 'checking' ? 'guest' : prev));
             console.error(error);
         });
 
         return () => runtime.abort();
-    }, [basePath]);
+    }, [basePath, initialAuth]);
 
     return (
         <>
             <Head title={title}>
                 <link head-key="app-favicon" id="appFavicon" rel="icon" href={faviconUrl || defaultFavicon} />
             </Head>
-            <LoginScreen authBrand={authBrand} basePath={basePath}
+            <LoginScreen authBrand={authBrand} basePath={basePath} hidden={authPhase !== 'guest'}
                 status={status} onLogin={credentials => window.App.login(credentials, lifecycle.current.signal)} />
 
             {/* MAIN APP SHELL */}
-            <div id="appShell" className="app-shell" style={{ display: 'none' }}>
+            <div id="appShell" className="app-shell" style={{ display: authPhase === 'authenticated' ? 'flex' : 'none' }}>
               <div id="sidebarBackdrop" className="sidebar-backdrop" onClick={() => window.App.toggleSidebar()}></div>
               <aside id="sidebar" className="sidebar sidebar-dark">
                 <div className="sidebar-header">
@@ -286,10 +300,10 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
                 <div className="sidebar-footer">
                   <div className="sidebar-profile">
-                    <div id="userAvatar" className="sidebar-avatar" aria-hidden="true">R</div>
+                    <div id="userAvatar" className="sidebar-avatar" aria-hidden="true">{initialAvatar}</div>
                     <div className="sidebar-profile-details">
-                      <div id="userFullName">Admin</div>
-                      <div id="userRoleLabel" className="text-muted">SUPERADMIN</div>
+                      <div id="userFullName">{initialName}</div>
+                      <div id="userRoleLabel" className="text-muted">{initialRole}</div>
                     </div>
                   </div>
                   <div className="sidebar-footer-actions">
@@ -314,7 +328,7 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                       <option value="">🌐 Semua POP (Nasional)</option>
                     </select>
                     <button id="tenantSubBadge" type="button" className="badge badge-info" style={{ display: 'none', cursor: 'pointer' }} onClick={() => window.App.navigate('saas_manager')} title="Lihat paket sewa"></button>
-                    <span id="dbDriverBadge" className="badge badge-muted mono" title="Database yang sedang dipakai">DB</span>
+                    <span id="dbDriverBadge" className="badge badge-muted mono" title="Database yang sedang dipakai">{initialDbDriver}</span>
                     <button className="btn btn-primary btn-sm" onClick={() => window.Views.openCustomerModal()}>+ Pelanggan</button>
                   </div>
                 </header>

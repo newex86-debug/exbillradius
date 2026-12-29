@@ -4,6 +4,11 @@
  */
 require_once __DIR__ . '/app/Core/Bootstrap.php';
 $db = \App\Core\Database::getInstance();
+new \App\Core\Auth($db);
+$isPortalLoggedIn = !empty($_SESSION['portal_customer_id']);
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
 $brand = (new \App\Services\BrandingService($db))->getConfig();
 $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
@@ -31,7 +36,7 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
 <body>
 
   <!-- PORTAL LOGIN / BOOKING / TRACKER -->
-  <div id="portalLoginView" class="auth-overlay">
+  <div id="portalLoginView" class="auth-overlay" style="display:<?= $isPortalLoggedIn ? 'none' : 'flex' ?>;">
     <div class="auth-card" id="portalAuthCard" style="max-width:540px;width:100%;">
       <div class="brand-mark" style="margin-bottom:16px;">
         <?= \App\Services\BrandingService::renderAppBrandHtml($brand, 'auth', 'Layanan Mandiri Pelanggan Fiber') ?>
@@ -92,7 +97,7 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
   </div>
 
   <!-- PORTAL DASHBOARD -->
-  <div id="portalApp" class="portal-wrap" style="display:none;">
+  <div id="portalApp" class="portal-wrap" style="display:<?= $isPortalLoggedIn ? 'block' : 'none' ?>;">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:24px;">
       <div class="brand-mark">
         <?= \App\Services\BrandingService::renderAppBrandHtml($brand, 'sidebar', 'Portal Pelanggan Eksklusif') ?>

@@ -486,6 +486,7 @@ window.App = (() => {
     shell.style.display = 'none';
     document.getElementById('dashboardMain').replaceChildren();
     if (state.telemetryTimer) clearInterval(state.telemetryTimer);
+    window.dispatchEvent(new CustomEvent('exradius:auth-state', { detail: { authenticated: false } }));
   }
 
   function showAppShell() {
@@ -503,6 +504,7 @@ window.App = (() => {
     }
     applyBranding(state.branding);
     document.getElementById('dbDriverBadge').textContent = state.dbDriver;
+    window.dispatchEvent(new CustomEvent('exradius:auth-state', { detail: { authenticated: true } }));
     startLiveTicker();
   }
 
@@ -964,8 +966,22 @@ window.App = (() => {
       await navigate('saas_manager');
       return;
     }
+    const targetRoute = getSavedRoute();
+    const [tTitle, tSub] = ROUTE_META[targetRoute] || ['VizBill', ''];
+    const ptEl = document.getElementById('pageTitle');
+    const psEl = document.getElementById('pageSubtitle');
+    if (ptEl) ptEl.textContent = tTitle;
+    if (psEl) psEl.textContent = tSub;
+    const hubMapping = ROUTE_TO_HUB[targetRoute] || null;
+    const sidebarRoute = hubMapping ? hubMapping[0] : (targetRoute === 'bookings_activated' ? 'bookings_ready' : targetRoute);
+    document.querySelectorAll('.nav-item[data-route]').forEach(btn => {
+      markCurrent(btn, btn.getAttribute('data-route') === sidebarRoute);
+    });
+    const host = document.getElementById('dashboardMain');
+    if (host) showViewLoading(host, `Memuat ${tTitle}…`);
+
     await prefetchReferenceData();
-    if (!signal.aborted && initialNavigation === navigationRevision) await navigate(getSavedRoute());
+    if (!signal.aborted && initialNavigation === navigationRevision) await navigate(targetRoute);
   }
 
   async function login(credentials, signal) {
@@ -976,7 +992,7 @@ window.App = (() => {
     await openWorkspace(signal);
   }
 
-  async function boot(signal) {
+  async function boot(signal, initialAuth = null) {
     setTheme('light', { persist: true });
     applySidebarTheme();
     setupPwa(signal);
@@ -1004,9 +1020,19 @@ window.App = (() => {
       const h = parseRouteFromHash();
       if (h && h !== state.route) navigate(h);
     }, { signal });
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted && state.user) {
+        api('auth_me', { signal }).then(r => {
+          if (!r || !r.data || !r.data.authenticated) showAuthOverlay();
+        }).catch(() => {});
+      }
+    }, { signal });
 
     try {
-      const me = await api('auth_me', { signal });
+      const preAuth = (initialAuth && typeof initialAuth === 'object' && 'authenticated' in initialAuth)
+        ? initialAuth
+        : null;
+      const me = preAuth ? { data: preAuth } : await api('auth_me', { signal });
       if (signal.aborted) return;
       state.ispName = me.data.isp_name || state.ispName;
       state.dbDriver = me.data.db_driver || state.dbDriver;

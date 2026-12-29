@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 
-export default function LoginScreen({ authBrand, basePath, status, onLogin }) {
+export default function LoginScreen({ authBrand, basePath, status, hidden = false, onLogin }) {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [passwordVisible, setPasswordVisible] = useState(false);
@@ -31,7 +31,7 @@ export default function LoginScreen({ authBrand, basePath, status, onLogin }) {
     }
 
     return (
-        <div id="authOverlay" className="login-screen">
+        <div id="authOverlay" className="login-screen" style={hidden ? { display: 'none' } : undefined} aria-hidden={hidden || undefined}>
             <main className="login-layout">
                 <div className="login-intro">
                     <div id="authBrandMark" className="brand-mark" dangerouslySetInnerHTML={{ __html: authBrand }} />
