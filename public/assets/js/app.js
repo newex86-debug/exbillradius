@@ -164,8 +164,8 @@ window.App = (() => {
     const logoUrl = (cfg.app_logo_url || '').trim();
     const ver = cfg.app_logo_version ? `?t=${encodeURIComponent(cfg.app_logo_version)}` : '';
     const mode = cfg.app_logo_mode || 'icon_and_text';
-    const baseH = Math.max(16, Math.min(96, Number(cfg.app_logo_height || 36)));
-    const height = context === 'auth' ? Math.min(115, Math.round(baseH * 1.25)) : baseH;
+    const baseH = Math.max(14, Math.min(120, Number(cfg.app_logo_height || 36)));
+    const height = context === 'auth' ? Math.min(150, Math.round(baseH * 1.25)) : baseH;
     const radius = Math.max(0, Math.min(99, Number(cfg.app_logo_radius ?? 10)));
     const bg = cfg.app_logo_bg || 'transparent';
     const tone = ['light', 'dark', 'balanced'].includes(cfg.app_logo_tone) ? cfg.app_logo_tone : 'balanced';
@@ -182,9 +182,11 @@ window.App = (() => {
     const subStyle = context === 'sidebar' ? 'font-size:9.5px;' : '';
 
     if (logoUrl) {
-      const maxW = mode === 'logo_only' ? (context === 'auth' ? 320 : 228) : (context === 'auth' ? 200 : 145);
-      const imgHtml = `<div class="brand-logo-wrap" data-logo-bg="${esc(bg)}" data-logo-tone="${esc(tone)}" style="display:inline-flex;align-items:center;justify-content:center;border-radius:${radius}px;${bgStyle}flex-shrink:0;">
-        <img class="brand-logo-img" data-logo-tone="${esc(tone)}" onload="App.adaptLogoContrast(this)" src="${esc(logoUrl + ver)}" alt="${esc(name)}" style="height:${height}px;max-width:${maxW}px;width:auto;object-fit:contain;display:block;border-radius:${Math.max(0, radius - 2)}px;">
+      const maxW = mode === 'logo_only'
+        ? (context === 'auth' ? Math.min(420, Math.max(220, Math.round(height * 5.5))) : Math.min(236, Math.max(160, Math.round(height * 5.2))))
+        : (context === 'auth' ? Math.min(280, Math.max(180, Math.round(height * 4.5))) : Math.min(185, Math.max(135, Math.round(height * 3.8))));
+      const imgHtml = `<div class="brand-logo-wrap" data-logo-bg="${esc(bg)}" data-logo-tone="${esc(tone)}" style="display:inline-flex;align-items:center;justify-content:center;max-width:100%;border-radius:${radius}px;${bgStyle}flex-shrink:0;">
+        <img class="brand-logo-img" data-logo-tone="${esc(tone)}" onload="App.adaptLogoContrast(this)" src="${esc(logoUrl + ver)}" alt="${esc(name)}" style="height:${height}px;max-width:min(100%,${maxW}px);width:auto;object-fit:contain;display:block;border-radius:${Math.max(0, radius - 2)}px;">
       </div>`;
       if (mode === 'logo_only') return imgHtml;
       return `${imgHtml}<div style="min-width:0;"><div class="brand-title" style="${titleStyle}">${esc(name)}</div><div class="brand-sub" style="${subStyle}">${esc(sub)}</div></div>`;

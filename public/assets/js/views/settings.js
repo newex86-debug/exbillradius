@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=10.92';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=10.93';
 
 // =========================================================================
 // 12. PENGATURAN LOGO APLIKASI & INVOICE, SISTEM, ROLE & AUDIT LOG
@@ -71,7 +71,7 @@ function renderLiveBrandingPreview() {
   const invVer = b.invoice_logo_version ? `?t=${encodeURIComponent(b.invoice_logo_version)}` : '';
   const appVer = b.app_logo_version ? `?t=${encodeURIComponent(b.app_logo_version)}` : '';
   const invLogoSrc = invLogo ? invLogo + (invLogo === appLogo ? appVer : invVer) : '';
-  const invH = Math.max(28, Math.min(110, Number(b.invoice_logo_height || 56)));
+  const invH = Math.max(16, Math.min(180, Number(b.invoice_logo_height || 56)));
   const invPos = b.invoice_logo_position || 'left';
   const showName = (b.invoice_show_name_with_logo ?? '1') === '1';
   const wmOn = (b.invoice_watermark_enabled ?? '1') === '1' && invLogoSrc !== '';
@@ -229,7 +229,7 @@ function renderLiveBrandingPreview() {
   }
 
   if (_brandingPreviewTab === 'thermal') {
-    const thPreviewH = Math.max(18, Math.min(56, Math.round(invH * 0.56)));
+  const thPreviewH = Math.max(12, Math.min(96, Math.round(invH * 0.65)));
     stage.innerHTML = `
       <div class="brand-preview-thermal">
         ${thermalLogo ? `<div style="text-align:center;margin-bottom:6px;"><img src="${esc(invLogoSrc)}" alt="" style="max-height:${thPreviewH}px;max-width:175px;width:auto;object-fit:contain;filter:grayscale(100%) contrast(155%);"></div>` : ''}
@@ -257,12 +257,12 @@ function renderLiveBrandingPreview() {
   const invTpl = b.invoice_template || 'modern';
   const isDarkHdr = invTpl === 'corporate' || invTpl === 'executive';
   const invTone = b.invoice_logo_tone || b.app_logo_tone || 'balanced';
-  const scaledH = Math.round(invH * (invTpl === 'compact' ? 0.68 : 0.85));
-  const invMaxW = invPos === 'left' ? 230 : 300;
+  const scaledH = Math.max(12, Math.round(invH * (invTpl === 'compact' ? 0.64 : 0.72)));
+  const invMaxW = invPos === 'left' ? Math.max(230, Math.round(scaledH * 5.2)) : Math.max(300, Math.round(scaledH * 5.5));
   const logoImg = invLogoSrc
     ? (isDarkHdr
-        ? `<div style="background:rgba(255,255,255,0.95);padding:3px 6px;border-radius:6px;display:inline-flex;max-width:100%;"><img class="brand-logo-img" data-logo-tone="${esc(invTone)}" onload="App.adaptLogoContrast(this)" src="${esc(invLogoSrc)}" alt="" style="height:${scaledH}px;max-width:${invMaxW}px;width:auto;object-fit:contain;display:block;"></div>`
-        : `<img class="brand-logo-img" data-logo-tone="${esc(invTone)}" onload="App.adaptLogoContrast(this)" src="${esc(invLogoSrc)}" alt="" style="height:${scaledH}px;max-width:${invMaxW}px;width:auto;object-fit:contain;display:block;">`)
+        ? `<div style="background:rgba(255,255,255,0.95);padding:3px 6px;border-radius:6px;display:inline-flex;max-width:100%;"><img class="brand-logo-img" data-logo-tone="${esc(invTone)}" onload="App.adaptLogoContrast(this)" src="${esc(invLogoSrc)}" alt="" style="height:${scaledH}px;max-width:min(100%,${invMaxW}px);width:auto;object-fit:contain;display:block;"></div>`
+        : `<img class="brand-logo-img" data-logo-tone="${esc(invTone)}" onload="App.adaptLogoContrast(this)" src="${esc(invLogoSrc)}" alt="" style="height:${scaledH}px;max-width:min(100%,${invMaxW}px);width:auto;object-fit:contain;display:block;">`)
     : '';
   const tNameCol = isDarkHdr ? '#ffffff' : '#0f172a';
   const tMetaCol = isDarkHdr ? 'rgba(255,255,255,0.85)' : '#475569';
@@ -382,10 +382,12 @@ function setBrandingPreviewTab(tab) {
 }
 
 let _brandingAutoSaveTimer = null;
+let _brandingSaveSeq = 0;
 
 function autoSaveBrandingStyle() {
   if (_brandingAutoSaveTimer) clearTimeout(_brandingAutoSaveTimer);
   _brandingAutoSaveTimer = setTimeout(async () => {
+    const seq = ++_brandingSaveSeq;
     try {
       const payload = {
         app_logo_height: String(_brandingDraft.app_logo_height ?? '36'),
@@ -394,48 +396,71 @@ function autoSaveBrandingStyle() {
         app_logo_bg: _brandingDraft.app_logo_bg || 'transparent',
         invoice_logo_height: String(_brandingDraft.invoice_logo_height ?? '56'),
         invoice_logo_position: _brandingDraft.invoice_logo_position || 'left',
-        invoice_watermark_opacity: String(_brandingDraft.invoice_watermark_opacity ?? '8'),
+        invoice_watermark_opacity: String(_brandingDraft.invoice_watermark_opacity ?? '6'),
       };
       const res = await api('branding_save', { method: 'POST', body: { branding: payload } });
+      if (seq !== _brandingSaveSeq) return;
       if (res.data) {
         _brandingDraft = { ..._brandingDraft, ...res.data };
         App.applyBranding(res.data);
       }
-      const stEl = document.getElementById('logoSaveHint');
-      if (stEl) {
-        stEl.textContent = '✓ Tersimpan otomatis';
-        setTimeout(() => { if (stEl) stEl.textContent = ''; }, 1800);
-      }
+      ['logoSaveHint', 'invLogoSaveHint'].forEach(hid => {
+        const stEl = document.getElementById(hid);
+        if (stEl) {
+          stEl.textContent = '✓ Tersimpan otomatis';
+          setTimeout(() => { if (stEl) stEl.textContent = ''; }, 1800);
+        }
+      });
     } catch (err) {
       toast(err.message || 'Gagal menyimpan ukuran logo', 'error');
     }
-  }, 350);
+  }, 320);
 }
 
-function adjustLogoSize(key, delta, minVal, maxVal) {
-  const cur = Number(_brandingDraft[key] ?? (key === 'app_logo_height' ? 36 : 56));
-  const next = Math.max(minVal, Math.min(maxVal, Math.round(cur + Number(delta))));
-  const input = document.querySelector(`input[name="${key}"]`);
-  if (input) input.value = String(next);
+function setLogoPreset(key, val, minVal, maxVal) {
+  const next = Math.max(minVal, Math.min(maxVal, Math.round(Number(val))));
+  const rangeEl = document.querySelector(`input[name="${key}"]`);
+  const numEl = document.getElementById(key === 'app_logo_height' ? 'numAppLogoHeight' : 'numInvLogoHeight');
+  if (rangeEl) rangeEl.value = String(next);
+  if (numEl) numEl.value = String(next);
   updateBrandingDraft(key, next);
   autoSaveBrandingStyle();
 }
 
+function adjustLogoSize(key, delta, minVal, maxVal) {
+  const cur = Number(_brandingDraft[key] ?? (key === 'app_logo_height' ? 36 : 56));
+  setLogoPreset(key, cur + Number(delta), minVal, maxVal);
+}
+
 function updateBrandingDraft(key, val) {
-  _brandingDraft[key] = String(val);
+  let cleanVal = val;
   if (key === 'app_logo_height') {
+    const n = Math.max(14, Math.min(120, Math.round(Number(val || 36))));
+    cleanVal = n;
     const el = document.getElementById('lblAppLogoHeight');
-    if (el) el.textContent = `${val} px`;
-    if (_brandingPreviewTab !== 'app') setBrandingPreviewTab('app');
+    if (el) el.textContent = `${n} px`;
+    const rEl = document.querySelector('input[name="app_logo_height"]');
+    const nEl = document.getElementById('numAppLogoHeight');
+    if (rEl && Number(rEl.value) !== n) rEl.value = String(n);
+    if (nEl && document.activeElement !== nEl && Number(nEl.value) !== n) nEl.value = String(n);
+    if (_brandingPreviewTab !== 'sidebar') setBrandingPreviewTab('sidebar');
   }
+  _brandingDraft[key] = String(cleanVal);
   if (key === 'app_logo_radius') {
     const el = document.getElementById('lblAppLogoRadius');
-    if (el) el.textContent = `${val} px`;
+    if (el) el.textContent = `${cleanVal} px`;
   }
   if (key === 'invoice_logo_height') {
+    const n = Math.max(16, Math.min(180, Math.round(Number(val || 56))));
+    cleanVal = n;
+    _brandingDraft[key] = String(n);
     const el = document.getElementById('lblInvLogoHeight');
-    if (el) el.textContent = `${val} px`;
-    if (_brandingPreviewTab === 'app') setBrandingPreviewTab('invoice');
+    if (el) el.textContent = `${n} px`;
+    const rEl = document.querySelector('input[name="invoice_logo_height"]');
+    const nEl = document.getElementById('numInvLogoHeight');
+    if (rEl && Number(rEl.value) !== n) rEl.value = String(n);
+    if (nEl && document.activeElement !== nEl && Number(nEl.value) !== n) nEl.value = String(n);
+    if (_brandingPreviewTab === 'sidebar') setBrandingPreviewTab('invoice');
   }
   if (['app_logo_height', 'app_logo_radius', 'app_logo_mode', 'app_logo_bg', 'isp_name', 'isp_tagline'].includes(key)) {
     App.applyBranding(_brandingDraft);
@@ -777,13 +802,17 @@ async function settings(el) {
               </div>
               <div class="form-group">
                 <label class="form-label" style="display:flex;justify-content:space-between;align-items:center;">
-                  <span>Tinggi Logo Sidebar: <b id="lblAppLogoHeight" class="mono" style="color:var(--accent);">${esc(b.app_logo_height || '36')} px</b></span>
+                  <span>Tinggi Logo Aplikasi: <b id="lblAppLogoHeight" class="mono" style="color:var(--accent);">${esc(b.app_logo_height || '36')} px</b></span>
                   <span id="logoSaveHint" style="font-size:10.5px;color:#10b981;font-weight:700;"></span>
                 </label>
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <button type="button" class="btn btn-ghost btn-sm" title="Perkecil Logo Aplikasi (-2px)" onclick="Views.adjustLogoSize('app_logo_height', -2, 16, 96)" style="min-width:34px;padding:4px 8px;font-weight:800;">−</button>
-                  <input type="range" name="app_logo_height" min="16" max="96" value="${esc(Math.max(16, Math.min(96, Number(b.app_logo_height || 36))))}" style="flex:1;" oninput="Views.updateBrandingDraft('app_logo_height', this.value)" onchange="Views.autoSaveBrandingStyle()">
-                  <button type="button" class="btn btn-ghost btn-sm" title="Perbesar Logo Aplikasi (+2px)" onclick="Views.adjustLogoSize('app_logo_height', 2, 16, 96)" style="min-width:34px;padding:4px 8px;font-weight:800;">+</button>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <button type="button" class="btn btn-ghost btn-sm" title="Perkecil Logo Aplikasi (-2px)" onclick="Views.adjustLogoSize('app_logo_height', -2, 14, 120)" style="min-width:32px;padding:4px 8px;font-weight:800;">−</button>
+                  <input type="range" name="app_logo_height" min="14" max="120" value="${esc(Math.max(14, Math.min(120, Number(b.app_logo_height || 36))))}" style="flex:1;" oninput="Views.updateBrandingDraft('app_logo_height', this.value)" onchange="Views.autoSaveBrandingStyle()">
+                  <button type="button" class="btn btn-ghost btn-sm" title="Perbesar Logo Aplikasi (+2px)" onclick="Views.adjustLogoSize('app_logo_height', 2, 14, 120)" style="min-width:32px;padding:4px 8px;font-weight:800;">+</button>
+                  <input id="numAppLogoHeight" type="number" class="input mono" min="14" max="120" value="${esc(Math.max(14, Math.min(120, Number(b.app_logo_height || 36))))}" style="width:64px;padding:4px 6px;font-size:11.5px;text-align:center;" oninput="Views.updateBrandingDraft('app_logo_height', this.value)" onchange="Views.setLogoPreset('app_logo_height', this.value, 14, 120)">
+                </div>
+                <div style="display:flex;gap:4px;margin-top:6px;flex-wrap:wrap;">
+                  ${[['24','Kecil'],['36','Standar'],['52','Besar'],['72','XL']].map(([px, lbl]) => `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:10px;height:22px;" onclick="Views.setLogoPreset('app_logo_height', ${px}, 14, 120)">${lbl} ${px}px</button>`).join('')}
                 </div>
               </div>
               <div class="form-group">
@@ -845,11 +874,18 @@ async function settings(el) {
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label">Tinggi Logo Kop Cetak: <b id="lblInvLogoHeight" class="mono" style="color:var(--gold);">${esc(b.invoice_logo_height || '56')} px</b></label>
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <button type="button" class="btn btn-ghost btn-sm" title="Perkecil Logo Kop (-4px)" onclick="Views.adjustLogoSize('invoice_logo_height', -4, 18, 140)" style="min-width:34px;padding:4px 8px;font-weight:800;">−</button>
-                  <input type="range" name="invoice_logo_height" min="18" max="140" value="${esc(Math.max(18, Math.min(140, Number(b.invoice_logo_height || 56))))}" style="flex:1;" oninput="Views.updateBrandingDraft('invoice_logo_height', this.value)" onchange="Views.autoSaveBrandingStyle()">
-                  <button type="button" class="btn btn-ghost btn-sm" title="Perbesar Logo Kop (+4px)" onclick="Views.adjustLogoSize('invoice_logo_height', 4, 18, 140)" style="min-width:34px;padding:4px 8px;font-weight:800;">+</button>
+                <label class="form-label" style="display:flex;justify-content:space-between;align-items:center;">
+                  <span>Tinggi Logo Kop Cetak (Invoice, SPK, BAST, Struk): <b id="lblInvLogoHeight" class="mono" style="color:var(--gold);">${esc(b.invoice_logo_height || '56')} px</b></span>
+                  <span id="invLogoSaveHint" style="font-size:10.5px;color:#10b981;font-weight:700;"></span>
+                </label>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <button type="button" class="btn btn-ghost btn-sm" title="Perkecil Logo Kop (-4px)" onclick="Views.adjustLogoSize('invoice_logo_height', -4, 16, 180)" style="min-width:32px;padding:4px 8px;font-weight:800;">−</button>
+                  <input type="range" name="invoice_logo_height" min="16" max="180" value="${esc(Math.max(16, Math.min(180, Number(b.invoice_logo_height || 56))))}" style="flex:1;" oninput="Views.updateBrandingDraft('invoice_logo_height', this.value)" onchange="Views.autoSaveBrandingStyle()">
+                  <button type="button" class="btn btn-ghost btn-sm" title="Perbesar Logo Kop (+4px)" onclick="Views.adjustLogoSize('invoice_logo_height', 4, 16, 180)" style="min-width:32px;padding:4px 8px;font-weight:800;">+</button>
+                  <input id="numInvLogoHeight" type="number" class="input mono" min="16" max="180" value="${esc(Math.max(16, Math.min(180, Number(b.invoice_logo_height || 56))))}" style="width:64px;padding:4px 6px;font-size:11.5px;text-align:center;" oninput="Views.updateBrandingDraft('invoice_logo_height', this.value)" onchange="Views.setLogoPreset('invoice_logo_height', this.value, 16, 180)">
+                </div>
+                <div style="display:flex;gap:4px;margin-top:6px;flex-wrap:wrap;">
+                  ${[['36','Kecil'],['56','Standar'],['84','Besar'],['116','XL']].map(([px, lbl]) => `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:10px;height:22px;" onclick="Views.setLogoPreset('invoice_logo_height', ${px}, 16, 180)">${lbl} ${px}px</button>`).join('')}
                 </div>
               </div>
               <div class="form-group full">
@@ -1116,6 +1152,7 @@ export const exportsMap = {
   setBrandingPreviewTab,
   updateBrandingDraft,
   adjustLogoSize,
+  setLogoPreset,
   autoSaveBrandingStyle,
   resetBrandingSlot,
   copyAppLogoToInvoice,

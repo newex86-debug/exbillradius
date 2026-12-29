@@ -23,7 +23,7 @@ $rp = fn($v) => 'Rp ' . number_format((float) $v, 0, ',', '.');
 $invLogoUrl = trim((string) ($brand['effective_invoice_logo'] ?? ''));
 $invLogoSrc = $invLogoUrl !== '' ? $invLogoUrl . (($brand['invoice_logo_version'] ?? '') !== '' ? '?t=' . $brand['invoice_logo_version'] : '') : '';
 $invLogoTone = $brand['invoice_logo_tone'] ?? 'balanced';
-$invLogoHeight = max(18, min(140, (int) ($brand['invoice_logo_height'] ?? 56)));
+$invLogoHeight = max(16, min(180, (int) ($brand['invoice_logo_height'] ?? 56)));
 $invLogoPos = in_array($brand['invoice_logo_position'] ?? 'left', ['left', 'top', 'center'], true) ? $brand['invoice_logo_position'] : 'left';
 $invShowName = ($brand['invoice_show_name_with_logo'] ?? '1') === '1';
 $invAccent = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($brand['invoice_accent_color'] ?? '')) ? $brand['invoice_accent_color'] : '#0284c7';
@@ -68,7 +68,9 @@ $renderPrintBrandBlock = function (bool $includeNpwp = true, bool $darkBanner = 
     $logoWrapStyle = $darkBanner
         ? 'background:rgba(255,255,255,0.95);padding:5px 10px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;'
         : 'display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;';
-    $invMaxW = $invLogoPos === 'left' ? 300 : 420;
+    $invMaxW = $invLogoPos === 'left'
+        ? max(300, min(480, (int) round($invLogoHeight * 5.2)))
+        : max(420, min(680, (int) round($invLogoHeight * 5.5)));
     $imgHtml = '<div style="' . $logoWrapStyle . '"><img src="' . $h($invLogoSrc) . '" alt="' . $h($name) . '" style="height:' . $invLogoHeight . 'px;max-width:' . $invMaxW . 'px;width:auto;object-fit:contain;display:block;' . $logoFilter . '"></div>';
 
     if ($invLogoPos === 'top') {
@@ -949,7 +951,7 @@ if ($type === 'spk' || $type === 'bast') {
         .btn-sec { background: #1e293b; color: #e2e8f0; border: 1px solid rgba(148,163,184,0.3); }
         .sheet { max-width: 820px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 38px 44px; position: relative; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.45); line-height: 1.55; font-size: 13px; }
         .top-bar { position: absolute; top: 0; left: 0; right: 0; height: 6px; background: linear-gradient(90deg, <?= $h($invAccent) ?>, #00d4ff, #10b981); }
-        .kop { border-bottom: 2.5px solid #0f172a; padding-bottom: 14px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px; position: relative; z-index: 1; }
+        .kop { border-bottom: 2.5px solid #0f172a; padding-bottom: 14px; margin-bottom: 20px; display: flex; <?= $invLogoPos === 'center' ? 'flex-direction: column; align-items: center; gap: 10px;' : 'justify-content: space-between; align-items: center; gap: 16px;' ?> position: relative; z-index: 1; }
         .sheet > *:not(.top-bar) { position: relative; z-index: 1; }
         .doc-title { text-align: center; margin-bottom: 18px; }
         .doc-title h2 { margin: 0; font-size: 17px; letter-spacing: 0.04em; text-transform: uppercase; color: #0f172a; }
@@ -976,7 +978,7 @@ if ($type === 'spk' || $type === 'bast') {
         <?= $renderWatermarkHtml() ?>
         <div class="kop">
           <?= $renderPrintBrandBlock(false, false) ?>
-          <div style="text-align:right;font-size:12px;">
+          <div style="text-align:<?= $invLogoPos === 'center' ? 'center' : 'right' ?>;font-size:12px;flex-shrink:0;">
             <div style="font-weight:800;font-size:14px;color:<?= $h($invAccent) ?>;"><?= $isBast ? 'BERITA ACARA AKTIVASI' : 'SPK PEMASANGAN BARU' ?></div>
             <div class="mono" style="font-weight:700;"><?= $h($bk['booking_code']) ?></div>
             <div style="color:#64748b;">Token: <span class="mono"><?= $h($bk['tracking_token']) ?></span></div>
@@ -1389,7 +1391,7 @@ if ($type === 'biller_receipt') {
       <div class="bar"><button class="btn" onclick="window.print()">🖨 Cetak Struk 58mm</button></div>
       <div class="paper">
         <div class="c">
-          <?php if ($thermalLogo && $invLogoSrc !== ''): $thInvH = max(16, min(54, (int) round($invLogoHeight * 0.55))); ?>
+          <?php if ($thermalLogo && $invLogoSrc !== ''): $thInvH = max(12, min(96, (int) round($invLogoHeight * 0.65))); ?>
             <img src="<?= $h($invLogoSrc) ?>" alt="" style="max-height:<?= $thInvH ?>px;max-width:175px;width:auto;object-fit:contain;margin-bottom:4px;<?= $invLogoTone === 'light' ? 'filter:grayscale(100%) invert(1) contrast(165%);' : '' ?>"><br>
           <?php endif; ?>
           <div class="b" style="font-size:13px;"><?= $h($st['isp_name'] ?? 'VizBill') ?></div>
@@ -1587,7 +1589,7 @@ if ($type === 'vouchers') {
           $dns = trim((string) ($v['dns_name'] ?? '')) ?: "wifi.{$ispSlugDns}.net";
           $mkCol = $priceColor((float) ($v['price'] ?? 0));
           $invLightFilter = $invLogoTone === 'light' ? 'filter:invert(1) hue-rotate(180deg) brightness(0.88) contrast(1.12);' : '';
-          $vLogoH = max(12, min(28, (int) round($invLogoHeight * 0.27)));
+          $vLogoH = max(10, min(44, (int) round($invLogoHeight * 0.30)));
           $vLogoMaxW = (int) round($vLogoH * 3.8);
           $logoStyle = $vtpl === 'thermal_mini'
               ? ('height:' . max(11, $vLogoH - 2) . 'px;max-width:' . $vLogoMaxW . 'px;width:auto;object-fit:contain;filter:grayscale(100%) ' . ($invLogoTone === 'light' ? 'invert(1) contrast(170%);' : 'contrast(160%);'))
@@ -1705,7 +1707,7 @@ if ($type === 'thermal'):
 <body>
   <button class="btn" onclick="window.print()">🖨 Cetak Struk 58mm</button>
   <div class="ticket">
-    <?php if ($thermalLogo): $thRecH = max(18, min(60, (int) round($invLogoHeight * 0.62))); ?>
+    <?php if ($thermalLogo): $thRecH = max(14, min(96, (int) round($invLogoHeight * 0.72))); ?>
       <div class="center" style="margin-bottom:6px;">
         <img src="<?= $h($invLogoSrc) ?>" alt="<?= $h($st['isp_name'] ?? 'VizBill') ?>" style="max-height:<?= $thRecH ?>px;max-width:48mm;width:auto;object-fit:contain;filter:grayscale(100%) <?= $invLogoTone === 'light' ? 'invert(1) contrast(170%);' : 'contrast(155%);' ?>">
       </div>

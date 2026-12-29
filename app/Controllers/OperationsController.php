@@ -1029,7 +1029,12 @@ class OperationsController
         $in = Response::input();
         $payload = is_array($in['branding'] ?? null) ? $in['branding'] : $in;
         $cfg = $this->branding->saveStyleSettings($payload);
-        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'BRANDING_UPDATE', 'Memperbarui pengaturan gaya Logo Aplikasi & Logo Invoice');
+        $this->auth->audit(
+            (int) $actor['id'],
+            $actor['full_name'],
+            'BRANDING_UPDATE',
+            "Memperbarui gaya Logo (App: {$cfg['app_logo_height']}px [{$cfg['app_logo_mode']}], Dokumen/Invoice: {$cfg['invoice_logo_height']}px [Posisi: {$cfg['invoice_logo_position']}])"
+        );
         Response::ok($cfg, 'Pengaturan Logo Aplikasi & Logo Invoice berhasil disimpan!');
     }
 
