@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.93';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge } from './shared.js?v=10.94';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
@@ -302,7 +302,11 @@ async function bookings(el, forcedStage = null) {
           </div>
           <select id="bookingTechFilterSel" class="input psb-filter-sel" onchange="Views.applyBookingFilters()">
             <option value="">👷 Semua Teknisi</option>
-            ${techs.map(t => `<option value="${t.id}" ${String(_bookingTechFilter) === String(t.id) ? 'selected' : ''}>${esc(t.full_name)} (${t.date_load_total || 0})</option>`).join('')}
+            ${(() => {
+              const fTechs = techs.filter(t => Boolean(t.is_field_tech) || Number(t.date_load_total || 0) > 0 || String(_bookingTechFilter) === String(t.id));
+              const list = fTechs.length ? fTechs : techs;
+              return list.map(t => `<option value="${t.id}" ${String(_bookingTechFilter) === String(t.id) ? 'selected' : ''}>${esc(t.full_name)} (${t.date_load_total || 0})</option>`).join('');
+            })()}
           </select>
           <select id="bookingServiceFilterSel" class="input psb-filter-sel" onchange="Views.applyBookingFilters()">
             <option value="">🌐 Semua Layanan</option>
@@ -1211,6 +1215,13 @@ async function openBookingScheduleModal(id) {
   let selectedTechIds = Array.isArray(b.technician_ids) && b.technician_ids.length
     ? b.technician_ids.map(x => Number(x)).filter(x => x > 0)
     : (Number(b.technician_id || 0) > 0 ? [Number(b.technician_id)] : []);
+  let showAllStaff = false;
+  const getFieldTechs = (list) => {
+    const selSet = new Set(selectedTechIds);
+    const ft = list.filter(t => Boolean(t.is_field_tech) || selSet.has(Number(t.id)));
+    return ft.length ? ft : list;
+  };
+  const hasOtherStaff = techs.length > getFieldTechs(techs).length;
 
   openModal(`📅 Penjadwalan & Reservasi ODP — ${b.booking_code}`, `
     <form id="bookingScheduleForm">
@@ -1236,12 +1247,13 @@ async function openBookingScheduleModal(id) {
             <label class="form-label" style="margin:0;">Teknisi Lapangan * <span class="text-muted" style="font-weight:500;text-transform:none;">(Bisa pilih lebih dari 1)</span></label>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <span id="schedTechSummaryBadge" class="badge badge-info" style="font-size:10.5px;">0 Teknisi</span>
+              ${hasOtherStaff ? `<button type="button" id="schedTechAllToggle" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:10.5px;" title="Tampilkan staf divisi lain sebagai pendamping">👥 Staf Lain</button>` : ''}
               <button type="button" id="schedTechClearBtn" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:10.5px;display:none;">Reset</button>
             </div>
           </div>
-          ${techs.length > 6 ? `<input type="text" id="schedTechSearch" class="input" style="margin-bottom:8px;font-size:12px;padding:6px 10px;" placeholder="🔍 Cari nama atau posisi teknisi...">` : ''}
+          <input type="text" id="schedTechSearch" class="input" style="margin-bottom:8px;font-size:12px;padding:6px 10px;display:none;" placeholder="🔍 Cari nama atau posisi teknisi...">
           <div id="schedTechGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:8px;max-height:210px;overflow-y:auto;padding:8px;border-radius:11px;border:1px solid var(--border-strong);background:var(--bg-elevated);"></div>
-          <div class="text-muted" style="font-size:11px;margin-top:5px;">Klik kartu untuk memilih/membatalkan teknisi. Teknisi pertama yang dipilih otomatis menjadi <b>Ketua / Lead</b>.</div>
+          <div class="text-muted" style="font-size:11px;margin-top:5px;">Menampilkan teknisi &amp; tim NOC lapangan. Teknisi pertama yang dipilih otomatis menjadi <b>Ketua / Lead</b>.</div>
         </div>
 
           <div class="form-group">
@@ -1278,19 +1290,25 @@ async function openBookingScheduleModal(id) {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" id="btnSchedSubmit" class="btn btn-primary">Simpan Jadwal &amp; Reservasi Port</button>
+        <button type="submit" id="btnSchedSubmit" class="btn btn-primary">${b.odp_id ? 'Simpan Jadwal &amp; Reservasi Port' : 'Simpan Jadwal Survey'}</button>
       </div>
     </form>
   `, 740);
 
+  let _schedSubmitting = false;
+  const odpSel = document.getElementById('schedOdpSel');
+  const syncSchedSubmitLabel = () => {
+    const btn = document.getElementById('btnSchedSubmit');
+    if (!btn || _schedSubmitting) return;
+    btn.textContent = (odpSel && odpSel.value) ? 'Simpan Jadwal & Reservasi Port' : 'Simpan Jadwal Survey';
+  };
   const refreshMatrix = async () => {
     const wrap = document.getElementById('schedPortMatrixWrap');
-    const sel = document.getElementById('schedOdpSel');
-    if (!wrap || !sel) return;
-    const prePort = Number(sel.value) === Number(b.odp_id || 0) ? Number(b.odp_port || 0) : 0;
-    wrap.innerHTML = await renderOdpPortPickerHtml(sel.value, b.id, prePort, sel);
+    if (!wrap || !odpSel) return;
+    const prePort = Number(odpSel.value) === Number(b.odp_id || 0) ? Number(b.odp_port || 0) : 0;
+    wrap.innerHTML = await renderOdpPortPickerHtml(odpSel.value, b.id, prePort, odpSel);
+    syncSchedSubmitLabel();
   };
-  const odpSel = document.getElementById('schedOdpSel');
   if (odpSel) {
     odpSel.addEventListener('change', refreshMatrix);
     refreshMatrix();
@@ -1300,14 +1318,23 @@ async function openBookingScheduleModal(id) {
   const schedTechBadge = document.getElementById('schedTechSummaryBadge');
   const schedTechClear = document.getElementById('schedTechClearBtn');
   const schedTechSearch = document.getElementById('schedTechSearch');
+  const schedTechAllToggle = document.getElementById('schedTechAllToggle');
 
   const renderTechPicker = () => {
     if (!schedTechGrid) return;
-    const q = (schedTechSearch ? schedTechSearch.value : '').trim().toLowerCase();
+    const baseList = showAllStaff ? techs : getFieldTechs(techs);
+    if (schedTechSearch) {
+      schedTechSearch.style.display = baseList.length > 6 ? 'block' : 'none';
+    }
+    if (schedTechAllToggle) {
+      schedTechAllToggle.textContent = showAllStaff ? '👷 Hanya Teknisi / NOC' : `👥 Staf Lain (${Math.max(0, techs.length - getFieldTechs(techs).length)})`;
+      schedTechAllToggle.className = `btn ${showAllStaff ? 'btn-soft-accent' : 'btn-ghost'} btn-sm`;
+    }
+    const q = (schedTechSearch && schedTechSearch.style.display !== 'none' ? schedTechSearch.value : '').trim().toLowerCase();
     const selSet = new Set(selectedTechIds);
     const filtered = q
-      ? techs.filter(t => `${t.full_name || ''} ${t.position || ''} ${t.department || ''}`.toLowerCase().includes(q))
-      : techs;
+      ? baseList.filter(t => `${t.full_name || ''} ${t.position || ''} ${t.department || ''}`.toLowerCase().includes(q))
+      : baseList;
 
     if (!filtered.length) {
       schedTechGrid.innerHTML = `<div class="text-muted" style="grid-column:1/-1;text-align:center;padding:16px;font-size:12px;">Tidak ada teknisi yang cocok dengan pencarian.</div>`;
@@ -1316,6 +1343,7 @@ async function openBookingScheduleModal(id) {
         const tid = Number(t.id);
         const isSel = selSet.has(tid);
         const isLead = isSel && selectedTechIds[0] === tid;
+        const isField = Boolean(t.is_field_tech);
         const jobs = Number(t.date_load_total || 0);
         return `
           <button type="button" class="psb-tech-card" data-tid="${tid}"
@@ -1323,11 +1351,12 @@ async function openBookingScheduleModal(id) {
             <span style="width:18px;height:18px;border-radius:5px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:1.5px solid ${isSel ? 'var(--accent)' : 'var(--border-strong)'};background:${isSel ? 'var(--accent)' : 'transparent'};color:${isSel ? '#fff' : 'transparent'};">✓</span>
             <span style="min-width:0;flex:1;display:block;">
               <span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-                <b style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:145px;">${esc(t.full_name)}</b>
+                <b style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:135px;">${esc(t.full_name)}</b>
                 ${isLead ? '<span class="badge badge-info" style="font-size:9px;padding:1px 5px;">Lead</span>' : ''}
+                ${!isField ? '<span class="badge badge-muted" style="font-size:9px;padding:1px 5px;">Staf</span>' : ''}
               </span>
               <span class="text-muted" style="font-size:10.5px;display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;">
-                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.position || t.department || 'Teknisi')}</span>
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.position || t.department || 'Teknisi')}${t.pop_code ? ` • ${esc(t.pop_code)}` : ''}</span>
                 <span class="mono" style="font-weight:700;color:${jobs > 0 ? 'var(--gold)' : 'var(--emerald)'};flex-shrink:0;">${jobs} job</span>
               </span>
             </span>
@@ -1374,6 +1403,12 @@ async function openBookingScheduleModal(id) {
   if (schedTechSearch) {
     schedTechSearch.addEventListener('input', renderTechPicker);
   }
+  if (schedTechAllToggle) {
+    schedTechAllToggle.addEventListener('click', () => {
+      showAllStaff = !showAllStaff;
+      renderTechPicker();
+    });
+  }
   if (schedTechClear) {
     schedTechClear.addEventListener('click', () => {
       selectedTechIds = [];
@@ -1389,7 +1424,6 @@ async function openBookingScheduleModal(id) {
     } catch (_) {}
   });
 
-  let _schedSubmitting = false;
   document.getElementById('bookingScheduleForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (_schedSubmitting) return;
@@ -1416,7 +1450,7 @@ async function openBookingScheduleModal(id) {
     } catch (err) {
       toast(err.message, 'error');
       _schedSubmitting = false;
-      if (btn) { btn.disabled = false; btn.textContent = 'Simpan Jadwal & Reservasi Port'; }
+      if (btn) { btn.disabled = false; syncSchedSubmitLabel(); }
     }
   });
 }

@@ -299,7 +299,8 @@ class BookingService
             $tid = (int) $e['id'];
             $e['date_load_total'] = $loadMap[$tid]['total'] ?? 0;
             $e['date_slot_loads'] = $loadMap[$tid]['slots'] ?? [];
-            $e['is_field_tech'] = (stripos((string) $e['department'], 'Teknisi') !== false || stripos((string) $e['department'], 'NOC') !== false);
+            $roleBlob = trim((string) ($e['department'] ?? '') . ' ' . (string) ($e['position'] ?? ''));
+            $e['is_field_tech'] = preg_match('/teknisi|technician|noc|ftth|splic|instal|engineer|lapangan|network/i', $roleBlob) === 1;
         }
 
         return $emps;
