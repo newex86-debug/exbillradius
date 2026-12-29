@@ -1,7 +1,7 @@
 /**
  * VizBill — Penagihan Pelanggan (Menu Penagih / Kolektor Tagihan Internet)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, renderServiceActionToggle } from './shared.js?v=11.18';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.19';
 
 let _cbScope = 'global';
 let _cbTab = 'unpaid';
@@ -456,12 +456,13 @@ function openCustCollectPayModal(invoiceId) {
       <div class="form-grid">
         <div class="form-group">
           <label class="form-label">Nominal Diterima (Rp) *</label>
-          <input id="cbPayAmtInp" type="number" name="pay_amount" class="input mono" min="${claimable < 1000 ? 1 : 1000}" max="${Math.max(1, Math.round(claimable))}" step="1" value="${Math.max(1, Math.round(claimable))}" required>
+          <input id="cbPayAmtInp" type="number" name="pay_amount" class="input mono" min="${claimable < 1000 ? 0 : 1000}" max="${Math.max(0, Math.round(claimable))}" step="1" value="${Math.max(0, Math.round(claimable))}" required>
           <div style="display:flex;gap:5px;margin-top:6px;">
-            <button type="button" class="btn btn-ghost btn-sm" style="font-size:10.5px;padding:2px 8px;" onclick="const i=document.getElementById('cbPayAmtInp');i.value=${Math.round(claimable)};i.dispatchEvent(new Event('input'))">Penuh (${fmtRp(claimable)})</button>
-            ${claimable >= 4000 ? `<button type="button" class="btn btn-ghost btn-sm" style="font-size:10.5px;padding:2px 8px;" onclick="const i=document.getElementById('cbPayAmtInp');i.value=${Math.round(claimable / 2)};i.dispatchEvent(new Event('input'))">50% Sebagian</button>` : ''}
+            <button type="button" class="btn btn-ghost btn-sm" style="font-size:10.5px;padding:2px 8px;" onclick="const i=document.getElementById('cbPayAmtInp');i.value=Number(i.max||${Math.round(claimable)});i.dispatchEvent(new Event('input'))">Penuh</button>
+            ${claimable >= 4000 ? `<button type="button" class="btn btn-ghost btn-sm" style="font-size:10.5px;padding:2px 8px;" onclick="const i=document.getElementById('cbPayAmtInp');const mx=Number(i.max||${Math.round(claimable)});i.value=Math.round(mx / 2);i.dispatchEvent(new Event('input'))">50% Sebagian</button>` : ''}
           </div>
         </div>
+        ${renderSettlementDiscountBox({ uid: 'cbPayDisc', claimable })}
         <div class="form-group">
           <label class="form-label">Metode Pembayaran *</label>
           <select name="method" class="input">
@@ -518,7 +519,8 @@ function openCustCollectPayModal(invoiceId) {
   const cbAmtInp = document.getElementById('cbPayAmtInp');
   const syncCbPartialWrap = () => {
     const val = Number(cbAmtInp?.value || 0);
-    const isPart = val > 0 && val < (rem - 1);
+    const disc = Number(document.getElementById('cbPayDisc_disc_amt')?.value || 0);
+    const isPart = (val + disc) > 0 && (val + disc) < (rem - 1);
     const wrap = document.getElementById('cbPartialSvcWrap');
     if (wrap) {
       wrap.style.display = isPart ? 'block' : 'none';
@@ -526,14 +528,20 @@ function openCustCollectPayModal(invoiceId) {
     }
   };
   cbAmtInp?.addEventListener('input', syncCbPartialWrap);
+  bindSettlementDiscountBox('cbPayDisc', claimable, {
+    payInputId: 'cbPayAmtInp',
+    onUpdate: syncCbPartialWrap,
+  });
   syncCbPartialWrap();
 
   document.getElementById('cbPayForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const body = Object.fromEntries(new FormData(e.target).entries());
     const amt = Number(body.pay_amount || 0);
+    const disc = Number(body.discount_amount || 0);
     body.invoice_id = Number(body.invoice_id);
-    body.pay_mode = amt < (rem - 1) ? 'partial' : 'full';
+    body.discount_amount = disc;
+    body.pay_mode = (amt + disc) < (rem - 1) ? 'partial' : 'full';
     body.validation_mode = 'pending';
     try {
       const res = await api('invoice_pay', { method: 'POST', body });
@@ -849,12 +857,13 @@ export async function customer_settlements(el, forcedTab = null) {
                       <div style="margin-top:4px;font-size:11.5px;">
                         ${isPend
                           ? (isPartialSetor
-                              ? `<span style="color:#b45309;font-weight:700;">⏳ Sisa Tagihan: ${fmtRp(r.invoice_remaining)}</span> ${r.service_action === 'on' ? '<span class="badge badge-success" style="font-size:9.5px;padding:1px 6px;">🟢 Internet Nyala</span>' : (r.service_action === 'off' ? '<span class="badge badge-danger" style="font-size:9.5px;padding:1px 6px;">🔴 Internet Mati</span>' : '')}`
+                              ? `<span style="color:#b45309;font-weight:700;">⏳ Sisa Tagihan: ${fmtRp(Math.max(0, Number(r.invoice_remaining || 0) - Number(r.discount_amount || 0)))}</span> ${r.service_action === 'on' ? '<span class="badge badge-success" style="font-size:9.5px;padding:1px 6px;">🟢 Internet Nyala</span>' : (r.service_action === 'off' ? '<span class="badge badge-danger" style="font-size:9.5px;padding:1px 6px;">🔴 Internet Mati</span>' : '')}`
                               : '<span style="color:#059669;font-weight:700;">✓ Setoran Pelunasan</span>')
                           : (isCanc
                               ? `<span style="color:var(--rose);">Dibatalkan ${esc(r.cancelled_by || '')}: ${esc(r.cancel_reason || '-')}</span>`
                               : `<span style="color:var(--emerald);font-weight:700;">✓ Validasi: ${esc(r.validated_by || 'Admin')}</span>`)
                         }
+                        ${Number(r.discount_amount || 0) > 0 ? `<span class="badge badge-warning" style="font-size:9.5px;padding:1px 6px;margin-left:4px;">🏷️ Diskon ${fmtRp(r.discount_amount)}</span>` : ''}
                       </div>
                       ${!isPend && !isCanc && r.cash_account_name ? `
                         <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
@@ -1035,7 +1044,8 @@ async function validateCustomerSettlement(paymentId, receiptNo, customerName, am
           <div class="mono" style="font-size:18px;font-weight:800;color:#059669;">${fmtRp(amount)}</div>
         </div>
         <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:4px;font-size:11.5px;">
-          <div>1️⃣ <b>Tagihan &amp; Auto-Isolir:</b> Status invoice menjadi <b>${willFull ? '✓ LUNAS PENUH' : `⚡ PARTIAL (Sisa ${fmtRp(remAfter)})`}</b>${(willFull && isIso) ? ' + <span style="color:var(--emerald);font-weight:800;">⚡ Auto Un-Isolir &amp; Sync FreeRADIUS/MikroTik!</span>' : (!willFull && row.service_action === 'on' ? ` • <span style="color:#059669;font-weight:800;">🟢 Internet Nyala${row.service_shield_until ? ` (bebas isolir s/d ${esc(row.service_shield_until)})` : ''}</span>` : (!willFull && row.service_action === 'off' ? ' • <span style="color:#e11d48;font-weight:800;">🔴 Internet Mati (Diisolir s/d Lunas)</span>' : (isIso ? ' <span class="text-muted">(Un-Isolir otomatis setelah pelunasan penuh)</span>' : '')))}</div>
+          ${Number(row.discount_amount || 0) > 0 ? `<div>🏷️ <b>Diskon Pelunasan:</b> <span class="mono" style="color:var(--amber);font-weight:800;">-${fmtRp(row.discount_amount)}</span>${row.discount_reason ? ` (${esc(row.discount_reason)})` : ''} • Kas masuk tetap <b>${fmtRp(amount)}</b></div>` : ''}
+          <div>1️⃣ <b>Tagihan &amp; Auto-Isolir:</b> Status invoice menjadi <b>${(willFull || (amount + Number(row.discount_amount || 0)) >= (Number(row.invoice_remaining || 0) - 1)) ? '✓ LUNAS PENUH' : `⚡ PARTIAL (Sisa ${fmtRp(Math.max(0, remAfter - Number(row.discount_amount || 0)))})`}</b>${((willFull || (amount + Number(row.discount_amount || 0)) >= (Number(row.invoice_remaining || 0) - 1)) && isIso) ? ' + <span style="color:var(--emerald);font-weight:800;">⚡ Auto Un-Isolir &amp; Sync FreeRADIUS/MikroTik!</span>' : (!willFull && row.service_action === 'on' ? ` • <span style="color:#059669;font-weight:800;">🟢 Internet Nyala${row.service_shield_until ? ` (bebas isolir s/d ${esc(row.service_shield_until)})` : ''}</span>` : (!willFull && row.service_action === 'off' ? ' • <span style="color:#e11d48;font-weight:800;">🔴 Internet Mati (Diisolir s/d Lunas)</span>' : (isIso ? ' <span class="text-muted">(Un-Isolir otomatis setelah pelunasan penuh)</span>' : '')))}</div>
           <div>2️⃣ <b>Keuangan &amp; Buku Kas Global:</b> Otomatis tercatat sebagai <b>Uang Masuk (Tagihan Pelanggan)</b> dan menambah saldo akun kas tujuan di bawah.</div>
         </div>
       </div>
@@ -1332,8 +1342,9 @@ function openSubmitCustSettlementModal() {
         </div>
         <div class="form-group">
           <label class="form-label">Nominal Setoran (Rp) *</label>
-          <input id="csSubmitAmtInp" type="number" name="pay_amount" class="input mono" min="${defClaim < 1000 ? 1 : 1000}" max="${Math.max(1, defClaim)}" step="1" value="${Math.max(1, defClaim)}" required>
+          <input id="csSubmitAmtInp" type="number" name="pay_amount" class="input mono" min="${defClaim < 1000 ? 0 : 1000}" max="${Math.max(0, defClaim)}" step="1" value="${Math.max(0, defClaim)}" required>
         </div>
+        ${renderSettlementDiscountBox({ uid: 'csSubDisc', claimable: defClaim })}
         <div class="form-group">
           <label class="form-label">Metode Pembayaran *</label>
           <select name="method" class="input">
@@ -1381,7 +1392,8 @@ function openSubmitCustSettlementModal() {
     const sel = document.getElementById('csSubmitInvSel');
     const rem = Number(sel?.selectedOptions[0]?.dataset?.rem || 0);
     const val = Number(document.getElementById('csSubmitAmtInp')?.value || 0);
-    const isPart = val > 0 && val < (rem - 1);
+    const disc = Number(document.getElementById('csSubDisc_disc_amt')?.value || 0);
+    const isPart = (val + disc) > 0 && (val + disc) < (rem - 1);
     const wrap = document.getElementById('csPartialSvcWrap');
     if (wrap) {
       wrap.style.display = isPart ? 'block' : 'none';
@@ -1389,15 +1401,15 @@ function openSubmitCustSettlementModal() {
     }
   };
 
+  const csDiscCtrl = bindSettlementDiscountBox('csSubDisc', defClaim, {
+    payInputId: 'csSubmitAmtInp',
+    onUpdate: syncCsPartialWrap,
+  });
+
   document.getElementById('csSubmitInvSel')?.addEventListener('change', (e) => {
     const opt = e.target.selectedOptions[0];
     const cl = Number(opt?.dataset?.claim || 0);
-    const inp = document.getElementById('csSubmitAmtInp');
-    if (inp) {
-      inp.min = String(cl < 1000 ? 1 : 1000);
-      inp.max = String(Math.max(1, cl));
-      inp.value = String(Math.max(1, cl));
-    }
+    csDiscCtrl.setClaimable(cl);
     syncCsPartialWrap();
   });
   document.getElementById('csSubmitAmtInp')?.addEventListener('input', syncCsPartialWrap);
@@ -1409,8 +1421,10 @@ function openSubmitCustSettlementModal() {
     const rem = Number(sel?.selectedOptions[0]?.dataset?.rem || 0);
     const body = Object.fromEntries(new FormData(e.target).entries());
     const amt = Number(body.pay_amount || 0);
+    const disc = Number(body.discount_amount || 0);
     body.invoice_id = Number(body.invoice_id);
-    body.pay_mode = amt < (rem - 1) ? 'partial' : 'full';
+    body.discount_amount = disc;
+    body.pay_mode = (amt + disc) < (rem - 1) ? 'partial' : 'full';
     body.validation_mode = 'pending';
     body.source_type = 'collector';
     body.channel = 'Penagihan Lapangan';

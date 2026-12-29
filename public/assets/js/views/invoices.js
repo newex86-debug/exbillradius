@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel, renderServiceActionToggle } from './shared.js?v=11.18';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.19';
 
 // =========================================================================
 // 5. TAGIHAN, PEMBAYARAN, SURAT JANJI BAYAR & BAYAR SEBAGIAN
@@ -708,7 +708,7 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
         </div>
         <div class="text-right">
           <div class="text-muted" style="font-size:11px;">DAPAT DIBAYAR / DISETOR</div>
-          <div class="mono" style="font-weight:800;font-size:19px;color:var(--emerald);">${fmtRp(claimable)}</div>
+          <div id="payHeaderNetAmt" class="mono" style="font-weight:800;font-size:19px;color:var(--emerald);">${fmtRp(claimable)}</div>
         </div>
       </div>
 
@@ -745,20 +745,22 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
       <div class="form-group">
         <label class="form-label">Tipe Pembayaran</label>
         <select id="payModeSel" class="input" name="pay_mode">
-          <option value="full">✓ Bayar Penuh (${fmtRp(claimable)})</option>
+          <option id="payModeFullOpt" value="full">✓ Bayar Penuh (${fmtRp(claimable)})</option>
           <option value="partial">◐ Bayar Sebagian / Cicilan</option>
         </select>
       </div>
+
+      ${renderSettlementDiscountBox({ uid: 'invPayDisc', claimable })}
 
       <div id="partialAmtWrap" style="display:none;">
         <div class="form-group">
           <label class="form-label">Nominal Bayar Sebagian (Rp)</label>
           <input id="payAmountInput" class="input mono" type="number" name="pay_amount" min="${Math.min(1000, claimable)}" max="${claimable}" value="${Math.min(claimable, Math.max(1000, Math.round(claimable / 2)))}" disabled>
           <div style="display:flex;gap:6px;margin-top:6px;">
-            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${Math.min(claimable, Math.max(Math.min(1000, claimable), Math.round(claimable * 0.25)))}">25%</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${Math.min(claimable, Math.max(Math.min(1000, claimable), Math.round(claimable * 0.5)))}">50%</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${Math.min(claimable, Math.max(Math.min(1000, claimable), Math.round(claimable * 0.75)))}">75%</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('payAmountInput').value=${claimable}">100%</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="const el=document.getElementById('payAmountInput');const mx=Number(el.max||${claimable});el.value=Math.min(mx,Math.max(Math.min(1000,mx),Math.round(mx*0.25)))">25%</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="const el=document.getElementById('payAmountInput');const mx=Number(el.max||${claimable});el.value=Math.min(mx,Math.max(Math.min(1000,mx),Math.round(mx*0.5)))">50%</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="const el=document.getElementById('payAmountInput');const mx=Number(el.max||${claimable});el.value=Math.min(mx,Math.max(Math.min(1000,mx),Math.round(mx*0.75)))">75%</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="const el=document.getElementById('payAmountInput');el.value=Number(el.max||${claimable})">100%</button>
           </div>
         </div>
         ${renderServiceActionToggle({
@@ -877,6 +879,17 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
   });
   flowSel?.addEventListener('change', syncFlowUi);
   syncFlowUi();
+
+  bindSettlementDiscountBox('invPayDisc', claimable, {
+    payInputId: 'payAmountInput',
+    onlySyncWhenAuto: () => false,
+    onUpdate: ({ disc, net }) => {
+      const hdr = document.getElementById('payHeaderNetAmt');
+      if (hdr) hdr.textContent = fmtRp(net);
+      const opt = document.getElementById('payModeFullOpt');
+      if (opt) opt.textContent = disc > 0 ? `✓ Bayar Penuh Setelah Diskon (${fmtRp(net)})` : `✓ Bayar Penuh (${fmtRp(net)})`;
+    },
+  });
 
   document.getElementById('payForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();

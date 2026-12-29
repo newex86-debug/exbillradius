@@ -146,9 +146,9 @@ class BillingController
                     (SELECT pp.letter_no FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_letter,
                     (SELECT pp.promised_date FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_date,
                     (SELECT pp.status FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_status,
-                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount,
+                    COALESCE((SELECT SUM(COALESCE(pay.amount, 0) + COALESCE(pay.discount_amount, 0)) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount,
                     (SELECT COUNT(*) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector') AS customer_pending_collector_cnt,
-                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector'), 0) AS customer_pending_collector_amount,
+                    COALESCE((SELECT SUM(COALESCE(pay.amount, 0) + COALESCE(pay.discount_amount, 0)) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector'), 0) AS customer_pending_collector_amount,
                     (SELECT pay.receipt_no FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_receipt_no,
                     (SELECT pay.validated_by FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_by,
                     (SELECT pay.validated_at FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_at,
@@ -425,6 +425,8 @@ class BillingController
             $reqServiceAction = 'keep';
         }
         $serviceShieldUntil = trim((string) ($in['service_shield_until'] ?? ''));
+        $discAmount = max(0.0, round((float) ($in['discount_amount'] ?? 0), 2));
+        $discReason = mb_substr(trim((string) ($in['discount_reason'] ?? '')), 0, 200);
 
         $meta = [
             'source_type'          => $reqSource,
@@ -435,6 +437,8 @@ class BillingController
             'pop_scope'            => $popScope,
             'service_action'       => $payMode === 'partial' ? $reqServiceAction : 'keep',
             'service_shield_until' => ($payMode === 'partial' && $reqServiceAction === 'on') ? $serviceShieldUntil : null,
+            'discount_amount'      => $discAmount,
+            'discount_reason'      => $discReason,
         ];
 
         try {
@@ -443,11 +447,15 @@ class BillingController
             Response::error($e->getMessage(), 422);
         }
 
+        $discSuffix = !empty($res['discount_amount']) && (float) $res['discount_amount'] > 0
+            ? ' (Diskon Rp ' . number_format((float) $res['discount_amount'], 0, ',', '.') . ')'
+            : '';
+
         if (($res['validation_status'] ?? 'validated') === 'pending') {
-            $msg = "Setoran {$res['receipt_no']} sebesar Rp " . number_format((float) $res['amount'], 0, ',', '.') . ' dikirim ke antrean Validasi Setoran (Menunggu Validasi).';
+            $msg = "Setoran {$res['receipt_no']} sebesar Rp " . number_format((float) $res['amount'], 0, ',', '.') . "{$discSuffix} dikirim ke antrean Validasi Setoran (Menunggu Validasi).";
         } elseif (!empty($res['is_partial'])) {
             $accLabel = $res['cash_account_name'] ?? 'Buku Kas Global';
-            $msg = "Pembayaran kantor (sebagian) {$res['receipt_no']} Rp " . number_format((float) $res['amount'], 0, ',', '.') . " masuk {$accLabel}! Sisa tagihan: Rp " . number_format((float) $res['remaining'], 0, ',', '.') . '.';
+            $msg = "Pembayaran kantor (sebagian) {$res['receipt_no']} Rp " . number_format((float) $res['amount'], 0, ',', '.') . "{$discSuffix} masuk {$accLabel}! Sisa tagihan: Rp " . number_format((float) $res['remaining'], 0, ',', '.') . '.';
             if (!empty($res['auto_reactivated'])) {
                 $msg .= ' Internet diaktifkan / dibuka dari isolir!';
             } elseif (!empty($res['auto_isolated'])) {
@@ -455,7 +463,7 @@ class BillingController
             }
         } else {
             $accLabel = $res['cash_account_name'] ?? 'Buku Kas Global';
-            $msg = "Pelunasan {$res['receipt_no']} LUNAS & langsung masuk {$accLabel}!";
+            $msg = "Pelunasan {$res['receipt_no']} LUNAS (Kas Rp " . number_format((float) $res['amount'], 0, ',', '.') . "){$discSuffix} & langsung masuk {$accLabel}!";
             if ($res['auto_reactivated']) {
                 $msg .= ' Layanan pelanggan otomatis aktif kembali (Auto Un-Isolir)!';
             }
@@ -932,9 +940,9 @@ class BillingController
                     (SELECT pp.status FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_status,
                     (SELECT pp.reason FROM payment_promises pp WHERE pp.invoice_id = i.id AND pp.status IN ('active','breached') ORDER BY pp.id DESC LIMIT 1) AS active_promise_reason,
                     (SELECT pay.received_by FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY pay.id DESC LIMIT 1) AS last_received_by,
-                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount,
+                    COALESCE((SELECT SUM(COALESCE(pay.amount, 0) + COALESCE(pay.discount_amount, 0)) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount,
                     (SELECT COUNT(*) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector') AS customer_pending_collector_cnt,
-                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector'), 0) AS customer_pending_collector_amount,
+                    COALESCE((SELECT SUM(COALESCE(pay.amount, 0) + COALESCE(pay.discount_amount, 0)) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector'), 0) AS customer_pending_collector_amount,
                     (SELECT pay.receipt_no FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_receipt_no,
                     (SELECT pay.validated_by FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_by,
                     (SELECT pay.validated_at FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_at,
@@ -1375,9 +1383,9 @@ class BillingController
         $openRows = $this->db->query(
             "SELECT i.id, i.invoice_no, i.billing_period, i.total_amount, i.paid_amount, i.due_date, i.status,
                     c.full_name, c.customer_code, c.phone, c.area,
-                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount,
+                    COALESCE((SELECT SUM(COALESCE(pay.amount, 0) + COALESCE(pay.discount_amount, 0)) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount,
                     (SELECT COUNT(*) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector') AS customer_pending_collector_cnt,
-                    COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector'), 0) AS customer_pending_collector_amount,
+                    COALESCE((SELECT SUM(COALESCE(pay.amount, 0) + COALESCE(pay.discount_amount, 0)) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector'), 0) AS customer_pending_collector_amount,
                     (SELECT pay.receipt_no FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_receipt_no,
                     (SELECT pay.validated_by FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_by,
                     (SELECT pay.validated_at FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_at,

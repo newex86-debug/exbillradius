@@ -777,3 +777,115 @@ export function renderServiceActionToggle(opts = {}) {
     </div>
   `;
 }
+
+/**
+ * Shared Smart Settlement Discount widget ("Diskon Pelunasan") for Billing, Kolektor, & Setoran modals.
+ */
+export function renderSettlementDiscountBox(opts = {}) {
+  const uid = String(opts.uid || 'sdisc');
+  const claimable = Math.max(0, Math.round(Number(opts.claimable || 0)));
+  return `
+    <div id="${uid}_box" class="form-group full" style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:10px;">
+      <input type="hidden" id="${uid}_disc_amt" name="discount_amount" value="0">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <label class="form-label" style="margin:0;">🏷️ Diskon Pelunasan (Opsional)</label>
+        <span id="${uid}_badge" class="mono" style="font-size:11.5px;font-weight:700;color:var(--emerald);">Net: ${fmtRp(claimable)}</span>
+      </div>
+      <div style="display:grid;grid-template-columns:130px 1fr;gap:8px;align-items:center;">
+        <select id="${uid}_mode" class="input" style="font-size:12px;padding:6px 8px;">
+          <option value="none">Tanpa Diskon</option>
+          <option value="flat">Potongan (Rp)</option>
+          <option value="percent">Persen (%)</option>
+        </select>
+        <input id="${uid}_val" type="number" class="input mono" min="0" step="1" value="0" disabled placeholder="Nominal / %" style="font-size:12.5px;padding:6px 9px;">
+      </div>
+      <div id="${uid}_extra" style="display:none;margin-top:8px;">
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">
+          <button type="button" class="btn btn-ghost btn-sm" data-disc-preset="pct:10" style="font-size:10.5px;padding:2px 8px;">10%</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-disc-preset="pct:25" style="font-size:10.5px;padding:2px 8px;">25%</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-disc-preset="pct:50" style="font-size:10.5px;padding:2px 8px;">50%</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-disc-preset="flat:20000" style="font-size:10.5px;padding:2px 8px;">Rp 20rb</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-disc-preset="flat:50000" style="font-size:10.5px;padding:2px 8px;">Rp 50rb</button>
+        </div>
+        <input id="${uid}_reason" name="discount_reason" class="input" placeholder="Alasan diskon (mis: Promo pelunasan / Kompensasi gangguan)" style="font-size:12px;padding:6px 9px;">
+      </div>
+    </div>
+  `;
+}
+
+export function bindSettlementDiscountBox(uid, initialClaimable, hooks = {}) {
+  let maxClaim = Math.max(0, Math.round(Number(initialClaimable || 0)));
+  const modeEl = document.getElementById(`${uid}_mode`);
+  const valEl = document.getElementById(`${uid}_val`);
+  const amtEl = document.getElementById(`${uid}_disc_amt`);
+  const extraEl = document.getElementById(`${uid}_extra`);
+  const badgeEl = document.getElementById(`${uid}_badge`);
+  const boxEl = document.getElementById(`${uid}_box`);
+  const payInp = hooks.payInputId ? document.getElementById(hooks.payInputId) : null;
+
+  const compute = (syncCash = true) => {
+    const mode = modeEl?.value || 'none';
+    const raw = Math.max(0, Number(valEl?.value || 0));
+    let disc = 0;
+    if (mode === 'percent') {
+      const pct = Math.min(100, raw);
+      disc = Math.round((maxClaim * pct) / 100);
+    } else if (mode === 'flat') {
+      disc = Math.round(Math.min(maxClaim, raw));
+    }
+    disc = Math.max(0, Math.min(maxClaim, disc));
+    const net = Math.max(0, maxClaim - disc);
+
+    if (valEl) {
+      valEl.disabled = mode === 'none';
+      valEl.max = mode === 'percent' ? '100' : String(maxClaim);
+      if (mode === 'none') valEl.value = '0';
+    }
+    if (extraEl) extraEl.style.display = mode === 'none' ? 'none' : 'block';
+    if (amtEl) amtEl.value = String(disc);
+    if (badgeEl) {
+      badgeEl.innerHTML = disc > 0
+        ? `<span style="color:var(--amber);">-${fmtRp(disc)}</span> → <span style="color:var(--emerald);">Net: ${fmtRp(net)}</span>`
+        : `Net: ${fmtRp(net)}`;
+    }
+    if (payInp) {
+      payInp.min = net < 1000 ? '0' : '1000';
+      payInp.max = String(net);
+      if (syncCash && (!hooks.onlySyncWhenAuto || hooks.onlySyncWhenAuto())) {
+        payInp.value = String(net);
+        payInp.dispatchEvent(new Event('input'));
+      } else if (Number(payInp.value || 0) > net) {
+        payInp.value = String(net);
+        payInp.dispatchEvent(new Event('input'));
+      }
+    }
+    if (typeof hooks.onUpdate === 'function') {
+      hooks.onUpdate({ disc, net, maxClaim });
+    }
+    return { disc, net, maxClaim };
+  };
+
+  modeEl?.addEventListener('change', () => compute(true));
+  valEl?.addEventListener('input', () => compute(true));
+  boxEl?.querySelectorAll('[data-disc-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [kind, numStr] = String(btn.getAttribute('data-disc-preset') || '').split(':');
+      if (modeEl) modeEl.value = kind === 'pct' ? 'percent' : 'flat';
+      if (valEl) valEl.value = String(Number(numStr || 0));
+      compute(true);
+    });
+  });
+
+  compute(false);
+
+  return {
+    setClaimable(nextClaim) {
+      maxClaim = Math.max(0, Math.round(Number(nextClaim || 0)));
+      return compute(true);
+    },
+    getState() {
+      const disc = Number(amtEl?.value || 0);
+      return { disc, net: Math.max(0, maxClaim - disc), maxClaim };
+    },
+  };
+}

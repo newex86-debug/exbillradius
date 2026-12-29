@@ -3,7 +3,7 @@ namespace App\Core;
 
 class Schema
 {
-    public const SCHEMA_VERSION = '2026_12_29_013_partial_promise_net_control';
+    public const SCHEMA_VERSION = '2026_12_29_014_settlement_discount';
     /** @var array<string, bool> */
     private static array $initializedDbs = [];
 
@@ -1141,6 +1141,8 @@ class Schema
         self::ensureColumnExists($db, 'payments', 'cash_account_id', 'INTEGER NULL');
         self::ensureColumnExists($db, 'payments', 'service_action', $isMysql ? "VARCHAR(20) NOT NULL DEFAULT 'keep'" : "TEXT NOT NULL DEFAULT 'keep'");
         self::ensureColumnExists($db, 'payments', 'service_shield_until', $isMysql ? 'VARCHAR(20) NULL' : 'TEXT NULL');
+        self::ensureColumnExists($db, 'payments', 'discount_amount', $isMysql ? 'DECIMAL(15,2) NOT NULL DEFAULT 0' : 'REAL NOT NULL DEFAULT 0');
+        self::ensureColumnExists($db, 'payments', 'discount_reason', $isMysql ? 'VARCHAR(255) NULL' : 'TEXT NULL');
         self::ensureColumnExists($db, 'payment_promises', 'service_action', $isMysql ? "VARCHAR(20) NOT NULL DEFAULT 'on'" : "TEXT NOT NULL DEFAULT 'on'");
         self::ensureColumnExists($db, 'nas', 'connection_type', $isMysql ? "VARCHAR(20) NOT NULL DEFAULT 'public_ip'" : "TEXT NOT NULL DEFAULT 'public_ip'");
         self::ensureColumnExists($db, 'nas', 'vpn_type', $isMysql ? "VARCHAR(30) DEFAULT ''" : "TEXT DEFAULT ''");

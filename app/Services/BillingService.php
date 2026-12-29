@@ -184,7 +184,7 @@ class BillingService
 
     private function getPendingAmountForInvoice(int $invoiceId, ?int $excludePaymentId = null): float
     {
-        $sql = "SELECT COALESCE(SUM(amount), 0) AS s FROM payments WHERE invoice_id = :iid AND COALESCE(validation_status, 'validated') = 'pending'";
+        $sql = "SELECT COALESCE(SUM(COALESCE(amount, 0) + COALESCE(discount_amount, 0)), 0) AS s FROM payments WHERE invoice_id = :iid AND COALESCE(validation_status, 'validated') = 'pending'";
         $params = [':iid' => $invoiceId];
         if ($excludePaymentId !== null) {
             $sql .= ' AND id != :eid';
@@ -196,7 +196,7 @@ class BillingService
     private function getPendingCollectorLockForCustomer(int $customerId): array
     {
         $row = $this->db->queryOne(
-            "SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt
+            "SELECT COUNT(*) AS cnt, COALESCE(SUM(COALESCE(amount, 0) + COALESCE(discount_amount, 0)), 0) AS amt
              FROM payments
              WHERE customer_id = :cid
                AND COALESCE(validation_status, 'validated') = 'pending'
@@ -256,22 +256,32 @@ class BillingService
         string $now,
         string $serviceAction = 'keep',
         ?string $shieldUntil = null,
-        string $actorName = 'Admin'
+        string $actorName = 'Admin',
+        float $discountAmount = 0.0
     ): array {
         $invoiceId = (int) $inv['id'];
         $totalAmt = (float) $inv['total_amount'];
         $alreadyPaid = (float) ($inv['paid_amount'] ?? 0);
+        $remBefore = max(0.0, round($totalAmt - $alreadyPaid, 2));
+        $discApplied = max(0.0, min($remBefore, round($discountAmount, 2)));
+        $effectiveTotal = max(0.0, round($totalAmt - $discApplied, 2));
+
         $newPaidTotal = round($alreadyPaid + $actualPay, 2);
-        $isFullyPaid = ($newPaidTotal >= ($totalAmt - 1));
+        $isFullyPaid = ($newPaidTotal >= ($effectiveTotal - 1));
         $newStatus = $isFullyPaid ? 'paid' : 'partial';
-        $newRemaining = max(0.0, round($totalAmt - $newPaidTotal, 2));
+        $newRemaining = max(0.0, round($effectiveTotal - $newPaidTotal, 2));
 
         $invUpdate = [
-            'paid_amount' => $isFullyPaid ? $totalAmt : $newPaidTotal,
+            'paid_amount' => $isFullyPaid ? $effectiveTotal : $newPaidTotal,
             'status' => $newStatus,
             'payment_method' => $method . ($isFullyPaid ? '' : ' (Sebagian)'),
             'payment_ref' => $refNo,
         ];
+        if ($discApplied > 0) {
+            $invUpdate['discount_amount'] = round((float) ($inv['discount_amount'] ?? 0) + $discApplied, 2);
+            $invUpdate['total_amount'] = $effectiveTotal;
+            $inv['total_amount'] = $effectiveTotal;
+        }
         if ($isFullyPaid) {
             $invUpdate['paid_at'] = $now;
         }
@@ -375,9 +385,11 @@ class BillingService
 
         return [
             'is_fully_paid'    => $isFullyPaid,
-            'new_paid_total'   => $isFullyPaid ? $totalAmt : $newPaidTotal,
+            'new_paid_total'   => $isFullyPaid ? $effectiveTotal : $newPaidTotal,
             'new_status'       => $newStatus,
             'new_remaining'    => $newRemaining,
+            'discount_applied' => $discApplied,
+            'effective_total'  => $effectiveTotal,
             'auto_reactivated' => $autoReactivated,
             'auto_isolated'    => $autoIsolated,
             'unisolir_context' => $unisolirContext,
@@ -542,18 +554,27 @@ class BillingService
         if ($claimable <= 0.01) {
             throw new \RuntimeException("Tagihan {$inv['invoice_no']} sudah memiliki setoran Rp " . number_format($pendingSum, 0, ',', '.') . ' yang menunggu validasi di menu Validasi Setoran.');
         }
-        if ($payAmount !== null && $payAmount > ($claimable + 1.0)) {
-            throw new \RuntimeException('Nominal pembayaran melebihi sisa tagihan yang dapat disetor (maks Rp ' . number_format($claimable, 0, ',', '.') . ').');
+
+        $discAmt = max(0.0, round((float) ($meta['discount_amount'] ?? 0), 2));
+        $discReason = mb_substr(trim((string) ($meta['discount_reason'] ?? '')), 0, 200);
+        if ($discAmt > ($claimable + 1.0)) {
+            throw new \RuntimeException('Nominal diskon pelunasan melebihi sisa tagihan (maks Rp ' . number_format($claimable, 0, ',', '.') . ').');
+        }
+        $discAmt = min($claimable, $discAmt);
+        $maxCashAfterDisc = max(0.0, round($claimable - $discAmt, 2));
+
+        if ($payAmount !== null && $payAmount > ($maxCashAfterDisc + 1.0)) {
+            throw new \RuntimeException('Nominal pembayaran + diskon melebihi sisa tagihan yang dapat disetor (maks bayar Rp ' . number_format($maxCashAfterDisc, 0, ',', '.') . ').');
         }
 
-        $actualPay = ($payAmount !== null && $payAmount > 0) ? min($claimable, round($payAmount, 2)) : $claimable;
-        if ($actualPay <= 0) {
-            throw new \RuntimeException('Nominal pembayaran harus lebih dari Rp 0.');
+        $actualPay = ($payAmount !== null) ? min($maxCashAfterDisc, max(0.0, round($payAmount, 2))) : $maxCashAfterDisc;
+        if ($actualPay <= 0 && $discAmt <= 0) {
+            throw new \RuntimeException('Nominal pembayaran atau diskon harus lebih dari Rp 0.');
         }
 
-        $projectedPaid = round($alreadyPaid + $actualPay, 2);
-        $isProjectedFull = ($projectedPaid >= ($totalAmt - 1));
-        $projectedRemaining = max(0.0, round($totalAmt - $projectedPaid, 2));
+        $projectedSettled = round($alreadyPaid + $actualPay + $discAmt, 2);
+        $isProjectedFull = ($projectedSettled >= ($totalAmt - 1));
+        $projectedRemaining = max(0.0, round($totalAmt - $projectedSettled, 2));
 
         $now = date('Y-m-d H:i:s');
         $ym = date('Ym');
@@ -572,6 +593,10 @@ class BillingService
             : 'keep';
         $rawShield = trim((string) ($meta['service_shield_until'] ?? ''));
         $serviceShieldUntil = ($serviceAction === 'on' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawShield)) ? $rawShield : null;
+        $discNotePart = $discAmt > 0
+            ? (' • Diskon Rp ' . number_format($discAmt, 0, ',', '.') . ($discReason !== '' ? " ({$discReason})" : ''))
+            : '';
+        $builtNotes = ($notes ?: ($isProjectedFull ? "Pelunasan {$inv['invoice_no']}" : "Bayar sebagian {$inv['invoice_no']} (Sisa Rp " . number_format($projectedRemaining, 0, ',', '.') . ')')) . $discNotePart;
 
         $this->db->beginTransaction();
         try {
@@ -580,11 +605,13 @@ class BillingService
                 'invoice_id'           => $invoiceId,
                 'customer_id'          => $inv['customer_id'],
                 'amount'               => $actualPay,
+                'discount_amount'      => $discAmt,
+                'discount_reason'      => $discReason !== '' ? $discReason : null,
                 'method'               => $method,
                 'channel'              => $isProjectedFull ? $channel : 'Cicilan / Bayar Sebagian',
                 'reference_no'         => $refNo,
                 'received_by'          => $receivedBy,
-                'notes'                => $notes ?: ($isProjectedFull ? "Pelunasan {$inv['invoice_no']}" : "Bayar sebagian {$inv['invoice_no']} (Sisa Rp " . number_format($projectedRemaining, 0, ',', '.') . ')'),
+                'notes'                => mb_substr($builtNotes, 0, 500),
                 'validation_status'    => $validationMode,
                 'source_type'          => $sourceType,
                 'proof_url'            => $proofUrl,
@@ -606,7 +633,7 @@ class BillingService
                     $actorId,
                     $receivedBy,
                     'PAYMENT_SETTLEMENT_SUBMIT',
-                    "Ajukan validasi pelunasan {$receiptNo} ({$inv['invoice_no']} • {$inv['full_name']}) Rp " . number_format($actualPay, 0, ',', '.') . " via {$method} ({$sourceType})",
+                    "Ajukan validasi pelunasan {$receiptNo} ({$inv['invoice_no']} • {$inv['full_name']}) Rp " . number_format($actualPay, 0, ',', '.') . "{$discNotePart} via {$method} ({$sourceType})",
                     'invoice',
                     $invoiceId
                 );
@@ -617,10 +644,12 @@ class BillingService
                     'reference_no'        => $refNo,
                     'invoice_no'          => $inv['invoice_no'],
                     'amount'              => $actualPay,
+                    'discount_amount'     => $discAmt,
+                    'discount_reason'     => $discReason,
                     'paid_total'          => $alreadyPaid,
                     'remaining'           => $remaining,
-                    'pending_amount'      => round($pendingSum + $actualPay, 2),
-                    'claimable_remaining' => max(0.0, round($claimable - $actualPay, 2)),
+                    'pending_amount'      => round($pendingSum + $actualPay + $discAmt, 2),
+                    'claimable_remaining' => max(0.0, round($claimable - $actualPay - $discAmt, 2)),
                     'is_partial'          => !$isProjectedFull,
                     'service_action'      => $serviceAction,
                     'status'              => $inv['status'],
@@ -633,7 +662,7 @@ class BillingService
                 ];
             }
 
-            $applied = $this->applyValidatedInvoiceEffects($inv, $actualPay, $method, $refNo, $now, $serviceAction, $serviceShieldUntil, $receivedBy);
+            $applied = $this->applyValidatedInvoiceEffects($inv, $actualPay, $method, $refNo, $now, $serviceAction, $serviceShieldUntil, $receivedBy, $discAmt);
             $this->db->commit();
 
             $applied = $this->syncAutoUnisolirNetwork($applied);
@@ -645,6 +674,8 @@ class BillingService
                 'reference_no'      => $refNo,
                 'invoice_no'        => $inv['invoice_no'],
                 'amount'            => $actualPay,
+                'discount_amount'   => $applied['discount_applied'] ?? $discAmt,
+                'discount_reason'   => $discReason,
                 'paid_total'        => $applied['new_paid_total'],
                 'remaining'         => $applied['new_remaining'],
                 'is_partial'        => !$applied['is_fully_paid'],
@@ -705,10 +736,12 @@ class BillingService
 
             $remaining = max(0.0, round((float) $inv['total_amount'] - (float) ($inv['paid_amount'] ?? 0), 2));
             $payAmt = round((float) $pm['amount'], 2);
-            if ($payAmt <= 0 || $payAmt > ($remaining + 1.0)) {
-                throw new \RuntimeException("Nominal setoran Rp " . number_format($payAmt, 0, ',', '.') . " melebihi sisa tagihan {$inv['invoice_no']} (Rp " . number_format($remaining, 0, ',', '.') . ').');
+            $pmDisc = max(0.0, round((float) ($pm['discount_amount'] ?? 0), 2));
+            if ($payAmt < 0 || ($payAmt + $pmDisc) <= 0 || ($payAmt + $pmDisc) > ($remaining + 1.0)) {
+                throw new \RuntimeException("Nominal setoran + diskon Rp " . number_format($payAmt + $pmDisc, 0, ',', '.') . " tidak valid terhadap sisa tagihan {$inv['invoice_no']} (Rp " . number_format($remaining, 0, ',', '.') . ').');
             }
-            $actualPay = min($remaining, $payAmt);
+            $actualDisc = min($remaining, $pmDisc);
+            $actualPay = min(max(0.0, round($remaining - $actualDisc, 2)), $payAmt);
 
             $targetCashId = ($cashAccountId !== null && $cashAccountId > 0)
                 ? $cashAccountId
@@ -723,11 +756,13 @@ class BillingService
                 $now,
                 (string) ($pm['service_action'] ?? 'keep'),
                 !empty($pm['service_shield_until']) ? (string) $pm['service_shield_until'] : null,
-                $actorName
+                $actorName,
+                $actualDisc
             );
 
             $this->db->update('payments', [
                 'amount'            => $actualPay,
+                'discount_amount'   => $actualDisc,
                 'validation_status' => 'validated',
                 'cash_account_id'   => $resolvedCashAcc ? (int) $resolvedCashAcc['id'] : null,
                 'validated_by'      => $actorName,
@@ -753,6 +788,7 @@ class BillingService
             'customer_id'       => (int) $inv['customer_id'],
             'customer_name'     => $inv['full_name'],
             'amount'            => $actualPay,
+            'discount_amount'   => $actualDisc,
             'paid_total'        => $applied['new_paid_total'],
             'remaining'         => $applied['new_remaining'],
             'status'            => $applied['new_status'],
@@ -913,7 +949,7 @@ class BillingService
         $this->db->beginTransaction();
         try {
             $pm = $this->db->queryOne(
-                "SELECT pay.*, i.invoice_no, i.total_amount AS inv_total, i.due_date AS inv_due, i.installation_fee AS inv_psb,
+                "SELECT pay.*, i.invoice_no, i.total_amount AS inv_total, i.discount_amount AS inv_discount, i.due_date AS inv_due, i.installation_fee AS inv_psb,
                         c.full_name, c.pop_id AS cust_pop_id, c.status AS cust_status, c.is_free, c.auto_isolir_exempt
                  FROM payments pay
                  JOIN invoices i ON i.id = pay.invoice_id
@@ -939,6 +975,8 @@ class BillingService
             $wrongCustomerName = (string) ($pm['full_name'] ?? '-');
             $wrongInvoiceNo = (string) ($pm['invoice_no'] ?? '-');
             $origAmount = round((float) $pm['amount'], 2);
+            $origDiscount = max(0.0, round((float) ($pm['discount_amount'] ?? 0), 2));
+            $origDiscReason = trim((string) ($pm['discount_reason'] ?? ''));
 
             if ($mode === 'transfer') {
                 if ($targetInvoiceId <= 0) {
@@ -960,8 +998,8 @@ class BillingService
                 $targetRem = max(0.0, round((float) $targetInv['total_amount'] - (float) ($targetInv['paid_amount'] ?? 0), 2));
                 $targetPend = $this->getPendingAmountForInvoice($targetInvoiceId);
                 $targetClaimable = max(0.0, round($targetRem - $targetPend, 2));
-                if ($origAmount > ($targetClaimable + 1.0)) {
-                    throw new \RuntimeException("Nominal setoran (" . number_format($origAmount, 0, ',', '.') . ") melebihi sisa dapat disetor tagihan {$targetInv['invoice_no']} (" . number_format($targetClaimable, 0, ',', '.') . '). Gunakan mode "Batalkan Validasi (Void)" lalu input ulang dengan nominal yang tepat.');
+                if (($origAmount + $origDiscount) > ($targetClaimable + 1.0)) {
+                    throw new \RuntimeException("Nominal setoran + diskon (" . number_format($origAmount + $origDiscount, 0, ',', '.') . ") melebihi sisa dapat disetor tagihan {$targetInv['invoice_no']} (" . number_format($targetClaimable, 0, ',', '.') . '). Gunakan mode "Batalkan Validasi (Void)" lalu input ulang dengan nominal yang tepat.');
                 }
             }
 
@@ -976,7 +1014,7 @@ class BillingService
                 'cancel_reason'     => mb_substr($cancelTag, 0, 500),
             ], 'id = :id', [':id' => $paymentId]);
 
-            // 2. Recompute wrong invoice paid_amount strictly from remaining validated payments
+            // 2. Recompute wrong invoice total (restore settlement discount) & paid_amount strictly from remaining validated payments
             $remValRow = $this->db->queryOne(
                 "SELECT COALESCE(SUM(amount), 0) AS s, MAX(method) AS last_method, MAX(reference_no) AS last_ref, MAX(COALESCE(validated_at, paid_at)) AS last_dt
                  FROM payments
@@ -984,7 +1022,8 @@ class BillingService
                 [':iid' => $wrongInvoiceId]
             );
             $restoredPaid = round((float) ($remValRow['s'] ?? 0), 2);
-            $wrongTotal = round((float) ($pm['inv_total'] ?? 0), 2);
+            $wrongTotal = round(((float) ($pm['inv_total'] ?? 0)) + $origDiscount, 2);
+            $restoredInvDisc = max(0.0, round(((float) ($pm['inv_discount'] ?? 0)) - $origDiscount, 2));
             $wrongDue = (string) ($pm['inv_due'] ?? '');
 
             if ($restoredPaid >= ($wrongTotal - 1.0) && $wrongTotal > 0) {
@@ -1002,11 +1041,13 @@ class BillingService
             }
 
             $invRestore = [
-                'paid_amount'    => $restoredPaidClamped,
-                'status'         => $restoredStatus,
-                'payment_method' => $restoredPaidClamped > 0.01 ? (string) ($remValRow['last_method'] ?? '') : '',
-                'payment_ref'    => $restoredPaidClamped > 0.01 ? (string) ($remValRow['last_ref'] ?? '') : null,
-                'paid_at'        => $restoredStatus === 'paid' ? ($remValRow['last_dt'] ?: $now) : null,
+                'total_amount'    => $wrongTotal,
+                'discount_amount' => $restoredInvDisc,
+                'paid_amount'     => $restoredPaidClamped,
+                'status'          => $restoredStatus,
+                'payment_method'  => $restoredPaidClamped > 0.01 ? (string) ($remValRow['last_method'] ?? '') : '',
+                'payment_ref'     => $restoredPaidClamped > 0.01 ? (string) ($remValRow['last_ref'] ?? '') : null,
+                'paid_at'         => $restoredStatus === 'paid' ? ($remValRow['last_dt'] ?: $now) : null,
             ];
             $this->db->update('invoices', $invRestore, 'id = :id', [':id' => $wrongInvoiceId]);
 
@@ -1056,7 +1097,9 @@ class BillingService
 
             // 3. Mode 'transfer': issue clean validated payment onto the correct customer/invoice
             if ($mode === 'transfer' && $targetInv) {
-                $targetActualPay = min($targetClaimable, $origAmount);
+                $targetActualDisc = min($targetClaimable, $origDiscount);
+                $targetMaxCash = max(0.0, round($targetClaimable - $targetActualDisc, 2));
+                $targetActualPay = min($targetMaxCash, $origAmount);
                 $ym = date('Ym');
                 $paySeq = ((int) ($this->db->queryOne('SELECT COALESCE(MAX(id), 0) AS m FROM payments')['m'] ?? 0)) + 5001;
                 $newReceiptNo = "RCP/{$ym}/" . str_pad((string) $paySeq, 4, '0', STR_PAD_LEFT);
@@ -1073,6 +1116,8 @@ class BillingService
                     'invoice_id'        => $targetInvoiceId,
                     'customer_id'       => (int) $targetInv['customer_id'],
                     'amount'            => $targetActualPay,
+                    'discount_amount'   => $targetActualDisc,
+                    'discount_reason'   => $origDiscReason !== '' ? $origDiscReason : null,
                     'method'            => (string) $pm['method'],
                     'channel'           => (string) ($pm['channel'] ?: 'Revisi Validasi Setoran'),
                     'reference_no'      => $newRefNo,
@@ -1095,7 +1140,11 @@ class BillingService
                     $targetActualPay,
                     (string) $pm['method'],
                     $newRefNo,
-                    $now
+                    $now,
+                    'keep',
+                    null,
+                    $actorName,
+                    $targetActualDisc
                 );
             }
 
