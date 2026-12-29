@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=11.04';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=11.05';
 
 let _dashTxTab = 'all';
 
@@ -37,7 +37,7 @@ async function dashboard(el) {
     <div style="display:flex;flex-direction:column;gap:16px;">
       <!-- ROW 1: 4 EXECUTIVE EXRADIUS KPI CARDS -->
       <div class="crm-tiles-grid" style="margin-bottom:0;">
-        <button type="button" class="crm-tile dash-kpi-tile" style="--tile-accent:#ea580c;--tile-soft:rgba(249,115,22,0.11);" onclick="App.navigate('finance')">
+        <button type="button" class="crm-tile dash-kpi-tile" style="--tile-accent:#1e293b;--tile-soft:rgba(30,41,59,0.06);" onclick="App.navigate('finance')">
           <div class="crm-tile-top">
             <div class="crm-tile-left">
               <div class="crm-tile-icon">${EXEC_ICONS.wallet}</div>
@@ -49,7 +49,7 @@ async function dashboard(el) {
             <div class="crm-tile-num">${fmtRp(k.collected_month)}</div>
           </div>
           <div class="crm-tile-track" style="height:4px;">
-            <div class="crm-tile-fill" style="width:${collectPct}%;background:linear-gradient(90deg,#f97316,#ea580c);"></div>
+            <div class="crm-tile-fill" style="width:${collectPct}%;background:#1e293b;"></div>
           </div>
           <div class="crm-tile-meta">MRR <b class="mono" style="color:var(--text-primary);">${fmtRp(k.mrr)}</b> &bull; <b style="color:var(--emerald);">${collectPct}% tertagih</b></div>
         </button>
@@ -100,7 +100,7 @@ async function dashboard(el) {
             <div class="crm-tile-num" style="color:var(--emerald);">${fmtRp(k.net_profit_month)}</div>
           </div>
           <div class="crm-tile-track" style="height:4px;">
-            <div class="crm-tile-fill" style="width:${healthPct}%;background:linear-gradient(90deg,#0f172a,#059669);"></div>
+            <div class="crm-tile-fill" style="width:${healthPct}%;background:linear-gradient(90deg,#1e293b,#16654e);"></div>
           </div>
           <div class="crm-tile-meta">Laba bersih bulan ini &bull; <b>${k.open_tickets}</b> tiket SLA</div>
         </button>
@@ -115,9 +115,9 @@ async function dashboard(el) {
               <div class="card-subtitle">Realisasi omzet lunas, beban operasional &bull; Proyeksi bulan depan <span class="badge mono" style="background:var(--accent-soft);color:var(--accent-hover);font-size:11px;padding:2px 8px;">${fmtRp(d.ai_highlights?.summary?.projected_next_month_revenue || 0)}</span></div>
             </div>
             <div class="exec-legend">
-              <span class="exec-legend-item"><i class="exec-dot" style="background:#ea580c;"></i>Omzet Lunas</span>
-              <span class="exec-legend-item"><i class="exec-dot" style="background:#fb7185;"></i>Beban Ops</span>
-              <span class="exec-legend-item"><i class="exec-dot" style="background:#eab308;"></i>Proyeksi</span>
+              <span class="exec-legend-item"><i class="exec-dot" style="background:#1e293b;"></i>Omzet Lunas</span>
+              <span class="exec-legend-item"><i class="exec-dot" style="background:#9f2942;"></i>Beban Ops</span>
+              <span class="exec-legend-item"><i class="exec-dot" style="background:#8a5a14;"></i>Proyeksi</span>
             </div>
           </div>
           <canvas id="dashRevenueCanvas"></canvas>

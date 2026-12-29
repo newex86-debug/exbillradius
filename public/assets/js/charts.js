@@ -13,9 +13,9 @@ window.NexaCharts = (() => {
 
   function setupCanvas(canvas, heightPx = 250) {
     const dpr = window.devicePixelRatio || 1;
-    canvas.style.width = '100%';
+    const width = canvas.parentElement ? canvas.parentElement.clientWidth : 600;
+    canvas.style.width = width + 'px';
     canvas.style.height = heightPx + 'px';
-    const width = canvas.clientWidth || 600;
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(heightPx * dpr);
     const ctx = canvas.getContext('2d');
@@ -82,19 +82,19 @@ window.NexaCharts = (() => {
       const x = xAt(i) - barW / 2;
       const y = yAt(v);
       const bh = pad.top + ch - y;
-      ctx.fillStyle = 'rgba(225, 29, 72, 0.16)';
+      ctx.fillStyle = 'rgba(159, 41, 66, 0.16)';
       ctx.beginPath();
       ctx.roundRect(x, y, barW, bh, [4, 4, 0, 0]);
       ctx.fill();
     });
 
-    const lineColor = '#ea580c';
+    const lineColor = '#1e293b';
     // Revenue Area Gradient
     const revPoints = revVals.map((v, i) => v !== null ? { x: xAt(i), y: yAt(v), v } : null).filter(Boolean);
     if (revPoints.length > 1) {
       const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + ch);
-      grad.addColorStop(0, 'rgba(249, 115, 22, 0.20)');
-      grad.addColorStop(1, 'rgba(249, 115, 22, 0.0)');
+      grad.addColorStop(0, 'rgba(30, 41, 59, 0.15)');
+      grad.addColorStop(1, 'rgba(30, 41, 59, 0.0)');
 
       ctx.beginPath();
       ctx.moveTo(revPoints[0].x, pad.top + ch);
@@ -128,15 +128,15 @@ window.NexaCharts = (() => {
       ctx.setLineDash([6, 5]);
       ctx.beginPath();
       projPoints.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
-      ctx.strokeStyle = '#eab308';
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = '#8a5a14';
+      ctx.lineWidth = 2.2;
       ctx.stroke();
       ctx.restore();
 
       projPoints.slice(1).forEach(pt => {
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2);
-        ctx.fillStyle = '#eab308';
+        ctx.arc(pt.x, pt.y, 4.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#8a5a14';
         ctx.fill();
       });
     }
@@ -149,9 +149,7 @@ window.NexaCharts = (() => {
     ctx.fillStyle = light ? '#64748b' : '#94a3b8';
     labels.forEach((lbl, i) => {
       const txt = compactLbl ? String(lbl).replace(/\s+20\d{2}/, '').replace(/\s+\*/, '*') : String(lbl);
-      const halfLabel = ctx.measureText(txt).width / 2;
-      const labelX = Math.max(halfLabel, Math.min(xAt(i), width - halfLabel));
-      ctx.fillText(txt, labelX, pad.top + ch + 10);
+      ctx.fillText(txt, xAt(i), pad.top + ch + 10);
     });
   }
 
@@ -162,7 +160,7 @@ window.NexaCharts = (() => {
     if (!canvas || !items.length) return;
     const { ctx, width, height } = setupCanvas(canvas, heightPx);
     const light = isLight();
-    const colors = ['#ea580c', '#0f172a', '#10b981', '#f59e0b', '#0284c7', '#64748b'];
+    const colors = ['#1e293b', '#2c5282', '#16654e', '#8a5a14', '#55457a', '#64748b'];
     const total = items.reduce((a, b) => a + Number(b.total_customers || 0), 0) || 1;
     const stacked = width < 310;
 
@@ -296,15 +294,15 @@ window.NexaCharts = (() => {
       ctx.stroke();
     };
 
-    drawSeries(rxSeries, '#ea580c', 'rgba(249, 115, 22, 0.16)');
-    drawSeries(txSeries, '#10b981', 'rgba(16, 185, 129, 0.14)');
+    drawSeries(rxSeries, '#1e293b', 'rgba(30, 41, 59, 0.14)');
+    drawSeries(txSeries, '#16654e', 'rgba(22, 101, 78, 0.12)');
 
     // Legend
     ctx.font = '600 11px "Plus Jakarta Sans", "Inter", sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#ea580c';
+    ctx.fillStyle = '#1e293b';
     ctx.fillText(`● Download (RX): ${rxSeries[rxSeries.length - 1]} Mbps`, pad.left + 8, height - 10);
-    ctx.fillStyle = '#059669';
+    ctx.fillStyle = '#16654e';
     ctx.fillText(`● Upload (TX): ${txSeries[txSeries.length - 1]} Mbps`, pad.left + 195, height - 10);
   }
 
@@ -344,9 +342,9 @@ window.NexaCharts = (() => {
       <svg width="100%" height="100%" style="display:block;">
         ${linesSvg}
         <g>
-          <circle cx="${coreX}%" cy="${coreY}%" r="28" fill="rgba(249,115,22,0.12)" stroke="#ea580c" stroke-width="2" />
-          <circle cx="${coreX}%" cy="${coreY}%" r="12" fill="#ea580c" />
-          <text x="${coreX}%" y="${coreY - 8.5}%" text-anchor="middle" fill="#c2410c" font-size="11.5" font-weight="800">CORE OLT POP</text>
+          <circle cx="${coreX}%" cy="${coreY}%" r="28" fill="rgba(30,41,59,0.08)" stroke="#1e293b" stroke-width="2" />
+          <circle cx="${coreX}%" cy="${coreY}%" r="12" fill="#1e293b" />
+          <text x="${coreX}%" y="${coreY - 8.5}%" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="800">CORE OLT POP</text>
           <text x="${coreX}%" y="${coreY + 10.5}%" text-anchor="middle" fill="#475569" font-size="10">10G Uplink Backbone</text>
         </g>
         ${nodesSvg}
