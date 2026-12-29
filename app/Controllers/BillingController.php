@@ -380,7 +380,7 @@ class BillingController
         $validationMode = 'pending';
         if ($reqValMode === 'validated') {
             if (!$canDirectOffice || $reqSource === 'collector') {
-                Response::error('Penagih lapangan wajib melalui antrean validasi di menu Pelunasan Pelanggan.', 403);
+                Response::error('Penagih lapangan wajib melalui antrean validasi di menu Validasi Setoran.', 403);
             }
             $validationMode = 'validated';
             $reqSource = 'admin';
@@ -401,7 +401,7 @@ class BillingController
         }
 
         if (($res['validation_status'] ?? 'validated') === 'pending') {
-            $msg = "Setoran {$res['receipt_no']} sebesar Rp " . number_format((float) $res['amount'], 0, ',', '.') . ' dikirim ke antrean Pelunasan Pelanggan (Menunggu Validasi).';
+            $msg = "Setoran {$res['receipt_no']} sebesar Rp " . number_format((float) $res['amount'], 0, ',', '.') . ' dikirim ke antrean Validasi Setoran (Menunggu Validasi).';
         } elseif (!empty($res['is_partial'])) {
             $accLabel = $res['cash_account_name'] ?? 'Buku Kas Global';
             $msg = "Pembayaran kantor (sebagian) {$res['receipt_no']} Rp " . number_format((float) $res['amount'], 0, ',', '.') . " masuk {$accLabel}! Sisa tagihan: Rp " . number_format((float) $res['remaining'], 0, ',', '.') . '.';
@@ -1057,7 +1057,7 @@ class BillingController
     }
 
     /**
-     * Build Pelunasan Pelanggan verification queue & ledger data (shared by API & Print Engine).
+     * Build Validasi Setoran verification queue & ledger data (shared by API & Print Engine).
      */
     public function getCustomerSettlementsData(?int $popScope = null, array $opts = []): array
     {
@@ -1318,7 +1318,7 @@ class BillingController
 
     public function validateCustomerSettlement(array $actor): never
     {
-        $this->auth->requireRole($actor, ['superadmin', 'admin']);
+        $this->auth->requireRole($actor, ['superadmin', 'admin', 'finance']);
         try {
             $in = Response::input();
             $id = (int) ($in['payment_id'] ?? ($in['id'] ?? 0));
@@ -1327,7 +1327,7 @@ class BillingController
             $pendRow = $this->db->queryOne("SELECT COUNT(*) AS cnt FROM payments WHERE COALESCE(validation_status, 'validated') = 'pending'");
             $res['pending_count'] = (int) ($pendRow['cnt'] ?? 0);
             $accLabel = $res['cash_account_name'] ?? 'Buku Kas Global';
-            $msg = "Pelunasan {$res['receipt_no']} ({$res['customer_name']}) Rp " . number_format((float) $res['amount'], 0, ',', '.') . " tervalidasi -> Billing (" . strtoupper((string) ($res['status'] ?? 'paid')) . ") & Kas ({$accLabel})!";
+            $msg = "Setoran {$res['receipt_no']} ({$res['customer_name']}) Rp " . number_format((float) $res['amount'], 0, ',', '.') . " tervalidasi -> Billing (" . strtoupper((string) ($res['status'] ?? 'paid')) . ") & Kas ({$accLabel})!";
             if (!empty($res['auto_reactivated'])) {
                 $msg .= ' Layanan pelanggan otomatis aktif kembali (Auto Un-Isolir)!';
             }
@@ -1339,7 +1339,7 @@ class BillingController
 
     public function validateBatchCustomerSettlements(array $actor): never
     {
-        $this->auth->requireRole($actor, ['superadmin', 'admin']);
+        $this->auth->requireRole($actor, ['superadmin', 'admin', 'finance']);
         try {
             $in = Response::input();
             $ids = is_array($in['ids'] ?? null) ? $in['ids'] : [];
@@ -1347,7 +1347,7 @@ class BillingController
             $res = $this->billing->validateBatchCustomerPayments($ids, $actor, $cashAccId);
             $pendRow = $this->db->queryOne("SELECT COUNT(*) AS cnt FROM payments WHERE COALESCE(validation_status, 'validated') = 'pending'");
             $res['pending_count'] = (int) ($pendRow['cnt'] ?? 0);
-            $msg = "{$res['validated_count']} pelunasan tervalidasi (Rp " . number_format((float) $res['total_amount'], 0, ',', '.') . ') -> Billing & Buku Kas Global!';
+            $msg = "{$res['validated_count']} setoran tervalidasi (Rp " . number_format((float) $res['total_amount'], 0, ',', '.') . ') -> Billing & Buku Kas Global!';
             if ((int) ($res['reactivated_count'] ?? 0) > 0) {
                 $msg .= " ({$res['reactivated_count']} pelanggan Auto Un-Isolir)";
             }
@@ -1359,7 +1359,7 @@ class BillingController
 
     public function cancelCustomerSettlement(array $actor): never
     {
-        $this->auth->requireRole($actor, ['superadmin', 'admin']);
+        $this->auth->requireRole($actor, ['superadmin', 'admin', 'finance']);
         try {
             $in = Response::input();
             $id = (int) ($in['payment_id'] ?? ($in['id'] ?? 0));

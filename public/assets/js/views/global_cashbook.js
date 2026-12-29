@@ -1,7 +1,7 @@
 /**
  * VizBill — Keuangan & Buku Kas Global (Terpadu: Multi-Akun Kas, Mutasi Saldo Berjalan & Laporan Laba Rugi)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.06';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.07';
 
 let _gcbTab = 'ledger'; // 'ledger' | 'report'
 let _gcbFilters = {
@@ -147,7 +147,7 @@ export async function global_cashbook(el, forcedTab = null) {
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          ${Number(pend.customer_cnt || 0) > 0 ? '<button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate(\'customer_settlements\')">Validasi Pelanggan →</button>' : ''}
+          ${Number(pend.customer_cnt || 0) > 0 ? '<button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate(\'customer_settlements\')">Validasi Setoran →</button>' : ''}
           ${Number(pend.reseller_cnt || 0) > 0 ? '<button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate(\'reseller_settlements\')">Validasi Reseller →</button>' : ''}
           ${Number(pend.topup_cnt || 0) > 0 ? '<button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate(\'resellers\')">Review Top-Up →</button>' : ''}
         </div>

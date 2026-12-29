@@ -444,7 +444,7 @@ class BillingService
         $claimable = max(0.0, round($remaining - $pendingSum, 2));
 
         if ($claimable <= 0.01) {
-            throw new \RuntimeException("Tagihan {$inv['invoice_no']} sudah memiliki setoran Rp " . number_format($pendingSum, 0, ',', '.') . ' yang menunggu validasi di menu Pelunasan Pelanggan.');
+            throw new \RuntimeException("Tagihan {$inv['invoice_no']} sudah memiliki setoran Rp " . number_format($pendingSum, 0, ',', '.') . ' yang menunggu validasi di menu Validasi Setoran.');
         }
         if ($payAmount !== null && $payAmount > ($claimable + 1.0)) {
             throw new \RuntimeException('Nominal pembayaran melebihi sisa tagihan yang dapat disetor (maks Rp ' . number_format($claimable, 0, ',', '.') . ').');
@@ -611,6 +611,7 @@ class BillingService
             );
 
             $this->db->update('payments', [
+                'amount'            => $actualPay,
                 'validation_status' => 'validated',
                 'cash_account_id'   => $resolvedCashAcc ? (int) $resolvedCashAcc['id'] : null,
                 'validated_by'      => $actorName,

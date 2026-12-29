@@ -68,9 +68,9 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.06'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.06'),
-                import(/* @vite-ignore */ assets + '/views.js?v=11.06'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.07'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.07'),
+                import(/* @vite-ignore */ assets + '/views.js?v=11.07'),
             ]);
 
             if (!runtime.signal.aborted) {
@@ -203,9 +203,9 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                         <span className="nav-text">Terima Setoran</span>
                         <span id="badgeCustomerBilling" className="nav-pill gold" style={{ display: 'none' }}>0</span>
                       </button>
-                      <button className="nav-item" data-route="customer_settlements" data-search="pelunasan pelanggan validasi setoran bukti transfer client area kas">
+                      <button className="nav-item" data-route="customer_settlements" data-search="validasi setoran pelunasan pelanggan bukti transfer client area kas">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                        <span className="nav-text">Pelunasan Pelanggan</span>
+                        <span className="nav-text">Validasi Setoran</span>
                         <span id="badgeCustomerSettlements" className="nav-pill gold" style={{ display: 'none' }}>0</span>
                       </button>
                       <button className="nav-item" data-route="invoices" data-search="tagihan invoice auto isolir menunggak janji bayar">

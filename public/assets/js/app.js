@@ -49,7 +49,7 @@ window.App = (() => {
     free_customers: ['Pelanggan Gratis (Bebas Invoice)', 'Manajemen Akun Gratis, Barter Lahan/ODP, Karyawan, CSR & VIP — Bebas Tagihan & Bebas Isolir'],
     packages:      ['Paket Internet & Layanan', 'Konfigurasi Kecepatan Bandwidth, Burst Limit & Mapping Profile MikroTik'],
     customer_billing: ['Terima Setoran', 'Menu untuk Penagih menerima pembayaran & mencatat setoran tagihan pelanggan'],
-    customer_settlements: ['Pelunasan Pelanggan', 'Verifikasi penerimaan setoran penagih & bukti transfer pelanggan'],
+    customer_settlements: ['Validasi Setoran', 'Verifikasi penerimaan setoran penagih & bukti transfer pelanggan'],
     invoices:      ['Billing, Tagihan & Auto-Isolir', 'Generate Tagihan Bulanan, Pembayaran QRIS/VA, Struk Thermal & Auto-Isolir'],
     billing_cycle: ['Pengaturan Invoice & Siklus Penagihan', 'Siklus Penagihan Default, Prorata Tagihan Pertama, Timeline Terbit & Jadwal Isolir (WIB)'],
     gateway:       ['Payment Gateway Hub (Tripay, Midtrans, Xendit, Duitku)', 'QRIS Dinamis, Virtual Account Otomatis, Biaya Admin Channel & Live Webhook Callback'],

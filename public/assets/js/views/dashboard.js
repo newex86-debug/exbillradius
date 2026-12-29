@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=11.06';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=11.07';
 
 let _dashTxTab = 'all';
 
@@ -201,7 +201,7 @@ async function dashboard(el) {
                 <span class="badge badge-info mono">${k.open_bookings || 0}</span>
               </button>
               <button type="button" class="exec-action-row" onclick="App.navigate('customer_settlements')">
-                <span style="display:inline-flex;align-items:center;gap:8px;"><span>✓</span><span>Validasi Pelunasan Pelanggan</span></span>
+                <span style="display:inline-flex;align-items:center;gap:8px;"><span>✓</span><span>Validasi Setoran Pelanggan</span></span>
                 <span class="badge badge-success mono">Antrean</span>
               </button>
               <button type="button" class="exec-action-row" onclick="App.navigate('invoices')">

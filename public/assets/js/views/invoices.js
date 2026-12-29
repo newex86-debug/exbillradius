@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel } from './shared.js?v=11.06';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel } from './shared.js?v=11.07';
 
 // =========================================================================
 // 5. TAGIHAN, PEMBAYARAN, SURAT JANJI BAYAR & BAYAR SEBAGIAN
@@ -323,7 +323,7 @@ async function invoices(el, filters = null) {
                     ${!['paid', 'written_off', 'cancelled', 'void'].includes(i.status)
                       ? `${Number(i.claimable_remaining ?? (remAmt - Number(i.pending_amount || 0))) > 0.01
                           ? `<button class="btn btn-emerald btn-sm" onclick="Views.openPayModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${i.total_amount}, ${paidAmt}, ${Number(i.pending_amount || 0)}, {subtotal:${Number(i.subtotal || 0)},psbFee:${Number(i.installation_fee || 0)},taxAmount:${Number(i.tax_amount || 0)},uniqueCode:${Number(i.unique_code || 0)},isProrata:${Number(i.is_prorata || 0)},payMode:'${escJs(i.effective_payment_mode || '')}',cycleType:'${escJs(i.effective_cycle_type || '')}',payMethodCode:'${escJs(i.effective_payment_method || '')}',payMethodLabel:'${escJs(i.effective_payment_method_label || '')}'})">${i.status === 'partial' ? '+ Cicil / Bayar' : '💳 Bayar / Setor'}</button>`
-                          : `<button class="btn btn-ghost btn-sm" style="color:#b45309;border-color:rgba(245,158,11,0.4);" onclick="App.navigate('customer_settlements')">⏳ Antrean Pelunasan</button>`}
+                          : `<button class="btn btn-ghost btn-sm" style="color:var(--amber);" onclick="App.navigate('customer_settlements')">⏳ Antrean Validasi</button>`}
                          <button class="btn btn-gold btn-sm" onclick="Views.openPromiseLetterModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${remAmt})" title="Terbitkan Surat Janji Bayar">🤝 Janji</button>
                          ${_invTab === 'overdue' ? `<button class="btn btn-ghost btn-sm" onclick="Views.quickSendWa(${i.customer_id}, '${escJs(i.full_name)}', '${escJs(i.phone)}', 'Halo ${escJs(i.full_name)}, tagihan ${escJs(i.invoice_no)} (JT ${escJs(i.due_date)}) telah menunggak ${lateDays} hari sebesar ${fmtRp(remAmt)}. Mohon segera lunasi agar layanan tidak terisolir.')" title="Kirim Peringatan WA">💬 WA</button>` : ''}
                          ${_invTab === 'overdue' && i.customer_status === 'active' ? `<button class="btn btn-danger btn-sm" onclick="Views.toggleIsolir(${i.customer_id}, true)" title="Isolir Pelanggan Ini">⚡ Isolir</button>` : ''}
@@ -618,7 +618,7 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
   const pend = Math.max(0, Math.round(Number(pendingAmount || 0)));
   const claimable = Math.max(0, remaining - pend);
   if (claimable <= 0) {
-    toast(`Tagihan ${invoiceNo} sudah memiliki setoran ${fmtRp(pend)} menunggu validasi di menu Pelunasan Pelanggan.`, 'warning');
+    toast(`Tagihan ${invoiceNo} sudah memiliki setoran ${fmtRp(pend)} menunggu validasi di menu Validasi Setoran.`, 'warning');
     return;
   }
 
@@ -738,12 +738,12 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
         ✅ <b>Pelunasan Loket Kantor:</b> Status invoice langsung <b>Lunas (+ Auto Un-Isolir)</b>, masuk ke akun Kas/Bank di <b>Buku Kas Global</b>, dan tercatat otomatis di tab <b>Sudah Tervalidasi</b>.
       </div>
       <div id="payInfoQueueBanner" style="${canOfficeDirect ? 'display:none;' : ''}padding:10px 12px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.35);font-size:12px;color:#b45309;margin-bottom:14px;">
-        ⏳ <b>Wajib Antrean Pelunasan:</b> Setoran penagih masuk ke menu <b>Pelunasan Pelanggan</b> terlebih dahulu — status invoice otomatis <b>Lunas &amp; Auto Un-Isolir</b> segera setelah divalidasi.
+        ⏳ <b>Wajib Antrean Validasi:</b> Setoran penagih masuk ke menu <b>Validasi Setoran</b> terlebih dahulu — status invoice otomatis <b>Lunas &amp; Auto Un-Isolir</b> segera setelah divalidasi.
       </div>
 
       <div style="display:flex;justify-content:flex-end;gap:10px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button id="paySubmitBtn" type="submit" class="btn ${canOfficeDirect ? 'btn-emerald' : 'btn-primary'}">${canOfficeDirect ? '✓ Lunasi &amp; Masuk Kas Sekarang' : '⏳ Kirim ke Pelunasan Pelanggan'}</button>
+        <button id="paySubmitBtn" type="submit" class="btn ${canOfficeDirect ? 'btn-emerald' : 'btn-primary'}">${canOfficeDirect ? '✓ Lunasi &amp; Masuk Kas Sekarang' : '⏳ Kirim ke Validasi Setoran'}</button>
       </div>
     </form>
   `, 540);
@@ -771,7 +771,7 @@ function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyPaid = 
     if (qBanner) qBanner.style.display = isOffice ? 'none' : '';
     if (subBtn) {
       subBtn.className = `btn ${isOffice ? 'btn-emerald' : 'btn-primary'}`;
-      subBtn.textContent = isOffice ? '✓ Lunasi & Masuk Kas Sekarang' : '⏳ Kirim ke Pelunasan Pelanggan';
+      subBtn.textContent = isOffice ? '✓ Lunasi & Masuk Kas Sekarang' : '⏳ Kirim ke Validasi Setoran';
     }
     if (accSel && isOffice) {
       const wantedType = mode === 'office_tf' ? (defMethodCode.startsWith('gateway_') ? 'gateway' : 'bank') : 'cash';
@@ -969,7 +969,7 @@ async function openBillingStopModal(customerId, sourceContext = 'Billing, Tagiha
 
         ${pendCnt > 0 ? `
           <div style="padding:9px 12px;border-radius:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.4);font-size:12px;margin-bottom:10px;">
-            <b>⏳ Perhatian Antrean Pelunasan:</b> Ada <b>${pendCnt}</b> setoran senilai <b class="mono">${fmtRp(pendAmt)}</b> menunggu validasi di menu Pelunasan Pelanggan. Bila memilih <i>Hapus Buku Piutang</i>, setoran pending otomatis dibatalkan.
+            <b>⏳ Perhatian Antrean Validasi:</b> Ada <b>${pendCnt}</b> setoran senilai <b class="mono">${fmtRp(pendAmt)}</b> menunggu validasi di menu Validasi Setoran. Bila memilih <i>Hapus Buku Piutang</i>, setoran pending otomatis dibatalkan.
           </div>
         ` : ''}
 

@@ -641,7 +641,11 @@ if ($type === 'customer_settlements') {
     $c = \App\Core\Container::bootDefault();
     /** @var \App\Controllers\BillingController $billCtrl */
     $billCtrl = $c->get('billCtrl');
-    $popScope = !empty($_GET['pop_id']) ? (int) $_GET['pop_id'] : null;
+    $auth = $c->get('auth');
+    $actor = $auth->user() ?: [];
+    $popScope = !empty($actor)
+        ? $auth->resolvePopScope($actor, $_GET['pop_id'] ?? null)
+        : (!empty($_GET['pop_id']) ? (int) $_GET['pop_id'] : null);
     $printScope = trim((string) ($_GET['print_scope'] ?? 'tab'));
     $data = $billCtrl->getCustomerSettlementsData($popScope, [
         'tab'        => $printScope === 'all_pending' ? 'pending' : ($_GET['tab'] ?? 'pending'),
@@ -664,7 +668,7 @@ if ($type === 'customer_settlements') {
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <title>Rekap Pelunasan Pelanggan — <?= $h($st['isp_name'] ?? 'VizBill') ?></title>
+  <title>Rekap Validasi Setoran — <?= $h($st['isp_name'] ?? 'VizBill') ?></title>
   <style>
     body { font-family:'Plus Jakarta Sans','Inter',system-ui,sans-serif; background:#f1f5f9; color:#0f172a; margin:0; padding:20px; }
     .sheet { max-width:1080px; margin:0 auto; background:#fff; border-radius:12px; padding:24px; box-shadow:0 8px 26px rgba(15,23,42,0.08); }
@@ -673,7 +677,7 @@ if ($type === 'customer_settlements') {
     th { background:#f8fafc; font-weight:700; text-transform:uppercase; font-size:10.5px; }
     .right { text-align:right; }
     .noprint { max-width:1080px; margin:0 auto 12px; display:flex; justify-content:flex-end; gap:8px; }
-    .btn { padding:8px 14px; border:0; border-radius:8px; cursor:pointer; font-weight:700; background:#2563eb; color:#fff; }
+    .btn { padding:8px 14px; border:0; border-radius:8px; cursor:pointer; font-weight:700; background:#0f172a; color:#fff; }
     @media print { body { background:#fff; padding:0; } .noprint { display:none; } .sheet { box-shadow:none; } }
   </style>
 </head>
@@ -683,7 +687,7 @@ if ($type === 'customer_settlements') {
     <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #cbd5e1;padding-bottom:12px;">
       <div><?= $renderPrintBrandBlock(false, false) ?></div>
       <div style="text-align:right;">
-        <div style="font-size:17px;font-weight:800;">REKAP PELUNASAN &amp; VALIDASI SETORAN PELANGGAN</div>
+        <div style="font-size:17px;font-weight:800;">REKAP VALIDASI SETORAN PELANGGAN</div>
         <div style="font-size:12px;color:#475569;">Dicetak: <?= date('d M Y H:i') ?> • Total <?= count($rows) ?> Setoran</div>
       </div>
     </div>
@@ -714,7 +718,7 @@ if ($type === 'customer_settlements') {
         <?php endforeach; ?>
         <tr style="background:#f8fafc;font-weight:800;">
           <td colspan="5" class="right">TOTAL NOMINAL SETORAN</td>
-          <td class="right" style="font-family:'JetBrains Mono',Consolas,monospace;color:#1d4ed8;"><?= $rp($totAmt) ?></td>
+          <td class="right" style="font-family:'JetBrains Mono',Consolas,monospace;color:#0f172a;"><?= $rp($totAmt) ?></td>
           <td></td>
         </tr>
       </tbody>
