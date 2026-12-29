@@ -4844,18 +4844,31 @@ table.psb-table .psb-addr {
   white-space: nowrap;
 }
 .pay-bank-box {
-  padding: 10px 12px;
+  padding: 9px 11px;
   border-radius: 10px;
   border: 1px solid var(--border-strong);
   background: var(--bg-elevated);
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 .pay-bank-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(138px, 1fr));
   gap: 6px;
   margin-top: 6px;
-  margin-bottom: 8px;
+}
+.pay-bank-summary {
+  margin-top: 7px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: var(--bg-surface);
+  border: 1px dashed var(--border-strong);
+  font-size: 11px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .pay-bank-chip {
   text-align: left;

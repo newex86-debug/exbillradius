@@ -1,7 +1,7 @@
 /**
  * VizBill — Penagihan Pelanggan (Menu Penagih / Kolektor Tagihan Internet)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.23';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.24';
 
 let _cbScope = 'global';
 let _cbTab = 'unpaid';
@@ -1032,12 +1032,8 @@ function dismissCsSyncBanner() {
 
 function _csFormatCashAccLabel(a) {
   const ico = a.account_type === 'bank' ? '🏦' : (a.account_type === 'gateway' ? '📱' : (a.account_type === 'ewallet' ? '💳' : '💵'));
-  const parts = [a.name];
-  if (a.bank_name && !String(a.name || '').toLowerCase().includes(String(a.bank_name).toLowerCase())) {
-    parts.push(a.bank_name);
-  }
-  if (a.account_number) parts.push(a.account_number);
-  return `${ico} ${parts.join(' — ')} (${(a.account_type || 'cash').toUpperCase()})`;
+  const accSuffix = a.account_number ? ` • ${a.account_number}` : '';
+  return `${ico} ${a.name}${accSuffix} (${(a.account_type || 'cash').toUpperCase()})`;
 }
 
 async function validateCustomerSettlement(paymentId, receiptNo, customerName, amount) {
