@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.00';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.01';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
@@ -401,6 +401,15 @@ function renderBookingCardAction(b) {
   }
 }
 
+function renderBookingRowActions(b) {
+  const canCancel = !['activated', 'cancelled'].includes(String(b.status || '').toLowerCase());
+  return `
+    ${renderBookingCardAction(b)}
+    <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openBookingDrawer(${b.id})" title="Detail &amp; Log">Detail</button>
+    ${canCancel ? `<button type="button" class="btn btn-danger btn-sm psb-act-cancel" onclick="Views.cancelBookingPrompt(${b.id}, '${escJs(b.booking_code)}')" title="Batalkan Antrean Booking &amp; Lepas ODP">✕ Batal</button>` : ''}
+  `;
+}
+
 function renderBookingKanban(items) {
   const cols = [
     { key: 'booked', title: '1. Booking Masuk', color: 'var(--amber)' },
@@ -485,6 +494,10 @@ function renderBookingMiniCards(items) {
               <span class="psb-slot-pill">${esc(psbSourceLabel(b.source_channel))}</span>
             </div>
 
+            <div class="psb-mini-actions">
+              ${renderBookingRowActions(b)}
+            </div>
+
             <div class="psb-mini-meta-box">
               <div class="psb-mini-meta-row">
                 <span class="psb-mini-pkg">${esc(b.package_name || '-')}</span>
@@ -502,11 +515,6 @@ function renderBookingMiniCards(items) {
                 </span>
               </div>
             </div>
-
-            <div class="psb-mini-actions">
-              ${renderBookingCardAction(b)}
-              <button class="btn btn-ghost btn-sm" onclick="Views.openBookingDrawer(${b.id})" title="Detail &amp; Log">Detail</button>
-            </div>
           </div>
         `;
       }).join('')}
@@ -523,11 +531,11 @@ function renderBookingTable(items) {
             <tr>
               <th>Kode &amp; Mode</th>
               <th>Calon Pelanggan</th>
+              <th>Aksi</th>
               <th>Paket &amp; Biaya PSB</th>
               <th>Teknisi &amp; Jadwal</th>
               <th>ODP / Optik / User</th>
               <th>Status</th>
-              <th class="text-right">Aksi</th>
             </tr>
           </thead>
           <tbody>
@@ -554,6 +562,11 @@ function renderBookingTable(items) {
                       <div class="text-muted mono" style="font-size:10px;margin-top:1px;">${esc(b.phone)} &bull; ${esc(b.area || b.pop_city || '-')}</div>
                       <div class="text-muted psb-addr" title="${esc(b.address || '')}">${esc(b.address || '-')}</div>
                     </div>
+                  </div>
+                </td>
+                <td>
+                  <div class="psb-row-actions">
+                    ${renderBookingRowActions(b)}
                   </div>
                 </td>
                 <td>
@@ -584,14 +597,7 @@ function renderBookingTable(items) {
                   </div>
                 </td>
                 <td>${statusBadge(b.status)}</td>
-                <td class="text-right">
-                  <div class="psb-row-actions">
-                    ${renderBookingCardAction(b)}
-                    <button class="btn btn-ghost btn-sm" onclick="Views.openBookingDrawer(${b.id})">Detail</button>
-                  </div>
-                </td>
-              </tr>
-              `;
+              </tr>`;
             }).join('')}
           </tbody>
         </table>
