@@ -3,7 +3,7 @@ namespace App\Core;
 
 class Schema
 {
-    public const SCHEMA_VERSION = '2026_12_29_014_settlement_discount';
+    public const SCHEMA_VERSION = '2026_12_29_015_customer_issue_day';
     /** @var array<string, bool> */
     private static array $initializedDbs = [];
 
@@ -137,6 +137,7 @@ class Schema
                 mac_address {$str(40)},
                 rx_power_dbm {$dec} DEFAULT -19.80,
                 billing_day {$int} DEFAULT 5,
+                invoice_issue_day {$int} NULL,
                 monthly_discount {$dec} DEFAULT 0,
                 status {$str(30)} DEFAULT 'active',
                 is_online {$tiny} DEFAULT 1,
@@ -737,6 +738,7 @@ class Schema
                 due_mode {$str(25)} DEFAULT 'inherit',
                 due_days_after {$int} NULL,
                 billing_day {$int} NULL,
+                invoice_issue_day {$int} NULL,
                 isolir_time {$str(10)} NULL,
                 prorata_mode {$str(40)} DEFAULT 'inherit',
                 default_payment_method {$str(40)} DEFAULT 'inherit',
@@ -1025,6 +1027,7 @@ class Schema
         self::ensureColumnExists($db, 'customers', 'booking_fee', $isMysql ? 'DECIMAL(15,2) DEFAULT 0' : 'REAL DEFAULT 0');
         self::ensureColumnExists($db, 'customers', 'installation_paid', $isMysql ? 'TINYINT(1) DEFAULT 1' : 'INTEGER DEFAULT 1');
         self::ensureColumnExists($db, 'customers', 'billing_cycle_type', $isMysql ? "VARCHAR(30) DEFAULT 'fixed_date'" : "TEXT DEFAULT 'fixed_date'");
+        self::ensureColumnExists($db, 'customers', 'invoice_issue_day', 'INTEGER NULL');
         self::ensureColumnExists($db, 'customers', 'payment_mode', $isMysql ? "VARCHAR(20) DEFAULT 'inherit'" : "TEXT DEFAULT 'inherit'");
         self::ensureColumnExists($db, 'customers', 'due_mode', $isMysql ? "VARCHAR(25) DEFAULT 'inherit'" : "TEXT DEFAULT 'inherit'");
         self::ensureColumnExists($db, 'customers', 'due_days_after', 'INTEGER NULL');
@@ -1113,6 +1116,7 @@ class Schema
         self::ensureColumnExists($db, 'installation_bookings', 'due_mode', $isMysql ? "VARCHAR(25) DEFAULT 'inherit'" : "TEXT DEFAULT 'inherit'");
         self::ensureColumnExists($db, 'installation_bookings', 'due_days_after', 'INTEGER NULL');
         self::ensureColumnExists($db, 'installation_bookings', 'billing_day', 'INTEGER NULL');
+        self::ensureColumnExists($db, 'installation_bookings', 'invoice_issue_day', 'INTEGER NULL');
         self::ensureColumnExists($db, 'installation_bookings', 'isolir_time', $isMysql ? 'VARCHAR(10) NULL' : 'TEXT NULL');
         self::ensureColumnExists($db, 'installation_bookings', 'bonus_hotspot_enabled', $isMysql ? 'TINYINT(1) DEFAULT 0' : 'INTEGER DEFAULT 0');
         self::ensureColumnExists($db, 'installation_bookings', 'bonus_hotspot_username', $isMysql ? "VARCHAR(80) DEFAULT ''" : "TEXT DEFAULT ''");

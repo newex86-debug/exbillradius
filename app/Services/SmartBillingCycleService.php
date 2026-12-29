@@ -281,7 +281,10 @@ class SmartBillingCycleService
         }
         $periodTs = strtotime($period . '-01') ?: time();
         $daysInMonth = (int) date('t', $periodTs);
-        $issueDay = max(1, min(28, (int) ($rules['cycle_issue_day'] ?? 1)));
+        $globalIssueDay = max(1, min(28, (int) ($rules['cycle_issue_day'] ?? 1)));
+        $issueDay = !empty($customer['invoice_issue_day'])
+            ? max(1, min(28, (int) $customer['invoice_issue_day']))
+            : $globalIssueDay;
 
         $custDueMode = (string) ($customer['due_mode'] ?? 'inherit');
         $dueMode = ($custDueMode !== '' && $custDueMode !== 'inherit' && in_array($custDueMode, ['fixed_day', 'relative_days'], true))
@@ -550,7 +553,7 @@ class SmartBillingCycleService
                 $globalIssueDay = min($daysInPeriod, max(1, (int) ($rules['cycle_issue_day'] ?? 1)));
                 $custIssueDay = $dueInfo['mode'] === 'anniversary'
                     ? (!empty($c['join_date']) ? (int) date('j', strtotime((string) $c['join_date'])) : (!empty($c['billing_day']) ? (int) $c['billing_day'] : $globalIssueDay))
-                    : $globalIssueDay;
+                    : (!empty($c['invoice_issue_day']) ? min($daysInPeriod, max(1, (int) $c['invoice_issue_day'])) : $globalIssueDay);
                 $targetIssueDate = $period . '-' . str_pad((string) min($daysInPeriod, max(1, $custIssueDay)), 2, '0', STR_PAD_LEFT);
                 if ($today < $targetIssueDate) {
                     continue;

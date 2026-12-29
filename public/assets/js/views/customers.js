@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.22';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.23';
 
 // =========================================================================
 // 3. MANAJEMEN PELANGGAN & CRM
@@ -475,7 +475,7 @@ async function openCustomerDrawer(id) {
           <div><span class="text-muted">ONT/AP Serial:</span> <code class="mono">${esc(c.ont_serial || '-')}</code></div>
           <div><span class="text-muted">IP Static:</span> <code class="mono">${esc(c.static_ip || 'Dynamic Pool')}</code></div>
           <div><span class="text-muted">${isHs ? 'MAC Binding' : 'MAC Address'}:</span> <code class="mono">${esc(c.mac_address || (isHs ? 'Bebas (Captive Portal)' : '-'))}</code></div>
-          <div style="grid-column:1/-1;"><span class="text-muted">Model Invoice:</span> <span class="badge badge-info">${esc(c.billing_cycle_type === 'anniversary' ? 'Anniversary' : (c.billing_cycle_type === 'inherit' || !c.billing_cycle_type ? 'Ikut Default Sistem' : c.billing_cycle_type))}</span> <span class="badge badge-muted">${esc(c.payment_mode === 'postpaid' ? 'Pasca Bayar' : (c.payment_mode === 'prepaid' ? 'Prabayar' : 'Default Bayar'))}</span> ${c.due_mode === 'relative_days' ? `<span class="badge badge-warning">JT H+${c.due_days_after || 7}</span>` : (c.due_mode === 'fixed_day' ? `<span class="badge badge-warning">JT Tgl ${c.billing_day || 12}</span>` : '')} ${c.default_payment_method && c.default_payment_method !== 'inherit' ? `<span class="badge badge-muted">💳 ${esc(formatPayMethodLabel(c.default_payment_method))}</span>` : ''}</div>
+          <div style="grid-column:1/-1;"><span class="text-muted">Model Invoice:</span> <span class="badge badge-info">${esc(c.billing_cycle_type === 'anniversary' ? 'Anniversary' : (c.billing_cycle_type === 'inherit' || !c.billing_cycle_type ? 'Ikut Default Sistem' : c.billing_cycle_type))}</span> ${c.billing_cycle_type !== 'anniversary' && c.invoice_issue_day ? `<span class="badge badge-muted">Terbit Tgl ${c.invoice_issue_day}</span>` : ''} <span class="badge badge-muted">${esc(c.payment_mode === 'postpaid' ? 'Pasca Bayar' : (c.payment_mode === 'prepaid' ? 'Prabayar' : 'Default Bayar'))}</span> ${c.due_mode === 'relative_days' ? `<span class="badge badge-warning">JT H+${c.due_days_after || 7}</span>` : (c.due_mode === 'fixed_day' ? `<span class="badge badge-warning">JT Tgl ${c.billing_day || 12}</span>` : '')} ${c.default_payment_method && c.default_payment_method !== 'inherit' ? `<span class="badge badge-muted">💳 ${esc(formatPayMethodLabel(c.default_payment_method))}</span>` : ''}</div>
           <div style="grid-column:1/-1;"><span class="text-muted">Biaya Pasang Baru (PSB):</span> ${(() => {
             const fee = Number(c.installation_fee || 0);
             if (c.installation_fee_mode === 'free_promo' || fee <= 0) {
@@ -596,7 +596,8 @@ async function openCustomerModal(existing = null, opts = {}) {
     || (c.payment_mode && c.payment_mode !== 'inherit')
     || (c.due_mode && c.due_mode !== 'inherit')
     || (c.prorata_mode && c.prorata_mode !== 'inherit')
-    || (c.default_payment_method && c.default_payment_method !== 'inherit');
+    || (c.default_payment_method && c.default_payment_method !== 'inherit')
+    || !!c.invoice_issue_day;
   const initScope = initCustom ? 'custom' : 'inherit';
   const initCycleType = (c.billing_cycle_type && c.billing_cycle_type !== 'inherit')
     ? c.billing_cycle_type
@@ -614,6 +615,7 @@ async function openCustomerModal(existing = null, opts = {}) {
   const initDueMode = (c.due_mode && c.due_mode !== 'inherit')
     ? c.due_mode
     : (gr.cycle_due_mode === 'relative_days' ? 'relative_days' : 'fixed_day');
+  const initIssueDay = Math.max(1, Math.min(28, Number(c.invoice_issue_day || gr.cycle_issue_day || 1)));
   const initDueDay = Number(c.billing_day || gr.cycle_due_day || 12);
   const initDueDaysAfter = Number(c.due_days_after || gr.cycle_due_days_after || 7);
   const initIsolirTime = c.isolir_time || gr.cycle_isolir_time || '23:59';
@@ -1011,20 +1013,27 @@ async function openCustomerModal(existing = null, opts = {}) {
                 <span class="inv-radio-dot">✓</span>
               </button>
             </div>
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+              <div id="custIssueDayWrap" class="inv-addon-group" style="display:${initCycleType === 'anniversary' ? 'none' : 'inline-flex'};" title="Tanggal terbit invoice bulanan rutin (1–28)">
+                <span class="inv-addon-unit" style="border-left:none;border-right:1px solid var(--border);">Terbit Tgl</span>
+                <input id="custIssueDayInput" name="invoice_issue_day" type="number" min="1" max="28" value="${initIssueDay}" style="width:58px;">
+                <span class="inv-addon-unit">Tiap Bln</span>
+              </div>
               <div id="custDueRelWrap" class="inv-addon-group" style="display:${initDueMode === 'relative_days' ? 'inline-flex' : 'none'};">
-                <span class="inv-addon-unit" style="border-left:none;border-right:1px solid var(--border);">H+</span>
-                <input id="custDueDaysAfterInput" name="due_days_after" type="number" min="1" max="60" value="${initDueDaysAfter}" style="width:62px;">
+                <span class="inv-addon-unit" style="border-left:none;border-right:1px solid var(--border);">JT H+</span>
+                <input id="custDueDaysAfterInput" name="due_days_after" type="number" min="1" max="60" value="${initDueDaysAfter}" style="width:58px;">
                 <span class="inv-addon-unit">Hari</span>
               </div>
               <div id="custDueFixWrap" class="inv-addon-group" style="display:${initDueMode === 'fixed_day' ? 'inline-flex' : 'none'};">
-                <input id="custDueDayInput" name="billing_day" type="number" min="1" max="31" value="${initDueDay}" style="width:66px;">
-                <span class="inv-addon-unit">Tanggal</span>
+                <span class="inv-addon-unit" style="border-left:none;border-right:1px solid var(--border);">JT Tgl</span>
+                <input id="custDueDayInput" name="billing_day" type="number" min="1" max="31" value="${initDueDay}" style="width:60px;">
+                <span class="inv-addon-unit">Tiap Bln</span>
               </div>
               <span class="text-muted" style="font-size:11px;font-weight:800;">PUKUL</span>
-              <input id="custIsolirTimeInput" class="input mono" type="time" name="isolir_time" value="${esc(initIsolirTime)}" style="width:120px;">
+              <input id="custIsolirTimeInput" class="input mono" type="time" name="isolir_time" value="${esc(initIsolirTime)}" style="width:116px;">
               <span class="text-muted" style="font-size:11.5px;font-weight:700;">WIB</span>
             </div>
+            <div id="custDueScheduleHint" class="text-muted" style="font-size:11px;margin-bottom:10px;line-height:1.45;"></div>
 
             <div class="form-group" style="margin:0;">
               <label class="form-label">Metode Pembayaran Default</label>
@@ -1095,8 +1104,14 @@ async function openCustomerModal(existing = null, opts = {}) {
   const prorataHint = document.getElementById('custProrataHint');
   const dueModeHid = document.getElementById('custDueModeHid');
   const customWrap = document.getElementById('custCustomModelWrap');
+  const custIssueWrap = document.getElementById('custIssueDayWrap');
+  const custIssueEl = document.getElementById('custIssueDayInput');
   const dueRelWrap = document.getElementById('custDueRelWrap');
   const dueFixWrap = document.getElementById('custDueFixWrap');
+  const custDueDayEl = document.getElementById('custDueDayInput');
+  const custDueAfterEl = document.getElementById('custDueDaysAfterInput');
+  const custIsolirEl = document.getElementById('custIsolirTimeInput');
+  const custDueSchedHint = document.getElementById('custDueScheduleHint');
 
   let currentPkgId = Number(c.package_id || 0);
   let currentRouterId = Number(c.router_id || 0);
@@ -1251,8 +1266,25 @@ async function openCustomerModal(existing = null, opts = {}) {
         : 'Berlaku 1x di bulan pertama (bulan berikutnya tarif normal).';
     }
     if (prorataCardsWrap && prorataTog) prorataCardsWrap.style.display = (!isAnniv && prorataTog.checked) ? 'block' : 'none';
+    if (custIssueWrap) custIssueWrap.style.display = isAnniv ? 'none' : 'inline-flex';
     if (dueRelWrap && dueModeHid) dueRelWrap.style.display = dueModeHid.value === 'relative_days' ? 'inline-flex' : 'none';
     if (dueFixWrap && dueModeHid) dueFixWrap.style.display = dueModeHid.value === 'fixed_day' ? 'inline-flex' : 'none';
+    if (custDueSchedHint) {
+      const issD = Math.max(1, Math.min(28, Number(custIssueEl?.value || gr.cycle_issue_day || 1)));
+      const dueD = Math.max(1, Math.min(31, Number(custDueDayEl?.value || gr.cycle_due_day || 12)));
+      const aftD = Math.max(1, Math.min(60, Number(custDueAfterEl?.value || gr.cycle_due_days_after || 7)));
+      const isoT = (custIsolirEl?.value || gr.cycle_isolir_time || '23:59');
+      const curDm = dueModeHid ? dueModeHid.value : 'fixed_day';
+      if (isAnniv) {
+        custDueSchedHint.innerHTML = curDm === 'fixed_day'
+          ? `📅 Siklus Anniversary: Invoice terbit otomatis tiap <b>Tgl Aktivasi</b>, jatuh tempo <b>Tgl ${dueD}</b> • Auto-Isolir <b>${esc(isoT)} WIB</b>.`
+          : `📅 Siklus Anniversary: Invoice terbit otomatis tiap <b>Tgl Aktivasi</b>, jatuh tempo <b>H+${aftD} hari</b> • Auto-Isolir <b>${esc(isoT)} WIB</b>.`;
+      } else {
+        custDueSchedHint.innerHTML = curDm === 'fixed_day'
+          ? `📄 Invoice rutin terbit tiap <b>Tgl ${issD}</b> → Jatuh tempo <b>Tgl ${dueD}</b> ${dueD < issD ? '<span style="color:var(--gold);">(bulan berikutnya)</span>' : '(bulan yang sama)'} • Auto-Isolir <b>${esc(isoT)} WIB</b>.`
+          : `📄 Invoice rutin terbit tiap <b>Tgl ${issD}</b> → Jatuh tempo <b>H+${aftD} hari</b> setelah terbit • Auto-Isolir <b>${esc(isoT)} WIB</b>.`;
+      }
+    }
     if (prorataModeHid && prorataTog) {
       if (!isCustom) {
         prorataModeHid.value = 'inherit';
@@ -1557,6 +1589,9 @@ async function openCustomerModal(existing = null, opts = {}) {
   bindCustCards('custProrataCards', prorataModeHid);
   bindCustCards('custDueModeCards', dueModeHid);
   if (prorataTog) prorataTog.addEventListener('change', syncInvoiceModelVisuals);
+  [custIssueEl, custDueDayEl, custDueAfterEl, custIsolirEl].forEach(el => {
+    if (el) el.addEventListener('input', syncInvoiceModelVisuals);
+  });
 
   populatePopHardware(false);
   applyServiceMode(initMode);

@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.22';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.23';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
@@ -1952,7 +1952,8 @@ async function openBookingActivateModal(id) {
     || (b.payment_mode && b.payment_mode !== 'inherit')
     || (b.due_mode && b.due_mode !== 'inherit')
     || (b.prorata_mode && b.prorata_mode !== 'inherit')
-    || (b.default_payment_method && b.default_payment_method !== 'inherit');
+    || (b.default_payment_method && b.default_payment_method !== 'inherit')
+    || !!b.invoice_issue_day;
   const initScope = initCustom ? 'custom' : 'inherit';
   const initCycleType = (b.billing_cycle_type && b.billing_cycle_type !== 'inherit') ? b.billing_cycle_type : (gr.cycle_default_type === 'anniversary' ? 'anniversary' : 'fixed_date');
   const initPayMode = (b.payment_mode && b.payment_mode !== 'inherit') ? b.payment_mode : (gr.cycle_default_payment_mode === 'postpaid' ? 'postpaid' : 'prepaid');
@@ -1965,6 +1966,7 @@ async function openBookingActivateModal(id) {
     ? b.prorata_mode
     : (validProKeys.includes(gr.cycle_prorata_mode) ? gr.cycle_prorata_mode : 'daily_exact');
   const initDueMode = (b.due_mode && b.due_mode !== 'inherit') ? b.due_mode : (gr.cycle_due_mode === 'relative_days' ? 'relative_days' : 'fixed_day');
+  const initIssueDay = Math.max(1, Math.min(28, Number(b.invoice_issue_day || gr.cycle_issue_day || 1)));
   const initDueDay = Number(b.billing_day || gr.cycle_due_day || 12);
   const initDueDaysAfter = Number(b.due_days_after || gr.cycle_due_days_after || 7);
   const initIsolirTime = b.isolir_time || gr.cycle_isolir_time || '23:59';
@@ -2208,20 +2210,27 @@ async function openBookingActivateModal(id) {
             <span class="inv-radio-dot">✓</span>
           </button>
         </div>
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+          <div id="actIssueDayWrap" class="inv-addon-group" style="display:${initCycleType === 'anniversary' ? 'none' : 'inline-flex'};" title="Tanggal terbit invoice bulanan rutin (1–28)">
+            <span class="inv-addon-unit" style="border-left:none;border-right:1px solid var(--border);">Terbit Tgl</span>
+            <input id="actIssueDayInput" name="invoice_issue_day" type="number" min="1" max="28" value="${initIssueDay}" style="width:58px;">
+            <span class="inv-addon-unit">Tiap Bln</span>
+          </div>
           <div id="actDueRelWrap" class="inv-addon-group" style="display:${initDueMode === 'relative_days' ? 'inline-flex' : 'none'};">
-            <span class="inv-addon-unit" style="border-left:none;border-right:1px solid var(--border);">H+</span>
-            <input id="actDueDaysAfterInput" name="due_days_after" type="number" min="1" max="60" value="${initDueDaysAfter}" style="width:62px;">
+            <span class="inv-addon-unit" style="border-left:none;border-right:1px solid var(--border);">JT H+</span>
+            <input id="actDueDaysAfterInput" name="due_days_after" type="number" min="1" max="60" value="${initDueDaysAfter}" style="width:58px;">
             <span class="inv-addon-unit">Hari</span>
           </div>
           <div id="actDueFixWrap" class="inv-addon-group" style="display:${initDueMode === 'fixed_day' ? 'inline-flex' : 'none'};">
-            <input id="actDueDayInput" name="billing_day" type="number" min="1" max="31" value="${initDueDay}" style="width:66px;">
-            <span class="inv-addon-unit">Tanggal</span>
+            <span class="inv-addon-unit" style="border-left:none;border-right:1px solid var(--border);">JT Tgl</span>
+            <input id="actDueDayInput" name="billing_day" type="number" min="1" max="31" value="${initDueDay}" style="width:60px;">
+            <span class="inv-addon-unit">Tiap Bln</span>
           </div>
           <span class="text-muted" style="font-size:11px;font-weight:800;">PUKUL</span>
-          <input id="actIsolirTimeInput" class="input mono" type="time" name="isolir_time" value="${esc(initIsolirTime)}" style="width:120px;">
+          <input id="actIsolirTimeInput" class="input mono" type="time" name="isolir_time" value="${esc(initIsolirTime)}" style="width:116px;">
           <span class="text-muted" style="font-size:11.5px;font-weight:700;">WIB</span>
         </div>
+        <div id="actDueScheduleHint" class="text-muted" style="font-size:11px;margin-bottom:10px;line-height:1.45;"></div>
 
         <div style="font-weight:700;font-size:12px;margin-bottom:6px;">E. Metode Pembayaran Tagihan (Sesuai Aturan):</div>
         <select id="actDefPayMethodSel" name="default_payment_method" class="input" style="font-size:12px;">
@@ -2552,11 +2561,14 @@ async function openBookingActivateModal(id) {
   const prorataCardsWrap = document.getElementById('actProrataCardsWrap');
   const prorataModeHid = document.getElementById('actProrataModeHid');
   const dueModeHid = document.getElementById('actDueModeHid');
+  const issueDayWrap = document.getElementById('actIssueDayWrap');
+  const issueDayEl = document.getElementById('actIssueDayInput');
   const dueRelWrap = document.getElementById('actDueRelWrap');
   const dueFixWrap = document.getElementById('actDueFixWrap');
   const dueDayEl = document.getElementById('actDueDayInput');
   const dueAfterEl = document.getElementById('actDueDaysAfterInput');
   const isolirTimeEl = document.getElementById('actIsolirTimeInput');
+  const dueSchedHint = document.getElementById('actDueScheduleHint');
   const defPayMethodSel = document.getElementById('actDefPayMethodSel');
   const psbDeferWrap = document.getElementById('actPsbDeferWrap');
   const psbDeferChk = document.getElementById('actPsbDeferChk');
@@ -2698,8 +2710,25 @@ async function openBookingActivateModal(id) {
         : `✓ Aktif untuk ${curPayMode === 'postpaid' ? 'Pasca Bayar' : 'Prabayar'} + Tanggal Serentak (bulan berikutnya normal).`;
     }
     if (prorataCardsWrap && prorataTog) prorataCardsWrap.style.display = (!isAnniv && prorataTog.checked) ? 'block' : 'none';
+    if (issueDayWrap) issueDayWrap.style.display = isAnniv ? 'none' : 'inline-flex';
     if (dueRelWrap && dueModeHid) dueRelWrap.style.display = dueModeHid.value === 'relative_days' ? 'inline-flex' : 'none';
     if (dueFixWrap && dueModeHid) dueFixWrap.style.display = dueModeHid.value === 'fixed_day' ? 'inline-flex' : 'none';
+    if (dueSchedHint) {
+      const issD = Math.max(1, Math.min(28, Number(issueDayEl?.value || gr.cycle_issue_day || 1)));
+      const dueD = Math.max(1, Math.min(31, Number(dueDayEl?.value || gr.cycle_due_day || 12)));
+      const aftD = Math.max(1, Math.min(60, Number(dueAfterEl?.value || gr.cycle_due_days_after || 7)));
+      const isoT = (isolirTimeEl?.value || gr.cycle_isolir_time || '23:59');
+      const curDm = dueModeHid ? dueModeHid.value : 'fixed_day';
+      if (isAnniv) {
+        dueSchedHint.innerHTML = curDm === 'fixed_day'
+          ? `📅 Siklus Anniversary: Invoice terbit otomatis tiap <b>Tgl Aktivasi</b>, jatuh tempo <b>Tgl ${dueD}</b> • Auto-Isolir <b>${esc(isoT)} WIB</b>.`
+          : `📅 Siklus Anniversary: Invoice terbit otomatis tiap <b>Tgl Aktivasi</b>, jatuh tempo <b>H+${aftD} hari</b> • Auto-Isolir <b>${esc(isoT)} WIB</b>.`;
+      } else {
+        dueSchedHint.innerHTML = curDm === 'fixed_day'
+          ? `📄 Invoice rutin terbit tiap <b>Tgl ${issD}</b> → Jatuh tempo <b>Tgl ${dueD}</b> ${dueD < issD ? '<span style="color:var(--gold);">(bulan berikutnya)</span>' : '(bulan yang sama)'} • Auto-Isolir <b>${esc(isoT)} WIB</b>.`
+          : `📄 Invoice rutin terbit tiap <b>Tgl ${issD}</b> → Jatuh tempo <b>H+${aftD} hari</b> setelah terbit • Auto-Isolir <b>${esc(isoT)} WIB</b>.`;
+      }
+    }
 
     const curActMode = isFree ? 'no_invoice' : (actModeSel ? actModeSel.value : 'post_bill');
     const noInv = isFree || curActMode === 'no_invoice';
@@ -2848,6 +2877,7 @@ async function openBookingActivateModal(id) {
         params.prorata_enabled = prorataTog && prorataTog.checked ? '1' : '0';
         params.prorata_mode = prorataTog && prorataTog.checked ? (prorataModeHid ? prorataModeHid.value : 'daily_exact') : 'full_no_prorata';
         params.due_mode = dueModeHid ? dueModeHid.value : 'fixed_day';
+        params.invoice_issue_day = issueDayEl ? Math.max(1, Math.min(28, Number(issueDayEl.value || 1))) : 1;
         params.billing_day = dueDayEl ? Math.max(1, Math.min(31, Number(dueDayEl.value || 12))) : 12;
         params.due_days_after = dueAfterEl ? Math.max(1, Math.min(60, Number(dueAfterEl.value || 7))) : 7;
         params.isolir_time = isolirTimeEl ? (isolirTimeEl.value || '23:59') : '23:59';
@@ -2923,7 +2953,12 @@ async function openBookingActivateModal(id) {
   if (prorataTog) prorataTog.addEventListener('change', refreshBillingPreview);
   if (defPayMethodSel) defPayMethodSel.addEventListener('change', refreshBillingPreview);
   if (psbDeferChk) psbDeferChk.addEventListener('change', refreshBillingPreview);
-  [dueDayEl, dueAfterEl, isolirTimeEl].forEach(el => { if (el) el.addEventListener('input', schedulePreviewRefresh); });
+  [issueDayEl, dueDayEl, dueAfterEl, isolirTimeEl].forEach(el => {
+    if (el) el.addEventListener('input', () => {
+      syncModelAndFeeVisuals();
+      schedulePreviewRefresh();
+    });
+  });
 
   if (chkPsb) {
     chkPsb.addEventListener('change', () => {

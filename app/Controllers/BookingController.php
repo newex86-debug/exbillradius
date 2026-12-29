@@ -237,7 +237,7 @@ class BookingController
                 $feeOverrides[$flag] = !empty($raw) && $raw !== '0' && $raw !== 'false';
             }
         }
-        foreach (['psb_fee', 'installation_fee', 'booking_fee', 'booking_fee_employee_id', 'booking_fee_payout_mode', 'booking_fee_payout_method', 'tech_install_fee', 'tech_install_fee_employee_id', 'tech_install_fee_payout_mode', 'tech_install_fee_payout_method', 'fee_payout_mode', 'fee_payout_method', 'invoice_model_scope', 'billing_cycle_type', 'payment_mode', 'default_payment_method', 'due_mode', 'billing_day', 'due_days_after', 'isolir_time'] as $numKey) {
+        foreach (['psb_fee', 'installation_fee', 'booking_fee', 'booking_fee_employee_id', 'booking_fee_payout_mode', 'booking_fee_payout_method', 'tech_install_fee', 'tech_install_fee_employee_id', 'tech_install_fee_payout_mode', 'tech_install_fee_payout_method', 'fee_payout_mode', 'fee_payout_method', 'invoice_model_scope', 'billing_cycle_type', 'payment_mode', 'default_payment_method', 'due_mode', 'billing_day', 'invoice_issue_day', 'due_days_after', 'isolir_time'] as $numKey) {
             if (isset($_GET[$numKey]) || array_key_exists($numKey, $in)) {
                 $feeOverrides[$numKey] = $_GET[$numKey] ?? $in[$numKey];
             }

@@ -432,6 +432,11 @@ class CustomerController
         $dueDaysAfterVal = ($dueModeVal === 'relative_days')
             ? max(1, min(60, (int) ($in['due_days_after'] ?? ($existing['due_days_after'] ?? 7))))
             : null;
+        $issueDayVal = ($modelScope === 'inherit' || $cycleTypeVal === 'anniversary')
+            ? null
+            : (!empty($in['invoice_issue_day'])
+                ? max(1, min(28, (int) $in['invoice_issue_day']))
+                : (!empty($existing['invoice_issue_day']) ? max(1, min(28, (int) $existing['invoice_issue_day'])) : null));
         $isolirTimeVal = ($dueModeVal === 'inherit')
             ? null
             : ($rawIsolirTime !== '' ? $rawIsolirTime : ($existing['isolir_time'] ?? null));
@@ -590,6 +595,7 @@ class CustomerController
             'mac_address_enabled' => $macEnabled,
             'rx_power_dbm' => isset($in['rx_power_dbm']) && $in['rx_power_dbm'] !== '' ? (float) $in['rx_power_dbm'] : ($odpId ? -19.2 : 0.0),
             'billing_day' => max(1, min(31, (int) ($in['billing_day'] ?? ($existing['billing_day'] ?? 10)))),
+            'invoice_issue_day' => $issueDayVal,
             'billing_cycle_type' => $cycleTypeVal,
             'payment_mode' => $payModeVal,
             'due_mode' => $dueModeVal,

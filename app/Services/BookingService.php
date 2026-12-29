@@ -632,6 +632,7 @@ class BookingService
                 'billing_cycle_type' => trim((string) ($in['billing_cycle_type'] ?? 'inherit')) ?: 'inherit',
                 'payment_mode' => trim((string) ($in['payment_mode'] ?? 'inherit')) ?: 'inherit',
                 'due_mode' => trim((string) ($in['due_mode'] ?? 'inherit')) ?: 'inherit',
+                'invoice_issue_day' => !empty($in['invoice_issue_day']) ? max(1, min(28, (int) $in['invoice_issue_day'])) : null,
                 'prorata_mode' => trim((string) ($in['prorata_mode'] ?? 'inherit')) ?: 'inherit',
                 'default_payment_method' => trim((string) ($in['default_payment_method'] ?? 'inherit')) ?: 'inherit',
                 'is_free' => $isFree,
@@ -1244,7 +1245,11 @@ class BookingService
 
         $psbDeferNextCycle = !empty($feeOverrides['psb_defer_to_cycle']) && $feeOverrides['psb_defer_to_cycle'] !== '0';
         $psbFeeOnInvoice = $psbDeferNextCycle ? 0.0 : $psbFee;
-        $effectiveIssueDay = max(1, min(28, (int) ($rules['cycle_issue_day'] ?? 1)));
+        $effectiveIssueDay = ($modelScope !== 'inherit' && !empty($feeOverrides['invoice_issue_day']))
+            ? max(1, min(28, (int) $feeOverrides['invoice_issue_day']))
+            : (($modelScope !== 'inherit' && !empty($b['invoice_issue_day']))
+                ? max(1, min(28, (int) $b['invoice_issue_day']))
+                : max(1, min(28, (int) ($rules['cycle_issue_day'] ?? 1))));
 
         $prorata = $this->cycleSvc->calculateProrata(
             $basePkgPrice,
@@ -1308,6 +1313,7 @@ class BookingService
             : ($nextRoutinePeriod . '-' . str_pad((string) min($daysInNextRoutine, $effectiveIssueDay), 2, '0', STR_PAD_LEFT));
         $nextDueInfo = $this->cycleSvc->resolveDueDateAndMultiplier($nextRoutinePeriod, [
             'billing_cycle_type' => $effectiveCycleType,
+            'invoice_issue_day' => $effectiveIssueDay,
             'due_mode' => $effectiveDueMode,
             'due_days_after' => $effectiveDueDaysAfter,
             'billing_day' => $effectiveDueDay,
@@ -1641,6 +1647,7 @@ class BookingService
             $storedProrataMode = 'inherit';
             $storedDueMode = 'inherit';
             $storedBillingDay = (int) date('j');
+            $storedIssueDay = null;
             $storedDueDaysAfter = null;
             $storedIsolirTime = null;
         } else {
@@ -1656,6 +1663,9 @@ class BookingService
             $rawDm = trim((string) ($in['due_mode'] ?? ($b['due_mode'] ?? 'inherit')));
             $storedDueMode = in_array($rawDm, ['inherit', 'fixed_day', 'relative_days'], true) ? $rawDm : 'inherit';
             $storedBillingDay = max(1, min(31, (int) ($in['billing_day'] ?? ($calc['effective_due_day'] ?? date('j')))));
+            $storedIssueDay = $storedCycleType === 'anniversary'
+                ? null
+                : (!empty($in['invoice_issue_day']) ? max(1, min(28, (int) $in['invoice_issue_day'])) : (int) ($calc['effective_issue_day'] ?? 1));
             $storedDueDaysAfter = $storedDueMode === 'relative_days' ? max(1, min(60, (int) ($in['due_days_after'] ?? ($calc['effective_due_days_after'] ?? 7)))) : null;
             $storedIsolirTime = ($storedDueMode !== 'inherit' && !empty($in['isolir_time'])) ? trim((string) $in['isolir_time']) : null;
         }
@@ -1725,6 +1735,7 @@ class BookingService
                 'mac_address_enabled' => $macEnabled ? 1 : 0,
                 'rx_power_dbm' => $rxPower,
                 'billing_day' => $billingDay,
+                'invoice_issue_day' => $storedIssueDay ?? null,
                 'billing_cycle_type' => $billingCycleType,
                 'payment_mode' => $storedPayMode,
                 'due_mode' => $storedDueMode,
@@ -1970,6 +1981,7 @@ class BookingService
                 'due_mode' => $storedDueMode,
                 'due_days_after' => $storedDueDaysAfter,
                 'billing_day' => $billingDay,
+                'invoice_issue_day' => $storedIssueDay ?? null,
                 'isolir_time' => $storedIsolirTime,
                 'booking_fee_enabled' => $finalEmpBookEnabled ? 1 : 0,
                 'booking_fee' => $finalEmpBookFee,
@@ -2136,6 +2148,7 @@ class BookingService
                 'default_payment_method_label' => $calc['effective_payment_method_label'],
                 'prorata_mode' => $calc['prorata_mode'],
                 'due_mode' => $calc['effective_due_mode'],
+                'issue_day' => $calc['effective_issue_day'],
                 'due_day' => $calc['effective_due_day'],
                 'due_days_after' => $calc['effective_due_days_after'],
                 'isolir_time' => $calc['effective_isolir_time'],
