@@ -1,7 +1,7 @@
 /**
  * VizBill — Keuangan & Profitabilitas Voucher Hotspot
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.07';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.08';
 
 let _vfTab = 'ledger';
 let _vfFilters = {

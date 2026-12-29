@@ -260,9 +260,9 @@ class BillingService
             if ((float) ($inv['installation_fee'] ?? 0) > 0) {
                 $this->db->update('customers', ['installation_paid' => 1], 'id = :id', [':id' => $inv['customer_id']]);
             }
-            // Auto-fulfill any active Surat Janji Bayar for this invoice!
+            // Auto-fulfill any active or breached Surat Janji Bayar for this invoice!
             $this->db->execute(
-                "UPDATE payment_promises SET status = 'fulfilled', fulfilled_at = :now WHERE invoice_id = :iid AND status = 'active'",
+                "UPDATE payment_promises SET status = 'fulfilled', fulfilled_at = :now WHERE invoice_id = :iid AND status IN ('active', 'breached')",
                 [':now' => $now, ':iid' => $invoiceId]
             );
             $this->db->update('customers', ['promise_to_pay_until' => null], 'id = :id', [':id' => $inv['customer_id']]);
@@ -583,6 +583,11 @@ class BillingService
             if (!$inv) {
                 throw new \RuntimeException('Invoice terkait setoran ini tidak ditemukan.');
             }
+            $actorRole = strtolower(trim((string) ($actor['role'] ?? '')));
+            $actorPopId = !empty($actor['pop_id']) ? (int) $actor['pop_id'] : 0;
+            if ($actorPopId > 0 && $actorRole !== 'superadmin' && (int) ($inv['pop_id'] ?? 0) !== $actorPopId) {
+                throw new \RuntimeException('Anda tidak memiliki izin memvalidasi setoran cabang POP lain.');
+            }
             if ($inv['status'] === 'paid') {
                 throw new \RuntimeException("Invoice {$inv['invoice_no']} sudah berstatus LUNAS. Batalkan setoran duplikat ini.");
             }
@@ -698,7 +703,7 @@ class BillingService
         $this->db->beginTransaction();
         try {
             $pm = $this->db->queryOne(
-                "SELECT pay.*, i.invoice_no, c.full_name
+                "SELECT pay.*, i.invoice_no, c.full_name, c.pop_id
                  FROM payments pay
                  JOIN invoices i ON i.id = pay.invoice_id
                  JOIN customers c ON c.id = pay.customer_id
@@ -707,6 +712,11 @@ class BillingService
             );
             if (!$pm) {
                 throw new \RuntimeException('Data setoran/bukti pembayaran tidak ditemukan.');
+            }
+            $actorRole = strtolower(trim((string) ($actor['role'] ?? '')));
+            $actorPopId = !empty($actor['pop_id']) ? (int) $actor['pop_id'] : 0;
+            if ($actorPopId > 0 && $actorRole !== 'superadmin' && (int) ($pm['pop_id'] ?? 0) !== $actorPopId) {
+                throw new \RuntimeException('Anda tidak memiliki izin membatalkan setoran cabang POP lain.');
             }
             $curSt = (string) ($pm['validation_status'] ?? 'validated');
             if ($curSt === 'validated') {

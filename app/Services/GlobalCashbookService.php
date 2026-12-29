@@ -141,7 +141,7 @@ class GlobalCashbookService
             $valBy = trim((string) ($r['validated_by'] ?? ''));
             $baseNotes = trim((string) ($r['notes'] ?? ''));
             $noteTxt = $valBy !== ''
-                ? ($baseNotes !== '' ? "{$baseNotes} • Validasi Pelunasan: {$valBy}" : "Validasi Pelunasan oleh {$valBy}")
+                ? ($baseNotes !== '' ? "{$baseNotes} • Validasi Setoran: {$valBy}" : "Validasi Setoran oleh {$valBy}")
                 : $baseNotes;
             $allEvents[] = [
                 'uid'           => 'cust-' . $r['id'],

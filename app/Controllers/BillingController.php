@@ -502,7 +502,8 @@ class BillingController
              FROM payments pay
              JOIN customers c ON c.id = pay.customer_id
              JOIN invoices i ON i.id = pay.invoice_id
-             WHERE COALESCE(pay.validation_status, 'validated') = 'validated'{$cAnd}
+             WHERE COALESCE(pay.validation_status, 'validated') = 'validated'
+               AND COALESCE(pay.method, '') NOT IN ('Auto-Deduct Saldo Deposit', 'Saldo Deposit'){$cAnd}
              ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC LIMIT 60",
             $pArg
         );
@@ -535,7 +536,7 @@ class BillingController
         );
 
         $revCustMonth = (float) ($this->db->queryOne(
-            "SELECT COALESCE(SUM(pay.amount), 0) AS s FROM payments pay JOIN customers c ON c.id = pay.customer_id WHERE COALESCE(pay.validation_status, 'validated') = 'validated' AND COALESCE(pay.validated_at, pay.paid_at) LIKE :p{$cAnd}",
+            "SELECT COALESCE(SUM(pay.amount), 0) AS s FROM payments pay JOIN customers c ON c.id = pay.customer_id WHERE COALESCE(pay.validation_status, 'validated') = 'validated' AND COALESCE(pay.method, '') NOT IN ('Auto-Deduct Saldo Deposit', 'Saldo Deposit') AND COALESCE(pay.validated_at, pay.paid_at) LIKE :p{$cAnd}",
             array_merge([':p' => $period . '%'], $pArg)
         )['s'] ?? 0);
         $revResMonth = (float) ($this->db->queryOne(
@@ -552,7 +553,7 @@ class BillingController
         )['s'] ?? 0);
 
         $revCustAll = (float) ($this->db->queryOne(
-            "SELECT COALESCE(SUM(pay.amount), 0) AS s FROM payments pay JOIN customers c ON c.id = pay.customer_id WHERE COALESCE(pay.validation_status, 'validated') = 'validated'{$cAnd}",
+            "SELECT COALESCE(SUM(pay.amount), 0) AS s FROM payments pay JOIN customers c ON c.id = pay.customer_id WHERE COALESCE(pay.validation_status, 'validated') = 'validated' AND COALESCE(pay.method, '') NOT IN ('Auto-Deduct Saldo Deposit', 'Saldo Deposit'){$cAnd}",
             $pArg
         )['s'] ?? 0);
         $revResAll = (float) ($this->db->queryOne(
@@ -567,7 +568,8 @@ class BillingController
         $byMethod = $this->db->query(
             "SELECT pay.method, COUNT(*) AS cnt, COALESCE(SUM(pay.amount), 0) AS total
              FROM payments pay JOIN customers c ON c.id = pay.customer_id
-             WHERE COALESCE(pay.validation_status, 'validated') = 'validated'{$cAnd}
+             WHERE COALESCE(pay.validation_status, 'validated') = 'validated'
+               AND COALESCE(pay.method, '') NOT IN ('Auto-Deduct Saldo Deposit', 'Saldo Deposit'){$cAnd}
              GROUP BY pay.method ORDER BY total DESC",
             $pArg
         );
@@ -1316,6 +1318,37 @@ class BillingController
         Response::ok($data);
     }
 
+    private function computeLiveBillingBadges(array $actor = []): array
+    {
+        $popId = $this->auth->resolvePopScope($actor, $_GET['pop_id'] ?? null);
+        $popCondC = $popId ? ' AND c.pop_id = :pid' : '';
+        $popParams = $popId ? [':pid' => $popId] : [];
+
+        $pendCnt = (int) ($this->db->queryOne(
+            "SELECT COUNT(*) AS cnt FROM payments pay JOIN customers c ON c.id = pay.customer_id WHERE COALESCE(pay.validation_status, 'validated') = 'pending'{$popCondC}",
+            $popParams
+        )['cnt'] ?? 0);
+        $overdueCnt = (int) ($this->db->queryOne(
+            "SELECT COUNT(*) AS cnt FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.status = 'overdue'{$popCondC}",
+            $popParams
+        )['cnt'] ?? 0);
+        $openCnt = (int) ($this->db->queryOne(
+            "SELECT COUNT(*) AS cnt FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.status IN ('unpaid', 'partial', 'overdue'){$popCondC}",
+            $popParams
+        )['cnt'] ?? 0);
+        $onlineCnt = (int) ($this->db->queryOne(
+            "SELECT COUNT(*) AS cnt FROM customers c WHERE c.is_online = 1 AND c.status = 'active'{$popCondC}",
+            $popParams
+        )['cnt'] ?? 0);
+
+        return [
+            'pending_settlements' => $pendCnt,
+            'overdue_invoices'    => $overdueCnt,
+            'open_unpaid'         => $openCnt,
+            'online_customers'    => $onlineCnt,
+        ];
+    }
+
     public function validateCustomerSettlement(array $actor): never
     {
         $this->auth->requireRole($actor, ['superadmin', 'admin', 'finance']);
@@ -1324,8 +1357,9 @@ class BillingController
             $id = (int) ($in['payment_id'] ?? ($in['id'] ?? 0));
             $cashAccId = !empty($in['cash_account_id']) ? (int) $in['cash_account_id'] : null;
             $res = $this->billing->validateCustomerPayment($id, $actor, $cashAccId);
-            $pendRow = $this->db->queryOne("SELECT COUNT(*) AS cnt FROM payments WHERE COALESCE(validation_status, 'validated') = 'pending'");
-            $res['pending_count'] = (int) ($pendRow['cnt'] ?? 0);
+            $badges = $this->computeLiveBillingBadges($actor);
+            $res['pending_count'] = $badges['pending_settlements'];
+            $res['_badges'] = $badges;
             $accLabel = $res['cash_account_name'] ?? 'Buku Kas Global';
             $msg = "Setoran {$res['receipt_no']} ({$res['customer_name']}) Rp " . number_format((float) $res['amount'], 0, ',', '.') . " tervalidasi -> Billing (" . strtoupper((string) ($res['status'] ?? 'paid')) . ") & Kas ({$accLabel})!";
             if (!empty($res['auto_reactivated'])) {
@@ -1345,8 +1379,9 @@ class BillingController
             $ids = is_array($in['ids'] ?? null) ? $in['ids'] : [];
             $cashAccId = !empty($in['cash_account_id']) ? (int) $in['cash_account_id'] : null;
             $res = $this->billing->validateBatchCustomerPayments($ids, $actor, $cashAccId);
-            $pendRow = $this->db->queryOne("SELECT COUNT(*) AS cnt FROM payments WHERE COALESCE(validation_status, 'validated') = 'pending'");
-            $res['pending_count'] = (int) ($pendRow['cnt'] ?? 0);
+            $badges = $this->computeLiveBillingBadges($actor);
+            $res['pending_count'] = $badges['pending_settlements'];
+            $res['_badges'] = $badges;
             $msg = "{$res['validated_count']} setoran tervalidasi (Rp " . number_format((float) $res['total_amount'], 0, ',', '.') . ') -> Billing & Buku Kas Global!';
             if ((int) ($res['reactivated_count'] ?? 0) > 0) {
                 $msg .= " ({$res['reactivated_count']} pelanggan Auto Un-Isolir)";
@@ -1365,6 +1400,9 @@ class BillingController
             $id = (int) ($in['payment_id'] ?? ($in['id'] ?? 0));
             $reason = (string) ($in['reason'] ?? ($in['cancel_reason'] ?? ''));
             $res = $this->billing->cancelCustomerPayment($id, $reason, $actor);
+            $badges = $this->computeLiveBillingBadges($actor);
+            $res['pending_count'] = $badges['pending_settlements'];
+            $res['_badges'] = $badges;
             Response::ok($res, "Setoran {$res['receipt_no']} ({$res['customer_name']}) berhasil dibatalkan.");
         } catch (\Throwable $e) {
             Response::error($e->getMessage(), 422);

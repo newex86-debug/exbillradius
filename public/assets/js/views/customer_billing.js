@@ -1,7 +1,7 @@
 /**
  * VizBill — Penagihan Pelanggan (Menu Penagih / Kolektor Tagihan Internet)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.07';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.08';
 
 let _cbScope = 'global';
 let _cbTab = 'unpaid';
@@ -959,6 +959,21 @@ function openCustomerProofModal(paymentId) {
   `, 620);
 }
 
+function syncSettlementSidebarBadges(badges) {
+  if (!badges || typeof badges !== 'object') return;
+  const applyBadge = (id, val, fmt = (v) => String(v)) => {
+    const el = document.getElementById(id);
+    if (!el || val === undefined || val === null) return;
+    const n = Number(val || 0);
+    el.textContent = fmt(n);
+    el.style.display = n > 0 ? 'inline-flex' : 'none';
+  };
+  applyBadge('badgeCustomerSettlements', badges.pending_settlements);
+  applyBadge('badgeOverdue', badges.overdue_invoices);
+  applyBadge('badgeCustomerBilling', badges.open_unpaid);
+  applyBadge('badgeCustomerOnline', badges.online_customers, (n) => (n > 0 ? `${n} ON` : '0'));
+}
+
 function dismissCsSyncBanner() {
   _csLastSyncBanner = null;
   const el = document.getElementById('viewContainer');
@@ -985,7 +1000,7 @@ async function validateCustomerSettlement(paymentId, receiptNo, customerName, am
           <div class="mono" style="font-size:18px;font-weight:800;color:#059669;">${fmtRp(amount)}</div>
         </div>
         <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:4px;font-size:11.5px;">
-          <div>1️⃣ <b>Billing, Tagihan &amp; Auto-Isolir:</b> Status invoice menjadi <b>${willFull ? '✓ LUNAS PENUH' : `⚡ PARTIAL (Sisa ${fmtRp(remAfter)})`}</b>${(willFull && isIso) ? ' + <span style="color:#059669;font-weight:800;">⚡ Auto Un-Isolir Pelanggan Aktif!</span>' : ''}</div>
+          <div>1️⃣ <b>Tagihan &amp; Auto-Isolir:</b> Status invoice menjadi <b>${willFull ? '✓ LUNAS PENUH' : `⚡ PARTIAL (Sisa ${fmtRp(remAfter)})`}</b>${(willFull && isIso) ? ' + <span style="color:var(--emerald);font-weight:800;">⚡ Auto Un-Isolir &amp; Sync FreeRADIUS/MikroTik!</span>' : (isIso ? ' <span class="text-muted">(Un-Isolir otomatis setelah pelunasan penuh)</span>' : '')}</div>
           <div>2️⃣ <b>Keuangan &amp; Buku Kas Global:</b> Otomatis tercatat sebagai <b>Uang Masuk (Tagihan Pelanggan)</b> dan menambah saldo akun kas tujuan di bawah.</div>
         </div>
       </div>
@@ -1015,6 +1030,7 @@ async function validateCustomerSettlement(paymentId, receiptNo, customerName, am
     try {
       const res = await api('customer_settlement_validate', { method: 'POST', body });
       const d = res.data || {};
+      syncSettlementSidebarBadges(d._badges);
       closeModal();
       toast(res.message, 'success');
       _csLastSyncBanner = {
@@ -1078,6 +1094,7 @@ async function validateBatchCustSettlements() {
     try {
       const res = await api('customer_settlement_validate_batch', { method: 'POST', body });
       const d = res.data || {};
+      syncSettlementSidebarBadges(d._badges);
       closeModal();
       toast(res.message, 'success');
       _csLastSyncBanner = {
@@ -1117,6 +1134,7 @@ function openCancelCustSettlementModal(paymentId, receiptNo, customerName, amoun
     body.payment_id = Number(body.payment_id);
     try {
       const res = await api('customer_settlement_cancel', { method: 'POST', body });
+      syncSettlementSidebarBadges(res.data?._badges);
       closeModal();
       toast(res.message, 'warning');
       const el = document.getElementById('viewContainer');
