@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.24';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.25';
 
 // =========================================================================
 // 5. TAGIHAN, PEMBAYARAN, SURAT JANJI BAYAR & BAYAR SEBAGIAN
@@ -204,7 +204,7 @@ async function invoices(el, filters = null) {
       </div>
       <div class="table-wrap">
         <table class="data-table inv-table">
-          <thead><tr><th>No Surat Janji</th><th>Pelanggan &amp; Area</th><th>Tgl Janji / Sisa Hari</th><th class="text-right">Nominal Janji</th><th>Status</th><th class="text-right">Surat &amp; Aksi</th></tr></thead>
+          <thead><tr><th>No Surat Janji</th><th>Surat &amp; Aksi</th><th>Pelanggan &amp; Area</th><th>Tgl Janji / Sisa Hari</th><th class="text-right">Nominal Janji</th><th>Status</th></tr></thead>
           <tbody>
             ${promises.length ? promises.map(pr => {
               const rem = Math.max(0, Number(pr.total_amount) - Number(pr.paid_amount || 0));
@@ -221,6 +221,18 @@ async function invoices(el, filters = null) {
                   <td>
                     <div class="mono" style="font-weight:800;color:var(--gold);font-size:12px;">${esc(pr.letter_no)}</div>
                     <div class="text-muted" style="font-size:10.5px;white-space:nowrap;">${prSvcOff ? '<span style="color:#e11d48;font-weight:700;">🔴 Internet Mati</span>' : '<span style="color:#059669;font-weight:700;">🟢 Internet Nyala</span>'} • ${esc(pr.created_by)}</div>
+                  </td>
+                  <td style="white-space:nowrap;">
+                    <div class="inv-act-row" style="justify-content:flex-start;">
+                      <a class="btn btn-gold btn-sm inv-btn-xs" href="print.php?type=promise&promise_id=${pr.id}" target="_blank">📄 Surat A4</a>
+                      ${!['paid', 'written_off', 'cancelled', 'void'].includes(pr.invoice_status)
+                        ? `${claimRem > 0.01
+                            ? `<button class="btn ${custLocked ? 'btn-ghost' : 'btn-emerald'} btn-sm inv-btn-xs" onclick="Views.openPayModal(${pr.invoice_id}, '${escJs(pr.invoice_no)}', '${escJs(pr.full_name)}', ${pr.total_amount}, ${pr.paid_amount || 0}, ${Number(pr.pending_amount || 0)}, {subtotal:${Number(pr.subtotal || 0)},psbFee:${Number(pr.installation_fee || 0)},taxAmount:${Number(pr.tax_amount || 0)},uniqueCode:${Number(pr.unique_code || 0)},isProrata:${Number(pr.is_prorata || 0)},payMode:'${escJs(pr.effective_payment_mode || '')}',cycleType:'${escJs(pr.effective_cycle_type || '')}',payMethodCode:'${escJs(pr.effective_payment_method || '')}',payMethodLabel:'${escJs(pr.effective_payment_method_label || '')}',custPendCnt:${Number(pr.customer_pending_collector_cnt || 0)},custPendAmt:${Number(pr.customer_pending_collector_amount || 0)}})">${custLocked ? '⏳ Validasi' : '✓ Bayar'}</button>`
+                            : `<button class="btn btn-ghost btn-sm inv-btn-xs" style="color:var(--amber);" onclick="App.navigate('customer_settlements')">⏳ Antrean</button>`}`
+                        : ''}
+                      ${pr.status === 'active' ? `<button class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.quickSendWa(${pr.customer_id}, '${escJs(pr.full_name)}', '${escJs(pr.phone)}', 'Halo ${escJs(pr.full_name)}, mengingatkan Surat Janji Bayar ${escJs(pr.letter_no)} jatuh tempo tanggal ${escJs(pr.promised_date)} sebesar ${fmtRp(rem)}.')">💬 WA</button>` : ''}
+                      ${pr.status === 'active' ? `<button class="btn btn-danger btn-sm inv-btn-xs" onclick="Views.cancelPromiseLetter(${pr.id})">✕</button>` : ''}
+                    </div>
                   </td>
                   <td>
                     <div class="inv-cust-name" onclick="Views.openCustomerDrawer(${pr.customer_id})">${esc(pr.full_name)}</div>
@@ -240,18 +252,6 @@ async function invoices(el, filters = null) {
                     <div class="text-muted" style="font-size:10px;">Total ${fmtRp(pr.total_amount)}${prDiscAmt > 0 ? ` • <span style="color:var(--emerald);">Diskon -${fmtRp(prDiscAmt)}</span>` : ''}</div>
                   </td>
                   <td>${statusBadge(pr.status)}</td>
-                  <td class="text-right" style="white-space:nowrap;">
-                    <div class="inv-act-row">
-                      <a class="btn btn-gold btn-sm inv-btn-xs" href="print.php?type=promise&promise_id=${pr.id}" target="_blank">📄 Surat A4</a>
-                      ${!['paid', 'written_off', 'cancelled', 'void'].includes(pr.invoice_status)
-                        ? `${claimRem > 0.01
-                            ? `<button class="btn ${custLocked ? 'btn-ghost' : 'btn-emerald'} btn-sm inv-btn-xs" onclick="Views.openPayModal(${pr.invoice_id}, '${escJs(pr.invoice_no)}', '${escJs(pr.full_name)}', ${pr.total_amount}, ${pr.paid_amount || 0}, ${Number(pr.pending_amount || 0)}, {subtotal:${Number(pr.subtotal || 0)},psbFee:${Number(pr.installation_fee || 0)},taxAmount:${Number(pr.tax_amount || 0)},uniqueCode:${Number(pr.unique_code || 0)},isProrata:${Number(pr.is_prorata || 0)},payMode:'${escJs(pr.effective_payment_mode || '')}',cycleType:'${escJs(pr.effective_cycle_type || '')}',payMethodCode:'${escJs(pr.effective_payment_method || '')}',payMethodLabel:'${escJs(pr.effective_payment_method_label || '')}',custPendCnt:${Number(pr.customer_pending_collector_cnt || 0)},custPendAmt:${Number(pr.customer_pending_collector_amount || 0)}})">${custLocked ? '⏳ Validasi' : '✓ Bayar'}</button>`
-                            : `<button class="btn btn-ghost btn-sm inv-btn-xs" style="color:var(--amber);" onclick="App.navigate('customer_settlements')">⏳ Antrean</button>`}`
-                        : ''}
-                      ${pr.status === 'active' ? `<button class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.quickSendWa(${pr.customer_id}, '${escJs(pr.full_name)}', '${escJs(pr.phone)}', 'Halo ${escJs(pr.full_name)}, mengingatkan Surat Janji Bayar ${escJs(pr.letter_no)} jatuh tempo tanggal ${escJs(pr.promised_date)} sebesar ${fmtRp(rem)}.')">💬 WA</button>` : ''}
-                      ${pr.status === 'active' ? `<button class="btn btn-danger btn-sm inv-btn-xs" onclick="Views.cancelPromiseLetter(${pr.id})">✕</button>` : ''}
-                    </div>
-                  </td>
                 </tr>
               `;
             }).join('') : '<tr><td colspan="6" class="text-muted" style="text-align:center;padding:28px;">Tidak ada Surat Janji Bayar sesuai filter area/tanggal saat ini.</td></tr>'}
@@ -292,6 +292,7 @@ async function invoices(el, filters = null) {
         <a class="btn btn-ghost btn-sm inv-btn-xs" href="${csvHref}">⬇ CSV Arsip Stop Permanen</a>
       </div>` : '');
 
+    const canRollbackRole = ['superadmin', 'admin', 'finance'].includes(String(state?.user?.role || '').toLowerCase());
     mainTableHtml = `
       ${overdueBannerHtml}
       <div class="table-wrap">
@@ -299,11 +300,11 @@ async function invoices(el, filters = null) {
           <thead>
             <tr>
               <th>No Invoice</th>
+              <th>Aksi &amp; Cetak</th>
               <th>Pelanggan &amp; Area</th>
               <th>Periode / Tanggal</th>
               <th class="text-right">Total &amp; Progres Bayar</th>
               <th>Status</th>
-              <th class="text-right">Aksi &amp; Cetak</th>
             </tr>
           </thead>
           <tbody>
@@ -317,6 +318,7 @@ async function invoices(el, filters = null) {
               const isOverdueRow = i.status === 'overdue' || (lateDays > 0 && !['paid', 'written_off', 'cancelled', 'void'].includes(i.status));
               const canSendWa = !['paid', 'written_off', 'cancelled', 'void'].includes(i.status) && (isOverdueSlice || isOverdueRow);
               const canIsolir = i.customer_status === 'active' && (isOverdueSlice || i.status === 'overdue') && !i.active_promise_id;
+              const canRollback = canRollbackRole && i.customer_status !== 'terminated' && !['written_off', 'cancelled', 'void'].includes(i.status) && (Number(i.validated_rollbackable_cnt || 0) > 0 || Number(i.pending_amount || 0) > 0);
               return `
                 <tr>
                   <td>
@@ -326,6 +328,39 @@ async function invoices(el, filters = null) {
                       ${i.effective_payment_mode ? `<span class="badge badge-muted inv-tag-xs">${i.effective_payment_mode === 'postpaid' ? 'Pasca' : 'Prabayar'}</span>` : ''}
                       ${Number(i.is_prorata || 0) === 1 ? '<span class="badge badge-success inv-tag-xs">Pro-Rata</span>' : ''}
                       ${Number(i.installation_fee || 0) > 0 ? '<span class="badge badge-warning inv-tag-xs">+PSB</span>' : ''}
+                    </div>
+                  </td>
+                  <td>
+                    <div class="inv-act-stack--left">
+                      ${!['paid', 'written_off', 'cancelled', 'void'].includes(i.status)
+                        ? `<div class="inv-act-row">
+                            ${Number(i.claimable_remaining ?? (remAmt - Number(i.pending_amount || 0))) > 0.01
+                              ? (() => {
+                                  const custLocked = Number(i.customer_pending_collector_cnt || 0) > 0 || Number(i.pending_amount || 0) > 0;
+                                  const btnLbl = custLocked ? '⏳ Validasi' : (i.status === 'partial' ? '+ Cicil' : '💳 Bayar/Setor');
+                                  const btnCls = custLocked ? 'btn-ghost' : 'btn-emerald';
+                                  const btnTitle = custLocked ? 'Sedang diproses di Terima Setoran — pelunasan wajib melalui Validasi Setoran' : 'Terima / Catat Pembayaran';
+                                  return `<button class="btn ${btnCls} btn-sm inv-btn-xs" title="${btnTitle}" onclick="Views.openPayModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${i.total_amount}, ${paidAmt}, ${Number(i.pending_amount || 0)}, {subtotal:${Number(i.subtotal || 0)},psbFee:${Number(i.installation_fee || 0)},taxAmount:${Number(i.tax_amount || 0)},uniqueCode:${Number(i.unique_code || 0)},isProrata:${Number(i.is_prorata || 0)},payMode:'${escJs(i.effective_payment_mode || '')}',cycleType:'${escJs(i.effective_cycle_type || '')}',payMethodCode:'${escJs(i.effective_payment_method || '')}',payMethodLabel:'${escJs(i.effective_payment_method_label || '')}',custPendCnt:${Number(i.customer_pending_collector_cnt || 0)},custPendAmt:${Number(i.customer_pending_collector_amount || 0)}})">${btnLbl}</button>`;
+                                })()
+                              : `<button class="btn btn-ghost btn-sm inv-btn-xs" style="color:var(--amber);" onclick="App.navigate('customer_settlements')">⏳ Antrean</button>`}
+                            <button class="btn btn-gold btn-sm inv-btn-xs" onclick="Views.openPromiseLetterModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${remAmt})" title="Terbitkan Surat Janji Bayar">🤝 Janji</button>
+                            ${i.customer_status !== 'terminated' ? `<button class="btn btn-danger btn-sm inv-btn-xs" onclick="Views.openBillingStopModal(${i.customer_id}, 'Billing, Tagihan &amp; Auto-Isolir')" title="Stop Permanen &amp; Sinkronisasi Semua Modul">⛔ Stop</button>` : ''}
+                           </div>
+                           <div class="inv-act-row">
+                            ${canRollback ? `<button class="btn btn-ghost btn-sm inv-btn-xs inv-btn-rollback" onclick="Views.openInvoiceRollbackModal(${i.id})" title="Rollback / Koreksi pembayaran tervalidasi atau pending pada tagihan ini">↺ Rollback</button>` : ''}
+                            ${canSendWa ? `<button class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.quickSendWa(${i.customer_id}, '${escJs(i.full_name)}', '${escJs(i.phone)}', 'Halo ${escJs(i.full_name)}, tagihan ${escJs(i.invoice_no)} (JT ${escJs(i.due_date)}) telah menunggak ${lateDays} hari sebesar ${fmtRp(remAmt)}. Mohon segera lunasi agar layanan tidak terisolir.')" title="Kirim Peringatan WA">💬 WA</button>` : ''}
+                            ${canIsolir ? `<button class="btn btn-danger btn-sm inv-btn-xs" onclick="Views.toggleIsolir(${i.customer_id}, true)" title="Isolir Pelanggan Ini">⚡ Isolir</button>` : ''}
+                            <a class="btn btn-primary btn-sm inv-btn-xs" href="pay.php?invoice_id=${i.id}" target="_blank" title="Checkout QRIS / VA">💳 Link</a>
+                            <a class="btn btn-ghost btn-sm inv-btn-xs" href="print.php?type=invoice&invoice_id=${i.id}" target="_blank" title="Invoice A4">A4</a>
+                            <a class="btn btn-ghost btn-sm inv-btn-xs" href="print.php?type=thermal&invoice_id=${i.id}" target="_blank" title="Struk Thermal 58mm">🖨 58mm</a>
+                           </div>`
+                        : `<div class="inv-act-row">
+                            ${canRollback ? `<button class="btn btn-ghost btn-sm inv-btn-xs inv-btn-rollback" onclick="Views.openInvoiceRollbackModal(${i.id})" title="Rollback / Koreksi pembayaran atau pindah ke pelanggan yang benar">↺ Rollback</button>` : ''}
+                            ${i.customer_status === 'terminated' ? `<button class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.openCustomerDrawer(${i.customer_id})" title="Detail / Re-Aktivasi">Arsip 360°</button>` : ''}
+                            <a class="btn btn-ghost btn-sm inv-btn-xs" href="print.php?type=invoice&invoice_id=${i.id}" target="_blank" title="Invoice A4">A4</a>
+                            <a class="btn btn-ghost btn-sm inv-btn-xs" href="print.php?type=thermal&invoice_id=${i.id}" target="_blank" title="Struk Thermal 58mm">🖨 58mm</a>
+                           </div>`
+                      }
                     </div>
                   </td>
                   <td>
@@ -374,37 +409,6 @@ async function invoices(el, filters = null) {
                         ${i.last_cash_account_name ? `<button type="button" class="badge badge-info inv-tag-xs" style="border:none;cursor:pointer;" title="Buka mutasi ini di Keuangan & Buku Kas Global" onclick="Views.openCashbookFiltered({ period: 'all', source: 'customer_invoice', q: '${escJs(i.last_receipt_no)}' })">🏦 ${esc(i.last_cash_account_name)} ↗</button>` : ''}
                       </div>
                     ` : ''}
-                  </td>
-                  <td class="text-right">
-                    <div class="inv-act-stack">
-                      ${!['paid', 'written_off', 'cancelled', 'void'].includes(i.status)
-                        ? `<div class="inv-act-row">
-                            ${Number(i.claimable_remaining ?? (remAmt - Number(i.pending_amount || 0))) > 0.01
-                              ? (() => {
-                                  const custLocked = Number(i.customer_pending_collector_cnt || 0) > 0 || Number(i.pending_amount || 0) > 0;
-                                  const btnLbl = custLocked ? '⏳ Validasi' : (i.status === 'partial' ? '+ Cicil' : '💳 Bayar/Setor');
-                                  const btnCls = custLocked ? 'btn-ghost' : 'btn-emerald';
-                                  const btnTitle = custLocked ? 'Sedang diproses di Terima Setoran — pelunasan wajib melalui Validasi Setoran' : 'Terima / Catat Pembayaran';
-                                  return `<button class="btn ${btnCls} btn-sm inv-btn-xs" title="${btnTitle}" onclick="Views.openPayModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${i.total_amount}, ${paidAmt}, ${Number(i.pending_amount || 0)}, {subtotal:${Number(i.subtotal || 0)},psbFee:${Number(i.installation_fee || 0)},taxAmount:${Number(i.tax_amount || 0)},uniqueCode:${Number(i.unique_code || 0)},isProrata:${Number(i.is_prorata || 0)},payMode:'${escJs(i.effective_payment_mode || '')}',cycleType:'${escJs(i.effective_cycle_type || '')}',payMethodCode:'${escJs(i.effective_payment_method || '')}',payMethodLabel:'${escJs(i.effective_payment_method_label || '')}',custPendCnt:${Number(i.customer_pending_collector_cnt || 0)},custPendAmt:${Number(i.customer_pending_collector_amount || 0)}})">${btnLbl}</button>`;
-                                })()
-                              : `<button class="btn btn-ghost btn-sm inv-btn-xs" style="color:var(--amber);" onclick="App.navigate('customer_settlements')">⏳ Antrean</button>`}
-                            <button class="btn btn-gold btn-sm inv-btn-xs" onclick="Views.openPromiseLetterModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(i.full_name)}', ${remAmt})" title="Terbitkan Surat Janji Bayar">🤝 Janji</button>
-                            ${i.customer_status !== 'terminated' ? `<button class="btn btn-danger btn-sm inv-btn-xs" onclick="Views.openBillingStopModal(${i.customer_id}, 'Billing, Tagihan &amp; Auto-Isolir')" title="Stop Permanen &amp; Sinkronisasi Semua Modul">⛔ Stop</button>` : ''}
-                           </div>
-                           <div class="inv-act-row">
-                            ${canSendWa ? `<button class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.quickSendWa(${i.customer_id}, '${escJs(i.full_name)}', '${escJs(i.phone)}', 'Halo ${escJs(i.full_name)}, tagihan ${escJs(i.invoice_no)} (JT ${escJs(i.due_date)}) telah menunggak ${lateDays} hari sebesar ${fmtRp(remAmt)}. Mohon segera lunasi agar layanan tidak terisolir.')" title="Kirim Peringatan WA">💬 WA</button>` : ''}
-                            ${canIsolir ? `<button class="btn btn-danger btn-sm inv-btn-xs" onclick="Views.toggleIsolir(${i.customer_id}, true)" title="Isolir Pelanggan Ini">⚡ Isolir</button>` : ''}
-                            <a class="btn btn-primary btn-sm inv-btn-xs" href="pay.php?invoice_id=${i.id}" target="_blank" title="Checkout QRIS / VA">💳 Link</a>
-                            <a class="btn btn-ghost btn-sm inv-btn-xs" href="print.php?type=invoice&invoice_id=${i.id}" target="_blank" title="Invoice A4">A4</a>
-                            <a class="btn btn-ghost btn-sm inv-btn-xs" href="print.php?type=thermal&invoice_id=${i.id}" target="_blank" title="Struk Thermal 58mm">🖨 58mm</a>
-                           </div>`
-                        : `<div class="inv-act-row">
-                            ${i.customer_status === 'terminated' ? `<button class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.openCustomerDrawer(${i.customer_id})" title="Detail / Re-Aktivasi">Arsip 360°</button>` : ''}
-                            <a class="btn btn-ghost btn-sm inv-btn-xs" href="print.php?type=invoice&invoice_id=${i.id}" target="_blank" title="Invoice A4">A4</a>
-                            <a class="btn btn-ghost btn-sm inv-btn-xs" href="print.php?type=thermal&invoice_id=${i.id}" target="_blank" title="Struk Thermal 58mm">🖨 58mm</a>
-                           </div>`
-                      }
-                    </div>
                   </td>
                 </tr>
               `;
@@ -1146,6 +1150,209 @@ async function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyP
       if (btn) { btn.disabled = false; btn.textContent = origTxt; }
     }
   });
+}
+
+async function openInvoiceRollbackModal(invoiceId) {
+  _closeInvDropdown();
+  try {
+    const res = await api('invoice_rollback_info', { params: { invoice_id: invoiceId } });
+    const d = res.data || {};
+    const inv = d.invoice || {};
+    const valPays = d.payments || [];
+    const pendPays = d.pending_payments || [];
+    const openTargets = d.target_invoices || [];
+
+    if (!valPays.length && !pendPays.length) {
+      toast(`Tidak ada pembayaran yang dapat di-rollback pada ${inv.invoice_no || 'invoice ini'}.`, 'warning');
+      return;
+    }
+
+    if (!valPays.length && pendPays.length) {
+      const pp = pendPays[0];
+      openModal(`↺ Rollback Antrean Pending — ${esc(inv.invoice_no)}`, `
+        <form id="invPendRollbackForm">
+          <input type="hidden" name="payment_id" value="${pp.id}">
+          <div style="padding:11px 13px;border-radius:10px;background:rgba(245,158,11,0.09);border:1px solid rgba(245,158,11,0.35);font-size:12px;margin-bottom:12px;">
+            <div><b>${esc(inv.full_name)}</b> <span class="mono text-muted">(${esc(inv.customer_code)})</span></div>
+            <div style="margin-top:4px;">Setoran Pending: <b class="mono">${esc(pp.receipt_no)}</b> • Nominal <b class="mono">${fmtRp(pp.amount)}</b>${Number(pp.discount_amount || 0) > 0 ? ` + Diskon <b class="mono">${fmtRp(pp.discount_amount)}</b>` : ''} • Penagih: <b>${esc(pp.received_by || '-')}</b></div>
+            <div class="text-muted" style="margin-top:4px;">Membatalkan setoran antrean ini akan membuka kembali sisa tagihan di Billing &amp; tidak masuk ke Buku Kas Global.</div>
+          </div>
+          ${pendPays.length > 1 ? `
+            <div class="form-group">
+              <label class="form-label">Pilih Setoran Antrean yang Di-Rollback *</label>
+              <select class="input" name="payment_id">
+                ${pendPays.map(x => `<option value="${x.id}">${esc(x.receipt_no)} — ${fmtRp(x.amount)} (${esc(x.method)} • ${esc(x.received_by || '-')})</option>`).join('')}
+              </select>
+            </div>
+          ` : ''}
+          <div class="form-group">
+            <label class="form-label">Alasan Rollback Antrean *</label>
+            <input name="reason" class="input" required value="Rollback setoran pending dari Tagihan & Auto-Isolir" placeholder="Alasan pembatalan...">
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+            <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Tutup</button>
+            <button id="invPendRbBtn" type="submit" class="btn btn-danger">↺ Rollback Setoran Antrean</button>
+          </div>
+        </form>
+      `, 520);
+      document.getElementById('invPendRollbackForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('invPendRbBtn');
+        const orig = btn?.textContent || '';
+        if (btn) { btn.disabled = true; btn.textContent = 'Memproses...'; }
+        try {
+          const body = Object.fromEntries(new FormData(e.target).entries());
+          body.payment_id = Number(body.payment_id);
+          const r = await api('customer_settlement_cancel', { method: 'POST', body });
+          closeModal();
+          toast(r.message, 'success');
+          navigate(state.route);
+        } catch (err) {
+          toast(err.message, 'error');
+          if (btn) { btn.disabled = false; btn.textContent = orig; }
+        }
+      });
+      return;
+    }
+
+    const renderTargetOpts = (payObj, q = '') => {
+      const needTotal = Number(payObj?.amount || 0) + Number(payObj?.discount_amount || 0);
+      const term = String(q || '').trim().toLowerCase();
+      const filtered = openTargets.filter(t => {
+        if (Number(t.claimable_remaining || 0) + 1 < needTotal) return false;
+        if (!term) return true;
+        return `${t.full_name} ${t.invoice_no} ${t.customer_code} ${t.area || ''}`.toLowerCase().includes(term);
+      });
+      if (!filtered.length) return '<option value="">-- Tidak ada tagihan terbuka lain dengan sisa ≥ nominal pembayaran ini --</option>';
+      return filtered.map(t => `<option value="${t.id}">${esc(t.full_name)} • ${esc(t.invoice_no)} (Sisa: ${fmtRp(t.claimable_remaining)}${t.area ? ' • ' + esc(t.area) : ''})</option>`).join('');
+    };
+
+    const firstPay = valPays[0];
+    const hasEligibleTargets = openTargets.some(t => Number(t.claimable_remaining || 0) + 1 >= (Number(firstPay.amount || 0) + Number(firstPay.discount_amount || 0)));
+
+    openModal(`↺ Rollback Pembayaran — ${esc(inv.invoice_no)}`, `
+      <form id="invRollbackForm">
+        <div style="padding:11px 13px;border-radius:11px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <b>${esc(inv.full_name)}</b> <span class="mono text-muted">(${esc(inv.customer_code)} • ${esc(inv.invoice_no)})</span>
+              <div id="invRbPayMeta" class="text-muted" style="margin-top:3px;"></div>
+            </div>
+            <div id="invRbPayAmt" class="mono" style="font-size:17px;font-weight:800;color:var(--rose);"></div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Kwitansi / Pembayaran yang Di-Rollback *</label>
+          <select id="invRbPaySel" name="payment_id" class="input mono" style="font-size:12px;">
+            ${valPays.map(p => `<option value="${p.id}">${esc(p.receipt_no)} • ${fmtRp(p.amount)}${Number(p.discount_amount || 0) > 0 ? ` (+Diskon ${fmtRp(p.discount_amount)})` : ''} • ${esc(p.method)}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Mode Rollback *</label>
+          <select id="invRbModeSel" name="revise_mode" class="input">
+            <option value="void" selected>↩ Rollback Penuh (Kembalikan Status Tagihan, Tarik Buku Kas &amp; Auto-Isolir jika Telat)</option>
+            <option value="transfer">🔄 Rollback &amp; Pindahkan ke Pelanggan / Tagihan yang Benar</option>
+          </select>
+        </div>
+
+        <div id="invRbTransferWrap" style="display:none;">
+          <div class="form-group">
+            <label class="form-label">Cari Pelanggan / Tagihan Tujuan yang Benar *</label>
+            <input id="invRbTargetSearch" type="text" class="input" placeholder="🔍 Ketik nama pelanggan / no invoice / area..." style="margin-bottom:6px;">
+            <select id="invRbTargetSel" name="target_invoice_id" class="input">
+              ${renderTargetOpts(firstPay, '')}
+            </select>
+          </div>
+        </div>
+
+        <div id="invRbImpactBox" style="padding:9px 11px;border-radius:10px;background:rgba(244,63,94,0.07);border:1px solid rgba(244,63,94,0.28);font-size:11.5px;margin-bottom:12px;line-height:1.5;"></div>
+
+        <div class="form-group">
+          <label class="form-label">Alasan Rollback (Wajib untuk Jejak Audit) *</label>
+          <input name="reason" class="input" required value="Rollback pelunasan tagihan (${esc(inv.invoice_no)})" placeholder="Contoh: Salah input pembayaran / batal transfer">
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+          <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Tutup</button>
+          <button id="invRbSubmitBtn" type="submit" class="btn btn-danger">↺ Eksekusi Rollback Sekarang</button>
+        </div>
+      </form>
+    `, 560);
+
+    const paySel = document.getElementById('invRbPaySel');
+    const modeSel = document.getElementById('invRbModeSel');
+    const tfWrap = document.getElementById('invRbTransferWrap');
+    const tgtSearch = document.getElementById('invRbTargetSearch');
+    const tgtSel = document.getElementById('invRbTargetSel');
+    const metaEl = document.getElementById('invRbPayMeta');
+    const amtEl = document.getElementById('invRbPayAmt');
+    const impEl = document.getElementById('invRbImpactBox');
+    const subBtn = document.getElementById('invRbSubmitBtn');
+
+    const syncRbUi = (refreshTargets = false) => {
+      const pObj = valPays.find(x => String(x.id) === String(paySel?.value || '')) || valPays[0];
+      if (metaEl && pObj) {
+        metaEl.innerHTML = `Metode: <b>${esc(pObj.method)}</b>${pObj.cash_account_name ? ` • Kas: <b>${esc(pObj.cash_account_name)}</b>` : ''}${Number(pObj.discount_amount || 0) > 0 ? ` • Diskon: <b style="color:var(--emerald);">${fmtRp(pObj.discount_amount)}</b>` : ''} • Validasi: <b>${esc(pObj.validated_by || 'Admin')}</b>`;
+      }
+      if (amtEl && pObj) amtEl.textContent = fmtRp(pObj.amount);
+      if (refreshTargets && tgtSel) tgtSel.innerHTML = renderTargetOpts(pObj, tgtSearch?.value || '');
+      const isTf = (modeSel?.value || 'void') === 'transfer';
+      if (tfWrap) tfWrap.style.display = isTf ? '' : 'none';
+      if (subBtn) {
+        subBtn.className = `btn ${isTf ? 'btn-primary' : 'btn-danger'}`;
+        subBtn.textContent = isTf ? '🔄 Rollback & Pindahkan Pembayaran' : '↺ Eksekusi Rollback Sekarang';
+      }
+      if (impEl && pObj) {
+        impEl.innerHTML = isTf
+          ? `<b>Dampak Sinkronisasi:</b><br>1. Kwitansi <b>${esc(pObj.receipt_no)}</b> dibatalkan &amp; <b>${esc(inv.invoice_no)}</b> (${esc(inv.full_name)}) kembali belum lunas / telat (+ Auto-Isolir jika lewat JT).<br>2. Pembayaran ${fmtRp(pObj.amount)} langsung dipindahkan ke pelanggan tujuan terpilih (+ Auto Un-Isolir jika eligible).`
+          : `<b>Dampak Sinkronisasi:</b><br>1. Kwitansi <b>${esc(pObj.receipt_no)}</b> di-void &amp; uang masuk <b>${fmtRp(pObj.amount)}</b> otomatis ditarik dari <b>Buku Kas Global</b>.<br>2. Tagihan <b>${esc(inv.invoice_no)}</b> dibuka kembali (status &amp; total sebelum diskon dipulihkan), Surat Janji terkait dipulihkan, dan FreeRADIUS/MikroTik di-<b>Auto-Isolir</b> ulang jika melewati jatuh tempo.`;
+      }
+    };
+
+    paySel?.addEventListener('change', () => syncRbUi(true));
+    modeSel?.addEventListener('change', () => syncRbUi(false));
+    tgtSearch?.addEventListener('input', () => {
+      const pObj = valPays.find(x => String(x.id) === String(paySel?.value || '')) || valPays[0];
+      if (tgtSel) tgtSel.innerHTML = renderTargetOpts(pObj, tgtSearch.value);
+    });
+    if (!hasEligibleTargets && modeSel) {
+      const optTf = modeSel.querySelector('option[value="transfer"]');
+      if (optTf) optTf.textContent = '🔄 Rollback & Pindahkan (Cek Tagihan Terbuka Lainnya)';
+    }
+    syncRbUi(false);
+
+    document.getElementById('invRollbackForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (subBtn) { subBtn.disabled = true; subBtn.textContent = 'Memproses Rollback...'; }
+      try {
+        const body = Object.fromEntries(new FormData(e.target).entries());
+        body.payment_id = Number(body.payment_id);
+        if (body.revise_mode === 'transfer') {
+          body.target_invoice_id = Number(body.target_invoice_id || 0);
+          if (!body.target_invoice_id) {
+            throw new Error('Pilih tagihan / pelanggan tujuan yang benar terlebih dahulu.');
+          }
+        } else {
+          delete body.target_invoice_id;
+        }
+        const r = await api('customer_settlement_revise', { method: 'POST', body });
+        closeModal();
+        closeDrawer();
+        toast(r.message, 'success');
+        navigate(state.route);
+      } catch (err) {
+        toast(err.message, 'error');
+        if (subBtn) {
+          subBtn.disabled = false;
+          syncRbUi(false);
+        }
+      }
+    });
+  } catch (err) {
+    toast(err.message || 'Gagal memuat data rollback tagihan.', 'error');
+  }
 }
 
 function openPromiseLetterModal(invoiceId, invoiceNo, customerName, remainingAmount) {
@@ -2517,6 +2724,7 @@ export const exportsMap = {
   billing_cycle,
   openGenerateInvoicesModal,
   openPayModal,
+  openInvoiceRollbackModal,
   openBillingStopModal,
   runAutoIsolir,
   switchInvoiceTab,

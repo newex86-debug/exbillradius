@@ -150,6 +150,8 @@ class BillingController
                     (SELECT COUNT(*) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector') AS customer_pending_collector_cnt,
                     COALESCE((SELECT SUM(COALESCE(pay.amount, 0) + COALESCE(pay.discount_amount, 0)) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector'), 0) AS customer_pending_collector_amount,
                     (SELECT pay.receipt_no FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_receipt_no,
+                    (SELECT pay.id FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' AND COALESCE(pay.method, '') NOT IN ('Auto-Deduct Saldo Deposit', 'Saldo Deposit') ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_rollback_payment_id,
+                    (SELECT COUNT(*) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' AND COALESCE(pay.method, '') NOT IN ('Auto-Deduct Saldo Deposit', 'Saldo Deposit')) AS validated_rollbackable_cnt,
                     (SELECT pay.validated_by FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_by,
                     (SELECT pay.validated_at FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_at,
                     (SELECT ca.name FROM payments pay LEFT JOIN cash_accounts ca ON ca.id = pay.cash_account_id WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_cash_account_name
@@ -1111,6 +1113,8 @@ class BillingController
                     (SELECT COUNT(*) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector') AS customer_pending_collector_cnt,
                     COALESCE((SELECT SUM(COALESCE(pay.amount, 0) + COALESCE(pay.discount_amount, 0)) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector'), 0) AS customer_pending_collector_amount,
                     (SELECT pay.receipt_no FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_receipt_no,
+                    (SELECT pay.id FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' AND COALESCE(pay.method, '') NOT IN ('Auto-Deduct Saldo Deposit', 'Saldo Deposit') ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_rollback_payment_id,
+                    (SELECT COUNT(*) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' AND COALESCE(pay.method, '') NOT IN ('Auto-Deduct Saldo Deposit', 'Saldo Deposit')) AS validated_rollbackable_cnt,
                     (SELECT pay.validated_by FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_by,
                     (SELECT pay.validated_at FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_at,
                     (SELECT ca.name FROM payments pay LEFT JOIN cash_accounts ca ON ca.id = pay.cash_account_id WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_cash_account_name
@@ -1554,6 +1558,8 @@ class BillingController
                     (SELECT COUNT(*) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector') AS customer_pending_collector_cnt,
                     COALESCE((SELECT SUM(COALESCE(pay.amount, 0) + COALESCE(pay.discount_amount, 0)) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector'), 0) AS customer_pending_collector_amount,
                     (SELECT pay.receipt_no FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_receipt_no,
+                    (SELECT pay.id FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' AND COALESCE(pay.method, '') NOT IN ('Auto-Deduct Saldo Deposit', 'Saldo Deposit') ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_rollback_payment_id,
+                    (SELECT COUNT(*) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' AND COALESCE(pay.method, '') NOT IN ('Auto-Deduct Saldo Deposit', 'Saldo Deposit')) AS validated_rollbackable_cnt,
                     (SELECT pay.validated_by FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_by,
                     (SELECT pay.validated_at FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_validated_at,
                     (SELECT ca.name FROM payments pay LEFT JOIN cash_accounts ca ON ca.id = pay.cash_account_id WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'validated' ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC LIMIT 1) AS last_cash_account_name
@@ -1704,6 +1710,95 @@ class BillingController
         } catch (\Throwable $e) {
             Response::error($e->getMessage(), 422);
         }
+    }
+
+    public function getInvoiceRollbackInfo(array $actor, ?int $popScope = null): never
+    {
+        $this->auth->requireRole($actor, ['superadmin', 'admin', 'finance']);
+        $invoiceId = (int) ($_GET['invoice_id'] ?? (Response::input()['invoice_id'] ?? 0));
+        if ($invoiceId <= 0) {
+            Response::error('ID Invoice tidak valid.');
+        }
+
+        $inv = $this->db->queryOne(
+            "SELECT i.id, i.invoice_no, i.billing_period, i.status, i.total_amount, i.paid_amount, i.discount_amount,
+                    i.due_date, i.customer_id, c.full_name, c.customer_code, c.area, c.status AS customer_status, c.pop_id
+             FROM invoices i
+             JOIN customers c ON c.id = i.customer_id
+             WHERE i.id = :id",
+            [':id' => $invoiceId]
+        );
+        if (!$inv) {
+            Response::error('Invoice tidak ditemukan.', 404);
+        }
+        $effPopScope = $popScope ?: (!empty($actor['pop_id']) && strtolower((string) ($actor['role'] ?? '')) !== 'superadmin' ? (int) $actor['pop_id'] : null);
+        if ($effPopScope && (int) ($inv['pop_id'] ?? 0) !== $effPopScope) {
+            Response::error('Anda tidak memiliki izin melihat / me-rollback tagihan cabang POP lain.', 403);
+        }
+
+        $payments = $this->db->query(
+            "SELECT pay.id, pay.receipt_no, pay.amount, COALESCE(pay.discount_amount, 0) AS discount_amount, pay.discount_reason,
+                    pay.method, pay.channel, pay.reference_no, pay.received_by, pay.validated_by, pay.validated_at, pay.paid_at,
+                    pay.source_type, pay.transfer_bank, pay.sender_name, pay.cash_account_id,
+                    ca.name AS cash_account_name
+             FROM payments pay
+             LEFT JOIN cash_accounts ca ON ca.id = pay.cash_account_id
+             WHERE pay.invoice_id = :iid
+               AND COALESCE(pay.validation_status, 'validated') = 'validated'
+               AND COALESCE(pay.method, '') NOT IN ('Auto-Deduct Saldo Deposit', 'Saldo Deposit')
+             ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC, pay.id DESC",
+            [':iid' => $invoiceId]
+        );
+
+        $pendingPayments = $this->db->query(
+            "SELECT pay.id, pay.receipt_no, pay.amount, COALESCE(pay.discount_amount, 0) AS discount_amount,
+                    pay.method, pay.received_by, pay.paid_at, pay.source_type, pay.transfer_bank
+             FROM payments pay
+             WHERE pay.invoice_id = :iid AND COALESCE(pay.validation_status, 'validated') = 'pending'
+             ORDER BY pay.id DESC",
+            [':iid' => $invoiceId]
+        );
+
+        $targetWhere = [
+            'i.id != :iid',
+            "i.status IN ('unpaid', 'overdue', 'partial')",
+            "COALESCE(c.status, '') != 'terminated'",
+        ];
+        $targetParams = [':iid' => $invoiceId];
+        if ($effPopScope) {
+            $targetWhere[] = 'c.pop_id = :pid';
+            $targetParams[':pid'] = $effPopScope;
+        }
+        $openRows = $this->db->query(
+            "SELECT i.id, i.invoice_no, i.billing_period, i.total_amount, i.paid_amount, i.status, i.due_date,
+                    c.id AS customer_id, c.full_name, c.customer_code, c.area, c.status AS customer_status,
+                    COALESCE((SELECT SUM(COALESCE(pay.amount, 0) + COALESCE(pay.discount_amount, 0))
+                              FROM payments pay
+                              WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount
+             FROM invoices i
+             JOIN customers c ON c.id = i.customer_id
+             WHERE " . implode(' AND ', $targetWhere) . "
+             ORDER BY c.full_name ASC, i.due_date ASC
+             LIMIT 250",
+            $targetParams
+        );
+        $targetInvoices = [];
+        foreach ($openRows as $tr) {
+            $rem = max(0.0, round((float) $tr['total_amount'] - (float) ($tr['paid_amount'] ?? 0), 2));
+            $claim = max(0.0, round($rem - (float) ($tr['pending_amount'] ?? 0), 2));
+            if ($claim > 0.01) {
+                $tr['remaining_amount'] = $rem;
+                $tr['claimable_remaining'] = $claim;
+                $targetInvoices[] = $tr;
+            }
+        }
+
+        Response::ok([
+            'invoice'          => $inv,
+            'payments'         => $payments,
+            'pending_payments' => $pendingPayments,
+            'target_invoices'  => $targetInvoices,
+        ]);
     }
 
     public function reviseCustomerSettlement(array $actor): never

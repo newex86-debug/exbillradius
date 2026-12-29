@@ -13,6 +13,7 @@ return static function (Router $router): void {
     $router->authRoute('customer_settlement_validate_batch', fn (Container $c, array $actor) => $c->get('billCtrl')->validateBatchCustomerSettlements($actor));
     $router->authRoute('customer_settlement_cancel', fn (Container $c, array $actor) => $c->get('billCtrl')->cancelCustomerSettlement($actor));
     $router->authRoute('customer_settlement_revise', fn (Container $c, array $actor) => $c->get('billCtrl')->reviseCustomerSettlement($actor));
+    $router->authRoute('invoice_rollback_info', fn (Container $c, array $actor, ?int $popScope) => $c->get('billCtrl')->getInvoiceRollbackInfo($actor, $popScope));
     $router->authRoute('invoices_generate', fn (Container $c, array $actor, ?int $popScope) => $c->get('billCtrl')->generateInvoices($actor, $popScope));
     $router->authRoute('invoice_pay', fn (Container $c, array $actor, ?int $popScope) => $c->get('billCtrl')->payInvoice($actor, $popScope));
     $router->authRoute('promise_create', fn (Container $c, array $actor, ?int $popScope) => $c->get('billCtrl')->createPromise($actor, $popScope));
