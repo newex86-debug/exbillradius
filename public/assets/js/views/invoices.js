@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel } from './shared.js?v=11.11';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel } from './shared.js?v=11.12';
 
 // =========================================================================
 // 5. TAGIHAN, PEMBAYARAN, SURAT JANJI BAYAR & BAYAR SEBAGIAN
@@ -240,15 +240,23 @@ async function invoices(el, filters = null) {
       </div>
     `;
   } else {
-    const overdueBannerHtml = _invTab === 'overdue' ? `
+    const isOverdueSlice = ['overdue', 'overdue_prev', 'overdue_current'].includes(_invTab);
+    const sliceTitle = _invTab === 'overdue_prev'
+      ? `Menunggak dari Bulan Lalu — ${items.length} Tagihan (${fmtRp(sum.total_overdue_prev || 0)})`
+      : (_invTab === 'overdue_current'
+          ? `Lewat Jatuh Tempo Bulan Ini — ${items.length} Tagihan (${fmtRp(sum.total_overdue_current || 0)})`
+          : `Daftar Tagihan Menunggak (Semua Lewat Jatuh Tempo) — ${items.length} Tagihan (${fmtRp(sum.total_overdue || 0)})`);
+    const waModeArg = _invTab === 'overdue_prev' ? "'broadcast_overdue_prev'" : (_invTab === 'overdue_current' ? "'broadcast_overdue_current'" : "'broadcast_overdue'");
+    const waBtnLbl = _invTab === 'overdue_prev' ? '💬 Broadcast WA Bln Lalu' : (_invTab === 'overdue_current' ? '💬 Broadcast WA JT Bln Ini' : '💬 Broadcast WA Menunggak');
+    const overdueBannerHtml = isOverdueSlice ? `
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 15px;border-radius:12px;background:var(--rose-soft);border:1px solid rgba(244,63,94,0.34);margin-bottom:14px;">
         <div>
-          <div style="font-weight:800;color:var(--rose);font-size:13.5px;">! Daftar Tagihan Menunggak (Lewat Jatuh Tempo) — ${items.length} Tagihan (${fmtRp(sum.total_overdue || 0)})</div>
+          <div style="font-weight:800;color:var(--rose);font-size:13.5px;">! ${sliceTitle}</div>
           <div class="text-secondary" style="font-size:12px;margin-top:2px;">Diurutkan dari keterlambatan paling lama. Kirim peringatan WA massal, terbitkan Surat Janji, eksekusi isolir, atau proses <b>⛔ Stop Permanen</b> (sinkron FreeRADIUS, MikroTik, ODP, Buku Kas &amp; Piutang).</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-gold btn-sm" onclick="Views.broadcastOverdueWa()">💬 Broadcast WA Menunggak</button>
-          <a class="btn btn-ghost btn-sm" href="${csvHref}">⬇ CSV Daftar Tunggakan</a>
+          <button type="button" class="btn btn-gold btn-sm" onclick="Views.broadcastOverdueWa(${waModeArg})">${waBtnLbl}</button>
+          <a class="btn btn-ghost btn-sm" href="${csvHref}">⬇ CSV Daftar Ini</a>
         </div>
       </div>` : (_invTab === 'terminated' ? `
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 15px;border-radius:12px;background:rgba(100,116,139,0.1);border:1px solid rgba(100,116,139,0.35);margin-bottom:14px;">
@@ -322,6 +330,7 @@ async function invoices(el, filters = null) {
                   </td>
                   <td>
                     ${statusBadge(i.status)}
+                    ${i.status === 'overdue' ? `<div style="margin-top:4px;"><span class="badge ${i.overdue_bucket === 'prev' ? 'badge-danger' : 'badge-warning'}" style="font-size:9.5px;padding:1px 6px;">${i.overdue_bucket === 'prev' ? `📅 Menunggak Bln Lalu (${esc(i.billing_period)})` : '⏱ Lewat JT Bulan Ini'}</span></div>` : ''}
                     ${i.status !== 'paid' && Number(i.pending_amount || 0) > 0 ? `<div style="margin-top:4px;"><span class="badge badge-warning" style="font-size:10px;">⏳ Menunggu Validasi: ${fmtRp(i.pending_amount)}</span></div>` : (i.status !== 'paid' && Number(i.customer_pending_collector_cnt || 0) > 0 ? `<div style="margin-top:4px;"><span class="badge badge-warning" style="font-size:10px;">⏳ Pelanggan Sedang Proses Terima Setoran</span></div>` : '')}
                     ${lateDays > 0 ? `<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;"><span class="badge badge-danger mono" style="font-size:10px;padding:2px 7px;">⏱ Telat ${lateDays} hari</span>${lateMonths > 1 ? `<span class="badge badge-warning mono" style="font-size:10px;padding:2px 7px;">${lateMonths} bln nunggak</span>` : ''}</div>` : ''}
                     ${i.active_promise_id ? `<div style="margin-top:4px;"><a class="badge badge-warning mono" href="print.php?type=promise&promise_id=${i.active_promise_id}" target="_blank" style="text-decoration:none;">🤝 ${esc(i.active_promise_letter)} (${esc(i.active_promise_date)})</a></div>` : ''}
@@ -350,8 +359,8 @@ async function invoices(el, filters = null) {
                             ${i.customer_status !== 'terminated' ? `<button class="btn btn-danger btn-sm" onclick="Views.openBillingStopModal(${i.customer_id}, 'Billing, Tagihan &amp; Auto-Isolir')" title="Stop Permanen &amp; Sinkronisasi Semua Modul">⛔ Stop</button>` : ''}
                            </div>
                            <div style="display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
-                            ${_invTab === 'overdue' ? `<button class="btn btn-ghost btn-sm" onclick="Views.quickSendWa(${i.customer_id}, '${escJs(i.full_name)}', '${escJs(i.phone)}', 'Halo ${escJs(i.full_name)}, tagihan ${escJs(i.invoice_no)} (JT ${escJs(i.due_date)}) telah menunggak ${lateDays} hari sebesar ${fmtRp(remAmt)}. Mohon segera lunasi agar layanan tidak terisolir.')" title="Kirim Peringatan WA">💬 WA</button>` : ''}
-                            ${_invTab === 'overdue' && i.customer_status === 'active' ? `<button class="btn btn-danger btn-sm" onclick="Views.toggleIsolir(${i.customer_id}, true)" title="Isolir Pelanggan Ini">⚡ Isolir</button>` : ''}
+                            ${isOverdueSlice ? `<button class="btn btn-ghost btn-sm" onclick="Views.quickSendWa(${i.customer_id}, '${escJs(i.full_name)}', '${escJs(i.phone)}', 'Halo ${escJs(i.full_name)}, tagihan ${escJs(i.invoice_no)} (JT ${escJs(i.due_date)}) telah menunggak ${lateDays} hari sebesar ${fmtRp(remAmt)}. Mohon segera lunasi agar layanan tidak terisolir.')" title="Kirim Peringatan WA">💬 WA</button>` : ''}
+                            ${isOverdueSlice && i.customer_status === 'active' ? `<button class="btn btn-danger btn-sm" onclick="Views.toggleIsolir(${i.customer_id}, true)" title="Isolir Pelanggan Ini">⚡ Isolir</button>` : ''}
                             <a class="btn btn-primary btn-sm" href="pay.php?invoice_id=${i.id}" target="_blank" title="Checkout QRIS / VA">💳 Link</a>
                             <a class="btn btn-ghost btn-sm" href="print.php?type=invoice&invoice_id=${i.id}" target="_blank" title="Invoice A4">A4</a>
                             <a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${i.id}" target="_blank" title="Struk Thermal 58mm">🖨 58mm</a>
@@ -387,6 +396,12 @@ async function invoices(el, filters = null) {
             ${tabBtn('unpaid', 'Belum Lunas', sum.cnt_unpaid || 0)}
             <button type="button" class="fin-tab-pill ${_invTab === 'overdue' ? 'active' : ''}" style="${_invTab !== 'overdue' && Number(sum.cnt_overdue || 0) > 0 ? 'color:var(--rose);' : ''}" onclick="Views.switchInvoiceTab('overdue')">
               <span>Menunggak</span><span class="fin-tab-cnt">${sum.cnt_overdue || 0}</span>
+            </button>
+            <button type="button" class="fin-tab-pill ${_invTab === 'overdue_prev' ? 'active' : ''}" style="${_invTab !== 'overdue_prev' && Number(sum.cnt_overdue_prev || 0) > 0 ? 'color:var(--rose);' : ''}" onclick="Views.switchInvoiceTab('overdue_prev')" title="Tunggakan dari bulan-bulan sebelumnya">
+              <span>Tunggak Bln Lalu</span><span class="fin-tab-cnt">${sum.cnt_overdue_prev || 0}</span>
+            </button>
+            <button type="button" class="fin-tab-pill ${_invTab === 'overdue_current' ? 'active' : ''}" style="${_invTab !== 'overdue_current' && Number(sum.cnt_overdue_current || 0) > 0 ? 'color:#b45309;' : ''}" onclick="Views.switchInvoiceTab('overdue_current')" title="Tagihan bulan ini yang melewati jatuh tempo">
+              <span>Lewat JT Bln Ini</span><span class="fin-tab-cnt">${sum.cnt_overdue_current || 0}</span>
             </button>
             ${tabBtn('promise', 'Janji Bayar', sum.cnt_promise || 0)}
             ${tabBtn('partial', 'Sebagian', sum.cnt_partial || 0)}
@@ -517,7 +532,7 @@ async function invoices(el, filters = null) {
           key: 'overdue', tone: 'fin-tone-rose',
           title: 'Menunggak (Lewat JT)', value: fmtRp(sum.total_overdue || 0),
           pill: `${sum.cnt_overdue || 0} inv`, valStyle: Number(sum.cnt_overdue || 0) > 0 ? 'color:var(--rose);' : '',
-          meta: `${sum.cnt_overdue || 0} tagihan siap ditindak`,
+          meta: `Bln lalu: ${sum.cnt_overdue_prev || 0} (${fmtRp(sum.total_overdue_prev || 0)}) • JT bln ini: ${sum.cnt_overdue_current || 0} (${fmtRp(sum.total_overdue_current || 0)})`,
           onclick: "Views.switchInvoiceTab('overdue')",
         },
         {
@@ -526,7 +541,7 @@ async function invoices(el, filters = null) {
           pill: 'Monitoring', meta: `Sisa cicilan: ${fmtRp(sum.total_partial_remaining || 0)}`,
           onclick: "Views.switchInvoiceTab('promise')",
         },
-      ], _invTab, 4)}
+      ], ['overdue_prev', 'overdue_current'].includes(_invTab) ? 'overdue' : _invTab, 4)}
 
       <div class="card" style="padding:16px 18px;">
         ${mainTableHtml}
@@ -589,13 +604,17 @@ function switchInvoiceTab(tab) {
   else navigate('invoices');
 }
 
-async function broadcastOverdueWa() {
+async function broadcastOverdueWa(mode = 'broadcast_overdue') {
+  const validMode = ['broadcast_overdue', 'broadcast_overdue_prev', 'broadcast_overdue_current'].includes(mode) ? mode : 'broadcast_overdue';
+  const modeTxt = validMode === 'broadcast_overdue_prev'
+    ? 'MENUNGGAK DARI BULAN LALU'
+    : (validMode === 'broadcast_overdue_current' ? 'LEWAT JATUH TEMPO BULAN INI' : 'MENUNGGAK');
   const areaLbl = (_invFilters.area && _invFilters.area !== 'all') ? ` khusus area ${_invFilters.area}` : '';
-  if (!confirm(`Kirim Broadcast Peringatan WhatsApp ke seluruh pelanggan yang sedang MENUNGGAK${areaLbl}?`)) return;
+  if (!confirm(`Kirim Broadcast Peringatan WhatsApp ke seluruh pelanggan yang ${modeTxt}${areaLbl}?`)) return;
   try {
     const res = await api('whatsapp_send', {
       method: 'POST',
-      body: { mode: 'broadcast_overdue', area: _invFilters.area || 'all' },
+      body: { mode: validMode, area: _invFilters.area || 'all' },
     });
     toast(res.message, 'success');
   } catch (err) { toast(err.message, 'error'); }

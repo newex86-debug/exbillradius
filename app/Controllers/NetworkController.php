@@ -380,10 +380,7 @@ class NetworkController
         $cfg = $this->radius ? $this->radius->getServerConnectionConfig() : [];
         $secret = $nas['secret'] ?? ($cfg['default_secret'] ?? 'NexaRadiusSecret2026!');
         $isVpn = ($router['connection_type'] ?? 'public_ip') === 'vpn';
-        $vpnType = ($router['vpn_type'] ?? '') ?: 'wireguard';
-        $radIp = $isVpn
-            ? ($cfg['vpn_ips'][$vpnType] ?? $cfg['vpn_ip'] ?? '10.88.0.1')
-            : ($cfg['public_ip'] ?? $cfg['active_server_ip'] ?? '103.145.22.10');
+        $radIp = $isVpn ? ($cfg['vpn_ip'] ?? '10.88.0.1') : ($cfg['public_ip'] ?? ($cfg['active_server_ip'] ?? '103.145.22.10'));
         $srcIp = (string) ($router['host'] ?? '');
         $apiPort = (int) ($router['api_port'] ?? 8728);
         $winboxPort = (int) ($router['winbox_port'] ?? 8291) ?: 8291;
@@ -391,7 +388,7 @@ class NetworkController
         $acctPort = (int) ($cfg['acct_port'] ?? 1813);
         $coaPort = (int) ($cfg['coa_port'] ?? 3799);
         $apiUser = trim((string) ($router['username'] ?? 'api_vizbill')) ?: 'api_vizbill';
-        $connBadge = $isVpn ? ('VPN TUNNEL (' . strtoupper($vpnType) . ')') : 'IP PUBLIC LANGSUNG';
+        $connBadge = $isVpn ? ('VPN TUNNEL (' . strtoupper((string) ($router['vpn_type'] ?: 'wireguard')) . ')') : 'IP PUBLIC LANGSUNG';
 
         $script = <<<RSC
 # ============================================================
@@ -1017,6 +1014,8 @@ RSC;
             $popId ? [':pid' => $popId] : []
         );
 
+        $curYm = date('Y-m');
+        $monthStart = date('Y-m-01');
         $invByCust = [];
         foreach ($invRows as $ir) {
             $cid = (int) $ir['customer_id'];
@@ -1028,15 +1027,28 @@ RSC;
                 $invByCust[$cid] = [
                     'unpaid_count' => 0,
                     'overdue_count' => 0,
+                    'overdue_prev_count' => 0,
+                    'overdue_curr_count' => 0,
+                    'overdue_prev_amount' => 0.0,
+                    'overdue_curr_amount' => 0.0,
                     'unpaid_amount' => 0.0,
                     'oldest_due_date' => null,
                     'invoices' => [],
                 ];
             }
             $isOverdue = $ir['status'] === 'overdue' || ((string) $ir['due_date'] !== '' && (string) $ir['due_date'] < $today);
+            $bp = (string) ($ir['billing_period'] ?? '');
+            $isPrevBucket = $isOverdue && (($bp !== '' && $bp < $curYm) || ($bp === '' && (string) $ir['due_date'] < $monthStart));
             $invByCust[$cid]['unpaid_count']++;
             if ($isOverdue) {
                 $invByCust[$cid]['overdue_count']++;
+                if ($isPrevBucket) {
+                    $invByCust[$cid]['overdue_prev_count']++;
+                    $invByCust[$cid]['overdue_prev_amount'] += $rem;
+                } else {
+                    $invByCust[$cid]['overdue_curr_count']++;
+                    $invByCust[$cid]['overdue_curr_amount'] += $rem;
+                }
             }
             $invByCust[$cid]['unpaid_amount'] += $rem;
             if ($invByCust[$cid]['oldest_due_date'] === null || (string) $ir['due_date'] < (string) $invByCust[$cid]['oldest_due_date']) {
@@ -1166,6 +1178,10 @@ RSC;
             $unpaidAmt = $invInfo ? round((float) $invInfo['unpaid_amount'], 2) : 0.0;
             $unpaidCnt = $invInfo ? (int) $invInfo['unpaid_count'] : 0;
             $overdueCnt = $invInfo ? (int) $invInfo['overdue_count'] : 0;
+            $overduePrevCnt = $invInfo ? (int) $invInfo['overdue_prev_count'] : 0;
+            $overdueCurrCnt = $invInfo ? (int) $invInfo['overdue_curr_count'] : 0;
+            $overduePrevAmt = $invInfo ? round((float) $invInfo['overdue_prev_amount'], 2) : 0.0;
+            $overdueCurrAmt = $invInfo ? round((float) $invInfo['overdue_curr_amount'], 2) : 0.0;
             $isIsolated = strtolower((string) ($c['status'] ?? '')) === 'isolated';
             $isUnpaid = $unpaidAmt > 0.0 || $unpaidCnt > 0;
             $needsBilling = $isUnpaid || $isIsolated;
@@ -1230,6 +1246,10 @@ RSC;
                 'unpaid_amount' => $unpaidAmt,
                 'unpaid_count' => $unpaidCnt,
                 'overdue_count' => $overdueCnt,
+                'overdue_prev_count' => $overduePrevCnt,
+                'overdue_curr_count' => $overdueCurrCnt,
+                'overdue_prev_amount' => $overduePrevAmt,
+                'overdue_curr_amount' => $overdueCurrAmt,
                 'oldest_due_date' => $invInfo['oldest_due_date'] ?? null,
                 'unpaid_invoices' => $invInfo['invoices'] ?? [],
                 'is_unpaid' => $isUnpaid,

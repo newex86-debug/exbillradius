@@ -14,7 +14,7 @@ import {
   closeModal,
   navigate,
   parseGeoCoordPair,
-} from './shared.js?v=11.11';
+} from './shared.js?v=11.12';
 
 const _tileCache = new Map();
 let _radarRaf = null;
@@ -675,6 +675,8 @@ function buildSelectedOverlayHtml() {
         <span>Tikor: <b>${c.coord_source === 'gps' ? '✅ GPS Valid' : (c.coord_source === 'odp_estimate' ? '⚠ Estimasi Dekat ODP' : '❌ Belum Diset')}</b></span>
         ${dist !== null ? `<span>Jarak Radar: <b>${fmtDist(dist)}</b></span>` : ''}
         ${c.unpaid_amount > 0 ? `<span style="color:#f43f5e;font-weight:700;">Tunggakan: ${fmtRp(c.unpaid_amount)} (${c.unpaid_count} inv${c.overdue_count > 0 ? ', ' + c.overdue_count + ' jatuh tempo' : ''})</span>` : ''}
+        ${Number(c.overdue_prev_amount || 0) > 0 ? `<span style="color:#b91c1c;font-weight:700;">📅 Bln Lalu: ${fmtRp(c.overdue_prev_amount)} (${c.overdue_prev_count})</span>` : ''}
+        ${Number(c.overdue_curr_amount || 0) > 0 ? `<span style="color:#b45309;font-weight:700;">⏱ JT Bln Ini: ${fmtRp(c.overdue_curr_amount)} (${c.overdue_curr_count})</span>` : ''}
       </div>
       <div class="radar-sel-actions">
         ${c.needs_billing ? `<button type="button" class="btn btn-danger btn-xs" onclick="Views.radarOpenWaTagih(${c.id})">💬 WA Tagih</button>` : ''}
@@ -761,6 +763,8 @@ function renderRightSidebar() {
                 <span class="radar-rank danger">#${i + 1}</span>
                 <strong style="font-size:12.5px;">${esc(c.full_name)}</strong>
                 ${c.is_isolated ? '<span class="badge badge-danger" style="font-size:9.5px;">ISOLIR</span>' : ''}
+                ${Number(c.overdue_prev_count || 0) > 0 ? `<span class="badge badge-danger" style="font-size:9px;">Bln Lalu ${c.overdue_prev_count}</span>` : ''}
+                ${Number(c.overdue_curr_count || 0) > 0 ? `<span class="badge badge-warning" style="font-size:9px;">JT Bln Ini ${c.overdue_curr_count}</span>` : ''}
               </div>
               <div class="text-muted" style="font-size:11px;margin-top:2px;">${esc(c.area || '-')} • ${esc(c.odp_code || 'Non-ODP')}${c.odp_port ? ' #' + c.odp_port : ''} • ${c.coord_source === 'gps' ? 'GPS' : 'Est.ODP'}</div>
             </div>

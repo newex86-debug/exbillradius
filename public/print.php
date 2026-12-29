@@ -753,6 +753,15 @@ if ($type === 'customer_billing') {
     $rows = $data['items'] ?? [];
     $totInv = array_sum(array_map(fn($r) => (float) $r['total_amount'], $rows));
     $totRem = array_sum(array_map(fn($r) => (float) $r['remaining_amount'], $rows));
+    $cbTabLbl = match ($printScope === 'all_open' ? 'unpaid' : ($_GET['tab'] ?? 'unpaid')) {
+        'overdue_prev'    => 'Menunggak dari Bulan Lalu',
+        'overdue_current' => 'Lewat Jatuh Tempo Bulan Ini',
+        'overdue'         => 'Jatuh Tempo (Semua)',
+        'partial'         => 'Bayar Sebagian',
+        'promise'         => 'Janji Bayar',
+        'paid'            => 'Sudah Lunas',
+        default           => 'Belum Lunas',
+    };
     $autoPrint = ($_GET['autoprint'] ?? '') === '1';
     ?>
 <!DOCTYPE html>
@@ -782,7 +791,7 @@ if ($type === 'customer_billing') {
       <div><?= $renderPrintBrandBlock(false, false) ?></div>
       <div style="text-align:right;">
         <div style="font-size:17px;font-weight:800;">REKAP TERIMA SETORAN PELANGGAN</div>
-        <div style="font-size:12px;color:#475569;">Dicetak: <?= date('d M Y H:i') ?> • Total <?= count($rows) ?> Tagihan</div>
+        <div style="font-size:12px;color:#475569;">Kategori: <b><?= $h($cbTabLbl) ?></b> • Dicetak: <?= date('d M Y H:i') ?> • Total <?= count($rows) ?> Tagihan</div>
       </div>
     </div>
     <table>
@@ -806,7 +815,7 @@ if ($type === 'customer_billing') {
           <td><b><?= $h($r['due_date']) ?></b><?= (int) ($r['overdue_days'] ?? 0) > 0 ? '<div style="font-size:10.5px;color:#b91c1c;">Lewat ' . (int) $r['overdue_days'] . ' hari</div>' : '' ?></td>
           <td class="right" style="font-family:'JetBrains Mono',Consolas,monospace;"><?= $rp($r['total_amount']) ?></td>
           <td class="right" style="font-family:'JetBrains Mono',Consolas,monospace;font-weight:700;color:#1d4ed8;"><?= $rp($r['remaining_amount']) ?></td>
-          <td><?= $h(strtoupper((string) $r['status'])) ?></td>
+          <td><?= $h(strtoupper((string) $r['status'])) ?><?= !empty($r['overdue_bucket']) ? '<div style="font-size:9.5px;color:#b91c1c;font-weight:700;">' . ($r['overdue_bucket'] === 'prev' ? 'Menunggak Bln Lalu' : 'Lewat JT Bln Ini') . '</div>' : '' ?></td>
         </tr>
         <?php endforeach; ?>
         <tr style="background:#f8fafc;font-weight:800;">

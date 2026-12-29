@@ -58,11 +58,17 @@ class DashboardController
             array_merge([':p' => $period], $pArg)
         );
 
+        $monthStart = date('Y-m-01');
         $totalOverdueAll = $this->db->queryOne(
-            "SELECT COUNT(*) AS cnt, COALESCE(SUM(i.total_amount), 0) AS amt
+            "SELECT COUNT(*) AS cnt,
+                    COALESCE(SUM(CASE WHEN (i.total_amount - COALESCE(i.paid_amount, 0)) > 0 THEN (i.total_amount - COALESCE(i.paid_amount, 0)) ELSE 0 END), 0) AS amt,
+                    SUM(CASE WHEN i.billing_period < :curYm OR (COALESCE(i.billing_period, '') = '' AND i.due_date < :mStart) THEN 1 ELSE 0 END) AS prev_cnt,
+                    COALESCE(SUM(CASE WHEN i.billing_period < :curYm OR (COALESCE(i.billing_period, '') = '' AND i.due_date < :mStart) THEN (CASE WHEN (i.total_amount - COALESCE(i.paid_amount, 0)) > 0 THEN (i.total_amount - COALESCE(i.paid_amount, 0)) ELSE 0 END) ELSE 0 END), 0) AS prev_amt,
+                    SUM(CASE WHEN NOT (i.billing_period < :curYm OR (COALESCE(i.billing_period, '') = '' AND i.due_date < :mStart)) THEN 1 ELSE 0 END) AS curr_cnt,
+                    COALESCE(SUM(CASE WHEN NOT (i.billing_period < :curYm OR (COALESCE(i.billing_period, '') = '' AND i.due_date < :mStart)) THEN (CASE WHEN (i.total_amount - COALESCE(i.paid_amount, 0)) > 0 THEN (i.total_amount - COALESCE(i.paid_amount, 0)) ELSE 0 END) ELSE 0 END), 0) AS curr_amt
              FROM invoices i JOIN customers c ON c.id = i.customer_id
              WHERE i.status = 'overdue'{$cAnd}",
-            $pArg
+            array_merge([':curYm' => $period, ':mStart' => $monthStart], $pArg)
         );
 
         $expMonth = (float) ($this->db->queryOne(
@@ -151,8 +157,12 @@ class DashboardController
                 'customers_suspended' => (int) ($custStats['suspended_cnt'] ?? 0),
                 'customers_free' => (int) ($custStats['free_cnt'] ?? 0),
                 'sessions_online' => (int) ($custStats['online_cnt'] ?? 0),
-                'overdue_count' => (int) ($totalOverdueAll['cnt'] ?? 0),
-                'overdue_amount' => round((float) ($totalOverdueAll['amt'] ?? 0)),
+                'overdue_count'          => (int) ($totalOverdueAll['cnt'] ?? 0),
+                'overdue_amount'         => round((float) ($totalOverdueAll['amt'] ?? 0)),
+                'overdue_prev_count'     => (int) ($totalOverdueAll['prev_cnt'] ?? 0),
+                'overdue_prev_amount'    => round((float) ($totalOverdueAll['prev_amt'] ?? 0)),
+                'overdue_current_count'  => (int) ($totalOverdueAll['curr_cnt'] ?? 0),
+                'overdue_current_amount' => round((float) ($totalOverdueAll['curr_amt'] ?? 0)),
                 'open_tickets' => $openTickets,
                 'open_bookings' => $openBookings,
                 'booking_stats' => $bookingStats,

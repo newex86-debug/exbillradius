@@ -95,16 +95,30 @@ class CustomerController
         if ($onlineOnly === '1') {
             $where[] = "c.is_online = 1 AND c.status = 'active'";
         }
+        $curYm = date('Y-m');
+        $monthStart = date('Y-m-01');
         if ($unpaidOnly === '1') {
             $where[] = "EXISTS (SELECT 1 FROM invoices iv WHERE iv.customer_id = c.id AND iv.status IN ('unpaid','overdue','partial'))";
+        } elseif ($unpaidOnly === 'overdue_prev') {
+            $where[] = "EXISTS (SELECT 1 FROM invoices iv WHERE iv.customer_id = c.id AND iv.status = 'overdue' AND (iv.billing_period < :uop_ym OR (COALESCE(iv.billing_period, '') = '' AND iv.due_date < :uop_ms)))";
+            $params[':uop_ym'] = $curYm;
+            $params[':uop_ms'] = $monthStart;
+        } elseif ($unpaidOnly === 'overdue_current') {
+            $where[] = "EXISTS (SELECT 1 FROM invoices iv WHERE iv.customer_id = c.id AND iv.status = 'overdue' AND NOT (iv.billing_period < :uoc_ym OR (COALESCE(iv.billing_period, '') = '' AND iv.due_date < :uoc_ms)))";
+            $params[':uoc_ym'] = $curYm;
+            $params[':uoc_ms'] = $monthStart;
         }
 
+        $params[':cur_ym_row'] = $curYm;
+        $params[':cur_ms_row'] = $monthStart;
         $sql = "SELECT c.*,
                        p.name AS package_name, p.code AS package_code, p.price AS package_price, p.speed_down_mbps, p.speed_up_mbps, p.category AS package_category,
                        r.name AS router_name,
                        o.code AS odp_code, o.name AS odp_name,
                        pop.code AS pop_code, pop.name AS pop_name,
-                       (SELECT COALESCE(SUM(total_amount - paid_amount), 0) FROM invoices i WHERE i.customer_id = c.id AND i.status IN ('unpaid','overdue','partial')) AS unpaid_balance
+                       (SELECT COALESCE(SUM(total_amount - paid_amount), 0) FROM invoices i WHERE i.customer_id = c.id AND i.status IN ('unpaid','overdue','partial')) AS unpaid_balance,
+                       (SELECT COALESCE(SUM(total_amount - paid_amount), 0) FROM invoices i WHERE i.customer_id = c.id AND i.status = 'overdue' AND (i.billing_period < :cur_ym_row OR (COALESCE(i.billing_period, '') = '' AND i.due_date < :cur_ms_row))) AS overdue_prev_balance,
+                       (SELECT COALESCE(SUM(total_amount - paid_amount), 0) FROM invoices i WHERE i.customer_id = c.id AND i.status = 'overdue' AND NOT (i.billing_period < :cur_ym_row OR (COALESCE(i.billing_period, '') = '' AND i.due_date < :cur_ms_row))) AS overdue_curr_balance
                 FROM customers c
                 LEFT JOIN packages p ON p.id = c.package_id
                 LEFT JOIN routers r ON r.id = c.router_id
@@ -133,10 +147,12 @@ class CustomerController
                     SUM(CASE WHEN c.status IN ('suspended','terminated') THEN 1 ELSE 0 END) AS paused_cnt,
                     SUM(CASE WHEN COALESCE(c.bonus_hotspot_enabled, 0) = 1 AND c.status != 'terminated' THEN 1 ELSE 0 END) AS bonus_hs_cnt,
                     SUM(CASE WHEN EXISTS (SELECT 1 FROM invoices iv WHERE iv.customer_id = c.id AND iv.status IN ('unpaid','overdue','partial')) THEN 1 ELSE 0 END) AS unpaid_cust_cnt,
+                    SUM(CASE WHEN EXISTS (SELECT 1 FROM invoices iv WHERE iv.customer_id = c.id AND iv.status = 'overdue' AND (iv.billing_period < :mc_ym OR (COALESCE(iv.billing_period, '') = '' AND iv.due_date < :mc_ms))) THEN 1 ELSE 0 END) AS overdue_prev_cust_cnt,
+                    SUM(CASE WHEN EXISTS (SELECT 1 FROM invoices iv WHERE iv.customer_id = c.id AND iv.status = 'overdue' AND NOT (iv.billing_period < :mc_ym OR (COALESCE(iv.billing_period, '') = '' AND iv.due_date < :mc_ms))) THEN 1 ELSE 0 END) AS overdue_curr_cust_cnt,
                     COALESCE(SUM(CASE WHEN c.status = 'active' AND COALESCE(c.is_free, 0) = 0 THEN p.price ELSE 0 END), 0) AS mrr_active
              FROM customers c
              LEFT JOIN packages p ON p.id = c.package_id" . ($popId ? ' WHERE c.pop_id = :pid' : ''),
-            $popId ? [':pid' => $popId] : []
+            array_merge([':mc_ym' => $curYm, ':mc_ms' => $monthStart], $popId ? [':pid' => $popId] : [])
         );
 
         $freeSummary = $this->db->queryOne(

@@ -912,12 +912,24 @@ class OperationsController
         $in = Response::input();
         $mode = $in['mode'] ?? 'single';
 
-        if ($mode === 'broadcast_unpaid' || $mode === 'broadcast_overdue') {
+        if (in_array($mode, ['broadcast_unpaid', 'broadcast_overdue', 'broadcast_overdue_prev', 'broadcast_overdue_current'], true)) {
             $area = trim((string) ($in['area'] ?? ''));
-            $where = $mode === 'broadcast_overdue'
-                ? ["i.status = 'overdue'"]
-                : ["i.status IN ('unpaid', 'overdue')"];
+            $curYm = date('Y-m');
+            $monthStart = date('Y-m-01');
             $params = [];
+            if ($mode === 'broadcast_overdue') {
+                $where = ["i.status = 'overdue'"];
+            } elseif ($mode === 'broadcast_overdue_prev') {
+                $where = ["i.status = 'overdue' AND (i.billing_period < :curYm OR (COALESCE(i.billing_period, '') = '' AND i.due_date < :mStart))"];
+                $params[':curYm'] = $curYm;
+                $params[':mStart'] = $monthStart;
+            } elseif ($mode === 'broadcast_overdue_current') {
+                $where = ["i.status = 'overdue' AND NOT (i.billing_period < :curYm OR (COALESCE(i.billing_period, '') = '' AND i.due_date < :mStart))"];
+                $params[':curYm'] = $curYm;
+                $params[':mStart'] = $monthStart;
+            } else {
+                $where = ["i.status IN ('unpaid', 'overdue')"];
+            }
             if ($popScope) {
                 $where[] = 'c.pop_id = :pid';
                 $params[':pid'] = $popScope;
@@ -941,8 +953,9 @@ class OperationsController
             foreach ($targets as $t) {
                 $rem = max(0, (float) $t['total_amount'] - (float) ($t['paid_amount'] ?? 0));
                 $daysLate = max(0, (int) floor(($todayTs - strtotime((string) $t['due_date'])) / 86400));
-                if ($mode === 'broadcast_overdue') {
-                    $msg = "Halo {$t['full_name']}, PERINGATAN TUNGGAKAN tagihan internet {$t['invoice_no']} (Periode {$t['billing_period']}) telah melewati jatuh tempo {$t['due_date']} (Telat {$daysLate} hari). Sisa tagihan: Rp " . number_format($rem, 0, ',', '.') . ". Mohon segera lunasi agar layanan tidak diisolir otomatis. Terima kasih.";
+                if ($mode !== 'broadcast_unpaid') {
+                    $prefixLbl = $mode === 'broadcast_overdue_prev' ? 'TUNGGAKAN BULAN LALU' : ($mode === 'broadcast_overdue_current' ? 'LEWAT JATUH TEMPO BULAN INI' : 'PERINGATAN TUNGGAKAN');
+                    $msg = "Halo {$t['full_name']}, {$prefixLbl} tagihan internet {$t['invoice_no']} (Periode {$t['billing_period']}) telah melewati jatuh tempo {$t['due_date']} (Telat {$daysLate} hari). Sisa tagihan: Rp " . number_format($rem, 0, ',', '.') . ". Mohon segera lunasi agar layanan tidak diisolir otomatis. Terima kasih.";
                     $tplCode = 'OVERDUE_WARNING';
                 } else {
                     $msg = $this->notifier->renderTemplate('REMINDER_DUE', [
@@ -959,7 +972,12 @@ class OperationsController
                 $sent++;
             }
             $scopeLbl = ($area !== '' && $area !== 'all') ? " (Area {$area})" : '';
-            $typeLbl = $mode === 'broadcast_overdue' ? 'menunggak' : 'belum bayar';
+            $typeLbl = match ($mode) {
+                'broadcast_overdue_prev'    => 'menunggak dari bulan lalu',
+                'broadcast_overdue_current' => 'lewat jatuh tempo bulan ini',
+                'broadcast_overdue'         => 'menunggak',
+                default                     => 'belum bayar',
+            };
             $this->auth->audit((int) $actor['id'], $actor['full_name'], 'WA_BROADCAST', "Broadcast pengingat tagihan ke {$sent} pelanggan {$typeLbl}{$scopeLbl}");
             Response::ok(['sent' => $sent], "Broadcast peringatan berhasil dikirim ke {$sent} pelanggan {$typeLbl}{$scopeLbl}.");
         }

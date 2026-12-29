@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=11.11';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=11.12';
 
 let _dashTxTab = 'all';
 
@@ -85,7 +85,7 @@ async function dashboard(el) {
           <div class="crm-tile-track" style="height:4px;">
             <div class="crm-tile-fill" style="width:${Math.max(0, 100 - collectPct)}%;"></div>
           </div>
-          <div class="crm-tile-meta">Total piutang aktif periode berjalan</div>
+          <div class="crm-tile-meta">Bln lalu: <b>${k.overdue_prev_count || 0}</b> (${fmtRp(k.overdue_prev_amount || 0)}) &bull; JT bln ini: <b>${k.overdue_current_count || 0}</b></div>
         </button>
 
         <button type="button" class="crm-tile dash-kpi-tile" style="--tile-accent:#0f172a;--tile-soft:rgba(15,23,42,0.08);" onclick="App.navigate('intelligence')">
@@ -204,9 +204,17 @@ async function dashboard(el) {
                 <span style="display:inline-flex;align-items:center;gap:8px;"><span>✓</span><span>Validasi Setoran Pelanggan</span></span>
                 <span class="badge badge-success mono">Antrean</span>
               </button>
-              <button type="button" class="exec-action-row" onclick="App.navigate('invoices')">
+              <button type="button" class="exec-action-row" onclick="Views.openInvoicesFiltered({ tab: 'overdue' })">
                 <span style="display:inline-flex;align-items:center;gap:8px;"><span>⏱</span><span>Tagihan Jatuh Tempo</span></span>
                 <span class="badge ${Number(k.overdue_count) > 0 ? 'badge-danger' : 'badge-muted'} mono">${k.overdue_count} Inv</span>
+              </button>
+              <button type="button" class="exec-action-row" onclick="Views.openInvoicesFiltered({ tab: 'overdue_prev' })">
+                <span style="display:inline-flex;align-items:center;gap:8px;"><span>📅</span><span>Menunggak dari Bulan Lalu</span></span>
+                <span class="badge ${Number(k.overdue_prev_count) > 0 ? 'badge-danger' : 'badge-muted'} mono">${k.overdue_prev_count || 0} • ${fmtRp(k.overdue_prev_amount || 0)}</span>
+              </button>
+              <button type="button" class="exec-action-row" onclick="Views.openInvoicesFiltered({ tab: 'overdue_current' })">
+                <span style="display:inline-flex;align-items:center;gap:8px;"><span>⏳</span><span>Lewat Jatuh Tempo Bulan Ini</span></span>
+                <span class="badge ${Number(k.overdue_current_count) > 0 ? 'badge-warning' : 'badge-muted'} mono">${k.overdue_current_count || 0} • ${fmtRp(k.overdue_current_amount || 0)}</span>
               </button>
               <button type="button" class="exec-action-row" onclick="App.navigate('tickets')">
                 <span style="display:inline-flex;align-items:center;gap:8px;"><span>🛠</span><span>Tiket Gangguan SLA</span></span>

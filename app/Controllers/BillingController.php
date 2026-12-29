@@ -77,6 +77,8 @@ class BillingController
         $q = trim((string) ($_GET['q'] ?? ''));
 
         $today = date('Y-m-d');
+        $curYm = date('Y-m');
+        $monthStart = date('Y-m-01');
         // Auto-sync overdue status & expired active promises (Wanprestasi)
         $this->db->execute("UPDATE invoices SET status = 'overdue' WHERE status = 'unpaid' AND due_date < :today", [':today' => $today]);
         $this->db->execute("UPDATE payment_promises SET status = 'breached' WHERE status = 'active' AND promised_date < :today", [':today' => $today]);
@@ -97,6 +99,14 @@ class BillingController
             $where[] = "i.status IN ('unpaid', 'overdue', 'partial') AND COALESCE(c.status, '') != 'terminated'";
         } elseif ($tab === 'overdue') {
             $where[] = "i.status = 'overdue'";
+        } elseif ($tab === 'overdue_prev') {
+            $where[] = "i.status = 'overdue' AND (i.billing_period < :op_ym OR (COALESCE(i.billing_period, '') = '' AND i.due_date < :op_ms))";
+            $params[':op_ym'] = $curYm;
+            $params[':op_ms'] = $monthStart;
+        } elseif ($tab === 'overdue_current') {
+            $where[] = "i.status = 'overdue' AND NOT (i.billing_period < :oc_ym OR (COALESCE(i.billing_period, '') = '' AND i.due_date < :oc_ms))";
+            $params[':oc_ym'] = $curYm;
+            $params[':oc_ms'] = $monthStart;
         } elseif ($tab === 'partial') {
             $where[] = "i.status = 'partial'";
         } elseif ($tab === 'promise') {
@@ -147,7 +157,7 @@ class BillingController
              JOIN customers c ON c.id = i.customer_id
              LEFT JOIN packages p ON p.id = i.package_id
              WHERE " . implode(' AND ', $where) . "
-             ORDER BY " . ($tab === 'overdue' ? 'i.due_date ASC, i.id DESC' : "i.billing_period DESC, CASE WHEN i.status = 'overdue' THEN 0 WHEN i.status = 'partial' THEN 1 WHEN i.status = 'unpaid' THEN 2 ELSE 3 END, i.id DESC") . "
+             ORDER BY " . (in_array($tab, ['overdue', 'overdue_prev', 'overdue_current'], true) ? 'i.due_date ASC, i.id DESC' : "i.billing_period DESC, CASE WHEN i.status = 'overdue' THEN 0 WHEN i.status = 'partial' THEN 1 WHEN i.status = 'unpaid' THEN 2 ELSE 3 END, i.id DESC") . "
              LIMIT 200",
             $params
         );
@@ -172,6 +182,9 @@ class BillingController
             $r['overdue_days'] = (in_array((string) $r['status'], ['unpaid', 'overdue', 'partial'], true) && $dueTs < $todayTs)
                 ? (int) floor(($todayTs - $dueTs) / 86400)
                 : 0;
+            $bp = (string) ($r['billing_period'] ?? '');
+            $isOverduePrevRow = ((string) $r['status'] === 'overdue') && (($bp !== '' && $bp < $curYm) || ($bp === '' && (string) ($r['due_date'] ?? '') < $monthStart));
+            $r['overdue_bucket'] = ((string) $r['status'] === 'overdue') ? ($isOverduePrevRow ? 'prev' : 'current') : null;
             $r['customer_overdue_months'] = (int) ($r['customer_overdue_months'] ?? 0);
             $r['customer_pending_collector_cnt'] = (int) ($r['customer_pending_collector_cnt'] ?? 0);
             $r['customer_pending_collector_amount'] = round((float) ($r['customer_pending_collector_amount'] ?? 0), 2);
@@ -266,17 +279,23 @@ class BillingController
             $sumParams[':sq4'] = $like;
             $sumParams[':sq5'] = $like;
         }
+        $sumParams[':sum_ym'] = $curYm;
+        $sumParams[':sum_ms'] = $monthStart;
         $summary = $this->db->queryOne(
             "SELECT
                 COALESCE(SUM(CASE WHEN i.status = 'paid' THEN i.total_amount ELSE i.paid_amount END), 0) AS total_paid,
                 COALESCE(SUM(CASE WHEN i.status = 'unpaid' THEN (i.total_amount - i.paid_amount) ELSE 0 END), 0) AS total_unpaid,
                 COALESCE(SUM(CASE WHEN i.status = 'overdue' THEN (i.total_amount - i.paid_amount) ELSE 0 END), 0) AS total_overdue,
+                COALESCE(SUM(CASE WHEN i.status = 'overdue' AND (i.billing_period < :sum_ym OR (COALESCE(i.billing_period, '') = '' AND i.due_date < :sum_ms)) THEN (i.total_amount - i.paid_amount) ELSE 0 END), 0) AS total_overdue_prev,
+                COALESCE(SUM(CASE WHEN i.status = 'overdue' AND NOT (i.billing_period < :sum_ym OR (COALESCE(i.billing_period, '') = '' AND i.due_date < :sum_ms)) THEN (i.total_amount - i.paid_amount) ELSE 0 END), 0) AS total_overdue_current,
                 COALESCE(SUM(CASE WHEN i.status = 'partial' THEN (i.total_amount - i.paid_amount) ELSE 0 END), 0) AS total_partial_remaining,
                 COALESCE(SUM(CASE WHEN i.status = 'written_off' THEN (i.total_amount - i.paid_amount) ELSE 0 END), 0) AS total_written_off,
                 COUNT(*) AS cnt_all,
                 SUM(CASE WHEN i.status = 'paid' THEN 1 ELSE 0 END) AS cnt_paid,
                 SUM(CASE WHEN i.status = 'unpaid' THEN 1 ELSE 0 END) AS cnt_unpaid,
                 SUM(CASE WHEN i.status = 'overdue' THEN 1 ELSE 0 END) AS cnt_overdue,
+                SUM(CASE WHEN i.status = 'overdue' AND (i.billing_period < :sum_ym OR (COALESCE(i.billing_period, '') = '' AND i.due_date < :sum_ms)) THEN 1 ELSE 0 END) AS cnt_overdue_prev,
+                SUM(CASE WHEN i.status = 'overdue' AND NOT (i.billing_period < :sum_ym OR (COALESCE(i.billing_period, '') = '' AND i.due_date < :sum_ms)) THEN 1 ELSE 0 END) AS cnt_overdue_current,
                 SUM(CASE WHEN i.status IN ('unpaid','overdue') THEN 1 ELSE 0 END) AS cnt_unpaid_all,
                 SUM(CASE WHEN i.status = 'partial' THEN 1 ELSE 0 END) AS cnt_partial,
                 SUM(CASE WHEN c.status = 'terminated' OR i.status IN ('written_off','cancelled','void') THEN 1 ELSE 0 END) AS cnt_terminated
@@ -709,6 +728,14 @@ class BillingController
             }
             if ($unpaidOnly === '1') {
                 $where[] = "EXISTS (SELECT 1 FROM invoices iv WHERE iv.customer_id = c.id AND iv.status IN ('unpaid','overdue','partial'))";
+            } elseif ($unpaidOnly === 'overdue_prev') {
+                $where[] = "EXISTS (SELECT 1 FROM invoices iv WHERE iv.customer_id = c.id AND iv.status = 'overdue' AND (iv.billing_period < :uop_ym OR (COALESCE(iv.billing_period, '') = '' AND iv.due_date < :uop_ms)))";
+                $params[':uop_ym'] = date('Y-m');
+                $params[':uop_ms'] = date('Y-m-01');
+            } elseif ($unpaidOnly === 'overdue_current') {
+                $where[] = "EXISTS (SELECT 1 FROM invoices iv WHERE iv.customer_id = c.id AND iv.status = 'overdue' AND NOT (iv.billing_period < :uoc_ym OR (COALESCE(iv.billing_period, '') = '' AND iv.due_date < :uoc_ms)))";
+                $params[':uoc_ym'] = date('Y-m');
+                $params[':uoc_ms'] = date('Y-m-01');
             }
 
             $rows = $this->db->query(
@@ -735,6 +762,8 @@ class BillingController
                 $where[] = 'c.pop_id = :pid';
                 $params[':pid'] = $popId;
             }
+            $curYmCsv = date('Y-m');
+            $monthStartCsv = date('Y-m-01');
             if ($tab === 'paid') {
                 $where[] = "i.status = 'paid'";
             } elseif ($tab === 'unpaid') {
@@ -743,6 +772,14 @@ class BillingController
                 $where[] = "i.status IN ('unpaid', 'overdue', 'partial') AND COALESCE(c.status, '') != 'terminated'";
             } elseif ($tab === 'overdue') {
                 $where[] = "i.status = 'overdue'";
+            } elseif ($tab === 'overdue_prev') {
+                $where[] = "i.status = 'overdue' AND (i.billing_period < :cop_ym OR (COALESCE(i.billing_period, '') = '' AND i.due_date < :cop_ms))";
+                $params[':cop_ym'] = $curYmCsv;
+                $params[':cop_ms'] = $monthStartCsv;
+            } elseif ($tab === 'overdue_current') {
+                $where[] = "i.status = 'overdue' AND NOT (i.billing_period < :coc_ym OR (COALESCE(i.billing_period, '') = '' AND i.due_date < :coc_ms))";
+                $params[':coc_ym'] = $curYmCsv;
+                $params[':coc_ms'] = $monthStartCsv;
             } elseif ($tab === 'partial') {
                 $where[] = "i.status = 'partial'";
             } elseif ($tab === 'promise') {
@@ -773,7 +810,7 @@ class BillingController
                 "SELECT i.invoice_no, c.customer_code, c.full_name, c.phone, c.area, i.billing_period, i.issue_date, i.due_date, i.subtotal, i.tax_amount, i.late_fee, i.total_amount, i.paid_amount, (i.total_amount - COALESCE(i.paid_amount, 0)) AS remaining_amount, i.status, i.payment_method, i.paid_at
                  FROM invoices i JOIN customers c ON c.id = i.customer_id
                  WHERE " . implode(' AND ', $where) . "
-                 ORDER BY " . ($tab === 'overdue' ? 'i.due_date ASC, i.id DESC' : 'i.billing_period DESC, i.id DESC'),
+                 ORDER BY " . (in_array($tab, ['overdue', 'overdue_prev', 'overdue_current'], true) ? 'i.due_date ASC, i.id DESC' : 'i.billing_period DESC, i.id DESC'),
                 $params
             );
             $todayTs = strtotime(date('Y-m-d'));
@@ -781,7 +818,12 @@ class BillingController
                 $dueTs = !empty($r['due_date']) ? strtotime((string) $r['due_date']) : $todayTs;
                 $r['overdue_days'] = (in_array((string) $r['status'], ['unpaid', 'overdue', 'partial'], true) && $dueTs < $todayTs) ? (int) floor(($todayTs - $dueTs) / 86400) : 0;
             }
-            $baseName = $tab === 'overdue' ? 'vizbill_menunggak' : 'vizbill_tagihan';
+            $baseName = match ($tab) {
+                'overdue'         => 'vizbill_menunggak',
+                'overdue_prev'    => 'vizbill_menunggak_bulan_lalu',
+                'overdue_current' => 'vizbill_lewat_jt_bulan_ini',
+                default           => 'vizbill_tagihan',
+            };
             $suffix = $area !== '' && $area !== 'all' ? '_' . preg_replace('/[^a-zA-Z0-9]+/', '_', strtolower($area)) : '';
             Response::csv($baseName . $suffix . '_' . date('Ymd') . '.csv', ['No Invoice', 'Kode', 'Pelanggan', 'WhatsApp', 'Area', 'Periode', 'Tgl Terbit', 'Jatuh Tempo', 'Subtotal', 'PPN', 'Denda', 'Total', 'Terbayar', 'Sisa', 'Status', 'Metode', 'Tgl Bayar', 'Telat (Hari)'], $rows);
         }
@@ -804,13 +846,14 @@ class BillingController
         $today = date('Y-m-d');
         $todayTs = strtotime($today);
         $curMonth = date('Y-m');
+        $monthStart = date('Y-m-01');
 
         $this->db->execute("UPDATE invoices SET status = 'overdue' WHERE status = 'unpaid' AND due_date < :today", [':today' => $today]);
         $this->db->execute("UPDATE payment_promises SET status = 'breached' WHERE status = 'active' AND promised_date < :today", [':today' => $today]);
 
         $scope = ($opts['scope'] ?? 'global') === 'mine' ? 'mine' : 'global';
         $tab = trim((string) ($opts['tab'] ?? 'unpaid'));
-        if (!in_array($tab, ['unpaid', 'partial', 'promise', 'overdue', 'paid', 'unpaid_overdue'], true)) {
+        if (!in_array($tab, ['unpaid', 'partial', 'promise', 'overdue', 'overdue_prev', 'overdue_current', 'paid', 'unpaid_overdue'], true)) {
             $tab = 'unpaid';
         }
         $periodOpt = trim((string) ($opts['period'] ?? 'current'));
@@ -888,12 +931,16 @@ class BillingController
             'cnt_promise'            => 0,
             'total_overdue'          => 0.0,
             'cnt_overdue'            => 0,
+            'total_overdue_prev'     => 0.0,
+            'cnt_overdue_prev'       => 0,
+            'total_overdue_current'  => 0.0,
+            'cnt_overdue_current'    => 0,
             'total_paid'             => 0.0,
             'cnt_paid'               => 0,
             'today_collected_amount' => 0.0,
             'today_collected_count'  => 0,
         ];
-        $tabCounts = ['unpaid' => 0, 'partial' => 0, 'promise' => 0, 'overdue' => 0, 'paid' => 0];
+        $tabCounts = ['unpaid' => 0, 'partial' => 0, 'promise' => 0, 'overdue' => 0, 'overdue_prev' => 0, 'overdue_current' => 0, 'paid' => 0];
         $promiseCustIds = [];
         $items = [];
 
@@ -912,6 +959,9 @@ class BillingController
             $isOpen = !$isPaid;
             $isPartial = $st === 'partial' && $rem > 0.01;
             $isOverdue = $st === 'overdue' && $rem > 0.01;
+            $bp = (string) ($r['billing_period'] ?? '');
+            $isOverduePrev = $isOverdue && (($bp !== '' && $bp < $curMonth) || ($bp === '' && (string) ($r['due_date'] ?? '') < $monthStart));
+            $isOverdueCurr = $isOverdue && !$isOverduePrev;
             $hasPromise = $isOpen && !empty($r['active_promise_id']);
 
             // Period filter semantics:
@@ -944,6 +994,7 @@ class BillingController
             $r['paid_pct'] = $tot > 0 ? min(100, (int) round(($paid / $tot) * 100)) : 0;
             $r['days_diff'] = $daysDiff;
             $r['overdue_days'] = ($isOpen && $daysDiff < 0) ? abs($daysDiff) : 0;
+            $r['overdue_bucket'] = $isOverdue ? ($isOverduePrev ? 'prev' : 'current') : null;
 
             if ($isOpen) {
                 $summary['total_unpaid'] += $rem;
@@ -958,6 +1009,15 @@ class BillingController
                     $summary['total_overdue'] += $rem;
                     $summary['cnt_overdue']++;
                     $tabCounts['overdue']++;
+                    if ($isOverduePrev) {
+                        $summary['total_overdue_prev'] += $rem;
+                        $summary['cnt_overdue_prev']++;
+                        $tabCounts['overdue_prev']++;
+                    } else {
+                        $summary['total_overdue_current'] += $rem;
+                        $summary['cnt_overdue_current']++;
+                        $tabCounts['overdue_current']++;
+                    }
                 }
                 if ($hasPromise) {
                     $summary['total_promise'] += $rem;
@@ -971,13 +1031,15 @@ class BillingController
             }
 
             $matchTab = match ($tab) {
-                'unpaid'         => $isOpen,
-                'partial'        => $isPartial,
-                'promise'        => $hasPromise,
-                'overdue'        => $isOverdue,
-                'paid'           => $isPaid,
-                'unpaid_overdue' => $isOpen,
-                default          => true,
+                'unpaid'          => $isOpen,
+                'partial'         => $isPartial,
+                'promise'         => $hasPromise,
+                'overdue'         => $isOverdue,
+                'overdue_prev'    => $isOverduePrev,
+                'overdue_current' => $isOverdueCurr,
+                'paid'            => $isPaid,
+                'unpaid_overdue'  => $isOpen,
+                default           => true,
             };
             if ($matchTab) {
                 $items[] = $r;

@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.11';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.12';
 
 // =========================================================================
 // 3. MANAJEMEN PELANGGAN & CRM
@@ -170,7 +170,7 @@ async function customers(el, filters = null) {
     f.status && f.status !== 'all',
     f.area && f.area !== 'all',
     f.free_only !== '' && f.free_only !== undefined && f.free_only !== null,
-    f.unpaid_only === '1',
+    Boolean(f.unpaid_only),
   ].filter(Boolean).length;
   const hasAnyFilter = Boolean(advCnt > 0 || f.q || f.online_only === '1' || (f.service_type && f.service_type !== 'all'));
   const crmDrawerOpen = _crmFilterOpen;
@@ -184,7 +184,9 @@ async function customers(el, filters = null) {
   };
   const crmChips = [];
   if (f.online_only === '1') crmChips.push({ key: 'online_only', label: `● Online (${items.length})` });
-  if (f.unpaid_only === '1') crmChips.push({ key: 'unpaid_only', label: '💳 Punya Tunggakan' });
+  if (f.unpaid_only === '1') crmChips.push({ key: 'unpaid_only', label: '💳 Semua Punya Tunggakan' });
+  else if (f.unpaid_only === 'overdue_prev') crmChips.push({ key: 'unpaid_only', label: '📅 Menunggak dari Bulan Lalu' });
+  else if (f.unpaid_only === 'overdue_current') crmChips.push({ key: 'unpaid_only', label: '⏱ Lewat Jatuh Tempo Bulan Ini' });
   if (f.status && f.status !== 'all') crmChips.push({ key: 'status', label: `Status: ${statusLabels[f.status] || f.status}` });
   if (f.area && f.area !== 'all') crmChips.push({ key: 'area', label: `Area: ${f.area}` });
   if (f.free_only === '1') crmChips.push({ key: 'free_only', label: 'Billing: Gratis' });
@@ -199,7 +201,7 @@ async function customers(el, filters = null) {
   if (f.service_type && f.service_type !== 'all') exportParams.set('service_type', f.service_type);
   if (f.free_only !== '' && f.free_only !== undefined && f.free_only !== null) exportParams.set('free_only', f.free_only);
   if (f.online_only === '1') exportParams.set('online_only', '1');
-  if (f.unpaid_only === '1') exportParams.set('unpaid_only', '1');
+  if (f.unpaid_only) exportParams.set('unpaid_only', f.unpaid_only);
 
   el.innerHTML = `
     ${buildCrmExecutiveTiles(mc, freeSum, activeTileKey)}
@@ -244,9 +246,11 @@ async function customers(el, filters = null) {
             <option value="0" ${f.free_only === '0' ? 'selected' : ''}>Pelanggan Berbayar</option>
             <option value="1" ${f.free_only === '1' ? 'selected' : ''}>Pelanggan Gratis (${mc.free_cnt || 0})</option>
           </select>
-          <select id="custUnpaidFilter" class="input" style="width:180px;">
-            <option value="" ${f.unpaid_only !== '1' ? 'selected' : ''}>Semua Status Tagihan</option>
-            <option value="1" ${f.unpaid_only === '1' ? 'selected' : ''}>💳 Menunggak (${mc.unpaid_cust_cnt || 0})</option>
+          <select id="custUnpaidFilter" class="input" style="width:225px;">
+            <option value="" ${!f.unpaid_only ? 'selected' : ''}>Semua Status Tagihan</option>
+            <option value="1" ${f.unpaid_only === '1' ? 'selected' : ''}>💳 Semua Tunggakan (${mc.unpaid_cust_cnt || 0})</option>
+            <option value="overdue_prev" ${f.unpaid_only === 'overdue_prev' ? 'selected' : ''}>📅 Tunggak Bln Lalu (${mc.overdue_prev_cust_cnt || 0})</option>
+            <option value="overdue_current" ${f.unpaid_only === 'overdue_current' ? 'selected' : ''}>⏱ Lewat JT Bln Ini (${mc.overdue_curr_cust_cnt || 0})</option>
           </select>
           <button class="btn btn-primary btn-sm" id="btnCustFilter">Terapkan</button>
           ${hasAnyFilter ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetCrmFilters()">↺ Reset</button>` : ''}
@@ -314,7 +318,9 @@ async function customers(el, filters = null) {
                 </td>
                 <td>${netCell}</td>
                 <td class="mono" style="white-space:nowrap;font-weight:700;color:${Number(c.is_free) === 1 ? 'var(--emerald)' : (Number(c.unpaid_balance) > 0 ? 'var(--rose)' : 'var(--emerald)')};">
-                  ${Number(c.is_free) === 1 ? '🎁 Bebas Invoice' : (Number(c.unpaid_balance) > 0 ? fmtRp(c.unpaid_balance) : 'Lunas')}
+                  <div>${Number(c.is_free) === 1 ? '🎁 Bebas Invoice' : (Number(c.unpaid_balance) > 0 ? fmtRp(c.unpaid_balance) : 'Lunas')}</div>
+                  ${Number(c.is_free) !== 1 && Number(c.overdue_prev_balance || 0) > 0 ? `<div style="font-size:10px;color:#b91c1c;margin-top:2px;">📅 Bln Lalu: ${fmtRp(c.overdue_prev_balance)}</div>` : ''}
+                  ${Number(c.is_free) !== 1 && Number(c.overdue_curr_balance || 0) > 0 ? `<div style="font-size:10px;color:#b45309;margin-top:1px;">⏱ JT Bln Ini: ${fmtRp(c.overdue_curr_balance)}</div>` : ''}
                 </td>
                 <td>
                   ${statusBadge(c.status)}

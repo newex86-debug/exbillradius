@@ -1,7 +1,7 @@
 /**
  * VizBill — Penagihan Pelanggan (Menu Penagih / Kolektor Tagihan Internet)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.11';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.12';
 
 let _cbScope = 'global';
 let _cbTab = 'unpaid';
@@ -13,7 +13,9 @@ const CB_TAB_LABELS = {
   unpaid: 'Belum Lunas',
   partial: 'Bayar Sebagian',
   promise: 'Janji Bayar',
-  overdue: 'Jatuh Tempo',
+  overdue: 'Jatuh Tempo (Semua)',
+  overdue_prev: 'Menunggak dari Bulan Lalu',
+  overdue_current: 'Lewat Jatuh Tempo Bulan Ini',
   paid: 'Sudah Lunas',
 };
 
@@ -262,7 +264,7 @@ async function customer_billing(el, forcedTab = null) {
         {
           key: 'overdue', tone: 'fin-tone-rose',
           title: 'Jatuh Tempo', value: fmtRp(s.total_overdue || 0),
-          pill: `${Number(s.cnt_overdue || 0)} inv`, meta: `${Number(s.cnt_overdue || 0)} lewat jatuh tempo`,
+          pill: `${Number(s.cnt_overdue || 0)} inv`, meta: `Bln lalu: ${Number(s.cnt_overdue_prev || 0)} (${fmtRp(s.total_overdue_prev || 0)}) • JT bln ini: ${Number(s.cnt_overdue_current || 0)}`,
           valStyle: Number(s.cnt_overdue || 0) > 0 ? 'color:var(--rose);' : '',
           onclick: "Views.switchCustomerBillingTab('overdue')",
         },
@@ -278,7 +280,7 @@ async function customer_billing(el, forcedTab = null) {
           title: `Hari Ini (${_cbScope === 'mine' ? 'Saya' : 'Global'})`, value: fmtRp(s.today_collected_amount || 0),
           pill: fmtIdDate(todayIso, true), meta: `${Number(s.today_collected_count || 0)} lunas • Validasi: ${Number(s.pending_settlement_count || 0)}`,
         },
-      ], _cbTab, 6)}
+      ], ['overdue_prev', 'overdue_current'].includes(_cbTab) ? 'overdue' : _cbTab, 6)}
 
       <!-- Invoice List Card -->
       <div class="card" style="padding:16px 18px;">
@@ -297,6 +299,8 @@ async function customer_billing(el, forcedTab = null) {
               ['partial', 'Sebagian', tc.partial || 0],
               ['promise', 'Janji Bayar', tc.promise || 0],
               ['overdue', 'Jatuh Tempo', tc.overdue || 0],
+              ['overdue_prev', 'Tunggak Bln Lalu', tc.overdue_prev || 0],
+              ['overdue_current', 'Lewat JT Bln Ini', tc.overdue_current || 0],
               ['paid', 'Sudah Lunas', tc.paid || 0],
             ].map(([k, lbl, cnt]) => `
               <button type="button" class="fin-tab-pill ${_cbTab === k ? 'active' : ''}" onclick="Views.switchCustomerBillingTab('${k}')">
@@ -347,6 +351,7 @@ async function customer_billing(el, forcedTab = null) {
                       <div class="mono" style="font-weight:800;font-size:13px;">${esc(r.invoice_no)}</div>
                       <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
                         ${stBadge}
+                        ${isOverdue ? `<span class="badge ${r.overdue_bucket === 'prev' ? 'badge-danger' : 'badge-warning'}" style="font-size:9.5px;">${r.overdue_bucket === 'prev' ? '📅 Bln Lalu' : '⏱ JT Bln Ini'}</span>` : ''}
                         <span class="badge badge-muted mono" style="font-size:9.5px;">${esc(r.billing_period)}</span>
                       </div>
                     </td>
