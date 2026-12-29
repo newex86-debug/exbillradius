@@ -1,7 +1,7 @@
 /**
  * VizBill — Menu Insentif & Potongan (Manual & Auto Engine)
  */
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, getInitials, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.03';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, getInitials, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.04';
 
 let _incTab = 'adjustments';
 let _incPeriod = new Date().toISOString().slice(0, 7);

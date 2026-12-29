@@ -1,7 +1,7 @@
 /**
  * VizBill — Pelanggan Online & Offline Monitor (PPPoE, Hotspot/Member & Bonus Hotspot)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderMicroCards, getInitials, EXEC_ICONS } from './shared.js?v=11.03';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderMicroCards, getInitials, EXEC_ICONS } from './shared.js?v=11.04';
 
 let _cmTab = 'online';
 let _cmMode = 'all';
@@ -119,6 +119,9 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
   const drawerOpen = _cmFilterOpen;
 
   const filterChips = [];
+  if (_cmTab === 'paused') {
+    filterChips.push({ key: 'tab_paused', label: 'Status: Cuti & Berhenti' });
+  }
   if (_cmMode !== 'all') {
     const mLbl = ({ pppoe: 'PPPoE', hotspot: 'Hotspot', static: 'Static IP', bonus_hotspot: 'Bonus Hotspot' })[_cmMode] || _cmMode;
     filterChips.push({ key: 'mode', label: `Mode: ${mLbl}` });
@@ -146,7 +149,9 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
   const totalBase = Math.max(1, Number(s.total_active_base || 0));
   const allBase = Math.max(1, Number(cnt.all || totalBase));
   const cmPct = (n, d = allBase) => Math.max(0, Math.min(100, Math.round((Number(n || 0) / Math.max(1, Number(d))) * 100)));
-  const cmActiveTile = _cmFilters.low_signal_only ? 'low_signal' : (_cmMode !== 'all' ? _cmMode : _cmTab);
+  const cmActiveTile = _cmFilters.low_signal_only
+    ? 'low_signal'
+    : (_cmMode !== 'all' ? _cmMode : ((_cmTab === 'paused' || _cmTab === 'terminated') ? 'suspended' : _cmTab));
 
   const cmTiles = [
     {
@@ -175,7 +180,7 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
       title: 'Cuti & Berhenti', count: Number(s.suspended_count || 0) + Number(s.terminated_count || 0), unit: 'Arsip',
       pct: cmPct(Number(s.suspended_count || 0) + Number(s.terminated_count || 0)), pill: `${Number(s.suspended_count || 0)} cuti`,
       meta: `Cuti: ${Number(s.suspended_count || 0)} • Stop Permanen: ${Number(s.terminated_count || 0)}`,
-      onclick: "Views.switchCustomerMonitorTab('suspended')",
+      onclick: "Views.switchCustomerMonitorTab('paused')",
     },
     {
       key: 'pppoe', cls: 'crm-tile-sky', icon: EXEC_ICONS.fiber,
@@ -381,8 +386,10 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
                     <td>
                       <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
                         ${modeBadgeHtml(c.service_type)}
-                        <b class="mono" style="font-size:12px;color:var(--accent);">${esc(c.pppoe_username || '-')}</b>
-                        ${c.pppoe_username ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:0 5px;font-size:10px;" onclick="Views.copyCode('${escJs(credCopy)}')" title="Salin User/Pass">📋</button>` : ''}
+                        <span style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">
+                          <b class="mono" style="font-size:12px;color:var(--accent);">${esc(c.pppoe_username || '-')}</b>
+                          ${c.pppoe_username ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:0 5px;font-size:10px;line-height:1.4;" onclick="Views.copyCode('${escJs(credCopy)}')" title="Salin User/Pass">📋</button>` : ''}
+                        </span>
                       </div>
                       <div style="font-weight:600;font-size:11.5px;margin-top:3px;">${esc(c.package_name || c.mikrotik_profile || '-')}</div>
                       <div class="mono text-muted" style="font-size:10.5px;">Speed: ${esc(c.eff_rate_limit)}</div>
@@ -409,9 +416,9 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
                           ? `<button type="button" class="cm-ip-pill" onclick="Views.openRemoteOntByIp('${escJs(c.active_ip)}', ${c.id}, ${Number(c.ont_mgmt_port || 80) || 80}, '${escJs(c.ont_mgmt_scheme || 'http')}', '${escJs(c.router_id || '')}')" title="Klik IP untuk Remote ONT">${esc(c.active_ip)} ↗</button>`
                           : '<span class="mono text-muted" style="font-size:11.5px;">IP: -</span>'}
                       </div>
-                      <div style="display:flex;align-items:center;gap:4px;margin-top:2px;">
+                      <div style="display:inline-flex;align-items:center;gap:4px;margin-top:2px;white-space:nowrap;">
                         <span class="mono text-muted" style="font-size:11px;">MAC: ${esc(c.active_mac || '-')}</span>
-                        ${c.active_mac ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:0 5px;font-size:10px;" onclick="Views.resetCustomerMacNow(${c.id}, '${escJs(c.full_name)}')" title="Reset MAC Binding">🔓</button>` : ''}
+                        ${c.active_mac ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:0 5px;font-size:10px;line-height:1.4;" onclick="Views.resetCustomerMacNow(${c.id}, '${escJs(c.full_name)}')" title="Reset MAC Binding">🔓</button>` : ''}
                       </div>
                       <div class="text-muted" style="font-size:10.5px;margin-top:3px;">
                         NAS: <b>${esc(c.router_name || c.active_nas || '-')}</b>${c.odp_code ? ` • ${esc(c.odp_code)} #${c.odp_port || 0}` : ''}
@@ -492,7 +499,9 @@ function toggleCmLowSignalFilter() {
 }
 
 function removeCmFilterChip(key) {
-  if (key === 'mode') {
+  if (key === 'tab_paused') {
+    _cmTab = 'online';
+  } else if (key === 'mode') {
     _cmMode = 'all';
   } else if (key === 'low_signal_only') {
     _cmFilters.low_signal_only = false;
@@ -537,6 +546,7 @@ function applyCustMonitorSmartFilter(kind, val = null) {
 }
 
 function resetCustomerMonitorFilters() {
+  if (_cmTab === 'paused') _cmTab = 'online';
   _cmMode = 'all';
   _cmFilters = { router_id: 'all', package_id: 'all', odp_id: 'all', area: 'all', low_signal_only: false, q: '' };
   const vc = document.getElementById('viewContainer');

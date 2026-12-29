@@ -33,7 +33,7 @@ class CustomerMonitorService
         $now = date('Y-m-d H:i:s');
 
         $tab = strtolower(trim((string) ($filters['tab'] ?? 'online')));
-        if (!in_array($tab, ['online', 'offline', 'isolated', 'suspended', 'terminated', 'all'], true)) {
+        if (!in_array($tab, ['online', 'offline', 'isolated', 'suspended', 'terminated', 'paused', 'all'], true)) {
             $tab = 'online';
         }
 
@@ -144,6 +144,7 @@ class CustomerMonitorService
             'isolated'   => 0,
             'suspended'  => 0,
             'terminated' => 0,
+            'paused'     => 0,
             'all'        => 0,
         ];
 
@@ -201,6 +202,9 @@ class CustomerMonitorService
             }
 
             $stype = strtolower(trim((string) ($c['service_type'] ?? 'pppoe')));
+            if ($stype === 'dedicated') {
+                $stype = 'static';
+            }
             if (!in_array($stype, ['pppoe', 'hotspot', 'static'], true)) {
                 $stype = 'pppoe';
             }
@@ -407,8 +411,15 @@ class CustomerMonitorService
             if (isset($counts[$liveState])) {
                 $counts[$liveState]++;
             }
+            if (in_array($liveState, ['suspended', 'terminated'], true)) {
+                $counts['paused']++;
+            }
 
-            if ($tab !== 'all' && $liveState !== $tab) {
+            if ($tab === 'paused') {
+                if (!in_array($liveState, ['suspended', 'terminated'], true)) {
+                    continue;
+                }
+            } elseif ($tab !== 'all' && $liveState !== $tab) {
                 continue;
             }
 
@@ -910,8 +921,8 @@ class CustomerMonitorService
         $c = $this->loadCustomerOrFail($customerId);
         $upd = [];
 
-        if (!empty($in['service_type']) && in_array($in['service_type'], ['pppoe', 'hotspot', 'static'], true)) {
-            $upd['service_type'] = (string) $in['service_type'];
+        if (!empty($in['service_type']) && in_array($in['service_type'], ['pppoe', 'hotspot', 'static', 'dedicated'], true)) {
+            $upd['service_type'] = $in['service_type'] === 'static' ? 'dedicated' : (string) $in['service_type'];
         }
         if (!empty($in['package_id'])) {
             $pkg = $this->db->queryOne('SELECT id, name FROM packages WHERE id = :id', [':id' => (int) $in['package_id']]);
@@ -1147,6 +1158,8 @@ class CustomerMonitorService
              ORDER BY due_date ASC LIMIT 10",
             [':cid' => $customerId]
         );
+
+        $c['service_type'] = (($c['service_type'] ?? 'pppoe') === 'dedicated') ? 'static' : ($c['service_type'] ?? 'pppoe');
 
         return [
             'customer'        => $c,
