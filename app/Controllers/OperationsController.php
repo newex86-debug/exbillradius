@@ -645,6 +645,33 @@ class OperationsController
             }
         }
         $this->db->execute("DELETE FROM vouchers WHERE batch_code = :b AND status = 'unused'", [':b' => $batch]);
+        $openBill = $this->db->queryOne(
+            "SELECT id FROM reseller_bills WHERE batch_code = :b AND status IN ('unpaid', 'overdue', 'promised') AND COALESCE(paid_amount, 0) <= 0 LIMIT 1",
+            [':b' => $batch]
+        );
+        if ($openBill) {
+            $rem = $this->db->queryOne(
+                'SELECT COUNT(*) AS cnt, COALESCE(SUM(ROUND(price * (1 - COALESCE(reseller_commission_pct, 0) / 100.0))), 0) AS net_amt FROM vouchers WHERE batch_code = :b',
+                [':b' => $batch]
+            );
+            $remCnt = (int) ($rem['cnt'] ?? 0);
+            $remNet = round((float) ($rem['net_amt'] ?? 0), 2);
+            $now = date('Y-m-d H:i:s');
+            if ($remCnt <= 0) {
+                $this->db->update('reseller_bills', [
+                    'voucher_count' => 0,
+                    'total_amount'  => 0,
+                    'status'        => 'void',
+                    'updated_at'    => $now,
+                ], 'id = :id', [':id' => (int) $openBill['id']]);
+            } else {
+                $this->db->update('reseller_bills', [
+                    'voucher_count' => $remCnt,
+                    'total_amount'  => $remNet,
+                    'updated_at'    => $now,
+                ], 'id = :id', [':id' => (int) $openBill['id']]);
+            }
+        }
         $cnt = count($unused);
         $this->auth->audit((int) $actor['id'], $actor['full_name'], 'VOUCHER_BATCH_DELETE', "Menghapus {$cnt} voucher unused pada batch {$batch} + cleanup RADIUS");
         Response::ok(['deleted' => $cnt], "{$cnt} voucher belum terpakai di batch {$batch} berhasil dihapus beserta data RADIUS-nya.");

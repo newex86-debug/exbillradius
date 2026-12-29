@@ -611,6 +611,37 @@ class VoucherMonitorService
         }
         $this->db->execute('DELETE FROM vouchers WHERE id = :id', [':id' => $voucherId]);
 
+        // Sinkronkan tagihan reseller yang belum dibayar jika voucher belum terpakai dihapus dari batch-nya
+        $batchCode = trim((string) ($v['batch_code'] ?? ''));
+        if ($batchCode !== '' && ($v['status'] ?? '') === 'unused') {
+            $openBill = $this->db->queryOne(
+                "SELECT id, paid_amount, status FROM reseller_bills WHERE batch_code = :b AND status IN ('unpaid', 'overdue', 'promised') AND COALESCE(paid_amount, 0) <= 0 LIMIT 1",
+                [':b' => $batchCode]
+            );
+            if ($openBill) {
+                $rem = $this->db->queryOne(
+                    'SELECT COUNT(*) AS cnt, COALESCE(SUM(ROUND(price * (1 - COALESCE(reseller_commission_pct, 0) / 100.0))), 0) AS net_amt FROM vouchers WHERE batch_code = :b',
+                    [':b' => $batchCode]
+                );
+                $remCnt = (int) ($rem['cnt'] ?? 0);
+                $remNet = round((float) ($rem['net_amt'] ?? 0), 2);
+                if ($remCnt <= 0) {
+                    $this->db->update('reseller_bills', [
+                        'voucher_count' => 0,
+                        'total_amount'  => 0,
+                        'status'        => 'void',
+                        'updated_at'    => $now,
+                    ], 'id = :id', [':id' => (int) $openBill['id']]);
+                } else {
+                    $this->db->update('reseller_bills', [
+                        'voucher_count' => $remCnt,
+                        'total_amount'  => $remNet,
+                        'updated_at'    => $now,
+                    ], 'id = :id', [':id' => (int) $openBill['id']]);
+                }
+            }
+        }
+
         $this->auth->audit(
             (int) ($actor['id'] ?? 0),
             $actor['full_name'] ?? 'Admin',

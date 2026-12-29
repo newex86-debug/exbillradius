@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.27';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.28';
 
 // =========================================================================
 // 8. HOTSPOT & VOUCHER GENERATOR (SMART MIKHMON-CLASS ENGINE)
@@ -213,8 +213,9 @@ async function vouchers(el, overrideFilter = null) {
                       ${v.expires_at ? `<div class="text-muted mono" style="font-size:10px;margin-top:3px;">Exp: ${esc(String(v.expires_at).slice(0, 16))}</div>` : ''}
                     </td>
                     <td class="text-right" style="white-space:nowrap;">
-                      <button class="btn btn-ghost btn-sm" onclick="Views.copyVoucherCred('${escJs(copyPayload)}')" title="Salin kode voucher">📋</button>
-                      ${v.status === 'unused' ? `<button class="btn btn-success btn-sm" onclick="Views.markVoucherSold(${v.id}, '${escJs(v.code)}')" title="Tandai sudah terjual &amp; aktifkan">✓ Jual</button>` : ''}
+                      <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.copyVoucherCred('${escJs(copyPayload)}')" title="Salin kode voucher">📋</button>
+                      ${v.status === 'unused' ? `<button type="button" class="btn btn-success btn-sm inv-btn-xs" onclick="Views.markVoucherSold(${v.id}, '${escJs(v.code)}')" title="Tandai sudah terjual &amp; aktifkan">✓ Jual</button>` : ''}
+                      <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" style="color:var(--rose);border-color:rgba(159,41,66,0.28);" onclick="Views.deleteVoucher(${v.id}, '${escJs(v.code)}', '${escJs(v.status || '')}')" title="Hapus voucher &amp; bersihkan FreeRADIUS">🗑 Hapus</button>
                     </td>
                   </tr>
                 `;
@@ -449,6 +450,20 @@ async function markVoucherSold(id, code) {
   try {
     const res = await api('voucher_mark_sold', { method: 'POST', body: { id } });
     toast(res.message, 'success');
+    const el = document.getElementById('viewContainer');
+    if (el) vouchers(el);
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+async function deleteVoucher(id, code, status = '') {
+  const isUnused = status === 'unused';
+  const msg = isUnused
+    ? `Hapus voucher ${code}?\n\nVoucher ini akan dihapus beserta akun FreeRADIUS-nya (jika terhubung ke tagihan kasbon reseller yang belum dibayar, total tagihan otomatis disesuaikan).`
+    : `Hapus voucher ${code} (status: ${status || 'aktif'})?\n\nSesi WiFi aktif dan akses FreeRADIUS akan langsung diputus dan dihapus permanen. Catatan pembayaran kas yang sudah masuk tetap terjaga.`;
+  if (!confirm(msg)) return;
+  try {
+    const res = await api('voucher_delete', { method: 'POST', body: { id } });
+    toast(res.message || `Voucher ${code} berhasil dihapus.`, 'success');
     const el = document.getElementById('viewContainer');
     if (el) vouchers(el);
   } catch (err) { toast(err.message, 'error'); }
@@ -1782,5 +1797,6 @@ export const exportsMap = {
   filterVoucherByBatch,
   copyVoucherCred,
   markVoucherSold,
+  deleteVoucher,
   deleteVoucherBatch,
 };

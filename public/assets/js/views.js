@@ -2,9 +2,9 @@
  * VizBill — Modular ES View Loader & Lazy Registry Bridge
  * Splits the 11 domain modules cleanly into assets/js/views/*.js with on-demand browser caching.
  */
-import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.27';
+import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.28';
 
-const VERSION = '11.27';
+const VERSION = '11.28';
 const VIEWS_BASE = new URL('./views/', import.meta.url).href;
 const METHOD_TO_MODULE = {
     "dashboard": "dashboard.js",
@@ -231,6 +231,7 @@ const METHOD_TO_MODULE = {
     "filterVoucherByBatch": "vouchers.js",
     "copyVoucherCred": "vouchers.js",
     "markVoucherSold": "vouchers.js",
+    "deleteVoucher": "vouchers.js",
     "deleteVoucherBatch": "vouchers.js",
     "finance": "global_cashbook.js",
     "whatsapp": "finance.js",
