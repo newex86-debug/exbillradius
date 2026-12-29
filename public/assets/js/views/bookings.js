@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair } from './shared.js?v=10.95';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair } from './shared.js?v=10.96';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
@@ -968,9 +968,10 @@ async function openBookingModal() {
           <div class="form-group full">
             <label class="form-label">Koordinat GPS / Shareloc Rumah <span class="text-muted" style="font-weight:500;">Opsional (untuk Radar Tikor ODP Terdekat)</span></label>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <input type="text" id="bkCoordPaste" class="input mono" style="flex:1 1 220px;font-size:11.5px;" placeholder="Tempel Link Google Maps / Tikor (-6.2615, 106.8195)" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();}">
-              <input type="number" step="0.0000001" min="-90" max="90" name="latitude" id="bkLatInp" class="input mono" style="width:125px;font-size:11.5px;" placeholder="Lat">
-              <input type="number" step="0.0000001" min="-180" max="180" name="longitude" id="bkLngInp" class="input mono" style="width:125px;font-size:11.5px;" placeholder="Lng">
+              <input type="text" id="bkCoordPaste" class="input mono" style="flex:1 1 200px;font-size:11.5px;" placeholder="Tempel Link Google Maps / Tikor (-6.2615, 106.8195)" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();}">
+              <input type="number" step="any" min="-90" max="90" name="latitude" id="bkLatInp" class="input mono" style="width:120px;font-size:11.5px;" placeholder="Lat">
+              <input type="number" step="any" min="-180" max="180" name="longitude" id="bkLngInp" class="input mono" style="width:120px;font-size:11.5px;" placeholder="Lng">
+              <button type="button" id="bkGpsBtn" class="btn btn-ghost btn-sm" style="height:34px;padding:0 10px;font-size:11px;" title="Ambil Koordinat GPS Perangkat">📍 GPS</button>
             </div>
           </div>
         </div>
@@ -1176,13 +1177,42 @@ async function openBookingModal() {
   const bkPaste = document.getElementById('bkCoordPaste');
   const bkLat = document.getElementById('bkLatInp');
   const bkLng = document.getElementById('bkLngInp');
+  const bkGpsBtn = document.getElementById('bkGpsBtn');
   if (bkPaste) {
     bkPaste.addEventListener('input', () => {
       const p = parseGeoCoordPair(bkPaste.value);
       if (p) {
         if (bkLat) bkLat.value = p.lat.toFixed(7);
         if (bkLng) bkLng.value = p.lng.toFixed(7);
+        toast(`Koordinat terbaca: ${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`, 'success');
+      } else if (/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(bkPaste.value)) {
+        toast('Link pendek Maps belum berisi angka tikor. Buka link lalu salin URL lengkap.', 'warning');
       }
+    });
+  }
+  if (bkGpsBtn) {
+    bkGpsBtn.addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        toast('Browser tidak mendukung GPS langsung.', 'warning');
+        return;
+      }
+      bkGpsBtn.disabled = true;
+      bkGpsBtn.textContent = '⏳...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          bkGpsBtn.disabled = false;
+          bkGpsBtn.textContent = '📍 GPS';
+          if (bkLat) bkLat.value = pos.coords.latitude.toFixed(7);
+          if (bkLng) bkLng.value = pos.coords.longitude.toFixed(7);
+          toast('Lokasi GPS perangkat berhasil diambil.', 'success');
+        },
+        (err) => {
+          bkGpsBtn.disabled = false;
+          bkGpsBtn.textContent = '📍 GPS';
+          toast(`Gagal membaca GPS (${err.message || 'izin ditolak'}).`, 'warning');
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
     });
   }
 
@@ -1231,7 +1261,7 @@ async function openBookingScheduleModal(id) {
   const b = detail.booking;
   const schedDate = b.scheduled_date || b.preferred_date || new Date().toISOString().slice(0, 10);
   let techs = (await api('booking_technicians', { params: { pop_id: b.pop_id, date: schedDate } })).data || [];
-  const odps = (state.cache.odps || []).filter(o => !b.pop_id || Number(o.pop_id) === Number(b.pop_id));
+  const odps = (state.cache.odps || []).filter(o => !b.pop_id || Number(o.pop_id) === Number(b.pop_id) || Number(o.id) === Number(b.odp_id || 0));
   const allOdps = odps.length ? odps : (state.cache.odps || []);
   let selectedTechIds = Array.isArray(b.technician_ids) && b.technician_ids.length
     ? b.technician_ids.map(x => Number(x)).filter(x => x > 0)
@@ -1518,7 +1548,7 @@ async function openBookingCompleteModal(id) {
   const b = detail.booking;
   const chk = detail.checklist || {};
   const isHotspot = b.service_type === 'hotspot';
-  const odps = (state.cache.odps || []).filter(o => !b.pop_id || Number(o.pop_id) === Number(b.pop_id));
+  const odps = (state.cache.odps || []).filter(o => !b.pop_id || Number(o.pop_id) === Number(b.pop_id) || Number(o.id) === Number(b.odp_id || 0));
   const allOdps = odps.length ? odps : (state.cache.odps || []);
   const initSnOn = (b.ont_serial_enabled !== undefined && b.ont_serial_enabled !== null)
     ? Number(b.ont_serial_enabled) === 1
@@ -1548,7 +1578,7 @@ async function openBookingCompleteModal(id) {
               const rxVal = hasRx ? b.rx_power_dbm : (needOptical ? -19.2 : '');
               return `
                 <label class="form-label">Redaman Optik RX (dBm) ${needOptical ? '*' : '<span class="text-muted">(Opsional)</span>'} <span id="cmpOptBadge">${rxVal !== '' ? opticalBadge(rxVal) : '<span class="badge badge-muted">Non-Optik</span>'}</span></label>
-                <input class="input mono" type="number" step="0.1" min="-40" max="-6" id="cmpRxPower" name="rx_power_dbm" value="${rxVal}" placeholder="${needOptical ? '-19.2' : 'Kosongkan jika LAN/AP'}" ${needOptical ? 'required' : ''}>
+                <input class="input mono" type="number" step="any" min="-40" max="-6" id="cmpRxPower" name="rx_power_dbm" value="${rxVal}" placeholder="${needOptical ? '-19.2' : 'Kosongkan jika LAN/AP'}" ${needOptical ? 'required' : ''}>
               `;
             })()}
           </div>
@@ -1807,8 +1837,8 @@ async function openBookingCompleteModal(id) {
     const btn = document.getElementById('btnCompleteSubmit');
     const fd = new FormData(e.target);
     const body = Object.fromEntries(fd.entries());
-    const snOn = b.ont_serial_enabled === undefined || b.ont_serial_enabled === null || Number(b.ont_serial_enabled) === 1;
-    const macOn = b.mac_address_enabled === undefined || b.mac_address_enabled === null || Number(b.mac_address_enabled) === 1;
+    const snOn = !cmpSnTog || cmpSnTog.checked;
+    const macOn = !cmpMacTog || cmpMacTog.checked;
     body.ont_serial_enabled = snOn ? 1 : 0;
     body.mac_address_enabled = macOn ? 1 : 0;
     if (!snOn) body.ont_serial = '';

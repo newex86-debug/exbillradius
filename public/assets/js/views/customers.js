@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderExecutiveTiles, getInitials, EXEC_ICONS, mountOdpRadarWidget } from './shared.js?v=10.95';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderExecutiveTiles, getInitials, EXEC_ICONS, mountOdpRadarWidget } from './shared.js?v=10.96';
 
 // =========================================================================
 // 3. MANAJEMEN PELANGGAN & CRM
@@ -612,11 +612,11 @@ async function openCustomerModal(existing = null, opts = {}) {
           </div>
           <div class="form-group">
             <label class="form-label">Latitude GPS <span class="text-muted" style="font-weight:500;">Opsional (Radar Tikor)</span></label>
-            <input class="input mono" name="latitude" type="number" step="0.0000001" min="-90" max="90" value="${c.latitude !== null && c.latitude !== undefined && c.latitude !== '' ? esc(c.latitude) : ''}" placeholder="-6.2615000">
+            <input class="input mono" name="latitude" type="number" step="any" min="-90" max="90" value="${c.latitude !== null && c.latitude !== undefined && c.latitude !== '' ? esc(c.latitude) : ''}" placeholder="-6.2615000">
           </div>
           <div class="form-group">
             <label class="form-label">Longitude GPS <span class="text-muted" style="font-weight:500;">Opsional (Radar Tikor)</span></label>
-            <input class="input mono" name="longitude" type="number" step="0.0000001" min="-180" max="180" value="${c.longitude !== null && c.longitude !== undefined && c.longitude !== '' ? esc(c.longitude) : ''}" placeholder="106.8195000">
+            <input class="input mono" name="longitude" type="number" step="any" min="-180" max="180" value="${c.longitude !== null && c.longitude !== undefined && c.longitude !== '' ? esc(c.longitude) : ''}" placeholder="106.8195000">
           </div>
         </div>
       </div>
@@ -674,7 +674,7 @@ async function openCustomerModal(existing = null, opts = {}) {
               <span>Redaman Optik RX (dBm)</span>
               <span id="custRxBadge">${opticalBadge(c.rx_power_dbm ?? -19.2)}</span>
             </label>
-            <input id="custRxInput" class="input mono" type="number" step="0.1" name="rx_power_dbm" placeholder="-19.2" value="${c.rx_power_dbm ?? -19.2}">
+            <input id="custRxInput" class="input mono" type="number" step="any" name="rx_power_dbm" placeholder="-19.2" value="${c.rx_power_dbm ?? -19.2}">
           </div>
           <div class="form-group full" id="custOdpRadarWrap"></div>
           <div class="form-group full" id="custOdpMatrixWrap"></div>
@@ -1004,7 +1004,7 @@ async function openCustomerModal(existing = null, opts = {}) {
 
   let currentPkgId = Number(c.package_id || 0);
   let currentRouterId = Number(c.router_id || 0);
-  let currentOdpId = (c.odp_id !== undefined && c.odp_id !== null) ? Number(c.odp_id || 0) : -1;
+  let currentOdpId = c.id ? Number(c.odp_id || 0) : ((c.odp_id !== undefined && c.odp_id !== null) ? Number(c.odp_id || 0) : -1);
   const custFormEl = document.getElementById('customerForm');
   const custLatInp = custFormEl ? custFormEl.querySelector('input[name="latitude"]') : null;
   const custLngInp = custFormEl ? custFormEl.querySelector('input[name="longitude"]') : null;
@@ -1299,6 +1299,7 @@ async function openCustomerModal(existing = null, opts = {}) {
       initialLng: c.longitude,
       latInputEl: custLatInp,
       lngInputEl: custLngInp,
+      areaInputEl: document.getElementById('custAreaInput'),
       customerArea: c.area || '',
       customerLabel: c.full_name || 'Rumah Pelanggan',
       autoOpenIfGps: false,

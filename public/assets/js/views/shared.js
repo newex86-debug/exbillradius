@@ -213,10 +213,11 @@ export function formatGeoDist(meters) {
 export function parseGeoCoordPair(raw) {
   const s = String(raw || '').trim();
   if (!s) return null;
+  // Prioritize exact pin coordinates (!3d/!4d & ?q=/?ll=) over viewport center (@lat,lng)
   const patterns = [
-    /@(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/,
-    /[?&](?:q|ll|query|center)=(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/,
     /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
+    /[?&](?:q|ll|query|center)=(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/,
+    /@(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/,
     /(-?\d{1,2}\.\d+)\s*[,\s;]+\s*(-?\d{1,3}\.\d+)/,
   ];
   for (const rx of patterns) {
@@ -245,6 +246,7 @@ export function mountOdpRadarWidget(opts = {}) {
     latInputEl = null,
     lngInputEl = null,
     cableInputEl = null,
+    areaInputEl = null,
     customerArea = '',
     customerLabel = 'Rumah Pelanggan',
     autoOpenIfGps = true,
@@ -253,13 +255,14 @@ export function mountOdpRadarWidget(opts = {}) {
   if (!containerEl || !selectEl) return null;
 
   let odpsList = Array.isArray(initOdps) ? initOdps.slice() : [];
+  let activeArea = String(customerArea || '');
   const hasInitGps = isValidGeoCoord(initialLat, initialLng);
   let isOpen = Boolean(autoOpenIfGps && hasInitGps);
   let drawnNodes = [];
 
   const renderCoordsBlock = (latInputEl && lngInputEl) ? '' : `
-    <input type="number" step="0.0000001" min="-90" max="90" name="latitude" id="radarLatInp_${selectEl.id}" class="input mono odp-radar-coord-inp" value="${hasInitGps ? esc(initialLat) : ''}" placeholder="Latitude (-6.2615)">
-    <input type="number" step="0.0000001" min="-180" max="180" name="longitude" id="radarLngInp_${selectEl.id}" class="input mono odp-radar-coord-inp" value="${hasInitGps ? esc(initialLng) : ''}" placeholder="Longitude (106.8195)">
+    <input type="number" step="any" min="-90" max="90" name="latitude" id="radarLatInp_${selectEl.id}" class="input mono odp-radar-coord-inp" value="${hasInitGps ? esc(initialLat) : ''}" placeholder="Latitude (-6.2615)">
+    <input type="number" step="any" min="-180" max="180" name="longitude" id="radarLngInp_${selectEl.id}" class="input mono odp-radar-coord-inp" value="${hasInitGps ? esc(initialLng) : ''}" placeholder="Longitude (106.8195)">
   `;
 
   containerEl.innerHTML = `
@@ -310,7 +313,8 @@ export function mountOdpRadarWidget(opts = {}) {
 
   const computeRanked = () => {
     const home = readHomeCoords();
-    const areaLow = String(customerArea || '').trim().toLowerCase();
+    const rawArea = areaInputEl ? areaInputEl.value : activeArea;
+    const areaLow = String(rawArea || '').trim().toLowerCase();
     const ranked = odpsList.map(o => {
       const total = Math.max(1, Number(o.total_ports || 8));
       const used = Math.max(0, Number(o.used_ports || 0));
@@ -342,6 +346,11 @@ export function mountOdpRadarWidget(opts = {}) {
 
   const selectOdpById = (odpId, distM = null) => {
     const val = String(odpId || '');
+    const hasOpt = Array.from(selectEl.options || []).some(o => String(o.value) === val);
+    if (!hasOpt) {
+      toast('Node ODP berada di cabang POP berbeda atau tidak tersedia pada daftar pilihan.', 'warning');
+      return;
+    }
     if (selectEl.value !== val) {
       selectEl.value = val;
       selectEl.dispatchEvent(new Event('change', { bubbles: true }));
@@ -408,8 +417,8 @@ export function mountOdpRadarWidget(opts = {}) {
     if (selectedItem && !visible.includes(selectedItem)) visible.push(selectedItem);
 
     const maxDist = Math.max(150, ...visible.map(r => r.distM || 0));
-    const latScale = Math.cos((home.lat * Math.PI) / 180) * 111320;
-    const lngScale = 111320;
+    const mPerDegLng = Math.cos((home.lat * Math.PI) / 180) * 111320;
+    const mPerDegLat = 111320;
 
     // Range label
     ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';
@@ -418,10 +427,10 @@ export function mountOdpRadarWidget(opts = {}) {
     ctx.fillText(`R: ${formatGeoDist(maxDist)}`, 7, 13);
 
     visible.forEach(item => {
-      const dxM = (Number(item.odp.longitude) - home.lng) * latScale;
-      const dyM = (Number(item.odp.latitude) - home.lat) * lngScale;
-      const px = cx + (dxM / maxDist) * maxR * 0.92;
-      const py = cy - (dyM / maxDist) * maxR * 0.92;
+      const dxM = (Number(item.odp.longitude) - home.lng) * mPerDegLng;
+      const dyM = (Number(item.odp.latitude) - home.lat) * mPerDegLat;
+      const px = Math.max(14, Math.min(w - 14, cx + (dxM / maxDist) * maxR * 0.92));
+      const py = Math.max(14, Math.min(h - 10, cy - (dyM / maxDist) * maxR * 0.92));
       const isSel = Number(item.odp.id) === selId;
       const col = item.free <= 0 ? '#ef4444' : (item.free <= 2 ? '#f59e0b' : '#10b981');
 
@@ -452,8 +461,9 @@ export function mountOdpRadarWidget(opts = {}) {
 
       ctx.fillStyle = isSel ? '#ffffff' : 'rgba(226, 232, 240, 0.85)';
       ctx.font = `${isSel ? '700' : '600'} 9px "JetBrains Mono", monospace`;
-      ctx.textAlign = px >= cx ? 'left' : 'right';
-      ctx.fillText(item.odp.code, px + (px >= cx ? 7 : -7), py + 3);
+      const alignRight = px > w - 58 || (px < cx && px >= 58);
+      ctx.textAlign = alignRight ? 'right' : 'left';
+      ctx.fillText(item.odp.code, px + (alignRight ? -7 : 7), py + 3);
 
       drawnNodes.push({ item, x: px, y: py });
     });
@@ -563,11 +573,14 @@ export function mountOdpRadarWidget(opts = {}) {
         if (lngInp) lngInp.value = parsed.lng.toFixed(7);
         render();
         toast(`Koordinat terbaca: ${parsed.lat.toFixed(6)}, ${parsed.lng.toFixed(6)}`, 'success');
+      } else if (/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(pasteInp.value)) {
+        toast('Link pendek Maps belum berisi angka tikor. Buka link dulu di browser lalu salin URL panjangnya.', 'warning');
       }
     });
   }
   if (latInp) latInp.addEventListener('input', render);
   if (lngInp) lngInp.addEventListener('input', render);
+  if (areaInputEl) areaInputEl.addEventListener('input', render);
   selectEl.addEventListener('change', render);
 
   if (gpsBtn) {
@@ -637,6 +650,10 @@ export function mountOdpRadarWidget(opts = {}) {
   return {
     setOdps(nextOdps) {
       odpsList = Array.isArray(nextOdps) ? nextOdps.slice() : [];
+      render();
+    },
+    setArea(nextArea) {
+      activeArea = String(nextArea || '');
       render();
     },
     refresh: render,

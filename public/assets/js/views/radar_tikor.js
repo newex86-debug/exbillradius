@@ -13,7 +13,8 @@ import {
   openModal,
   closeModal,
   navigate,
-} from './shared.js?v=10.95';
+  parseGeoCoordPair,
+} from './shared.js?v=10.96';
 
 const _tileCache = new Map();
 let _radarRaf = null;
@@ -64,16 +65,8 @@ function fmtDist(m) {
 }
 
 function parseCoordInput(raw) {
-  const str = String(raw || '').trim();
-  if (!str) return null;
-  // Support @lat,lng | ?q=lat,lng | ll=lat,lng | "lat, lng" | "lat lng"
-  const m = str.match(/(-?\d{1,2}\.\d{3,})\s*[,;\s]+\s*(-?\d{1,3}\.\d{3,})/);
-  if (!m) return null;
-  const lat = parseFloat(m[1]);
-  const lng = parseFloat(m[2]);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
-  if (Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001) return null;
-  return { lat: Number(lat.toFixed(7)), lng: Number(lng.toFixed(7)) };
+  const res = parseGeoCoordPair(raw);
+  return res ? { lat: Number(res.lat.toFixed(7)), lng: Number(res.lng.toFixed(7)) } : null;
 }
 
 function lngToWorldX(lng, zoom) {

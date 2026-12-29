@@ -605,6 +605,8 @@ class BookingService
 
         $this->db->beginTransaction();
         try {
+            $geo = $this->normalizeGeoPair($in);
+
             $bookingId = $this->db->insert('installation_bookings', [
                 'booking_code' => $code,
                 'tracking_token' => $token,
@@ -614,8 +616,8 @@ class BookingService
                 'identity_no' => trim((string) ($in['identity_no'] ?? '')),
                 'address' => $address,
                 'area' => $area,
-                'latitude' => isset($in['latitude']) && $in['latitude'] !== '' ? (float) $in['latitude'] : null,
-                'longitude' => isset($in['longitude']) && $in['longitude'] !== '' ? (float) $in['longitude'] : null,
+                'latitude' => $geo['latitude'],
+                'longitude' => $geo['longitude'],
                 'pop_id' => $popId,
                 'service_type' => $serviceType,
                 'package_id' => $packageId,
@@ -759,21 +761,13 @@ class BookingService
                 $surveyRes = 'feasible';
             }
 
-            $latVal = array_key_exists('latitude', $in)
-                ? (($in['latitude'] === '' || $in['latitude'] === null) ? null : (float) $in['latitude'])
-                : (isset($b['latitude']) && $b['latitude'] !== '' ? (float) $b['latitude'] : null);
-            $lngVal = array_key_exists('longitude', $in)
-                ? (($in['longitude'] === '' || $in['longitude'] === null) ? null : (float) $in['longitude'])
-                : (isset($b['longitude']) && $b['longitude'] !== '' ? (float) $b['longitude'] : null);
-            if (($latVal !== null && ($latVal < -90 || $latVal > 90)) || ($lngVal !== null && ($lngVal < -180 || $lngVal > 180))) {
-                throw new \InvalidArgumentException('Koordinat GPS tidak valid (Latitude -90..90, Longitude -180..180).');
-            }
+            $geo = $this->normalizeGeoPair($in, $b);
 
             $nextStatus = $b['status'] === 'booked' ? 'survey_scheduled' : (string) $b['status'];
 
             $this->db->update('installation_bookings', [
-                'latitude' => $latVal,
-                'longitude' => $lngVal,
+                'latitude' => $geo['latitude'],
+                'longitude' => $geo['longitude'],
                 'scheduled_date' => $schedDate,
                 'scheduled_slot' => $schedSlot,
                 'technician_id' => $techId,
@@ -993,19 +987,11 @@ class BookingService
             ];
 
             $cableUsed = isset($in['cable_used_meter']) ? max(0, (int) $in['cable_used_meter']) : (int) ($b['cable_used_meter'] ?: $b['distance_meter']);
-            $latVal = array_key_exists('latitude', $in)
-                ? (($in['latitude'] === '' || $in['latitude'] === null) ? null : (float) $in['latitude'])
-                : (isset($b['latitude']) && $b['latitude'] !== '' ? (float) $b['latitude'] : null);
-            $lngVal = array_key_exists('longitude', $in)
-                ? (($in['longitude'] === '' || $in['longitude'] === null) ? null : (float) $in['longitude'])
-                : (isset($b['longitude']) && $b['longitude'] !== '' ? (float) $b['longitude'] : null);
-            if (($latVal !== null && ($latVal < -90 || $latVal > 90)) || ($lngVal !== null && ($lngVal < -180 || $lngVal > 180))) {
-                throw new \InvalidArgumentException('Koordinat GPS tidak valid (Latitude -90..90, Longitude -180..180).');
-            }
+            $geo = $this->normalizeGeoPair($in, $b);
 
             $this->db->update('installation_bookings', [
-                'latitude' => $latVal,
-                'longitude' => $lngVal,
+                'latitude' => $geo['latitude'],
+                'longitude' => $geo['longitude'],
                 'router_id' => $routerId,
                 'odp_id' => $portAlloc['odp_id'],
                 'odp_port' => $portAlloc['odp_port'],
@@ -2181,6 +2167,40 @@ class BookingService
             'booking' => $b,
             'timeline' => $logs,
         ];
+    }
+
+    /**
+     * Validates, casts, and normalizes optional GPS coordinate pairs for bookings.
+     */
+    private function normalizeGeoPair(array $in, array $fallback = []): array
+    {
+        $parseAxis = static function (string $key, float $min, float $max, string $label) use ($in, $fallback): ?float {
+            if (array_key_exists($key, $in)) {
+                $raw = $in[$key];
+                if ($raw === '' || $raw === null) {
+                    return null;
+                }
+                if (!is_numeric($raw)) {
+                    throw new \InvalidArgumentException("Nilai {$label} harus berupa angka desimal valid.");
+                }
+                $val = round((float) $raw, 7);
+            } elseif (isset($fallback[$key]) && $fallback[$key] !== '' && $fallback[$key] !== null && is_numeric($fallback[$key])) {
+                $val = round((float) $fallback[$key], 7);
+            } else {
+                return null;
+            }
+            if ($val < $min || $val > $max) {
+                throw new \InvalidArgumentException("Koordinat {$label} tidak valid (rentang {$min} s/d {$max}).");
+            }
+            return $val;
+        };
+
+        $lat = $parseAxis('latitude', -90.0, 90.0, 'Latitude');
+        $lng = $parseAxis('longitude', -180.0, 180.0, 'Longitude');
+        if ($lat !== null && $lng !== null && abs($lat) < 0.00001 && abs($lng) < 0.00001) {
+            return ['latitude' => null, 'longitude' => null];
+        }
+        return ['latitude' => $lat, 'longitude' => $lng];
     }
 
     /**
