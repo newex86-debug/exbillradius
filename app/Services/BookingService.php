@@ -1027,6 +1027,10 @@ class BookingService
                 $actor['full_name']
             );
 
+            if ($ontSerial !== '') {
+                (new OntStockService($this->db, $this->auth))->markDeployedBySerial($ontSerial, 0, (string) $b['full_name'], $ontName, $macClean, $now);
+            }
+
             $this->db->commit();
         } catch (\Throwable $e) {
             $this->db->rollBack();
@@ -1751,6 +1755,10 @@ class BookingService
                 'bonus_hotspot_package_id' => $bonusPkgId,
                 'created_at' => $now,
             ]);
+
+            if ($ontSerial !== '') {
+                (new OntStockService($this->db, $this->auth))->markDeployedBySerial($ontSerial, (int) $customerId, (string) $b['full_name'], $ontName, $macAddr, $now);
+            }
 
             // Create First Invoice if applicable
             if ($mode !== 'no_invoice' && ($calc['total_before_unique'] > 0)) {

@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel } from './shared.js?v=11.13';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel } from './shared.js?v=11.14';
 
 // =========================================================================
 // 5. TAGIHAN, PEMBAYARAN, SURAT JANJI BAYAR & BAYAR SEBAGIAN
@@ -1088,7 +1088,7 @@ async function openBillingStopModal(customerId, sourceContext = 'Billing, Tagiha
           <select class="input" name="device_return_status" id="bsDevStatus">
             <option value="customer_owned">Milik Pelanggan (Tidak Perlu Ditarik)</option>
             <option value="pending_pickup">⏳ Belum Ditarik — Buat Tiket Penarikan Teknisi</option>
-            <option value="returned">✓ Sudah Dikembalikan ke Kantor POP</option>
+            <option value="returned">✓ Sudah Dikembalikan ke Kantor POP (ONT Masuk Stok Siap Pakai)</option>
           </select>
         </div>
 

@@ -55,5 +55,6 @@ return static function (Router $router): void {
     // Tickets & NOC SLA
     $router->authRoute('tickets', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->listTickets($popScope));
     $router->authRoute('ticket_create', fn (Container $c, array $actor) => $c->get('opsCtrl')->createTicket($actor));
-    $router->authRoute('ticket_update', fn (Container $c, array $actor) => $c->get('opsCtrl')->updateTicket($actor));
+    $router->authRoute('ticket_update', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->updateTicket($actor, $popScope));
+    $router->authRoute('ticket_ont_pickup', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->completeOntPickupTicket($actor, $popScope));
 };

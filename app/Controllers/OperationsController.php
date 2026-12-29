@@ -819,7 +819,10 @@ class OperationsController
     public function listTickets(?int $popId = null): never
     {
         $rows = $this->db->query(
-            "SELECT t.*, c.full_name, c.customer_code, c.phone, c.area, c.rx_power_dbm, p.code AS pop_code
+            "SELECT t.*, c.full_name, c.customer_code, c.phone, c.area, c.rx_power_dbm,
+                    c.ont_serial, c.ont_name, c.mac_address, c.device_return_status,
+                    c.static_ip, c.odp_id, c.odp_port, c.status AS customer_status,
+                    p.code AS pop_code
              FROM tickets t
              JOIN customers c ON c.id = t.customer_id
              LEFT JOIN pops p ON p.id = c.pop_id"
@@ -867,15 +870,47 @@ class OperationsController
         Response::ok(['id' => $id, 'ticket_no' => $tktNo], "Tiket {$tktNo} berhasil dibuat dengan target SLA {$slaHours} jam.");
     }
 
-    public function updateTicket(array $actor): never
+    public function updateTicket(array $actor, ?int $popScope = null): never
     {
         $in = Response::input();
         $id = (int) ($in['id'] ?? 0);
         if ($id <= 0) {
             Response::error('ID Tiket tidak valid.');
         }
+        $tkt = $this->db->queryOne(
+            'SELECT t.*, c.pop_id, c.ont_serial, c.device_return_status FROM tickets t JOIN customers c ON c.id = t.customer_id WHERE t.id = :id',
+            [':id' => $id]
+        );
+        if (!$tkt) {
+            Response::error('Tiket tidak ditemukan.', 404);
+        }
+        if ($popScope && !empty($tkt['pop_id']) && (int) $tkt['pop_id'] !== $popScope) {
+            Response::error('Akses ditolak: tiket berada di cabang POP lain.', 403);
+        }
         $rawSt = (string) ($in['status'] ?? 'open');
         $status = in_array($rawSt, ['open', 'in_progress', 'resolved', 'closed'], true) ? $rawSt : 'open';
+
+        if (
+            in_array($status, ['resolved', 'closed'], true)
+            && (string) ($tkt['category'] ?? '') === 'Penarikan Perangkat'
+            && (trim((string) ($tkt['ont_serial'] ?? '')) !== '' || (string) ($tkt['device_return_status'] ?? '') === 'pending_pickup')
+        ) {
+            try {
+                $ontSvc = new \App\Services\OntStockService($this->db, $this->auth);
+                $res = $ontSvc->recoverFromCustomer((int) $tkt['customer_id'], [
+                    'ticket_id'         => $id,
+                    'condition_grade'   => (string) ($in['condition_grade'] ?? 'good'),
+                    'release_odp'       => !isset($in['release_odp']) || !empty($in['release_odp']),
+                    'release_static_ip' => !isset($in['release_static_ip']) || !empty($in['release_static_ip']),
+                    'notes'             => trim((string) ($in['resolution_notes'] ?? '')),
+                ], $actor, $popScope);
+                $msg = 'Tiket penarikan selesai — ' . ($res['ont_serial'] !== '' ? "ONT {$res['ont_serial']} masuk Stok ({$res['stock_status']})" : 'perangkat ditandai sudah ditarik') . '!';
+                Response::ok($res, $msg);
+            } catch (\Throwable $e) {
+                Response::error($e->getMessage(), 422);
+            }
+        }
+
         $data = [
             'status' => $status,
             'assigned_to' => trim((string) ($in['assigned_to'] ?? 'Budi Santoso')),
@@ -887,6 +922,48 @@ class OperationsController
         $this->db->update('tickets', $data, 'id = :id', [':id' => $id]);
         $this->auth->audit((int) $actor['id'], $actor['full_name'], 'TICKET_UPDATE', "Update status tiket #{$id} → {$status}", 'ticket', $id);
         Response::ok(['id' => $id], 'Status tiket berhasil diperbarui.');
+    }
+
+    public function completeOntPickupTicket(array $actor, ?int $popScope = null): never
+    {
+        $in = Response::input();
+        $ticketId = (int) ($in['ticket_id'] ?? ($in['id'] ?? 0));
+        $customerId = (int) ($in['customer_id'] ?? 0);
+        if ($ticketId > 0 && $customerId <= 0) {
+            $row = $this->db->queryOne('SELECT customer_id FROM tickets WHERE id = :id', [':id' => $ticketId]);
+            if ($row) {
+                $customerId = (int) $row['customer_id'];
+            }
+        }
+        if ($customerId <= 0) {
+            Response::error('ID Tiket atau Pelanggan tidak valid.', 400);
+        }
+        try {
+            $ontSvc = new \App\Services\OntStockService($this->db, $this->auth);
+            $res = $ontSvc->recoverFromCustomer($customerId, [
+                'ticket_id'         => $ticketId ?: null,
+                'ont_serial'        => trim((string) ($in['ont_serial'] ?? '')),
+                'ont_name'          => trim((string) ($in['ont_name'] ?? '')),
+                'mac_address'       => trim((string) ($in['mac_address'] ?? '')),
+                'condition_grade'   => trim((string) ($in['condition_grade'] ?? 'good')),
+                'release_odp'       => !isset($in['release_odp']) || !empty($in['release_odp']),
+                'release_static_ip' => !isset($in['release_static_ip']) || !empty($in['release_static_ip']),
+                'notes'             => trim((string) ($in['notes'] ?? '')),
+            ], $actor, $popScope);
+
+            $parts = [];
+            if ($res['ont_serial'] !== '') {
+                $parts[] = $res['stock_status'] === 'ready'
+                    ? "ONT SN {$res['ont_serial']} masuk Stok Siap Pakai"
+                    : "ONT SN {$res['ont_serial']} dicatat Rusak/Afkir";
+            }
+            if (!empty($res['odp_released'])) $parts[] = 'Port ODP dilepas';
+            if (!empty($res['ip_released'])) $parts[] = 'IP Static dilepas';
+            $extra = $parts ? ' (' . implode(' • ', $parts) . ')' : '';
+            Response::ok($res, "Penarikan perangkat {$res['customer_name']} selesai{$extra}.");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
     }
 
     // --- WHATSAPP GATEWAY & BROADCAST ---

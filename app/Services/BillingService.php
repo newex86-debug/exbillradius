@@ -1507,6 +1507,8 @@ class BillingService
         $cancelledPromisesCount = 0;
         $closedTicketsCount = 0;
         $closedTunnelsCount = 0;
+        $ontRestockedSerial = '';
+        $ontStockStatus = '';
         $refundEntryNo = null;
         $ticketNo = null;
 
@@ -1789,6 +1791,28 @@ class BillingService
                 $closedTunnelsCount = 0;
             }
 
+            // 7b. If ONT was returned immediately at termination, restock into ont_stock_units & free premise SN/MAC
+            if ($devStatus === 'returned' && trim((string) ($c['ont_serial'] ?? '')) !== '') {
+                $ontSvc = new OntStockService($this->db, $this->auth);
+                $ontRec = $ontSvc->recoverFromCustomer(
+                    $customerId,
+                    [
+                        'ont_serial'        => (string) ($c['ont_serial'] ?? ''),
+                        'ont_name'          => (string) ($c['ont_name'] ?? ''),
+                        'mac_address'       => (string) ($c['mac_address'] ?? ''),
+                        'condition_grade'   => (string) ($in['condition_grade'] ?? 'good'),
+                        'release_odp'       => $releaseOdp,
+                        'release_static_ip' => $releaseIp,
+                        'notes'             => "Ditarik langsung saat Stop Permanen ({$reason})",
+                    ],
+                    $actor,
+                    $popScope,
+                    true
+                );
+                $ontRestockedSerial = (string) ($ontRec['ont_serial'] ?? '');
+                $ontStockStatus = (string) ($ontRec['stock_status'] ?? '');
+            }
+
             $this->db->commit();
         } catch (\Throwable $e) {
             if ($this->db->pdo()->inTransaction()) {
@@ -1832,6 +1856,7 @@ class BillingService
         if ($releaseOdp && $oldOdpId) $extras[] = 'Port ODP dilepas';
         if ($releaseIp && $oldIp !== '') $extras[] = "IP {$oldIp} dilepas";
         if ($ticketNo) $extras[] = "Tiket Penarikan {$ticketNo}";
+        if ($ontRestockedSerial !== '') $extras[] = "ONT {$ontRestockedSerial} masuk stok ({$ontStockStatus})";
         if ($closedTicketsCount > 0) $extras[] = "{$closedTicketsCount} tiket gangguan ditutup";
         $extraStr = $extras ? ' (' . implode(', ', $extras) . ')' : '';
 
@@ -1865,6 +1890,8 @@ class BillingService
             'odp_released'              => $releaseOdp && (bool) $oldOdpId,
             'ip_released'               => $releaseIp && $oldIp !== '',
             'ticket_no'                 => $ticketNo,
+            'ont_restocked_serial'      => $ontRestockedSerial,
+            'ont_stock_status'          => $ontStockStatus,
             'closed_tickets_count'      => $closedTicketsCount,
             'closed_tunnels_count'      => $closedTunnelsCount,
             'pod'                       => $podRes,

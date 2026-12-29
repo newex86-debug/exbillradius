@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.13';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.14';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
@@ -1626,6 +1626,13 @@ async function openBookingCompleteModal(id) {
             </div>
             <input id="cmpOntSerial" class="input mono" name="ont_serial" value="${esc(initSnOn ? (b.ont_serial || '') : '')}" placeholder="${initSnOn ? 'Otomatis jika kosong (ZTEGC...)' : 'Dinonaktifkan (Tanpa SN)'}" autocomplete="off" ${initSnOn ? '' : 'disabled'} style="${initSnOn ? '' : 'opacity:0.52;'}">
             <div id="cmpOntSnHint" class="text-muted" style="font-size:10.5px;margin-top:5px;">${initSnOn ? 'Scan / ketik SN otomatis mendeteksi merk ONT (ZTEG, HWTC, FHTT)' : 'Mode OFF: Serial Number ONT tidak wajib / dikosongkan.'}</div>
+            ${Array.isArray(state.cache.ontStockReady) && state.cache.ontStockReady.length ? `
+              <div style="margin-top:6px;">
+                <div class="text-muted" style="font-size:10px;margin-bottom:3px;">📦 Pakai Stok ONT Cabutan Siap Pakai (${state.cache.ontStockReady.length}):</div>
+                <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                  ${state.cache.ontStockReady.slice(0, 5).map(u => `<button type="button" class="btn btn-ghost btn-sm cmp-ont-stock-chip" data-sn="${esc(u.ont_serial)}" data-name="${esc(u.ont_name || '')}" data-mac="${esc(u.mac_address || '')}" style="padding:2px 7px;font-size:10px;border-color:rgba(16,185,129,0.4);color:var(--emerald);" title="Ex: ${esc(u.source_customer_name || 'Gudang')} • ${esc(u.ont_name || '')}">📦 ${esc(u.ont_serial)}${u.ont_name ? ' (' + esc(u.ont_name) + ')' : ''}</button>`).join('')}
+                </div>
+              </div>` : ''}
           </div>
           <div class="form-group">
             <label class="form-label">Panjang Kabel Terpakai (m)</label>
@@ -1746,6 +1753,31 @@ async function openBookingCompleteModal(id) {
       syncOntDetect();
     });
   }
+  document.querySelectorAll('.cmp-ont-stock-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const sn = btn.getAttribute('data-sn') || '';
+      const nm = btn.getAttribute('data-name') || '';
+      const mc = btn.getAttribute('data-mac') || '';
+      if (cmpSnTog && !cmpSnTog.checked) {
+        cmpSnTog.checked = true;
+        cmpSnTog.dispatchEvent(new Event('change'));
+      }
+      if (cmpOntSerial) {
+        cmpOntSerial.value = sn;
+        _savedSnVal = sn;
+      }
+      if (cmpOntName && nm) cmpOntName.value = nm;
+      if (mc && cmpMacInp) {
+        if (cmpMacTog && !cmpMacTog.checked) {
+          cmpMacTog.checked = true;
+          cmpMacTog.dispatchEvent(new Event('change'));
+        }
+        cmpMacInp.value = mc;
+        _savedMacVal = mc;
+      }
+      syncOntDetect();
+    });
+  });
   if (cmpSnTog && cmpOntSerial) {
     cmpSnTog.addEventListener('change', () => {
       const on = cmpSnTog.checked;

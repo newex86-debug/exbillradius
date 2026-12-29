@@ -101,6 +101,8 @@ return static function (Router $router): void {
     $router->authRoute('master_area_delete', fn (Container $c, array $actor) => $c->get('masterCtrl')->deleteArea(Router::idParam(), $actor));
     $router->authRoute('master_ont_save', fn (Container $c, array $actor) => $c->get('masterCtrl')->saveOntModel($actor));
     $router->authRoute('master_ont_delete', fn (Container $c, array $actor) => $c->get('masterCtrl')->deleteOntModel(Router::idParam(), $actor));
+    $router->authRoute('master_ont_stock_save', fn (Container $c, array $actor, ?int $popScope) => $c->get('masterCtrl')->saveOntStock($actor, $popScope));
+    $router->authRoute('master_ont_stock_delete', fn (Container $c, array $actor, ?int $popScope) => $c->get('masterCtrl')->deleteOntStock(Router::idParam(), $actor, $popScope));
 
     // Billing & FreeRADIUS Migration Wizard
     $router->authRoute('migration_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('masterCtrl')->migrationOverview($popScope));

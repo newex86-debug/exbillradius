@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.13';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.14';
 
 // =========================================================================
 // 3. MANAJEMEN PELANGGAN & CRM
@@ -384,7 +384,7 @@ async function openCustomerDrawer(id) {
 
     const devLabels = {
       customer_owned: 'Milik Pelanggan',
-      returned: '✓ Sudah Dikembalikan ke Kantor',
+      returned: '✓ Sudah Ditarik (Masuk Stok Gudang POP)',
       pending_pickup: '⏳ Perlu Ditarik Teknisi',
     };
 

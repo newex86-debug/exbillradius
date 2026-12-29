@@ -527,6 +527,7 @@ class BillingController
             if (!empty($res['written_off_count'])) $extras[] = "{$res['written_off_count']} inv dihapus buku";
             if (!empty($res['kept_arrears_count'])) $extras[] = "{$res['kept_arrears_count']} inv tetap ditagih";
             if (!empty($res['odp_released'])) $extras[] = 'Port ODP dilepas';
+            if (!empty($res['ont_restocked_serial'])) $extras[] = "ONT {$res['ont_restocked_serial']} masuk stok siap pakai";
             if (!empty($res['ticket_no'])) $extras[] = "Tiket {$res['ticket_no']}";
             $extraStr = $extras ? ' (' . implode(', ', $extras) . ')' : '';
             Response::ok($res, "Stop Permanen {$res['customer_name']} berhasil & tersinkron menyeluruh{$extraStr}.");

@@ -3,7 +3,7 @@ namespace App\Core;
 
 class Schema
 {
-    public const SCHEMA_VERSION = '2026_12_27_011_psb_package_validity_fix';
+    public const SCHEMA_VERSION = '2026_12_29_012_ont_stock_units';
     /** @var array<string, bool> */
     private static array $initializedDbs = [];
 
@@ -817,6 +817,27 @@ class Schema
                 sn_prefix {$str(30)},
                 is_active {$tiny} NOT NULL DEFAULT 1,
                 created_at {$dt}
+            ){$engine}",
+
+            "CREATE TABLE IF NOT EXISTS ont_stock_units (
+                id {$pk},
+                ont_serial {$str(80)} UNIQUE NOT NULL,
+                ont_name {$str(120)} DEFAULT '',
+                mac_address {$str(40)} DEFAULT '',
+                vendor {$str(60)} DEFAULT '',
+                condition_grade {$str(30)} NOT NULL DEFAULT 'good',
+                status {$str(30)} NOT NULL DEFAULT 'ready',
+                source_customer_id {$int},
+                source_customer_name {$str(140)} DEFAULT '',
+                source_ticket_id {$int},
+                deployed_customer_id {$int},
+                deployed_customer_name {$str(140)} DEFAULT '',
+                pop_id {$int} DEFAULT 1,
+                notes {$txt},
+                recovered_at {$dt},
+                deployed_at {$dt},
+                created_at {$dt},
+                updated_at {$dt}
             ){$engine}",
 
             "CREATE TABLE IF NOT EXISTS background_jobs (

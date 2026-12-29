@@ -1,7 +1,7 @@
 /**
  * VizBill — Hub Master Data Referensi (Wilayah/Area, Tipe ONT/CPE, POP, Paket, Karyawan, Perangkat & Akses)
  */
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, state } from './shared.js?v=11.13';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, state } from './shared.js?v=11.14';
 
 let _mdTab = 'areas';
 let _mdSearch = '';
@@ -138,6 +138,73 @@ async function master_data(el, forcedTab = null) {
                 </td>
               </tr>
             `).join('') : '<tr><td colspan="7" class="text-center text-muted" style="padding:32px;">Belum ada model ONT yang cocok.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } else if (_mdTab === 'ont_stock') {
+    const stockRows = (d.ont_stock || []).filter(u => {
+      if (_mdPopFilter !== 'all' && String(u.pop_id || '') !== String(_mdPopFilter)) return false;
+      if (q) {
+        const hay = `${u.ont_serial || ''} ${u.ont_name || ''} ${u.mac_address || ''} ${u.vendor || ''} ${u.source_customer_name || ''} ${u.deployed_customer_name || ''} ${u.notes || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    const condLbl = { good: '✅ Bagus', fair: '🟡 Layak', faulty: '⛔ Rusak' };
+    const stBadge = (st) => st === 'ready'
+      ? '<span class="badge badge-success">📦 Siap Pakai</span>'
+      : (st === 'deployed' ? '<span class="badge badge-info">⚡ Terpasang</span>' : '<span class="badge badge-danger">⛔ Afkir / Rusak</span>');
+    bodyHtml = `
+      <div class="toolbar" style="margin-bottom:12px;">
+        <div class="toolbar-group">
+          <input id="mdSearchInp" class="input" style="width:240px;" placeholder="🔍 Cari SN, MAC, model, ex-pelanggan..." value="${esc(_mdSearch)}">
+          <select id="mdPopSel" class="input" style="width:185px;" onchange="Views.applyMasterFilters()">
+            <option value="all" ${_mdPopFilter === 'all' ? 'selected' : ''}>Semua POP</option>
+            ${pops.map(p => `<option value="${p.id}" ${String(_mdPopFilter) === String(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.city)}</option>`).join('')}
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="Views.openMasterOntStockModal()">+ Tambah Stok ONT</button>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Serial Number &amp; MAC</th>
+              <th>Model &amp; Vendor</th>
+              <th>Kondisi &amp; Status</th>
+              <th>Riwayat Penarikan / Pakai Ulang</th>
+              <th>POP</th>
+              <th class="text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${stockRows.length ? stockRows.map(u => `
+              <tr>
+                <td>
+                  <div class="mono" style="font-weight:800;color:var(--accent);">${esc(u.ont_serial)}</div>
+                  <div class="text-muted mono" style="font-size:11px;">MAC: ${esc(u.mac_address || '-')}</div>
+                </td>
+                <td>
+                  <div style="font-weight:700;">${esc(u.ont_name || '-')}</div>
+                  <div><span class="badge ${VENDOR_BADGE[u.vendor] || 'badge-muted'}" style="font-size:9.5px;">${esc(u.vendor || 'ONT')}</span></div>
+                </td>
+                <td>
+                  <div>${stBadge(u.status)}</div>
+                  <div style="font-size:11px;margin-top:3px;">${condLbl[u.condition_grade] || esc(u.condition_grade || 'good')}</div>
+                </td>
+                <td style="font-size:11.5px;">
+                  ${u.source_customer_name ? `<div>Ex: <b>${esc(u.source_customer_name)}</b> <span class="text-muted mono" style="font-size:10.5px;">${esc(String(u.recovered_at || '').slice(0, 10))}</span></div>` : ''}
+                  ${u.deployed_customer_name ? `<div style="color:var(--emerald);">→ Dipakai: <b>${esc(u.deployed_customer_name)}</b></div>` : ''}
+                  ${u.notes ? `<div class="text-muted" style="font-size:10.5px;">${esc(u.notes)}</div>` : ''}
+                </td>
+                <td>${u.pop_code ? `<span class="badge badge-info mono">${esc(u.pop_code)}</span>` : '-'}</td>
+                <td class="text-right" style="white-space:nowrap;">
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openMasterOntStockModalById(${u.id})">Edit</button>
+                  <button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteMasterOntStock(${u.id}, '${escJs(u.ont_serial)}')">Hapus</button>
+                </td>
+              </tr>
+            `).join('') : '<tr><td colspan="6" class="text-center text-muted" style="padding:32px;">Belum ada unit stok ONT cabutan / gudang. Saat pelanggan Stop Permanen &amp; ONT ditarik, unit otomatis tercatat di sini.</td></tr>'}
           </tbody>
         </table>
       </div>
@@ -337,8 +404,8 @@ async function master_data(el, forcedTab = null) {
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Master Perangkat ONT / CPE</div>
-          <div class="kpi-value" style="color:var(--emerald);margin-top:6px;">${s.ont_models_count || 0} <span style="font-size:13px;color:var(--text-muted);">Tipe</span></div>
-          <div class="kpi-meta">Terhubung langsung ke form Booking &amp; CRM</div>
+          <div class="kpi-value" style="color:var(--emerald);margin-top:6px;">${s.ont_models_count || 0} <span style="font-size:13px;color:var(--text-muted);">Tipe • ${s.ont_stock_ready_count || 0} Stok Siap Pakai</span></div>
+          <div class="kpi-meta">${s.ont_stock_count || 0} unit tercatat di Stok ONT Cabutan &amp; Gudang</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Paket &amp; Infrastruktur</div>
@@ -356,6 +423,7 @@ async function master_data(el, forcedTab = null) {
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border);">
           ${tabBtn('areas', '📍 Wilayah & Desa', s.areas_count || 0)}
           ${tabBtn('ont', '📟 Tipe ONT / CPE', s.ont_models_count || 0)}
+          ${tabBtn('ont_stock', '📦 Stok ONT Cabutan', `${s.ont_stock_ready_count || 0}/${s.ont_stock_count || 0}`)}
           ${tabBtn('pops', '🏢 POP / Cabang', s.pops_count || 0)}
           ${tabBtn('packages', '⚡ Paket Internet', s.packages_count || 0)}
           ${tabBtn('employees', '👷 Karyawan & Jabatan', s.employees_count || 0)}
@@ -541,6 +609,89 @@ async function deleteMasterOnt(id, name) {
   } catch (err) { toast(err.message, 'error'); }
 }
 
+function openMasterOntStockModalById(id) {
+  const row = (_mdDataCache?.ont_stock || []).find(x => Number(x.id) === Number(id));
+  if (!row) return;
+  openMasterOntStockModal(row);
+}
+
+function openMasterOntStockModal(existing = null) {
+  const u = existing || {};
+  const pops = _mdDataCache?.pops || [];
+  openModal(u.id ? `Edit Stok ONT — ${esc(u.ont_serial)}` : 'Tambah Unit Stok ONT Gudang', `
+    <form id="mdOntStockForm">
+      ${u.id ? `<input type="hidden" name="id" value="${u.id}">` : ''}
+      <div class="form-grid" style="gap:10px;">
+        <div class="form-group">
+          <label class="form-label">Serial Number (SN) *</label>
+          <input class="input mono" name="ont_serial" required value="${esc(u.ont_serial || '')}" placeholder="ZTEGC98A421F">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Model / Tipe ONT</label>
+          <input class="input" name="ont_name" value="${esc(u.ont_name || '')}" placeholder="ZTE F670L">
+        </div>
+        <div class="form-group">
+          <label class="form-label">MAC Address</label>
+          <input class="input mono" name="mac_address" value="${esc(u.mac_address || '')}" placeholder="AA:BB:CC:11:22:33">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Cabang POP</label>
+          <select class="input" name="pop_id">
+            ${pops.map(p => `<option value="${p.id}" ${Number(u.pop_id || 1) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.city)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Kondisi Fisik</label>
+          <select class="input" name="condition_grade">
+            <option value="good" ${(u.condition_grade || 'good') === 'good' ? 'selected' : ''}>✅ Bagus</option>
+            <option value="fair" ${u.condition_grade === 'fair' ? 'selected' : ''}>🟡 Layak Pakai</option>
+            <option value="faulty" ${u.condition_grade === 'faulty' ? 'selected' : ''}>⛔ Rusak / Afkir</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Status Gudang</label>
+          <select class="input" name="status">
+            <option value="ready" ${(u.status || 'ready') === 'ready' ? 'selected' : ''}>📦 Siap Pakai (Ready)</option>
+            <option value="deployed" ${u.status === 'deployed' ? 'selected' : ''}>⚡ Terpasang (Deployed)</option>
+            <option value="retired" ${u.status === 'retired' ? 'selected' : ''}>⛔ Afkir (Retired)</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Catatan</label>
+          <input class="input" name="notes" value="${esc(u.notes || '')}" placeholder="Stok gudang / bekas penarikan">
+        </div>
+      </div>
+      <div class="modal-footer-bar">
+        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
+        <button type="submit" class="btn btn-primary">💾 Simpan Unit Stok</button>
+      </div>
+    </form>
+  `, 540);
+  document.getElementById('mdOntStockForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.target).entries());
+    try {
+      const res = await api('master_ont_stock_save', { method: 'POST', body });
+      closeModal();
+      toast(res.message, 'success');
+      window.App?.prefetchReferenceData?.().catch(() => {});
+      const vc = document.getElementById('hubSubContent') || document.getElementById('viewContainer');
+      if (vc) master_data(vc, 'ont_stock');
+    } catch (err) { toast(err.message, 'error'); }
+  });
+}
+
+async function deleteMasterOntStock(id, sn) {
+  if (!confirm(`Hapus unit stok ONT '${sn}'?`)) return;
+  try {
+    const res = await api('master_ont_stock_delete', { method: 'POST', body: { id } });
+    toast(res.message, 'warning');
+    window.App?.prefetchReferenceData?.().catch(() => {});
+    const vc = document.getElementById('hubSubContent') || document.getElementById('viewContainer');
+    if (vc) master_data(vc, 'ont_stock');
+  } catch (err) { toast(err.message, 'error'); }
+}
+
 export const exportsMap = {
   master_data,
   switchMasterTab,
@@ -551,4 +702,7 @@ export const exportsMap = {
   openMasterOntModal,
   openMasterOntModalById,
   deleteMasterOnt,
+  openMasterOntStockModal,
+  openMasterOntStockModalById,
+  deleteMasterOntStock,
 };

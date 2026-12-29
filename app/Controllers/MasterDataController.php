@@ -7,18 +7,21 @@ use App\Core\Auth;
 use App\Core\Database;
 use App\Core\Response;
 use App\Services\MigrationService;
+use App\Services\OntStockService;
 
 class MasterDataController
 {
     private Database $db;
     private Auth $auth;
     private MigrationService $migration;
+    private OntStockService $ontStock;
 
-    public function __construct(Database $db, Auth $auth, ?MigrationService $migration = null)
+    public function __construct(Database $db, Auth $auth, ?MigrationService $migration = null, ?OntStockService $ontStock = null)
     {
         $this->db = $db;
         $this->auth = $auth;
         $this->migration = $migration ?? new MigrationService($db, $auth);
+        $this->ontStock = $ontStock ?? new OntStockService($db, $auth);
     }
 
     public function references(?int $popScope = null): never
@@ -37,9 +40,11 @@ class MasterDataController
              WHERE is_active = 1
              ORDER BY vendor ASC, model_name ASC'
         );
+        $ontStockReady = $this->ontStock->listStock($popScope, 'ready');
         Response::ok([
-            'areas'      => $areas,
-            'ont_models' => $ontModels,
+            'areas'           => $areas,
+            'ont_models'      => $ontModels,
+            'ont_stock_ready' => $ontStockReady,
         ]);
     }
 
@@ -111,22 +116,27 @@ class MasterDataController
             $popScope ? [':pid' => $popScope] : []
         );
         $users = $this->db->query("SELECT id, username, full_name, role, email, pop_id, is_active, CASE WHEN COALESCE(is_active, 1) = 1 THEN 'active' ELSE 'inactive' END AS status, last_login AS last_login_at FROM users ORDER BY id ASC");
+        $ontStock = $this->ontStock->listStock($popScope, null);
+        $ontStockReadyCount = count(array_filter($ontStock, static fn ($u) => ($u['status'] ?? '') === 'ready'));
 
         Response::ok([
             'summary' => [
-                'areas_count'      => count($areas),
-                'ont_models_count' => count($ontModels),
-                'pops_count'       => count($pops),
-                'packages_count'   => count($packages),
-                'employees_count'  => count($employees),
-                'positions_count'  => count($positions),
-                'routers_count'    => count($routers),
-                'odps_count'       => count($odps),
-                'resellers_count'  => count($resellers),
-                'users_count'      => count($users),
+                'areas_count'           => count($areas),
+                'ont_models_count'      => count($ontModels),
+                'ont_stock_count'       => count($ontStock),
+                'ont_stock_ready_count' => $ontStockReadyCount,
+                'pops_count'            => count($pops),
+                'packages_count'        => count($packages),
+                'employees_count'       => count($employees),
+                'positions_count'       => count($positions),
+                'routers_count'         => count($routers),
+                'odps_count'            => count($odps),
+                'resellers_count'       => count($resellers),
+                'users_count'           => count($users),
             ],
             'areas'      => $areas,
             'ont_models' => $ontModels,
+            'ont_stock'  => $ontStock,
             'pops'       => $pops,
             'packages'   => $packages,
             'employees'  => $employees,
@@ -257,6 +267,26 @@ class MasterDataController
         $this->db->execute('DELETE FROM ont_models WHERE id = :id', [':id' => $id]);
         $this->auth->audit((int) $actor['id'], $actor['full_name'], 'MASTER_ONT_DELETE', "Hapus tipe ONT {$row['model_name']}", 'ont_model', $id);
         Response::ok(null, "Tipe ONT '{$row['model_name']}' dihapus dari Master Data.");
+    }
+
+    public function saveOntStock(array $actor, ?int $popScope = null): never
+    {
+        try {
+            $res = $this->ontStock->saveUnit(Response::input(), $actor, $popScope);
+            Response::ok($res, "Unit ONT '{$res['ont_serial']}' ({$res['status']}) berhasil disimpan ke Stok Gudang.");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function deleteOntStock(int $id, array $actor, ?int $popScope = null): never
+    {
+        try {
+            $res = $this->ontStock->deleteUnit($id, $actor, $popScope);
+            Response::ok(null, "Unit ONT '{$res['ont_serial']}' dihapus dari Stok Gudang.");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
     }
 
     public function migrationOverview(?int $popScope = null): never

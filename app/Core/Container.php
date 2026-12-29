@@ -57,6 +57,7 @@ class Container
         $c->singleton('radius', fn (self $c): \App\Services\RadiusService => new \App\Services\RadiusService($c->get('db')));
         $c->singleton('brandingSvc', fn (self $c): \App\Services\BrandingService => new \App\Services\BrandingService($c->get('db')));
         $c->singleton('ai', fn (self $c): \App\Services\SmartIntelligenceService => new \App\Services\SmartIntelligenceService($c->get('db')));
+        $c->singleton('ontStockSvc', fn (self $c): \App\Services\OntStockService => new \App\Services\OntStockService($c->get('db'), $c->get('auth')));
         $c->singleton('billing', fn (self $c): \App\Services\BillingService => new \App\Services\BillingService(
             $c->get('db'),
             $c->get('mikrotik'),

@@ -2,9 +2,9 @@
  * VizBill — Modular ES View Loader & Lazy Registry Bridge
  * Splits the 11 domain modules cleanly into assets/js/views/*.js with on-demand browser caching.
  */
-import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.13';
+import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.14';
 
-const VERSION = '11.13';
+const VERSION = '11.14';
 const VIEWS_BASE = new URL('./views/', import.meta.url).href;
 const METHOD_TO_MODULE = {
     "dashboard": "dashboard.js",
@@ -125,7 +125,9 @@ const METHOD_TO_MODULE = {
     "radarFitBounds": "radar_tikor.js",
     "radarTogglePickMode": "radar_tikor.js",
     "radarToggleOsm": "radar_tikor.js",
-    "tickets": "network.js",
+    "tickets": "tickets.js",
+    "switchTicketTab": "tickets.js",
+    "openOntPickupModal": "tickets.js",
     "radius": "network.js",
     "openRouterModal": "network.js",
     "openRouterModalById": "network.js",
@@ -149,8 +151,8 @@ const METHOD_TO_MODULE = {
     "openOdpPortAssignModal": "network.js",
     "releaseOdpPort": "network.js",
     "openOdpMapCoords": "network.js",
-    "openTicketModal": "network.js",
-    "updateTicketStatus": "network.js",
+    "openTicketModal": "tickets.js",
+    "updateTicketStatus": "tickets.js",
     "switchRadiusTab": "network.js",
     "switchRadiusScriptMode": "network.js",
     "openRadiusConfigModal": "network.js",
@@ -253,6 +255,9 @@ const METHOD_TO_MODULE = {
     "openMasterOntModal": "master_data.js",
     "openMasterOntModalById": "master_data.js",
     "deleteMasterOnt": "master_data.js",
+    "openMasterOntStockModal": "master_data.js",
+    "openMasterOntStockModalById": "master_data.js",
+    "deleteMasterOntStock": "master_data.js",
     "openUserModal": "settings.js",
     "switchSettingsTab": "settings.js",
     "setBrandingPreviewTab": "settings.js",
