@@ -1,7 +1,7 @@
 /**
  * VizBill — Keuangan & Buku Kas Global (Terpadu: Multi-Akun Kas, Mutasi Saldo Berjalan & Laporan Laba Rugi)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.26';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.27';
 
 let _gcbTab = 'ledger'; // 'ledger' | 'report'
 let _gcbFilters = {
@@ -120,11 +120,29 @@ export async function global_cashbook(el, forcedTab = null) {
   );
 
   const totalAllAccountsLive = accounts.reduce((acc, a) => acc + Number(a.live_balance || 0), 0);
+  const totalPosAccountsLive = accounts.reduce((acc, a) => acc + Math.max(0, Number(a.live_balance || 0)), 0);
   const selectedAccObj = _gcbFilters.account_id !== 'all' ? accounts.find(a => String(a.id) === String(_gcbFilters.account_id)) : null;
   const shownCashNow = selectedAccObj ? Number(s.global_cash_now ?? selectedAccObj.live_balance ?? 0) : totalAllAccountsLive;
   const surplusDonor = accounts.slice().sort((a, b) => Number(b.live_balance || 0) - Number(a.live_balance || 0))[0] || null;
   const netVal = Number(s.net_cashflow || 0);
   const marginPct = Number(s.margin_pct || 0);
+  const totalInVal = Number(s.total_in || 0);
+  const totalOutVal = Number(s.total_out || 0);
+  const totalTurnover = Math.max(1, totalInVal + totalOutVal);
+  const inGaugePct = Math.round((totalInVal / totalTurnover) * 100);
+  const outGaugePct = Math.round((totalOutVal / totalTurnover) * 100);
+  const balGaugePct = totalPosAccountsLive > 0 ? Math.max(0, Math.min(100, Math.round((Math.max(0, shownCashNow) / totalPosAccountsLive) * 100))) : 0;
+  const activeKpiKey = _gcbTab === 'report' ? 'net' : (_gcbFilters.direction === 'in' ? 'in' : (_gcbFilters.direction === 'out' ? 'out' : ''));
+  const allocPalette = { cash: '#16654e', bank: '#1e4b7a', gateway: '#4338ca', ewallet: '#0d9488' };
+  const allocSegments = totalPosAccountsLive > 0
+    ? accounts
+        .filter(a => Number(a.live_balance || 0) > 0)
+        .map(a => ({
+          name: a.name,
+          pct: Math.max(4, Math.round((Number(a.live_balance) / totalPosAccountsLive) * 100)),
+          color: allocPalette[a.account_type] || '#1e4b7a',
+        }))
+    : [];
 
   const activeGcbCnt = [
     Boolean(_gcbFilters.date_from),
@@ -138,21 +156,23 @@ export async function global_cashbook(el, forcedTab = null) {
 
   el.innerHTML = `
     <div class="fin-page">
-      <!-- PENDING RECONCILIATION NOTICE -->
+      <!-- COMPACT PENDING VALIDATION STRIP -->
       ${Number(s.pending_in_cnt || 0) > 0 ? `
-      <div style="padding:11px 14px;border-radius:12px;border:1px solid rgba(245,158,11,0.45);background:rgba(245,158,11,0.07);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-        <div>
-          <div style="font-weight:700;font-size:12.5px;color:#b45309;">⏳ ${s.pending_in_cnt} Dana Menunggu Validasi (${fmtRp(s.pending_in_cash || 0)}) — Belum Masuk Saldo Kas</div>
-          <div class="text-secondary" style="font-size:11.5px;margin-top:2px;">
-            ${Number(pend.customer_cnt || 0) > 0 ? `Pelanggan: ${pend.customer_cnt} (${fmtRp(pend.customer_amt)}) • ` : ''}
-            ${Number(pend.reseller_cnt || 0) > 0 ? `Reseller: ${pend.reseller_cnt} (${fmtRp(pend.reseller_amt)}) • ` : ''}
-            ${Number(pend.topup_cnt || 0) > 0 ? `Top-Up Mitra: ${pend.topup_cnt} (${fmtRp(pend.topup_amt)})` : ''}
-          </div>
+      <div class="gcb-pending-strip">
+        <div class="gcb-pending-main">
+          <span class="gcb-pending-title">⏳ ${s.pending_in_cnt} Dana Menunggu Validasi (${fmtRp(s.pending_in_cash || 0)})</span>
+          <span class="gcb-pending-meta">Belum masuk kas:
+            ${Number(pend.customer_cnt || 0) > 0 ? `Pelanggan ${pend.customer_cnt} (${fmtRp(pend.customer_amt)})` : ''}
+            ${Number(pend.customer_cnt || 0) > 0 && Number(pend.reseller_cnt || 0) > 0 ? ' • ' : ''}
+            ${Number(pend.reseller_cnt || 0) > 0 ? `Reseller ${pend.reseller_cnt} (${fmtRp(pend.reseller_amt)})` : ''}
+            ${(Number(pend.customer_cnt || 0) > 0 || Number(pend.reseller_cnt || 0) > 0) && Number(pend.topup_cnt || 0) > 0 ? ' • ' : ''}
+            ${Number(pend.topup_cnt || 0) > 0 ? `Top-Up Mitra ${pend.topup_cnt} (${fmtRp(pend.topup_amt)})` : ''}
+          </span>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          ${Number(pend.customer_cnt || 0) > 0 ? '<button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate(\'customer_settlements\')">Validasi Setoran →</button>' : ''}
-          ${Number(pend.reseller_cnt || 0) > 0 ? '<button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate(\'reseller_settlements\')">Validasi Reseller →</button>' : ''}
-          ${Number(pend.topup_cnt || 0) > 0 ? '<button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate(\'resellers\')">Review Top-Up →</button>' : ''}
+        <div class="gcb-pending-actions">
+          ${Number(pend.customer_cnt || 0) > 0 ? '<button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="App.navigate(\'customer_settlements\')">Validasi Setoran →</button>' : ''}
+          ${Number(pend.reseller_cnt || 0) > 0 ? '<button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="App.navigate(\'reseller_settlements\')">Validasi Reseller →</button>' : ''}
+          ${Number(pend.topup_cnt || 0) > 0 ? '<button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="App.navigate(\'resellers\')">Review Top-Up →</button>' : ''}
         </div>
       </div>` : ''}
 
@@ -167,8 +187,8 @@ export async function global_cashbook(el, forcedTab = null) {
           <div class="fin-cmd-actions">
             ${renderFinFilterToggle('gcb', 'gcbFilterPanel', 'gcbFilterToggleBtn', 'gcbQuickResetBtn', activeGcbCnt, 'Views.resetGlobalCashbookFilters()')}
             <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openCashbookEntryModal('in')">+ Pemasukan</button>
-            <button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(244,63,94,0.35);" onclick="Views.openExpenseModal()">- Pengeluaran</button>
-            <button type="button" class="btn btn-ghost btn-sm" style="color:#0369a1;border-color:rgba(2,132,199,0.32);" onclick="Views.openCashbookEntryModal('transfer')">⇄ Transfer</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(159,41,66,0.32);" onclick="Views.openExpenseModal()">- Pengeluaran</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="color:#1e4b7a;border-color:rgba(30,75,122,0.30);" onclick="Views.openCashbookEntryModal('transfer')">⇄ Transfer</button>
             <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="window.open('${escJs(buildGcbUrl('print.php?type=global_cashbook&'))}','_blank','noopener')">🖨 Print / PDF</button>
           </div>
         </div>
@@ -237,62 +257,105 @@ export async function global_cashbook(el, forcedTab = null) {
         </div>
       </div>
 
-      <!-- Compact 4 Executive KPIs -->
+      <!-- COMPACT INTERACTIVE 4 EXECUTIVE KPIs -->
       ${renderFinKpis([
         {
           key: 'balance', tone: shownCashNow >= 0 ? 'fin-tone-slate' : 'fin-tone-rose',
-          title: selectedAccObj ? `Saldo: ${selectedAccObj.name}` : 'Total Saldo Kas & Bank', value: fmtRp(shownCashNow),
+          title: selectedAccObj ? selectedAccObj.name : 'Total Saldo Kas & Bank', value: fmtRp(shownCashNow),
           pill: selectedAccObj ? (selectedAccObj.account_type || 'AKUN').toUpperCase() : `${accounts.length} Akun`,
+          pct: balGaugePct,
           valStyle: shownCashNow < 0 ? 'color:var(--rose);' : '',
-          meta: `Saldo Awal Periode: ${fmtRp(s.opening_balance || 0)}`,
+          meta: `Awal Periode: ${fmtRp(s.opening_balance || 0)}`,
+          onclick: "Views.selectCashbookAccount('all')",
         },
         {
           key: 'in', tone: 'fin-tone-emerald',
-          title: 'Total Pemasukan', value: '+' + fmtRp(s.total_in || 0),
-          pill: 'Masuk', valStyle: 'color:var(--emerald);',
-          meta: `Hari Ini: +${fmtRp(s.today_in || 0)}`,
+          title: 'Total Pemasukan', value: '+' + fmtRp(totalInVal),
+          pill: `${inGaugePct}% Arus`, valStyle: 'color:var(--emerald);',
+          pct: inGaugePct,
+          meta: `Hari Ini: +${fmtRp(s.today_in || 0)} • Klik filter`,
+          onclick: "Views.quickFilterGcbDirection('in')",
         },
         {
           key: 'out', tone: 'fin-tone-rose',
-          title: 'Total Pengeluaran', value: '-' + fmtRp(s.total_out || 0),
-          pill: 'Keluar', valStyle: 'color:var(--rose);',
-          meta: `Hari Ini: -${fmtRp(s.today_out || 0)}`,
+          title: 'Total Pengeluaran', value: '-' + fmtRp(totalOutVal),
+          pill: `${outGaugePct}% Arus`, valStyle: 'color:var(--rose);',
+          pct: outGaugePct,
+          meta: `Hari Ini: -${fmtRp(s.today_out || 0)} • Klik filter`,
+          onclick: "Views.quickFilterGcbDirection('out')",
         },
         {
           key: 'net', tone: netVal >= 0 ? 'fin-tone-teal' : 'fin-tone-amber',
           title: 'Surplus / Laba Periode', value: (netVal >= 0 ? '+' : '') + fmtRp(netVal),
           pill: `Margin ${marginPct}%`, valStyle: `color:${netVal >= 0 ? 'var(--emerald)' : 'var(--rose)'};`,
+          pct: Math.max(0, Math.min(100, Math.round(Math.abs(marginPct)))),
           meta: `Saldo Akhir: ${fmtRp(s.closing_balance || 0)} (${s.tx_count || 0} mutasi)`,
+          onclick: "Views.switchUnifiedFinanceTab('report')",
         },
-      ], null, 4)}
+      ], activeKpiKey, 4)}
 
-      <!-- COMPACT MULTI-ACCOUNT CASH / BANK SELECTOR -->
-      <div class="card" style="padding:12px 16px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-          <div style="font-weight:700;font-size:13px;">Dompet &amp; Rekening Perusahaan <span class="text-muted" style="font-weight:500;font-size:11.5px;">(klik untuk memfilter mutasi akun)</span></div>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openCashAccountModal()">+ Tambah / Atur Akun Kas</button>
+      <!-- COMPACT EXECUTIVE MULTI-ACCOUNT VAULT STRIP -->
+      <div class="gcb-vault-shell">
+        <div class="gcb-vault-head">
+          <div class="gcb-vault-title-wrap">
+            <span class="gcb-vault-title">Dompet &amp; Rekening Kas</span>
+            ${allocSegments.length ? `
+              <div class="gcb-alloc-bar" title="Proporsi likuiditas antar akun positif">
+                ${allocSegments.map(seg => `<span class="gcb-alloc-seg" style="width:${seg.pct}%;background:${seg.color};" title="${esc(seg.name)} (${seg.pct}%)"></span>`).join('')}
+              </div>` : ''}
+            ${selectedAccObj ? `<span class="badge badge-info" style="font-size:10px;padding:1px 7px;">Filter: ${esc(selectedAccObj.name)}</span>` : '<span class="text-muted" style="font-size:11px;">Klik dompet untuk filter mutasi</span>'}
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            ${selectedAccObj ? `<button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.selectCashbookAccount('all')">Tampilkan Semua</button>` : ''}
+            <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.openCashAccountModal()">+ Akun Kas</button>
+          </div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:9px;">
-          <div class="fin-acct-card ${_gcbFilters.account_id === 'all' ? 'active' : ''}" onclick="Views.selectCashbookAccount('all')">
-            <div style="font-size:10.5px;font-weight:700;color:#0284c7;">🌐 SEMUA REKENING</div>
-            <div class="mono" style="font-size:16px;font-weight:800;margin-top:3px;">${fmtRp(totalAllAccountsLive)}</div>
+        <div class="gcb-vault-grid">
+          <div class="gcb-vault-chip tone-all ${_gcbFilters.account_id === 'all' ? 'active' : ''}" onclick="Views.selectCashbookAccount('all')">
+            <div class="gcb-vault-top">
+              <div class="gcb-vault-id">
+                <span class="gcb-vault-ico">🌐</span>
+                <span class="gcb-vault-name">Semua Rekening</span>
+              </div>
+              <span class="gcb-vault-pct">${accounts.length} Akun</span>
+            </div>
+            <div class="gcb-vault-mid">
+              <div class="gcb-vault-bal" style="color:${totalAllAccountsLive >= 0 ? 'var(--text-primary)' : 'var(--rose)'};">${fmtRp(totalAllAccountsLive)}</div>
+            </div>
+            <div class="gcb-vault-foot">
+              <span class="gcb-vault-sub">Konsolidasi Likuiditas</span>
+              <span class="gcb-vault-track"><span class="gcb-vault-fill" style="width:100%;"></span></span>
+            </div>
           </div>
           ${accounts.map(a => {
             const active = String(_gcbFilters.account_id) === String(a.id);
-            const icon = a.account_type === 'bank' ? '🏦' : (a.account_type === 'gateway' ? '📱' : (a.account_type === 'ewallet' ? '💳' : '💵'));
+            const accType = a.account_type || 'bank';
+            const icon = accType === 'bank' ? '🏦' : (accType === 'gateway' ? '📱' : (accType === 'ewallet' ? '💳' : '💵'));
             const liveBal = Number(a.live_balance || 0);
+            const toneCls = liveBal < 0 ? 'tone-deficit' : `tone-${['cash', 'bank', 'gateway', 'ewallet'].includes(accType) ? accType : 'bank'}`;
+            const sharePct = liveBal > 0 && totalPosAccountsLive > 0 ? Math.max(1, Math.min(100, Math.round((liveBal / totalPosAccountsLive) * 100))) : 0;
             const canPullSurplus = liveBal < 0 && surplusDonor && Number(surplusDonor.id) !== Number(a.id) && Number(surplusDonor.live_balance || 0) > 0;
             const pullAmt = canPullSurplus ? Math.min(Math.round(Number(surplusDonor.live_balance)), Math.round(Math.abs(liveBal))) : 0;
             return `
-              <div class="fin-acct-card ${active ? 'active' : ''}" onclick="Views.selectCashbookAccount('${a.id}')">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                  <span style="font-size:11px;font-weight:700;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${icon} ${esc(a.name)}</span>
-                  <button type="button" class="btn btn-ghost btn-sm" style="padding:0 5px;font-size:10px;" onclick="event.stopPropagation();Views.openCashAccountModalById(${a.id})" title="Edit Akun Kas">✏️</button>
+              <div class="gcb-vault-chip ${toneCls} ${active ? 'active' : ''}" onclick="Views.selectCashbookAccount('${a.id}')">
+                <div class="gcb-vault-top">
+                  <div class="gcb-vault-id">
+                    <span class="gcb-vault-ico">${icon}</span>
+                    <span class="gcb-vault-name">${esc(a.name)}</span>
+                  </div>
+                  <div class="gcb-vault-tools">
+                    <span class="gcb-vault-pct">${liveBal < 0 ? 'Defisit' : `${sharePct}%`}</span>
+                    <button type="button" class="gcb-vault-edit" onclick="event.stopPropagation();Views.openCashAccountModalById(${a.id})" title="Edit Akun Kas">✎</button>
+                  </div>
                 </div>
-                <div class="mono" style="font-size:16px;font-weight:800;margin-top:3px;color:${liveBal >= 0 ? 'var(--text-primary)' : 'var(--rose)'};">${fmtRp(liveBal)}</div>
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px;font-size:10px;">
-                  <span class="text-muted mono" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${a.account_number ? esc(a.account_number) : `In ${fmtRp(a.total_in || 0)} • Out ${fmtRp(a.total_out || 0)}`}</span>
-                  ${canPullSurplus ? `<button type="button" class="badge badge-info" style="border:none;cursor:pointer;font-size:9.5px;padding:1px 6px;flex-shrink:0;" title="Tarik dana surplus dari ${esc(surplusDonor.name)} agar rekening tidak minus" onclick="event.stopPropagation();Views.openCashbookEntryModal('transfer', ${surplusDonor.id}, ${a.id}, ${pullAmt})">⇄ Tarik Saldo</button>` : ''}
+                <div class="gcb-vault-mid">
+                  <div class="gcb-vault-bal" style="color:${liveBal >= 0 ? 'var(--text-primary)' : 'var(--rose)'};">${fmtRp(liveBal)}</div>
+                </div>
+                <div class="gcb-vault-foot">
+                  <span class="gcb-vault-sub">${a.account_number ? esc(a.account_number) : `In ${fmtRp(a.total_in || 0)} • Out ${fmtRp(a.total_out || 0)}`}</span>
+                  ${canPullSurplus
+                    ? `<button type="button" class="gcb-pull-btn" title="Tarik dana surplus dari ${esc(surplusDonor.name)} agar rekening tidak minus" onclick="event.stopPropagation();Views.openCashbookEntryModal('transfer', ${surplusDonor.id}, ${a.id}, ${pullAmt})">⇄ Tarik</button>`
+                    : `<span class="gcb-vault-track"><span class="gcb-vault-fill" style="width:${sharePct}%;"></span></span>`}
                 </div>
               </div>`;
           }).join('')}
@@ -301,27 +364,27 @@ export async function global_cashbook(el, forcedTab = null) {
 
       ${_gcbTab === 'ledger' ? `
       <!-- TAB 1: BUKU KAS & MUTASI -->
-      <div class="card" style="padding:16px 18px;">
-        <div class="card-header" style="align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+      <div class="card gcb-ledger-card">
+        <div class="gcb-ledger-head">
           <div>
-            <h3 class="card-title" style="margin:0;">Catatan Mutasi Keuangan &amp; Saldo Berjalan</h3>
-            <div class="card-subtitle">Semua uang masuk &amp; keluar yang sudah tervalidasi tercatat berurutan di sini.</div>
+            <h3 class="card-title" style="margin:0;font-size:13.5px;">Catatan Mutasi Keuangan &amp; Saldo Berjalan</h3>
+            <div class="card-subtitle" style="font-size:11px;">Menampilkan <b>${totalRows}</b> mutasi tervalidasi berurutan kronologis</div>
           </div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-            <select id="gcbPageSizeSel" class="input" style="width:auto;padding:5px 8px;font-size:12px;" onchange="Views.changeGlobalCashbookPageSize(this.value)">
+            <select id="gcbPageSizeSel" class="input" style="width:auto;padding:4px 8px;font-size:11.5px;" onchange="Views.changeGlobalCashbookPageSize(this.value)">
               <option value="15" ${_gcbPageSize === 15 ? 'selected' : ''}>15 / hal</option>
               <option value="25" ${_gcbPageSize === 25 ? 'selected' : ''}>25 / hal</option>
               <option value="50" ${_gcbPageSize === 50 ? 'selected' : ''}>50 / hal</option>
             </select>
-            <a class="btn btn-ghost btn-sm" href="${esc(buildGcbUrl('api.php?action=global_cashbook_csv&'))}">⬇ CSV Kas</a>
-            <div class="mono" style="font-size:12px;font-weight:700;padding:5px 11px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border);">
-              Awal: ${fmtRp(s.opening_balance || 0)} → Akhir: <span style="color:#0284c7;">${fmtRp(s.closing_balance || 0)}</span>
+            <a class="btn btn-ghost btn-sm inv-btn-xs" href="${esc(buildGcbUrl('api.php?action=global_cashbook_csv&'))}">⬇ CSV Kas</a>
+            <div class="gcb-flow-pill">
+              Awal ${fmtRp(s.opening_balance || 0)} → <span style="color:#1e4b7a;">Akhir ${fmtRp(s.closing_balance || 0)}</span>
             </div>
           </div>
         </div>
 
         <div class="table-wrap">
-          <table class="data-table">
+          <table class="data-table gcb-table">
             <thead>
               <tr>
                 <th>TANGGAL &amp; NO. REF</th>
@@ -341,105 +404,101 @@ export async function global_cashbook(el, forcedTab = null) {
                 return `
                   <tr>
                     <td style="white-space:nowrap;">
-                      <div class="mono" style="font-weight:700;font-size:12px;">${esc(String(r.tx_date || '').slice(0, 16))}</div>
-                      <div class="mono text-muted" style="font-size:10.5px;">${esc(r.ref_no)} • <span class="badge badge-muted" style="font-size:9px;padding:0 5px;">${esc(r.pop_code || 'PUSAT')}</span></div>
+                      <div class="mono" style="font-weight:700;font-size:11.5px;">${esc(String(r.tx_date || '').slice(0, 16))}</div>
+                      <div class="mono text-muted" style="font-size:10px;">${esc(r.ref_no)} • <span class="badge badge-muted inv-tag-xs">${esc(r.pop_code || 'PUSAT')}</span></div>
                     </td>
                     <td>
-                      <span class="badge ${srcBadge}" style="font-size:10px;">${esc(r.source_label)}</span>
-                      <div style="font-size:11.5px;font-weight:600;margin-top:3px;">
-                        ${esc(r.account_name)}${r.to_account_name ? ` <span style="color:var(--accent);">→ ${esc(r.to_account_name)}</span>` : ''}
+                      <span class="badge ${srcBadge} inv-tag-xs">${esc(r.source_label)}</span>
+                      <div style="font-size:11.5px;font-weight:600;margin-top:2px;">
+                        ${esc(r.account_name)}${r.to_account_name ? ` <span style="color:#1e4b7a;">→ ${esc(r.to_account_name)}</span>` : ''}
                       </div>
-                      <div class="text-muted" style="font-size:10.5px;">${esc(r.method)} • ${esc(r.actor)}</div>
+                      <div class="text-muted" style="font-size:10px;">${esc(r.method)} • ${esc(r.actor)}</div>
                     </td>
                     <td>
-                      <div style="font-weight:700;font-size:12.5px;">${esc(r.title)}</div>
-                      <div class="text-muted" style="font-size:11px;">${esc(r.category)}${r.notes ? ` • ${esc(r.notes)}` : ''}</div>
+                      <div style="font-weight:700;font-size:12px;">${esc(r.title)}</div>
+                      <div class="text-muted" style="font-size:10.5px;">${esc(r.category)}${r.notes ? ` • ${esc(r.notes)}` : ''}</div>
                     </td>
-                    <td class="text-right mono" style="font-weight:700;color:var(--emerald);white-space:nowrap;">${delta > 0 ? '+' + fmtRp(delta) : (isTrf && delta === 0 ? `<span class="badge badge-info" style="font-size:10px;">⇄ ${fmtRp(r.amount)}</span>` : '-')}</td>
-                    <td class="text-right mono" style="font-weight:700;color:var(--rose);white-space:nowrap;">${delta < 0 ? '-' + fmtRp(Math.abs(delta)) : '-'}</td>
-                    <td class="text-right mono" style="font-weight:800;white-space:nowrap;">${fmtRp(r.running_balance || 0)}</td>
+                    <td class="text-right mono" style="font-weight:700;font-size:12px;color:var(--emerald);white-space:nowrap;">${delta > 0 ? '+' + fmtRp(delta) : (isTrf && delta === 0 ? `<span class="badge badge-info inv-tag-xs">⇄ ${fmtRp(r.amount)}</span>` : '-')}</td>
+                    <td class="text-right mono" style="font-weight:700;font-size:12px;color:var(--rose);white-space:nowrap;">${delta < 0 ? '-' + fmtRp(Math.abs(delta)) : '-'}</td>
+                    <td class="text-right mono" style="font-weight:800;font-size:12px;white-space:nowrap;">${fmtRp(r.running_balance || 0)}</td>
                     <td class="text-right" style="white-space:nowrap;">
                       ${r.is_manual && r.manual_id
-                        ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);font-size:11px;" onclick="Views.voidCashbookEntry(${r.manual_id}, '${escJs(r.ref_no)}')">Batal</button>`
-                        : '<span class="badge badge-muted" style="font-size:9.5px;">Otomatis</span>'}
+                        ? `<button type="button" class="btn btn-ghost btn-sm inv-btn-xs" style="color:var(--rose);" onclick="Views.voidCashbookEntry(${r.manual_id}, '${escJs(r.ref_no)}')">Batal</button>`
+                        : '<span class="badge badge-muted inv-tag-xs">Otomatis</span>'}
                     </td>
                   </tr>`;
-              }).join('') : '<tr><td colspan="7" class="text-center text-muted" style="padding:36px;">Belum ada transaksi pada periode &amp; filter ini.</td></tr>'}
+              }).join('') : '<tr><td colspan="7" class="text-center text-muted" style="padding:30px;">Belum ada transaksi pada periode &amp; filter ini.</td></tr>'}
             </tbody>
           </table>
         </div>
 
         ${totalRows > 0 ? `
-        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border);margin-top:8px;font-size:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:9px;border-top:1px solid var(--border);margin-top:6px;font-size:11.5px;">
           <div class="text-muted">Menampilkan <b>${startIdx + 1}–${Math.min(startIdx + _gcbPageSize, totalRows)}</b> dari <b>${totalRows}</b> mutasi</div>
           <div style="display:flex;gap:6px;align-items:center;">
-            <button type="button" class="btn btn-ghost btn-sm" ${_gcbPage <= 1 ? 'disabled' : ''} onclick="Views.goGlobalCashbookPage(${_gcbPage - 1})">← Sebelumnya</button>
-            <span class="mono">Hal ${_gcbPage} / ${totalPages}</span>
-            <button type="button" class="btn btn-ghost btn-sm" ${_gcbPage >= totalPages ? 'disabled' : ''} onclick="Views.goGlobalCashbookPage(${_gcbPage + 1})">Berikutnya →</button>
+            <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" ${_gcbPage <= 1 ? 'disabled' : ''} onclick="Views.goGlobalCashbookPage(${_gcbPage - 1})">← Sebelumnya</button>
+            <span class="mono" style="font-size:11px;">Hal ${_gcbPage} / ${totalPages}</span>
+            <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" ${_gcbPage >= totalPages ? 'disabled' : ''} onclick="Views.goGlobalCashbookPage(${_gcbPage + 1})">Berikutnya →</button>
           </div>
         </div>` : ''}
       </div>
       ` : `
       <!-- TAB 2: LAPORAN LABA RUGI & EKSPOR DATA -->
-      <div class="card">
-        <div class="card-header">
+      <div class="card inv-surface-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
           <div>
-            <h3 class="card-title">Grafik Arus Kas Harian (Uang Masuk vs Uang Keluar)</h3>
-            <div class="card-subtitle">Visualisasi 14 hari terakhir berdasarkan filter aktif</div>
+            <h3 class="card-title" style="margin:0;font-size:13.5px;">Grafik Arus Kas Harian (Uang Masuk vs Uang Keluar)</h3>
+            <div class="card-subtitle" style="font-size:11px;">Visualisasi 14 hari terakhir berdasarkan filter aktif</div>
           </div>
         </div>
         ${renderCashflowSvg(d.daily_series || [])}
       </div>
 
-      <div class="grid-2">
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h3 class="card-title" style="color:var(--emerald);">📥 Rincian Sumber Pemasukan</h3>
-              <div class="card-subtitle">Total Masuk: <b>${fmtRp(s.total_in || 0)}</b></div>
-            </div>
+      <div class="grid-2" style="gap:10px;">
+        <div class="card inv-surface-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <h3 class="card-title" style="margin:0;font-size:13px;color:var(--emerald);">📥 Sumber Pemasukan</h3>
+            <span class="badge badge-success mono" style="font-size:10.5px;">${fmtRp(s.total_in || 0)}</span>
           </div>
-          <div style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;flex-direction:column;gap:8px;">
             ${inBr.length ? inBr.map(item => `
               <div>
-                <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:3px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;">
                   <span style="font-weight:600;">${esc(item.label)}</span>
                   <span class="mono" style="font-weight:700;color:var(--emerald);">${fmtRp(item.total)} <span class="text-muted">(${item.pct}%)</span></span>
                 </div>
-                <div style="height:6px;background:var(--bg-elevated);border-radius:4px;overflow:hidden;">
-                  <div style="width:${Math.min(100, Number(item.pct || 0))}%;height:100%;background:var(--emerald);"></div>
+                <div style="height:5px;background:var(--bg-elevated);border-radius:99px;overflow:hidden;">
+                  <div style="width:${Math.min(100, Number(item.pct || 0))}%;height:100%;background:var(--emerald);border-radius:99px;"></div>
                 </div>
               </div>
-            `).join('') : '<div class="text-muted text-center" style="padding:24px;">Belum ada pemasukan pada periode ini.</div>'}
+            `).join('') : '<div class="text-muted text-center" style="padding:20px;">Belum ada pemasukan pada periode ini.</div>'}
           </div>
         </div>
 
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h3 class="card-title" style="color:var(--rose);">📤 Rincian Kategori Pengeluaran</h3>
-              <div class="card-subtitle">Total Keluar: <b>${fmtRp(s.total_out || 0)}</b></div>
-            </div>
+        <div class="card inv-surface-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <h3 class="card-title" style="margin:0;font-size:13px;color:var(--rose);">📤 Kategori Pengeluaran</h3>
+            <span class="badge badge-danger mono" style="font-size:10.5px;">${fmtRp(s.total_out || 0)}</span>
           </div>
-          <div style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;flex-direction:column;gap:8px;">
             ${outBr.length ? outBr.map(item => `
               <div>
-                <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:3px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;">
                   <span style="font-weight:600;">${esc(item.label)}</span>
                   <span class="mono" style="font-weight:700;color:var(--rose);">${fmtRp(item.total)} <span class="text-muted">(${item.pct}%)</span></span>
                 </div>
-                <div style="height:6px;background:var(--bg-elevated);border-radius:4px;overflow:hidden;">
-                  <div style="width:${Math.min(100, Number(item.pct || 0))}%;height:100%;background:var(--rose);"></div>
+                <div style="height:5px;background:var(--bg-elevated);border-radius:99px;overflow:hidden;">
+                  <div style="width:${Math.min(100, Number(item.pct || 0))}%;height:100%;background:var(--rose);border-radius:99px;"></div>
                 </div>
               </div>
-            `).join('') : '<div class="text-muted text-center" style="padding:24px;">Belum ada pengeluaran pada periode ini.</div>'}
+            `).join('') : '<div class="text-muted text-center" style="padding:20px;">Belum ada pengeluaran pada periode ini.</div>'}
           </div>
         </div>
       </div>
 
-      <div class="card" style="padding:14px 16px;">
-        <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📄 Pusat Cetak &amp; Ekspor Laporan</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <div class="card inv-surface-card">
+        <div style="font-weight:700;font-size:12.5px;margin-bottom:7px;">📄 Pusat Cetak &amp; Ekspor Laporan</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="window.open('${escJs(buildGcbUrl('print.php?type=global_cashbook&'))}','_blank','noopener')">🖨 Cetak Laporan Buku Kas</button>
           <button type="button" class="btn btn-danger btn-sm" onclick="window.open('${escJs(buildGcbUrl('print.php?type=global_cashbook&autoprint=1&'))}','_blank','noopener')">📄 Unduh PDF Laporan</button>
           <a class="btn btn-ghost btn-sm" href="${esc(buildGcbUrl('api.php?action=global_cashbook_csv&'))}">⬇ Mutasi Buku Kas (CSV)</a>
@@ -465,6 +524,14 @@ function switchUnifiedFinanceTab(tab) {
 
 function selectCashbookAccount(accId) {
   _gcbFilters.account_id = accId || 'all';
+  _gcbPage = 1;
+  const el = document.getElementById('viewContainer');
+  if (el) global_cashbook(el);
+}
+
+function quickFilterGcbDirection(dir) {
+  _gcbTab = 'ledger';
+  _gcbFilters.direction = _gcbFilters.direction === dir ? 'all' : dir;
   _gcbPage = 1;
   const el = document.getElementById('viewContainer');
   if (el) global_cashbook(el);
@@ -735,6 +802,7 @@ export const exportsMap = {
   openCashbookFiltered,
   switchUnifiedFinanceTab,
   selectCashbookAccount,
+  quickFilterGcbDirection,
   applyGlobalCashbookFilters,
   resetGlobalCashbookFilters,
   changeGlobalCashbookPageSize,
