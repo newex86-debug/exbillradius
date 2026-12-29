@@ -68,9 +68,9 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.05'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.05'),
-                import(/* @vite-ignore */ assets + '/views.js?v=11.05'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.06'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.06'),
+                import(/* @vite-ignore */ assets + '/views.js?v=11.06'),
             ]);
 
             if (!runtime.signal.aborted) {
@@ -198,9 +198,9 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                       <svg className="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
                     </button>
                     <div className="nav-group-items">
-                      <button className="nav-item" data-route="customer_billing" data-search="penagihan pelanggan tagih lapangan terima uang janji bayar nota pdf">
+                      <button className="nav-item" data-route="customer_billing" data-search="terima setoran penagihan pelanggan tagih lapangan terima uang janji bayar nota pdf">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
-                        <span className="nav-text">Penagihan Pelanggan</span>
+                        <span className="nav-text">Terima Setoran</span>
                         <span id="badgeCustomerBilling" className="nav-pill gold" style={{ display: 'none' }}>0</span>
                       </button>
                       <button className="nav-item" data-route="customer_settlements" data-search="pelunasan pelanggan validasi setoran bukti transfer client area kas">
@@ -347,7 +347,7 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                   </button>
                   <button type="button" className="mbn-item" data-route="customer_billing" onClick={() => window.App.navigate('customer_billing')}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
-                    <span>Tagih</span>
+                    <span>Setoran</span>
                   </button>
                   <button type="button" className="mbn-item" data-route="bookings_all" onClick={() => window.App.navigate('bookings')}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>

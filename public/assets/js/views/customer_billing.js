@@ -1,7 +1,7 @@
 /**
  * VizBill — Penagihan Pelanggan (Menu Penagih / Kolektor Tagihan Internet)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.05';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.06';
 
 let _cbScope = 'global';
 let _cbTab = 'unpaid';
@@ -179,7 +179,7 @@ async function customer_billing(el, forcedTab = null) {
               <option value="tab" ${_cbPrintScope === 'tab' ? 'selected' : ''}>📄 Cetak: Tab Aktif</option>
               <option value="all_open" ${_cbPrintScope === 'all_open' ? 'selected' : ''}>⚠ Cetak: Semua Belum Lunas</option>
             </select>
-            <a class="btn btn-sm" style="background:#0f172a;color:#fff;" href="${esc(buildPrintUrl(false))}" target="_blank">🖨 Print</a>
+            <a class="btn btn-primary btn-sm" href="${esc(buildPrintUrl(false))}" target="_blank">🖨 Print</a>
             <a class="btn btn-danger btn-sm" href="${esc(buildPrintUrl(true))}" target="_blank">📄 PDF</a>
           </div>
         </div>
@@ -203,10 +203,16 @@ async function customer_billing(el, forcedTab = null) {
             </div>
             <div>
               <label class="fin-filter-lbl">Cabang / POP</label>
-              <select id="cbPopSel" class="input" onchange="Views.applyCustomerBillingFilters()">
-                <option value="all" ${_cbFilters.pop_filter === 'all' ? 'selected' : ''}>Semua Cabang / POP</option>
-                ${pops.map(p => `<option value="${p.id}" ${String(_cbFilters.pop_filter) === String(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.city || p.name)}</option>`).join('')}
-              </select>
+              ${window.App?.state?.selectedPopId ? `
+                <select id="cbPopSel" class="input" disabled title="Mengikuti POP aktif dari Topbar">
+                  ${pops.filter(p => String(p.id) === String(window.App.state.selectedPopId)).map(p => `<option value="${p.id}" selected>${esc(p.code)} — ${esc(p.city || p.name)}</option>`).join('') || `<option value="${esc(window.App.state.selectedPopId)}" selected>Cabang Terpilih</option>`}
+                </select>
+              ` : `
+                <select id="cbPopSel" class="input" onchange="Views.applyCustomerBillingFilters()">
+                  <option value="all" ${_cbFilters.pop_filter === 'all' ? 'selected' : ''}>Semua Cabang / POP</option>
+                  ${pops.map(p => `<option value="${p.id}" ${String(_cbFilters.pop_filter) === String(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.city || p.name)}</option>`).join('')}
+                </select>
+              `}
             </div>
             <div>
               <label class="fin-filter-lbl">Jatuh Tempo Dari</label>
@@ -346,7 +352,7 @@ async function customer_billing(el, forcedTab = null) {
                     </td>
                     <td>
                       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                        <b style="font-size:13.5px;color:var(--primary,#4f46e5);">${esc(r.full_name)}</b>
+                        <b style="font-size:13.5px;color:var(--text-primary);">${esc(r.full_name)}</b>
                         ${r.customer_status === 'terminated' ? '<span class="badge badge-danger" style="font-size:9.5px;padding:1px 5px;">⛔ Arsip Stop Permanen</span>' : ''}
                         ${r.area ? `<span class="badge badge-purple" style="font-size:9.5px;padding:1px 6px;">📍 ${esc(r.area)}</span>` : ''}
                       </div>
@@ -361,7 +367,7 @@ async function customer_billing(el, forcedTab = null) {
                       <div class="text-muted mono" style="font-size:12px;">Total: ${fmtRp(r.total_amount)}</div>
                       ${isPaid
                         ? `<div class="mono" style="font-weight:800;color:var(--emerald);margin-top:2px;">Lunas: ${fmtRp(r.total_amount)}</div>${r.last_received_by ? `<div class="text-muted" style="font-size:10.5px;">Oleh ${esc(r.last_received_by)}</div>` : ''}`
-                        : `<div class="mono" style="font-weight:800;font-size:13.5px;color:var(--primary,#4f46e5);margin-top:2px;">Sisa: ${fmtRp(r.remaining_amount)}</div>`}
+                        : `<div class="mono" style="font-weight:800;font-size:13.5px;color:var(--text-primary);margin-top:2px;">Sisa: ${fmtRp(r.remaining_amount)}</div>`}
                       ${isPartial ? `<div class="text-muted mono" style="font-size:10.5px;">Terbayar: ${fmtRp(r.paid_amount)} (${r.paid_pct}%)</div>` : ''}
                       ${!isPaid && pendAmt > 0 ? `<div style="margin-top:3px;"><span class="badge badge-warning" style="font-size:10px;">⏳ Menunggu Validasi: ${fmtRp(pendAmt)}</span></div>` : ''}
                     </td>
@@ -375,10 +381,10 @@ async function customer_billing(el, forcedTab = null) {
                     <td class="text-right" style="white-space:nowrap;">
                       <div style="display:inline-flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
                         ${!isPaid && claimAmt > 0.01 ? `<button type="button" class="btn btn-primary btn-sm" onclick="Views.openCustCollectPayModal(${r.id})">💰 Terima Uang</button>` : ''}
-                        ${!isPaid && claimAmt <= 0.01 && pendAmt > 0 ? `<button type="button" class="btn btn-ghost btn-sm" style="color:#b45309;border-color:rgba(245,158,11,0.45);" onclick="App.navigate('customer_settlements')">⏳ Antrean Pelunasan</button>` : ''}
-                        ${!isPaid ? `<button type="button" class="btn btn-ghost btn-sm" style="color:#b45309;border-color:rgba(245,158,11,0.4);" onclick="Views.openCustPromiseModal(${r.id})">📅 Janji Bayar</button>` : ''}
+                        ${!isPaid && claimAmt <= 0.01 && pendAmt > 0 ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--amber);" onclick="App.navigate('customer_settlements')">⏳ Antrean Pelunasan</button>` : ''}
+                        ${!isPaid ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--amber);" onclick="Views.openCustPromiseModal(${r.id})">📅 Janji Bayar</button>` : ''}
                         <a class="btn btn-ghost btn-sm" href="print.php?type=thermal&invoice_id=${r.id}" target="_blank">🧾 Nota</a>
-                        <a class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(244,63,94,0.32);" href="print.php?type=invoice&invoice_id=${r.id}&autoprint=1" target="_blank">📄 PDF</a>
+                        <a class="btn btn-danger btn-sm" href="print.php?type=invoice&invoice_id=${r.id}&autoprint=1" target="_blank">📄 PDF</a>
                       </div>
                     </td>
                   </tr>`;
@@ -438,7 +444,7 @@ function openCustCollectPayModal(invoiceId) {
   openModal(`💰 Terima Pembayaran — ${esc(r.invoice_no)}`, `
     <div style="padding:11px 13px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:14px;">
       <div style="font-weight:800;font-size:14px;">${esc(r.full_name)}</div>
-      <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Total: ${fmtRp(r.total_amount)} • Terbayar: ${fmtRp(r.paid_amount || 0)}${pend > 0 ? ` • Menunggu Validasi: <b style="color:#b45309;">${fmtRp(pend)}</b>` : ''} • <b style="color:var(--primary,#4f46e5);">Dapat Disetor: ${fmtRp(claimable)}</b></div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Total: ${fmtRp(r.total_amount)} • Terbayar: ${fmtRp(r.paid_amount || 0)}${pend > 0 ? ` • Menunggu Validasi: <b style="color:var(--amber);">${fmtRp(pend)}</b>` : ''} • <b style="color:var(--text-primary);">Dapat Disetor: ${fmtRp(claimable)}</b></div>
     </div>
     <form id="cbPayForm">
       <input type="hidden" name="invoice_id" value="${r.id}">
@@ -446,7 +452,7 @@ function openCustCollectPayModal(invoiceId) {
       <div class="form-grid">
         <div class="form-group">
           <label class="form-label">Nominal Diterima (Rp) *</label>
-          <input id="cbPayAmtInp" type="number" name="pay_amount" class="input mono" min="1000" max="${Math.ceil(claimable)}" step="1" value="${Math.round(claimable)}" required>
+          <input id="cbPayAmtInp" type="number" name="pay_amount" class="input mono" min="${claimable < 1000 ? 1 : 1000}" max="${Math.max(1, Math.round(claimable))}" step="1" value="${Math.max(1, Math.round(claimable))}" required>
           <div style="display:flex;gap:5px;margin-top:6px;">
             <button type="button" class="btn btn-ghost btn-sm" style="font-size:10.5px;padding:2px 8px;" onclick="document.getElementById('cbPayAmtInp').value=${Math.round(claimable)}">Penuh (${fmtRp(claimable)})</button>
             ${claimable >= 4000 ? `<button type="button" class="btn btn-ghost btn-sm" style="font-size:10.5px;padding:2px 8px;" onclick="document.getElementById('cbPayAmtInp').value=${Math.round(claimable / 2)}">50% Sebagian</button>` : ''}
@@ -513,7 +519,7 @@ function openCustPromiseModal(invoiceId) {
   const defDate = r.active_promise_date || new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
   openModal(`📅 Surat Janji Bayar — ${esc(r.invoice_no)}`, `
     <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:12.5px;">
-      <b>${esc(r.full_name)}</b> • Sisa Tagihan: <b class="mono" style="color:var(--primary,#4f46e5);">${fmtRp(r.remaining_amount)}</b>
+      <b>${esc(r.full_name)}</b> • Sisa Tagihan: <b class="mono" style="color:var(--text-primary);">${fmtRp(r.remaining_amount)}</b>
     </div>
     <form id="cbPromForm">
       <input type="hidden" name="invoice_id" value="${r.id}">
@@ -844,7 +850,7 @@ export async function customer_settlements(el, forcedTab = null) {
                   <td colspan="${_csTab === 'pending' ? 6 : 5}" class="text-center" style="padding:44px 16px;">
                     <div style="font-size:28px;margin-bottom:6px;">${_csTab === 'pending' ? '✅' : '📋'}</div>
                     <div style="font-weight:700;font-size:14px;">${_csTab === 'pending' ? 'Semua setoran pelanggan & bukti transfer sudah tervalidasi' : 'Belum ada data setoran pada filter ini'}</div>
-                    <div class="text-muted" style="font-size:12px;margin-top:4px;">Setoran kolektor dari Penagihan Pelanggan atau upload bukti transfer Client Area akan muncul otomatis di sini.</div>
+                    <div class="text-muted" style="font-size:12px;margin-top:4px;">Setoran kolektor dari Terima Setoran atau upload bukti transfer Client Area akan muncul otomatis di sini.</div>
                   </td>
                 </tr>`}
             </tbody>

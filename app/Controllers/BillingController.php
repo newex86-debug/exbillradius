@@ -764,7 +764,7 @@ class BillingController
     }
 
     /**
-     * Build Penagihan Pelanggan Collector Overview data (shared by API & Print Engine).
+     * Build Terima Setoran Collector Overview data (shared by API & Print Engine).
      */
     public function getCustomerBillingData(?int $popScope = null, array $actor = [], array $opts = []): array
     {
@@ -885,7 +885,8 @@ class BillingController
             // - specific 'YYYY-MM': filter strictly to that billing_period
             if ($targetPeriod !== 'all') {
                 if ($isCurrentPeriodMode) {
-                    if ($isPaid && (string) ($r['billing_period'] ?? '') !== $targetPeriod && substr((string) ($r['paid_at'] ?? ''), 0, 7) !== $targetPeriod) {
+                    $paidYm = substr((string) ($r['last_validated_at'] ?: ($r['paid_at'] ?? '')), 0, 7);
+                    if ($isPaid && (string) ($r['billing_period'] ?? '') !== $targetPeriod && $paidYm !== $targetPeriod) {
                         continue;
                     }
                 } else {
@@ -978,6 +979,10 @@ class BillingController
         if ($effPop) {
             $pendQueueWhere[] = 'c.pop_id = :pqpid';
             $pendQueueParams[':pqpid'] = $effPop;
+        }
+        if ($scope === 'mine') {
+            $pendQueueWhere[] = 'LOWER(TRIM(COALESCE(pay.received_by, \'\'))) = LOWER(:pqactor)';
+            $pendQueueParams[':pqactor'] = $actorName;
         }
         $pendQueueRow = $this->db->queryOne(
             'SELECT COALESCE(SUM(pay.amount), 0) AS amt, COUNT(*) AS cnt
