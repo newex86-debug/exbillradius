@@ -122,7 +122,10 @@ class OperationsController
                     MAX(r.name) AS router_name,
                     MAX(v.profile_name) AS profile_name,
                     MAX(v.reseller_name) AS reseller_name,
+                    MAX(v.reseller_pay_method) AS reseller_pay_method,
                     MAX(v.reseller_commission_pct) AS reseller_commission_pct,
+                    MAX(v.is_kasbon) AS is_kasbon,
+                    MAX(v.kasbon_status) AS kasbon_status,
                     MAX(v.user_mode) AS user_mode,
                     MAX(v.validity_hours) AS validity_hours,
                     MAX(v.price) AS unit_price,
@@ -666,35 +669,101 @@ class OperationsController
         if ($batch === '') {
             Response::error('Kode batch wajib diisi.', 400);
         }
-        $unused = $this->db->query("SELECT id, code FROM vouchers WHERE batch_code = :b AND status = 'unused'", [':b' => $batch]);
+        $unused = $this->db->query(
+            "SELECT id, code, price, reseller_id, is_kasbon, kasbon_status, reseller_commission_pct FROM vouchers WHERE batch_code = :b AND status = 'unused'",
+            [':b' => $batch]
+        );
         if (empty($unused)) {
-            Response::error("Tidak ada voucher 'Siap Jual' (unused) yang dapat dihapus pada batch {$batch}.", 400);
+            Response::error("Tidak ada voucher 'Siap Jual' (unused) yang dapat dihapus/diretur pada batch {$batch}.", 400);
         }
+
+        $openBill = $this->db->queryOne(
+            "SELECT id, paid_amount, status FROM reseller_bills WHERE batch_code = :b AND status IN ('unpaid', 'partial', 'overdue', 'promised') LIMIT 1",
+            [':b' => $batch]
+        );
+        $remCnt = 0;
+        $remNet = 0.0;
+        if ($openBill) {
+            $pendRow = $this->db->queryOne(
+                "SELECT COUNT(*) AS cnt FROM reseller_bill_payments WHERE bill_id = :bid AND validation_status = 'pending'",
+                [':bid' => (int) $openBill['id']]
+            );
+            if ((int) ($pendRow['cnt'] ?? 0) > 0) {
+                Response::error("Tagihan batch {$batch} memiliki setoran menunggu Validasi Setoran. Validasi atau batalkan setoran terlebih dahulu.", 409);
+            }
+            $rem = $this->db->queryOne(
+                "SELECT COUNT(*) AS cnt, COALESCE(SUM(ROUND(price * (1 - COALESCE(reseller_commission_pct, 0) / 100.0))), 0) AS net_amt FROM vouchers WHERE batch_code = :b AND status != 'unused'",
+                [':b' => $batch]
+            );
+            $remCnt = (int) ($rem['cnt'] ?? 0);
+            $remNet = round((float) ($rem['net_amt'] ?? 0), 2);
+            $paidNow = round((float) ($openBill['paid_amount'] ?? 0), 2);
+            if ($paidNow > 0 && $remNet + 0.01 < $paidNow) {
+                Response::error("Tidak dapat meretur semua sisa voucher karena nilai voucher terjual (Rp " . number_format($remNet, 0, ',', '.') . ") lebih kecil dari setoran yang sudah masuk (Rp " . number_format($paidNow, 0, ',', '.') . ').', 409);
+            }
+        }
+
         foreach ($unused as $u) {
             if ($this->radius) {
                 $this->radius->deleteVoucherRadius((string) $u['code']);
             }
         }
+        $now = date('Y-m-d H:i:s');
         $this->db->execute("DELETE FROM vouchers WHERE batch_code = :b AND status = 'unused'", [':b' => $batch]);
-        $openBill = $this->db->queryOne(
-            "SELECT id FROM reseller_bills WHERE batch_code = :b AND status IN ('unpaid', 'overdue', 'promised') AND COALESCE(paid_amount, 0) <= 0 LIMIT 1",
-            [':b' => $batch]
-        );
+
+        // Reverse unpaid reseller commission balance proportionally for returned konsinyasi/kasbon stock
+        $commRollbackByReseller = [];
+        foreach ($unused as $u) {
+            if (!empty($u['reseller_id']) && !empty($u['is_kasbon']) && ($u['kasbon_status'] ?? '') === 'unpaid') {
+                $rid = (int) $u['reseller_id'];
+                $c = round((float) ($u['price'] ?? 0) * (max(0.0, min(60.0, (float) ($u['reseller_commission_pct'] ?? 0))) / 100.0), 2);
+                if ($c > 0) {
+                    $commRollbackByReseller[$rid] = ($commRollbackByReseller[$rid] ?? 0.0) + $c;
+                }
+            }
+        }
+        foreach ($commRollbackByReseller as $rid => $cAmt) {
+            $rRow = $this->db->queryOne('SELECT COALESCE(commission_balance, 0) AS cb FROM resellers WHERE id = :rid', [':rid' => $rid]);
+            if ($rRow) {
+                $newComm = max(0.0, round(((float) ($rRow['cb'] ?? 0)) - $cAmt, 2));
+                $this->db->update('resellers', [
+                    'commission_balance' => $newComm,
+                    'updated_at' => $now,
+                ], 'id = :rid', [':rid' => $rid]);
+            }
+        }
+
         if ($openBill) {
-            $rem = $this->db->queryOne(
-                'SELECT COUNT(*) AS cnt, COALESCE(SUM(ROUND(price * (1 - COALESCE(reseller_commission_pct, 0) / 100.0))), 0) AS net_amt FROM vouchers WHERE batch_code = :b',
-                [':b' => $batch]
-            );
-            $remCnt = (int) ($rem['cnt'] ?? 0);
-            $remNet = round((float) ($rem['net_amt'] ?? 0), 2);
-            $now = date('Y-m-d H:i:s');
-            if ($remCnt <= 0) {
+            $paidNow = round((float) ($openBill['paid_amount'] ?? 0), 2);
+            if ($remCnt <= 0 && $paidNow <= 0) {
                 $this->db->update('reseller_bills', [
                     'voucher_count' => 0,
                     'total_amount'  => 0,
                     'status'        => 'void',
                     'updated_at'    => $now,
                 ], 'id = :id', [':id' => (int) $openBill['id']]);
+                $this->db->execute(
+                    "UPDATE reseller_transactions SET status = 'cancelled' WHERE reference_code = :b AND status = 'unpaid'",
+                    [':b' => $batch]
+                );
+            } elseif ($paidNow > 0 && $remNet <= $paidNow + 0.01) {
+                $this->db->update('reseller_bills', [
+                    'voucher_count' => $remCnt,
+                    'total_amount'  => $remNet,
+                    'paid_amount'   => $remNet,
+                    'status'        => 'paid',
+                    'paid_at'       => $now,
+                    'promised_date' => null,
+                    'updated_at'    => $now,
+                ], 'id = :id', [':id' => (int) $openBill['id']]);
+                $this->db->execute(
+                    "UPDATE vouchers SET kasbon_status = 'paid', kasbon_paid_at = :at WHERE batch_code = :b AND COALESCE(is_kasbon, 0) = 1",
+                    [':at' => $now, ':b' => $batch]
+                );
+                $this->db->execute(
+                    "UPDATE reseller_transactions SET status = 'completed' WHERE reference_code = :b AND status = 'unpaid'",
+                    [':b' => $batch]
+                );
             } else {
                 $this->db->update('reseller_bills', [
                     'voucher_count' => $remCnt,
@@ -704,8 +773,8 @@ class OperationsController
             }
         }
         $cnt = count($unused);
-        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'VOUCHER_BATCH_DELETE', "Menghapus {$cnt} voucher unused pada batch {$batch} + cleanup RADIUS");
-        Response::ok(['deleted' => $cnt], "{$cnt} voucher belum terpakai di batch {$batch} berhasil dihapus beserta data RADIUS-nya.");
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'VOUCHER_BATCH_DELETE', "Menghapus/retur {$cnt} voucher unused pada batch {$batch} + cleanup RADIUS");
+        Response::ok(['deleted' => $cnt], "{$cnt} voucher belum terpakai di batch {$batch} berhasil dihapus/diretur beserta data RADIUS & tagihannya.");
     }
 
     public function payKasbonBatch(array $actor): never
@@ -720,19 +789,33 @@ class OperationsController
             [':b' => $batch]
         );
         if (empty($rows)) {
-            Response::error("Tidak ada tagihan kasbon belum lunas untuk batch {$batch}.", 404);
+            Response::error("Tidak ada tagihan kasbon / konsinyasi belum lunas untuk batch {$batch}.", 404);
         }
-        $grossTotal = 0.0;
+
+        $openBills = $this->db->query(
+            "SELECT * FROM reseller_bills WHERE batch_code = :b AND status NOT IN ('paid', 'void')",
+            [':b' => $batch]
+        );
+        foreach ($openBills as $bill) {
+            $pend = $this->db->queryOne(
+                "SELECT COUNT(*) AS cnt FROM reseller_bill_payments WHERE bill_id = :bid AND validation_status = 'pending'",
+                [':bid' => (int) $bill['id']]
+            );
+            if ((int) ($pend['cnt'] ?? 0) > 0) {
+                Response::error("Batch {$batch} memiliki setoran menunggu Validasi Setoran di menu Reseller & Penagihan. Silakan validasi setoran tersebut agar tidak tercatat ganda.", 409);
+            }
+        }
+
         $netTotal = 0.0;
         foreach ($rows as $r) {
             $p = (float) ($r['price'] ?? 0);
             $cp = ((string) ($r['reseller_name'] ?? '') !== '' && (float) ($r['reseller_commission_pct'] ?? 0) > 0)
                 ? min(60.0, (float) $r['reseller_commission_pct'])
                 : 0.0;
-            $grossTotal += $p;
             $netTotal += round($p * (1 - ($cp / 100)), 2);
         }
         $netTotal = round($netTotal);
+        $actualPaidCash = 0.0;
         $now = date('Y-m-d H:i:s');
         $payMethod = trim((string) ($in['payment_method'] ?? 'Tunai')) ?: 'Tunai';
 
@@ -748,14 +831,11 @@ class OperationsController
                 [':b' => $batch]
             );
 
-            $openBills = $this->db->query(
-                "SELECT * FROM reseller_bills WHERE batch_code = :b AND status NOT IN ('paid', 'void')",
-                [':b' => $batch]
-            );
             foreach ($openBills as $bill) {
                 $rem = max(0.0, round((float) ($bill['total_amount'] ?? 0) - (float) ($bill['paid_amount'] ?? 0), 2));
                 $payNo = 'RBP-' . date('YmdHis') . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
                 if ($rem > 0) {
+                    $actualPaidCash += $rem;
                     $this->db->insert('reseller_bill_payments', [
                         'payment_no'        => $payNo,
                         'bill_id'           => (int) $bill['id'],
@@ -764,7 +844,7 @@ class OperationsController
                         'amount'            => $rem,
                         'payment_method'    => $payMethod,
                         'collector_name'    => $actor['full_name'] ?? 'Admin',
-                        'notes'             => "Pelunasan langsung Kasbon Batch {$batch}",
+                        'notes'             => "Pelunasan langsung " . (($bill['bill_type'] ?? '') === 'konsinyasi' ? 'Konsinyasi' : 'Kasbon') . " Batch {$batch}",
                         'paid_at'           => $now,
                         'validation_status' => 'validated',
                         'validated_by'      => $actor['full_name'] ?? 'Admin',
@@ -781,6 +861,9 @@ class OperationsController
                     'updated_at'    => $now,
                 ], 'id = :id', [':id' => (int) $bill['id']]);
             }
+            if (empty($openBills)) {
+                $actualPaidCash = $netTotal;
+            }
 
             $pdo->commit();
         } catch (\Throwable $e) {
@@ -794,14 +877,14 @@ class OperationsController
             (int) $actor['id'],
             $actor['full_name'],
             'VOUCHER_KASBON_PAY',
-            "Melunasi Kasbon Batch {$batch} (" . count($rows) . ' voucher • Net Rp ' . number_format($netTotal, 0, ',', '.') . ')'
+            "Melunasi Kasbon/Konsinyasi Batch {$batch} (" . count($rows) . ' voucher • Net Rp ' . number_format($actualPaidCash, 0, ',', '.') . ')'
         );
         Response::ok([
             'batch_code' => $batch,
             'count'      => count($rows),
-            'total_paid' => $netTotal,
+            'total_paid' => $actualPaidCash,
             'paid_at'    => $now,
-        ], "Kasbon Batch {$batch} (Rp " . number_format($netTotal, 0, ',', '.') . ") berhasil dilunasi & tercatat ke Buku Kas!");
+        ], "Batch {$batch} (Rp " . number_format($actualPaidCash, 0, ',', '.') . ") berhasil dilunasi & tercatat ke Buku Kas!");
     }
 
     public function hotspotPortalCatalog(): never

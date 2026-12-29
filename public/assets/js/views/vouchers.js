@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.34';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.35';
 
 // =========================================================================
 // 8. HOTSPOT & VOUCHER GENERATOR (SMART MIKHMON-CLASS ENGINE)
@@ -99,7 +99,7 @@ async function vouchers(el, overrideFilter = null) {
               <span>Profil Voucher</span><span class="fin-tab-cnt">${profiles.length}</span>
             </button>
             <button type="button" class="fin-tab-pill ${_voucherTab === 'kasbon' ? 'active' : ''}" style="${_voucherTab !== 'kasbon' && unpaidKasbonCnt > 0 ? 'color:var(--rose);' : ''}" onclick="Views.switchVoucherTab('kasbon')">
-              <span>Kasbon</span><span class="fin-tab-cnt">${unpaidKasbonCnt}</span>
+              <span>Kasbon &amp; Konsinyasi</span><span class="fin-tab-cnt">${unpaidKasbonCnt}</span>
             </button>
           </div>
           <div class="fin-cmd-actions">
@@ -306,7 +306,15 @@ async function vouchers(el, overrideFilter = null) {
                     </td>
                     <td>
                       ${b.reseller_name
-                        ? `<div style="font-weight:600;color:var(--emerald);">🏪 ${esc(b.reseller_name)}</div><div class="text-muted" style="font-size:11px;">Komisi ${commPct}%</div>`
+                        ? `<div style="font-weight:600;color:var(--emerald);">🏪 ${esc(b.reseller_name)}</div>
+                           <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:2px;">
+                             <span class="text-muted" style="font-size:11px;">Komisi ${commPct}%</span>
+                             ${b.reseller_pay_method === 'konsinyasi' ? '<span class="badge badge-info inv-tag-xs">🤝 Konsinyasi</span>'
+                               : (b.reseller_pay_method === 'kasbon' ? '<span class="badge badge-warning inv-tag-xs">⏳ Kasbon</span>'
+                               : (b.reseller_pay_method === 'tunai' ? '<span class="badge badge-success inv-tag-xs">💵 Tunai</span>'
+                               : (b.reseller_pay_method === 'saldo' ? '<span class="badge badge-purple inv-tag-xs">💳 Saldo</span>' : '')))}
+                             ${Number(b.is_kasbon || 0) === 1 ? (b.kasbon_status === 'paid' ? '<span class="badge badge-success inv-tag-xs">✓ Lunas</span>' : '<span class="badge badge-danger inv-tag-xs">⏳ Belum Lunas</span>') : ''}
+                           </div>`
                         : `<div class="text-muted">Penjualan Langsung (ISP)</div>`
                       }
                     </td>
@@ -324,10 +332,10 @@ async function vouchers(el, overrideFilter = null) {
                       <div class="mono" style="font-weight:800;color:var(--emerald);font-size:13px;margin-top:2px;">Net Setor: ${fmtRp(b.net_deposit)}</div>
                     </td>
                     <td class="text-right" style="white-space:nowrap;">
-                      <a class="btn btn-gold btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(b.batch_code)}&cols=3" target="_blank" title="Cetak A4 3 Kolom">🖨 3-Kol</a>
-                      <a class="btn btn-ghost btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(b.batch_code)}&cols=4" target="_blank" title="Cetak A4 4 Kolom Hemat Kertas">4-Kol</a>
-                      <button class="btn btn-ghost btn-sm" onclick="Views.filterVoucherByBatch('${escJs(b.batch_code)}')" title="Lihat daftar voucher">🔍</button>
-                      ${unused > 0 ? `<button class="btn btn-danger btn-sm" onclick="Views.deleteVoucherBatch('${escJs(b.batch_code)}', ${unused})" title="Hapus voucher yang belum terjual">🗑</button>` : ''}
+                      <a class="btn btn-gold btn-sm inv-btn-xs" href="print.php?type=vouchers&batch=${encodeURIComponent(b.batch_code)}&cols=3" target="_blank" title="Cetak A4 3 Kolom">🖨 3-Kol</a>
+                      <a class="btn btn-ghost btn-sm inv-btn-xs" href="print.php?type=vouchers&batch=${encodeURIComponent(b.batch_code)}&cols=4" target="_blank" title="Cetak A4 4 Kolom Hemat Kertas">4-Kol</a>
+                      <button class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.filterVoucherByBatch('${escJs(b.batch_code)}')" title="Lihat daftar voucher">🔍</button>
+                      ${unused > 0 ? `<button class="btn btn-danger btn-sm inv-btn-xs" onclick="Views.deleteVoucherBatch('${escJs(b.batch_code)}', ${unused})" title="${Number(b.is_kasbon || 0) === 1 ? 'Retur / hapus sisa voucher belum terjual' : 'Hapus voucher yang belum terjual'}">${b.reseller_pay_method === 'konsinyasi' ? '↩ Retur Sisa' : '🗑'}</button>` : ''}
                     </td>
                   </tr>
                 `;
@@ -398,16 +406,16 @@ async function vouchers(el, overrideFilter = null) {
       ` : ''}
       ${_voucherTab === 'kasbon' ? `
         <div class="text-secondary" style="font-size:12.5px;margin-bottom:12px;">
-          Daftar batch berbayar hasil Generate System/Kantor pada profil bertanda <b>Wajib Masuk Penagihan Kasbon</b>.
+          Daftar batch <b>Kasbon System</b>, <b>Kasbon Reseller</b>, &amp; <b>Konsinyasi Titip Jual</b>. Untuk Konsinyasi yang masih ada sisa tak terjual, klik <b>↩ Retur Sisa</b> agar tagihan otomatis dihitung sesuai voucher terjual saja.
         </div>
         <div class="table-wrap">
-          <table class="data-table">
+          <table class="data-table gcb-table">
             <thead>
               <tr>
                 <th>Batch &amp; Tanggal</th>
-                <th>Profil Voucher</th>
-                <th>Jumlah Voucher</th>
-                <th>Total Tagihan Kasbon</th>
+                <th>Profil &amp; Mitra</th>
+                <th>Terjual vs Sisa</th>
+                <th>Total Tagihan Setoran</th>
                 <th>Status</th>
                 <th class="text-right">Aksi</th>
               </tr>
@@ -424,30 +432,34 @@ async function vouchers(el, overrideFilter = null) {
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px;">
                       ${kb.reseller_name ? `<span style="font-size:11px;font-weight:700;color:var(--emerald);">🏪 ${esc(kb.reseller_name)}</span>` : ''}
                       ${kb.reseller_pay_method === 'konsinyasi'
-                        ? '<span class="badge badge-info" style="font-size:9.5px;padding:1px 6px;">🤝 Konsinyasi</span>'
-                        : (kb.reseller_name ? '<span class="badge badge-warning" style="font-size:9.5px;padding:1px 6px;">⏳ Kasbon Reseller</span>' : '<span class="badge badge-muted" style="font-size:9.5px;padding:1px 6px;">🏢 Kantor</span>')}
+                        ? '<span class="badge badge-info inv-tag-xs">🤝 Konsinyasi</span>'
+                        : (kb.reseller_name ? '<span class="badge badge-warning inv-tag-xs">⏳ Kasbon Reseller</span>' : '<span class="badge badge-muted inv-tag-xs">🏢 Kantor</span>')}
                       <span class="text-muted" style="font-size:11px;">${esc(kb.comment || 'Generate Voucher')}</span>
                     </div>
                   </td>
-                  <td><b class="mono">${kb.total_cnt}</b> lbr <span class="text-muted" style="font-size:11px;">(${kb.used_cnt || 0} dipakai${kb.unused_cnt !== undefined ? ` • ${kb.unused_cnt} sisa` : ''})</span></td>
+                  <td>
+                    <b class="mono">${kb.total_cnt}</b> lbr
+                    <div class="text-muted" style="font-size:11px;">Terjual: <b class="mono" style="color:var(--emerald);">${kb.used_cnt || 0}</b> • Sisa: <b class="mono" style="color:var(--accent);">${kb.unused_cnt ?? 0}</b></div>
+                  </td>
                   <td>
                     <b class="mono" style="color:var(--gold);">${fmtRp(kb.net_billable ?? kb.total_amount ?? 0)}</b>
                     ${Number(kb.reseller_commission_pct || 0) > 0 ? `<div class="text-muted mono" style="font-size:10px;">Kotor ${fmtRp(kb.total_amount || 0)} (-${kb.reseller_commission_pct}%)</div>` : ''}
                   </td>
                   <td>
                     ${kb.kasbon_status === 'paid'
-                      ? `<span class="badge badge-success">✓ LUNAS</span><div class="text-muted mono" style="font-size:10px;margin-top:2px;">${esc(String(kb.kasbon_paid_at || '').slice(0, 16))}</div>`
+                      ? `<span class="badge badge-success inv-tag-xs">✓ LUNAS</span><div class="text-muted mono" style="font-size:10px;margin-top:2px;">${esc(String(kb.kasbon_paid_at || '').slice(0, 16))}</div>`
                       : (kb.reseller_pay_method === 'konsinyasi'
-                          ? '<span class="badge badge-warning">🤝 TITIP JUAL / BELUM SETOR</span>'
-                          : '<span class="badge badge-danger">⏳ BELUM LUNAS</span>')
+                          ? '<span class="badge badge-warning inv-tag-xs">🤝 TITIP JUAL / BELUM SETOR</span>'
+                          : '<span class="badge badge-danger inv-tag-xs">⏳ BELUM LUNAS</span>')
                     }
                   </td>
                   <td class="text-right" style="white-space:nowrap;">
-                    <button class="btn btn-ghost btn-sm" onclick="Views.filterVoucherByBatch('${escJs(kb.batch_code)}')">🔍 Lihat</button>
-                    ${kb.kasbon_status !== 'paid' ? `<button class="btn btn-emerald btn-sm" onclick="Views.payKasbonBatch('${escJs(kb.batch_code)}', ${Number(kb.net_billable ?? kb.total_amount ?? 0)})">✓ Lunasi Tagihan</button>` : ''}
+                    <button class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.filterVoucherByBatch('${escJs(kb.batch_code)}')">🔍 Lihat</button>
+                    ${kb.kasbon_status !== 'paid' && Number(kb.unused_cnt || 0) > 0 ? `<button class="btn btn-ghost btn-sm inv-btn-xs" style="color:var(--rose);border-color:rgba(159,41,66,0.28);" onclick="Views.deleteVoucherBatch('${escJs(kb.batch_code)}', ${Number(kb.unused_cnt || 0)})" title="Retur &amp; hapus sisa voucher belum terjual; tagihan disesuaikan otomatis">↩ Retur Sisa</button>` : ''}
+                    ${kb.kasbon_status !== 'paid' ? `<button class="btn btn-emerald btn-sm inv-btn-xs" onclick="Views.payKasbonBatch('${escJs(kb.batch_code)}', ${Number(kb.net_billable ?? kb.total_amount ?? 0)})">✓ Lunasi Tagihan</button>` : ''}
                   </td>
                 </tr>
-              `).join('') : `<tr><td colspan="6" class="text-center text-muted" style="padding:32px;">Belum ada tagihan kasbon aktif.</td></tr>`}
+              `).join('') : `<tr><td colspan="6" class="text-center text-muted" style="padding:32px;">Belum ada tagihan kasbon atau konsinyasi aktif.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -544,7 +556,7 @@ async function deleteVoucher(id, code, status = '') {
 }
 
 async function deleteVoucherBatch(batchCode, unusedCount) {
-  if (!confirm(`Hapus ${unusedCount} voucher berstatus 'Siap Jual' (unused) pada batch ${batchCode} beserta data FreeRADIUS-nya?\n\nVoucher yang sudah terjual/aktif TIDAK akan dihapus.`)) return;
+  if (!confirm(`Retur & hapus ${unusedCount} voucher berstatus 'Siap Jual' (unused) pada batch ${batchCode} beserta data FreeRADIUS-nya?\n\nTagihan Kasbon/Konsinyasi reseller (jika ada) akan otomatis menyesuaikan sisa voucher terjual, dan voucher yang sudah terjual/aktif TIDAK dihapus.`)) return;
   try {
     const res = await api('voucher_batch_delete', { method: 'POST', body: { batch_code: batchCode } });
     toast(res.message, 'success');
@@ -555,7 +567,7 @@ async function deleteVoucherBatch(batchCode, unusedCount) {
 }
 
 async function payKasbonBatch(batchCode, amount) {
-  if (!confirm(`Tandai Kasbon Batch ${batchCode} (${fmtRp(amount)}) sebagai LUNAS?`)) return;
+  if (!confirm(`Tandai Tagihan Batch ${batchCode} (${fmtRp(amount)}) sebagai LUNAS? Penerimaan akan langsung tercatat di Keuangan & Buku Kas.`)) return;
   try {
     const res = await api('voucher_kasbon_pay', { method: 'POST', body: { batch_code: batchCode } });
     toast(res.message, 'success');

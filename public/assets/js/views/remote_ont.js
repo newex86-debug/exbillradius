@@ -1,7 +1,7 @@
 /**
  * VizBill — Modul Remote ONT via IP (Simple Online Table + Klik IP + Reverse Proxy + MikroTik Ping & NAT)
  */
-import { api, esc, escJs, statusBadge, opticalBadge, toast, copyCode, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=11.34';
+import { api, esc, escJs, statusBadge, opticalBadge, toast, copyCode, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=11.35';
 
 let _roState = {
   tab: 'online',

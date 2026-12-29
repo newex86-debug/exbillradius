@@ -616,40 +616,95 @@ class VoucherMonitorService
     {
         $v = $this->loadVoucherOrFail($voucherId);
         $now = date('Y-m-d H:i:s');
+        $batchCode = trim((string) ($v['batch_code'] ?? ''));
+
+        $openBill = null;
+        $remNetAfter = 0.0;
+        $remCntAfter = 0;
+        if ($batchCode !== '' && ($v['status'] ?? '') === 'unused') {
+            $openBill = $this->db->queryOne(
+                "SELECT id, paid_amount, status FROM reseller_bills WHERE batch_code = :b AND status IN ('unpaid', 'partial', 'overdue', 'promised') LIMIT 1",
+                [':b' => $batchCode]
+            );
+            if ($openBill) {
+                $pendRow = $this->db->queryOne(
+                    "SELECT COUNT(*) AS cnt FROM reseller_bill_payments WHERE bill_id = :bid AND validation_status = 'pending'",
+                    [':bid' => (int) $openBill['id']]
+                );
+                if ((int) ($pendRow['cnt'] ?? 0) > 0) {
+                    throw new \RuntimeException("Tagihan batch {$batchCode} memiliki setoran menunggu Validasi Setoran. Validasi atau batalkan setoran terlebih dahulu.");
+                }
+                $rem = $this->db->queryOne(
+                    'SELECT COUNT(*) AS cnt, COALESCE(SUM(ROUND(price * (1 - COALESCE(reseller_commission_pct, 0) / 100.0))), 0) AS net_amt FROM vouchers WHERE batch_code = :b AND id != :vid',
+                    [':b' => $batchCode, ':vid' => $voucherId]
+                );
+                $remCntAfter = (int) ($rem['cnt'] ?? 0);
+                $remNetAfter = round((float) ($rem['net_amt'] ?? 0), 2);
+                $paidNow = round((float) ($openBill['paid_amount'] ?? 0), 2);
+                if ($paidNow > 0 && $remNetAfter + 0.01 < $paidNow) {
+                    throw new \RuntimeException("Tidak dapat menghapus/retur voucher ini karena nilai sisa batch (Rp " . number_format($remNetAfter, 0, ',', '.') . ") lebih kecil dari setoran yang sudah masuk (Rp " . number_format($paidNow, 0, ',', '.') . ').');
+                }
+            }
+        }
+
         $this->closeOpenRadiusSessions((string) $v['code'], 'Admin-Delete', $now);
         if ($this->radius) {
             $this->radius->deleteVoucherRadius((string) $v['code']);
         }
         $this->db->execute('DELETE FROM vouchers WHERE id = :id', [':id' => $voucherId]);
 
-        // Sinkronkan tagihan reseller yang belum dibayar jika voucher belum terpakai dihapus dari batch-nya
-        $batchCode = trim((string) ($v['batch_code'] ?? ''));
-        if ($batchCode !== '' && ($v['status'] ?? '') === 'unused') {
-            $openBill = $this->db->queryOne(
-                "SELECT id, paid_amount, status FROM reseller_bills WHERE batch_code = :b AND status IN ('unpaid', 'overdue', 'promised') AND COALESCE(paid_amount, 0) <= 0 LIMIT 1",
-                [':b' => $batchCode]
-            );
-            if ($openBill) {
-                $rem = $this->db->queryOne(
-                    'SELECT COUNT(*) AS cnt, COALESCE(SUM(ROUND(price * (1 - COALESCE(reseller_commission_pct, 0) / 100.0))), 0) AS net_amt FROM vouchers WHERE batch_code = :b',
+        if (($v['status'] ?? '') === 'unused' && !empty($v['reseller_id']) && !empty($v['is_kasbon']) && ($v['kasbon_status'] ?? '') === 'unpaid') {
+            $vComm = round((float) ($v['price'] ?? 0) * (max(0.0, min(60.0, (float) ($v['reseller_commission_pct'] ?? 0))) / 100.0), 2);
+            if ($vComm > 0) {
+                $rRow = $this->db->queryOne('SELECT COALESCE(commission_balance, 0) AS cb FROM resellers WHERE id = :rid', [':rid' => (int) $v['reseller_id']]);
+                if ($rRow) {
+                    $newComm = max(0.0, round(((float) ($rRow['cb'] ?? 0)) - $vComm, 2));
+                    $this->db->update('resellers', [
+                        'commission_balance' => $newComm,
+                        'updated_at' => $now,
+                    ], 'id = :rid', [':rid' => (int) $v['reseller_id']]);
+                }
+            }
+        }
+
+        // Sinkronkan tagihan kasbon / konsinyasi reseller saat voucher belum terpakai dihapus atau diretur
+        if ($openBill) {
+            $paidNow = round((float) ($openBill['paid_amount'] ?? 0), 2);
+            if ($remCntAfter <= 0 && $paidNow <= 0) {
+                $this->db->update('reseller_bills', [
+                    'voucher_count' => 0,
+                    'total_amount'  => 0,
+                    'status'        => 'void',
+                    'updated_at'    => $now,
+                ], 'id = :id', [':id' => (int) $openBill['id']]);
+                $this->db->execute(
+                    "UPDATE reseller_transactions SET status = 'cancelled' WHERE reference_code = :b AND status = 'unpaid'",
                     [':b' => $batchCode]
                 );
-                $remCnt = (int) ($rem['cnt'] ?? 0);
-                $remNet = round((float) ($rem['net_amt'] ?? 0), 2);
-                if ($remCnt <= 0) {
-                    $this->db->update('reseller_bills', [
-                        'voucher_count' => 0,
-                        'total_amount'  => 0,
-                        'status'        => 'void',
-                        'updated_at'    => $now,
-                    ], 'id = :id', [':id' => (int) $openBill['id']]);
-                } else {
-                    $this->db->update('reseller_bills', [
-                        'voucher_count' => $remCnt,
-                        'total_amount'  => $remNet,
-                        'updated_at'    => $now,
-                    ], 'id = :id', [':id' => (int) $openBill['id']]);
-                }
+            } elseif ($paidNow > 0 && $remNetAfter <= $paidNow + 0.01) {
+                $this->db->update('reseller_bills', [
+                    'voucher_count' => $remCntAfter,
+                    'total_amount'  => $remNetAfter,
+                    'paid_amount'   => $remNetAfter,
+                    'status'        => 'paid',
+                    'paid_at'       => $now,
+                    'promised_date' => null,
+                    'updated_at'    => $now,
+                ], 'id = :id', [':id' => (int) $openBill['id']]);
+                $this->db->execute(
+                    "UPDATE vouchers SET kasbon_status = 'paid', kasbon_paid_at = :at WHERE batch_code = :b AND COALESCE(is_kasbon, 0) = 1",
+                    [':at' => $now, ':b' => $batchCode]
+                );
+                $this->db->execute(
+                    "UPDATE reseller_transactions SET status = 'completed' WHERE reference_code = :b AND status = 'unpaid'",
+                    [':b' => $batchCode]
+                );
+            } else {
+                $this->db->update('reseller_bills', [
+                    'voucher_count' => $remCntAfter,
+                    'total_amount'  => $remNetAfter,
+                    'updated_at'    => $now,
+                ], 'id = :id', [':id' => (int) $openBill['id']]);
             }
         }
 
