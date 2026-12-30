@@ -536,7 +536,7 @@ class NetworkController
             $rawStatus = strtolower((string) ($o['status'] ?? 'healthy'));
             $o['effective_status'] = $rawStatus === 'maintenance'
                 ? 'maintenance'
-                : ($o['is_full'] ? 'full' : ($rawStatus === 'warning' ? 'warning' : 'active'));
+                : ($o['is_full'] ? 'full' : (in_array($rawStatus, ['warning', 'critical'], true) ? 'warning' : 'active'));
         }
         unset($o);
         return $odps;
@@ -621,6 +621,9 @@ class NetworkController
             if (!$existing) {
                 Response::error('Node ODP tidak ditemukan.', 404);
             }
+            if ($popScope && (int) ($existing['pop_id'] ?? 0) !== $popScope) {
+                Response::error('Node ODP berada di POP lain.', 403);
+            }
             $maxCust = $this->db->queryOne("SELECT COALESCE(MAX(odp_port), 0) AS mp FROM customers WHERE odp_id = :oid AND status != 'terminated'", [':oid' => $id]);
             $maxBook = $this->db->queryOne("SELECT COALESCE(MAX(odp_port), 0) AS mp FROM installation_bookings WHERE odp_id = :oid AND odp_port_reserved = 1 AND status NOT IN ('activated','cancelled')", [':oid' => $id]);
             $highestUsedPort = max((int) ($maxCust['mp'] ?? 0), (int) ($maxBook['mp'] ?? 0));
@@ -629,7 +632,14 @@ class NetworkController
             }
         }
 
-        $allowedStatus = ['healthy', 'active', 'warning', 'maintenance', 'full'];
+        if (isset($in['latitude']) && $in['latitude'] !== '' && (!is_numeric($in['latitude']) || (float) $in['latitude'] < -90 || (float) $in['latitude'] > 90)) {
+            Response::error('Latitude GPS harus berada di antara -90 sampai 90.', 422);
+        }
+        if (isset($in['longitude']) && $in['longitude'] !== '' && (!is_numeric($in['longitude']) || (float) $in['longitude'] < -180 || (float) $in['longitude'] > 180)) {
+            Response::error('Longitude GPS harus berada di antara -180 sampai 180.', 422);
+        }
+
+        $allowedStatus = ['healthy', 'active', 'warning', 'critical', 'maintenance', 'full'];
         $status = strtolower(trim((string) ($in['status'] ?? ($existing['status'] ?? 'healthy'))));
         if (!in_array($status, $allowedStatus, true)) {
             $status = 'healthy';
@@ -646,7 +656,7 @@ class NetworkController
             'splitter_ratio' => trim((string) ($in['splitter_ratio'] ?? ('1:' . $totalPorts))) ?: ('1:' . $totalPorts),
             'area_id' => $areaId,
             'area' => $areaName,
-            'address' => trim((string) ($in['address'] ?? '')),
+            'address' => array_key_exists('address', $in) ? trim((string) $in['address']) : (string) ($existing['address'] ?? ''),
             'latitude' => is_numeric($in['latitude'] ?? null) ? (float) $in['latitude'] : (float) ($existing['latitude'] ?? -6.25),
             'longitude' => is_numeric($in['longitude'] ?? null) ? (float) $in['longitude'] : (float) ($existing['longitude'] ?? 106.81),
             'map_x' => max(8, min(92, (float) ($in['map_x'] ?? ($existing['map_x'] ?? rand(15, 85))))),
@@ -671,12 +681,15 @@ class NetworkController
         Response::ok(['id' => $newId], 'Node ODP FTTH baru berhasil ditambahkan.');
     }
 
-    public function deleteOdp(int $id, array $actor): never
+    public function deleteOdp(int $id, array $actor, ?int $popScope = null): never
     {
         $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc']);
         $odp = $this->db->queryOne('SELECT * FROM odp_nodes WHERE id = :id', [':id' => $id]);
         if (!$odp) {
             Response::error('Node ODP tidak ditemukan.', 404);
+        }
+        if ($popScope && (int) ($odp['pop_id'] ?? 0) !== $popScope) {
+            Response::error('Node ODP berada di POP lain.', 403);
         }
 
         $custRow = $this->db->queryOne("SELECT COUNT(*) AS cnt FROM customers WHERE odp_id = :id AND status != 'terminated'", [':id' => $id]);
@@ -773,7 +786,7 @@ class NetworkController
         );
     }
 
-    public function releaseOdpPort(array $actor): never
+    public function releaseOdpPort(array $actor, ?int $popScope = null): never
     {
         $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc', 'technician']);
         $in = Response::input();
@@ -782,9 +795,12 @@ class NetworkController
             Response::error('Pelanggan tidak valid.');
         }
 
-        $cust = $this->db->queryOne('SELECT id, customer_code, full_name, odp_id, odp_port FROM customers WHERE id = :id', [':id' => $customerId]);
+        $cust = $this->db->queryOne('SELECT id, customer_code, full_name, odp_id, odp_port, pop_id FROM customers WHERE id = :id', [':id' => $customerId]);
         if (!$cust) {
             Response::error('Pelanggan tidak ditemukan.', 404);
+        }
+        if ($popScope && (int) ($cust['pop_id'] ?? 0) !== $popScope) {
+            Response::error('Pelanggan berada di POP lain.', 403);
         }
         $oldOdpId = (int) ($cust['odp_id'] ?? 0);
         $oldPort = (int) ($cust['odp_port'] ?? 0);

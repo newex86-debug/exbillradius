@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=11.71';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=11.72';
 
 let _routerSearch = '';
 let _routerAreaFilter = '';
@@ -1088,6 +1088,7 @@ function renderOdpScreen(el, keepSearchFocus = false) {
   });
 
   const totalOdps = odps.length;
+  const coveredOdpAreas = new Set(odps.map(o => o.area).filter(Boolean)).size;
   const fullCount = odps.filter(o => o.effective_status === 'full').length;
   const maintCount = odps.filter(o => o.effective_status === 'maintenance').length;
   const totalPortsAll = odps.reduce((s, o) => s + Number(o.total_ports || 0), 0);
@@ -1163,7 +1164,8 @@ function renderOdpScreen(el, keepSearchFocus = false) {
                     <span class="mono" style="font-weight:700;color:var(--accent);">${esc(o.code)}</span>
                     <span>•</span>
                     <span>Area: <b>${esc(o.area || '-')}</b></span>
-                    <span>•</span>
+                  </div>
+                  <div class="odp-card-sub" style="margin-top:2px;">
                     <span>${esc(o.olt_name || 'OLT')} → ${esc(o.odc_code || 'ODC')}</span>
                   </div>
                 </div>
@@ -1220,7 +1222,10 @@ function renderOdpScreen(el, keepSearchFocus = false) {
                       ${o.olt_pon_port ? `<span class="mono" style="color:var(--text-secondary);">PON ${esc(o.olt_pon_port)}</span>` : ''}
                       <span class="text-muted">• Splitter ${esc(o.splitter_ratio || ('1:' + o.total_ports))}</span>
                     </div>`
-                  : '<div style="font-size:11.5px;color:var(--text-muted);font-style:italic;">Tidak ada VLAN diset pada OLT</div>'
+                  : `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;">
+                      <span class="text-muted">Splitter ${esc(o.splitter_ratio || ('1:' + o.total_ports))} • VLAN OLT belum diset</span>
+                      <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:10.5px;color:var(--accent);" onclick="Views.openOdpModalById(${o.id})">+ Set VLAN</button>
+                    </div>`
                 }
               </div>
 
@@ -1264,7 +1269,7 @@ function renderOdpScreen(el, keepSearchFocus = false) {
       <div class="kpi-card">
         <div class="kpi-top"><span class="kpi-label">TOTAL NODE ODP</span><span class="kpi-icon">🔌</span></div>
         <div class="kpi-value">${totalOdps}</div>
-        <div class="kpi-meta">${fullCount} Full • ${maintCount} Maintenance • ${areas.length} Area</div>
+        <div class="kpi-meta">${fullCount} Full • ${maintCount} Maintenance • ${coveredOdpAreas} Area ODP</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-top"><span class="kpi-label">TOTAL PORT FISIK</span><span class="kpi-icon">🧮</span></div>
@@ -1512,37 +1517,55 @@ async function deleteOdp(id) {
 }
 
 function openOdpPortAssignModal(odpId, portNo, preselectCustId = null) {
-  const odp = (state.cache.odps || []).find(o => Number(o.id) === Number(odpId));
+  const allOdps = state.cache.odps || [];
+  let odp = allOdps.find(o => Number(o.id) === Number(odpId));
   if (!odp) return;
   const isMoveMode = Number(preselectCustId || 0) > 0;
-  const freePorts = (odp.ports || []).filter(p => p.state === 'free').map(p => p.port);
-  const selectablePorts = isMoveMode ? freePorts : Array.from(new Set([Number(portNo), ...freePorts])).sort((a, b) => a - b);
+  const getFreePorts = (o) => (o?.ports || []).filter(p => p.state === 'free').map(p => p.port);
+  let selectablePorts = isMoveMode
+    ? getFreePorts(odp)
+    : Array.from(new Set([Number(portNo), ...getFreePorts(odp)])).sort((a, b) => a - b);
 
-  if (!selectablePorts.length) {
-    toast(`Semua port di ${odp.code} sudah terisi/direservasi. Lepas port atau pilih ODP lain untuk memindah pelanggan.`, 'warning');
+  // When moving from a full ODP, allow choosing another ODP with free ports!
+  if (isMoveMode && !selectablePorts.length) {
+    const altOdp = allOdps.find(o => Number(o.id) !== Number(odp.id) && getFreePorts(o).length > 0);
+    if (!altOdp) {
+      toast('Semua port pada seluruh node ODP sudah penuh/direservasi.', 'warning');
+      return;
+    }
+    odp = altOdp;
+    selectablePorts = getFreePorts(odp);
+  } else if (!isMoveMode && !selectablePorts.length) {
+    toast(`Semua port di ${odp.code} sudah terisi/direservasi.`, 'warning');
     return;
   }
 
+  const freeOdps = allOdps.filter(o => Number(o.id) === Number(odp.id) || getFreePorts(o).length > 0);
   const allCusts = _odpCustomersCache || [];
-  const targetPortDefault = isMoveMode ? selectablePorts[0] : Number(portNo);
+  const targetPortDefault = (Number(odp.id) === Number(odpId) && !isMoveMode) ? Number(portNo) : selectablePorts[0];
   const preCust = preselectCustId ? allCusts.find(c => Number(c.id) === Number(preselectCustId)) : null;
 
   openModal(
     isMoveMode
-      ? `Pindah Port Pelanggan — ${esc(odp.code)}`
+      ? `Pindah ODP / Port Pelanggan`
       : `Alokasi Pelanggan ke ${esc(odp.code)} Port #${formatPortNo(portNo)}`,
     `
     <form id="odpPortAssignForm">
-      <input type="hidden" name="odp_id" value="${odp.id}">
-      <div style="padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);margin-bottom:14px;font-size:12px;">
+      <div id="odpAssignSummary" style="padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);margin-bottom:14px;font-size:12px;">
         <div style="font-weight:800;color:#059669;">🔌 ${esc(odp.name)} (${esc(odp.code)}) • Area ${esc(odp.area || '-')}</div>
-        <div class="text-secondary" style="margin-top:2px;">Port tersedia: ${freePorts.length} dari ${odp.total_ports} port fisik</div>
+        <div class="text-secondary" style="margin-top:2px;">Port tersedia: ${getFreePorts(odp).length} dari ${odp.total_ports} port fisik</div>
       </div>
 
       <div class="form-grid">
+        <div class="form-group full">
+          <label class="form-label">Node ODP Tujuan *</label>
+          <select id="odpAssignTargetOdp" class="input" name="odp_id" required>
+            ${freeOdps.map(o => `<option value="${o.id}" ${Number(o.id) === Number(odp.id) ? 'selected' : ''}>${esc(o.code)} — ${esc(o.name)} (${getFreePorts(o).length} port kosong)</option>`).join('')}
+          </select>
+        </div>
         <div class="form-group">
           <label class="form-label">Nomor Socket Port Fisik *</label>
-          <select class="input mono" name="odp_port" required>
+          <select id="odpAssignPortSel" class="input mono" name="odp_port" required>
             ${selectablePorts.map(p => `<option value="${p}" ${Number(targetPortDefault) === Number(p) ? 'selected' : ''}>Port #${formatPortNo(p)} (Siap Pakai)</option>`).join('')}
           </select>
         </div>
@@ -1581,6 +1604,19 @@ function openOdpPortAssignModal(odpId, portNo, preselectCustId = null) {
     </form>
   `);
 
+  const targetOdpSel = document.getElementById('odpAssignTargetOdp');
+  const portSel = document.getElementById('odpAssignPortSel');
+  const summaryEl = document.getElementById('odpAssignSummary');
+  targetOdpSel?.addEventListener('change', () => {
+    const chosen = allOdps.find(o => Number(o.id) === Number(targetOdpSel.value));
+    if (!chosen || !portSel) return;
+    const fp = getFreePorts(chosen);
+    portSel.innerHTML = fp.map(p => `<option value="${p}">Port #${formatPortNo(p)} (Siap Pakai)</option>`).join('');
+    if (summaryEl) {
+      summaryEl.innerHTML = `<div style="font-weight:800;color:#059669;">🔌 ${esc(chosen.name)} (${esc(chosen.code)}) • Area ${esc(chosen.area || '-')}</div><div class="text-secondary" style="margin-top:2px;">Port tersedia: ${fp.length} dari ${chosen.total_ports} port fisik</div>`;
+    }
+  });
+
   const sel = document.getElementById('odpAssignCustSelect');
   const searchInp = document.getElementById('odpAssignCustSearch');
   if (searchInp && sel) {
@@ -1608,10 +1644,11 @@ function openOdpPortAssignModal(odpId, portNo, preselectCustId = null) {
   document.getElementById('odpPortAssignForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
-      const res = await api('odp_port_assign', { method: 'POST', body: Object.fromEntries(new FormData(e.target).entries()) });
+      const body = Object.fromEntries(new FormData(e.target).entries());
+      const res = await api('odp_port_assign', { method: 'POST', body });
       closeModal();
       toast(res.message, 'success');
-      _odpExpanded[odp.id] = true;
+      _odpExpanded[Number(body.odp_id || odp.id)] = true;
       if (_odpHostEl) await ftth(_odpHostEl);
     } catch (err) { toast(err.message, 'error'); }
   });

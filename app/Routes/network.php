@@ -22,9 +22,9 @@ return static function (Router $router): void {
     $router->authRoute('odps', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->listOdps($popScope));
     $router->authRoute('odp_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->odpOverview($popScope));
     $router->authRoute('odp_save', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->saveOdp($actor, $popScope));
-    $router->authRoute('odp_delete', fn (Container $c, array $actor) => $c->get('netCtrl')->deleteOdp(Router::idParam(), $actor));
+    $router->authRoute('odp_delete', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->deleteOdp(Router::idParam(), $actor, $popScope));
     $router->authRoute('odp_port_assign', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->assignOdpPort($actor, $popScope));
-    $router->authRoute('odp_port_release', fn (Container $c, array $actor) => $c->get('netCtrl')->releaseOdpPort($actor));
+    $router->authRoute('odp_port_release', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->releaseOdpPort($actor, $popScope));
     $router->authRoute('radar_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->radarOverview($popScope));
     $router->authRoute('radar_coord_save', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->saveRadarCoordinate($actor, $popScope));
 

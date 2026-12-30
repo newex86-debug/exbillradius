@@ -1169,12 +1169,14 @@ class Schema
         self::ensureColumnExists($db, 'nas', 'vpn_type', $isMysql ? "VARCHAR(30) DEFAULT ''" : "TEXT DEFAULT ''");
         self::ensureColumnExists($db, 'nas', 'vpn_ip', $isMysql ? 'VARCHAR(100) NULL' : 'TEXT NULL');
         self::ensureColumnExists($db, 'nas', 'public_ip', $isMysql ? 'VARCHAR(100) NULL' : 'TEXT NULL');
+        self::ensureColumnExists($db, 'nas', 'ros_version', $isMysql ? "VARCHAR(40) DEFAULT 'auto'" : "TEXT DEFAULT 'auto'");
         self::ensureColumnExists($db, 'routers', 'connection_type', $isMysql ? "VARCHAR(20) NOT NULL DEFAULT 'public_ip'" : "TEXT NOT NULL DEFAULT 'public_ip'");
         self::ensureColumnExists($db, 'routers', 'vpn_type', $isMysql ? "VARCHAR(30) DEFAULT ''" : "TEXT DEFAULT ''");
         self::ensureColumnExists($db, 'routers', 'vpn_ip', $isMysql ? 'VARCHAR(100) NULL' : 'TEXT NULL');
         self::ensureColumnExists($db, 'routers', 'vpn_ip_auto', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0');
         self::ensureColumnExists($db, 'routers', 'vpn_account', $isMysql ? 'VARCHAR(120) NULL' : 'TEXT NULL');
         self::ensureColumnExists($db, 'routers', 'public_ip', $isMysql ? 'VARCHAR(100) NULL' : 'TEXT NULL');
+        self::ensureColumnExists($db, 'routers', 'ros_version', $isMysql ? "VARCHAR(40) DEFAULT 'auto'" : "TEXT DEFAULT 'auto'");
         self::ensureColumnExists($db, 'routers', 'winbox_port', $isMysql ? 'INT DEFAULT 8291' : 'INTEGER DEFAULT 8291');
         self::ensureColumnExists($db, 'routers', 'area_id', 'INTEGER NULL');
         self::ensureColumnExists($db, 'routers', 'area_name', $isMysql ? "VARCHAR(120) DEFAULT ''" : "TEXT DEFAULT ''");
@@ -1537,14 +1539,14 @@ class Schema
 
             // 4. FTTH ODP Nodes
             $odps = [
-                ['ODP-JKS-01', 'ODP Kemang Timur A1', 'OLT-ZTE-C600-01', 'ODC-KMG-01', 'Kemang', 'Jl. Kemang Timur Raya No. 14', -6.2615, 106.8195, 22, 28, 8, 6, -18.4, 'healthy'],
-                ['ODP-JKS-02', 'ODP Cipete Selatan B2', 'OLT-ZTE-C600-01', 'ODC-KMG-01', 'Cipete', 'Jl. Cipete Raya Blok B2', -6.2788, 106.8072, 34, 62, 8, 7, -19.8, 'warning'],
-                ['ODP-JKS-03', 'ODP SCBD Senopati C1', 'OLT-ZTE-C600-01', 'ODC-SCB-02', 'Senopati', 'Jl. Suryo No. 28 Kebayoran Baru', -6.2351, 106.8115, 48, 22, 16, 5, -17.2, 'healthy'],
-                ['ODP-JKS-04', 'ODP Pondok Indah D4', 'OLT-ZTE-C600-01', 'ODC-PIK-03', 'Pondok Indah', 'Jl. Metro Pondok Indah Sektor 2', -6.2654, 106.7832, 18, 72, 8, 4, -20.1, 'healthy'],
-                ['ODP-BDG-01', 'ODP Dago Pakar E1', 'OLT-HUAWEI-MA5800', 'ODC-DAG-01', 'Dago', 'Jl. Ir. H. Juanda No. 180', -6.8852, 107.6138, 72, 26, 8, 6, -21.5, 'healthy'],
-                ['ODP-BDG-02', 'ODP Setiabudi Regency E2', 'OLT-HUAWEI-MA5800', 'ODC-DAG-01', 'Setiabudi', 'Jl. Dr. Setiabudi Kav. 45', -6.8634, 107.5941, 82, 54, 8, 7, -25.8, 'critical'],
-                ['ODP-BSD-01', 'ODP BSD The Zora F1', 'OLT-ZTE-C320-BSD', 'ODC-BSD-01', 'BSD City', 'Cluster Kiyomi The Zora BSD', -6.2921, 106.6412, 62, 76, 8, 4, -18.9, 'healthy'],
-                ['ODP-BSD-02', 'ODP Alam Sutera G1', 'OLT-ZTE-C320-BSD', 'ODC-BSD-02', 'Alam Sutera', 'Jl. Jalur Sutera Barat Kav. 12', -6.2242, 106.6540, 86, 78, 8, 3, -19.2, 'healthy'],
+                ['ODP-JKS-01', 'ODP Kemang Timur A1', 'OLT-ZTE-C600-01', 'ODC-KMG-01', 'Kemang', 'Jl. Kemang Timur Raya No. 14', -6.2615, 106.8195, 22, 28, 8, 6, -18.4, 'healthy', 110, '0/1/1'],
+                ['ODP-JKS-02', 'ODP Cipete Selatan B2', 'OLT-ZTE-C600-01', 'ODC-KMG-01', 'Cipete', 'Jl. Cipete Raya Blok B2', -6.2788, 106.8072, 34, 62, 8, 7, -19.8, 'warning', 110, '0/1/2'],
+                ['ODP-JKS-03', 'ODP SCBD Senopati C1', 'OLT-ZTE-C600-01', 'ODC-SCB-02', 'Senopati', 'Jl. Suryo No. 28 Kebayoran Baru', -6.2351, 106.8115, 48, 22, 16, 5, -17.2, 'healthy', 112, '0/2/1'],
+                ['ODP-JKS-04', 'ODP Pondok Indah D4', 'OLT-ZTE-C600-01', 'ODC-PIK-03', 'Pondok Indah', 'Jl. Metro Pondok Indah Sektor 2', -6.2654, 106.7832, 18, 72, 8, 4, -20.1, 'healthy', 114, '0/2/4'],
+                ['ODP-BDG-01', 'ODP Dago Pakar E1', 'OLT-HUAWEI-MA5800', 'ODC-DAG-01', 'Dago', 'Jl. Ir. H. Juanda No. 180', -6.8852, 107.6138, 72, 26, 8, 6, -21.5, 'healthy', 210, '0/1/1'],
+                ['ODP-BDG-02', 'ODP Setiabudi Regency E2', 'OLT-HUAWEI-MA5800', 'ODC-DAG-01', 'Setiabudi', 'Jl. Dr. Setiabudi Kav. 45', -6.8634, 107.5941, 82, 54, 8, 7, -25.8, 'warning', 210, '0/1/2'],
+                ['ODP-BSD-01', 'ODP BSD The Zora F1', 'OLT-ZTE-C320-BSD', 'ODC-BSD-01', 'BSD City', 'Cluster Kiyomi The Zora BSD', -6.2921, 106.6412, 62, 76, 8, 4, -18.9, 'healthy', 310, '0/1/1'],
+                ['ODP-BSD-02', 'ODP Alam Sutera G1', 'OLT-ZTE-C320-BSD', 'ODC-BSD-02', 'Alam Sutera', 'Jl. Jalur Sutera Barat Kav. 12', -6.2242, 106.6540, 86, 78, 8, 3, -19.2, 'healthy', 312, '0/1/2'],
             ];
             $odpIds = [];
             foreach ($odps as $o) {
@@ -1552,7 +1554,8 @@ class Schema
                     'code' => $o[0], 'name' => $o[1], 'olt_name' => $o[2], 'odc_code' => $o[3],
                     'area' => $o[4], 'address' => $o[5], 'latitude' => $o[6], 'longitude' => $o[7],
                     'map_x' => $o[8], 'map_y' => $o[9], 'total_ports' => $o[10], 'used_ports' => $o[11],
-                    'avg_rx_dbm' => $o[12], 'status' => $o[13], 'created_at' => $now,
+                    'avg_rx_dbm' => $o[12], 'status' => $o[13], 'vlan_id' => $o[14], 'olt_pon_port' => $o[15],
+                    'created_at' => $now,
                 ]);
             }
 

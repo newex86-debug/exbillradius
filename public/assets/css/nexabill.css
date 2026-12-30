@@ -1485,6 +1485,7 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
 .badge-warning { background: #fcf9f0; color: #8a5a14; border-color: rgba(138, 90, 20, 0.18); }
 .badge-danger { background: #fdf3f5; color: #9f2942; border-color: rgba(159, 41, 66, 0.16); }
 .badge-purple { background: #f6f4fb; color: #55457a; border-color: rgba(85, 69, 122, 0.16); }
+.badge-indigo { background: #eef2ff; color: #4338ca; border-color: rgba(67, 56, 202, 0.22); }
 .badge-muted { background: #f4f6f9; color: var(--text-secondary); border-color: rgba(100, 116, 139, 0.14); }
 .badge-gold { background: #fbf8ef; color: #7c5c10; border-color: rgba(124, 92, 16, 0.18); }
 

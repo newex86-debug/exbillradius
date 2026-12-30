@@ -1,19 +1,52 @@
 {
-    "app_version": "11.71",
+    "app_version": "11.72",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-31 02:18:28",
-    "fingerprint": "e6d3918be63a",
-    "latest_mtime": "2026-12-31 02:18:19",
+    "generated_at": "2026-12-31 02:26:55",
+    "fingerprint": "3d7e7913ee25",
+    "latest_mtime": "2026-12-31 02:26:43",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v11.70",
-        "biller_ppob": "v11.70",
-        "cashbook_audit": "v11.70",
-        "system_core": "v11.70"
+        "customer_billing": "v11.71",
+        "biller_ppob": "v11.71",
+        "cashbook_audit": "v11.71",
+        "system_core": "v11.71"
     },
     "commits": [
+        {
+            "hash": "a70647e",
+            "version": "v11.72",
+            "date": "2026-12-31 02:26",
+            "title": "v11.72: Audit & fix FTTH ODP VLAN badge/cards, cross-ODP port move, area KPI, and POP scope guards",
+            "modules": [
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Controllers/NetworkController.php",
+                "app/Core/Schema.php",
+                "app/Routes/network.php",
+                "assets/css/nexabill.css",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js"
+            ]
+        },
+        {
+            "hash": "7269513",
+            "version": "v11.71",
+            "date": "2026-12-31 02:19",
+            "title": "v11.71: Sync local system_guide_manifest.json",
+            "modules": [
+                "system_core"
+            ],
+            "changed_files": [
+                "storage/system_guide_manifest.json"
+            ]
+        },
         {
             "hash": "83e0500",
             "version": "v11.71",
@@ -214,47 +247,6 @@
             "date": "2026-12-30 21:52",
             "title": "v11.65: Move Data Jaringan ODP & Radar Tikor into Jaringan & NOC sidebar submenu",
             "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "assets/js/app.js",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "a8c67ed",
-            "version": "v11.64",
-            "date": "2026-12-30 21:40",
-            "title": "v11.64: Merge Data Router MikroTik into RADIUS & NAS Server",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "assets/js/app.js",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "fad98c9",
-            "version": "v11.63",
-            "date": "2026-12-30 20:53",
-            "title": "v11.63: Move Auto-Sync Panduan tab into Keuangan Voucher",
-            "modules": [
-                "voucher_saldo",
                 "customer_billing",
                 "biller_ppob"
             ],
