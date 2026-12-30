@@ -157,7 +157,7 @@ window.App = (() => {
       setPill('badgeBkCancelled', bs.cancelled ?? 0, Number(bs.cancelled || 0) > 0);
     }
     const vOn = Number(b.voucher_online || 0);
-    setPill('badgeHotspotHub', vOn > 0 ? `${vOn} ON` : '3 TAB', true, vOn > 0 ? 'gold' : '');
+    setPill('badgeHotspotHub', vOn > 0 ? `${vOn} ON` : '5 TAB', true, vOn > 0 ? 'gold' : '');
     const tPend = Number(b.topup_pending || 0);
     setPill('badgeMitraHub', tPend > 0 ? `${tPend} TOPUP` : '3 TAB', true, tPend > 0 ? 'gold' : '');
     const rPend = Number(b.reseller_pending_settle || 0);

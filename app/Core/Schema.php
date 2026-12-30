@@ -3,7 +3,7 @@ namespace App\Core;
 
 class Schema
 {
-    public const SCHEMA_VERSION = '2026_12_30_003_reseller_hierarchy_and_sync';
+    public const SCHEMA_VERSION = '2026_12_30_004_router_vpn_columns';
     /** @var array<string, bool> */
     private static array $initializedDbs = [];
 
@@ -1165,6 +1165,8 @@ class Schema
         self::ensureColumnExists($db, 'routers', 'connection_type', $isMysql ? "VARCHAR(20) NOT NULL DEFAULT 'public_ip'" : "TEXT NOT NULL DEFAULT 'public_ip'");
         self::ensureColumnExists($db, 'routers', 'vpn_type', $isMysql ? "VARCHAR(30) DEFAULT ''" : "TEXT DEFAULT ''");
         self::ensureColumnExists($db, 'routers', 'vpn_ip', $isMysql ? 'VARCHAR(100) NULL' : 'TEXT NULL');
+        self::ensureColumnExists($db, 'routers', 'vpn_ip_auto', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0');
+        self::ensureColumnExists($db, 'routers', 'vpn_account', $isMysql ? 'VARCHAR(120) NULL' : 'TEXT NULL');
         self::ensureColumnExists($db, 'routers', 'public_ip', $isMysql ? 'VARCHAR(100) NULL' : 'TEXT NULL');
         self::ensureColumnExists($db, 'routers', 'winbox_port', $isMysql ? 'INT DEFAULT 8291' : 'INTEGER DEFAULT 8291');
         self::ensureColumnExists($db, 'routers', 'area_id', 'INTEGER NULL');

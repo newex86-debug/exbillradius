@@ -60,7 +60,7 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
             const hashR = String(window.location.hash || '').replace(/^#\/?/, '').trim();
             const savedR = hashR || sessionStorage.getItem('vizbill_active_route') || localStorage.getItem('vizbill_active_route') || 'dashboard';
             const hubMap = {
-                vouchers: 'voucher_hub', voucher_monitor: 'voucher_hub', voucher_sales: 'voucher_hub',
+                vouchers: 'voucher_hub', voucher_monitor: 'voucher_hub', voucher_sales: 'voucher_hub', voucher_expired: 'voucher_hub', free_vouchers: 'voucher_hub',
                 reseller_partners: 'mitra_hub', biller_master: 'mitra_hub', reseller_topups: 'mitra_hub',
                 reseller_billing: 'reseller_billing_hub', reseller_settlements: 'reseller_billing_hub', voucher_finance: 'reseller_billing_hub',
                 radius: 'network_hub', routers: 'network_hub', noc: 'network_hub', ftth: 'network_hub', radar_tikor: 'network_hub', remote_ont: 'network_hub',
@@ -105,10 +105,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.47'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.47'),
-                import(/* @vite-ignore */ assets + '/views.js?v=11.47'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.48'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.48'),
             ]);
+            if (runtime.signal.aborted) return;
+            await import(/* @vite-ignore */ assets + '/views.js?v=11.48');
 
             if (!runtime.signal.aborted) {
                 await window.App.boot(runtime.signal, initialAuth);
@@ -121,6 +122,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
             setStatus('failed');
             setAuthPhase(prev => (prev === 'checking' ? 'guest' : prev));
             console.error(error);
+            const host = document.getElementById('dashboardMain');
+            if (host) {
+                const safeMsg = String(error?.message || error || 'Gagal memuat modul dashboard').replace(/[<>]/g, '');
+                host.innerHTML = `<div class="card view-error" role="alert" style="max-width:520px;margin:40px auto;text-align:center;"><b>Gagal memuat aplikasi</b><p style="margin:8px 0 14px;">${safeMsg}</p><button class="btn btn-primary btn-sm" type="button" onclick="window.location.reload()">Muat Ulang Halaman</button></div>`;
+            }
         });
 
         return () => runtime.abort();
@@ -275,7 +281,7 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
             <button className="nav-item" data-route="voucher_hub" data-search="hotspot voucher wifi batch cetak kartu monitor online offline radius kick blokir penjualan kasir pos transfer qris portal">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
               <span className="nav-text">Hotspot &amp; Voucher</span>
-              <span id="badgeHotspotHub" className="nav-pill">3 TAB</span>
+              <span id="badgeHotspotHub" className="nav-pill">5 TAB</span>
             </button>
             <button className="nav-item" data-route="mitra_hub" data-search="pendaftaran reseller voucher reseller biller mitra agen master biller pos loket bayar tagihan fee riwayat isi saldo topup deposit mutasi">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>

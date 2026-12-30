@@ -1,23 +1,39 @@
 /**
  * VizBill — Shared View Helpers & App Bridge for Modular ES Views
  */
-export const AppRef = window.App;
+const appBridge = () => window.App || {};
 
-export const {
-  api,
-  fmtRp,
-  esc,
-  escJs,
-  statusBadge,
-  opticalBadge,
-  toast,
-  openModal,
-  closeModal,
-  openDrawer,
-  closeDrawer,
-  navigate,
-  state,
-} = window.App;
+export const AppRef = new Proxy({}, {
+  get: (_, prop) => appBridge()[prop],
+  set: (_, prop, val) => { if (window.App) window.App[prop] = val; return true; },
+});
+
+export const api = (...args) => appBridge().api(...args);
+export const fmtRp = (...args) => appBridge().fmtRp(...args);
+export const esc = (...args) => appBridge().esc(...args);
+export const escJs = (...args) => appBridge().escJs(...args);
+export const statusBadge = (...args) => appBridge().statusBadge(...args);
+export const opticalBadge = (...args) => appBridge().opticalBadge(...args);
+export const toast = (...args) => appBridge().toast(...args);
+export const openModal = (...args) => appBridge().openModal(...args);
+export const closeModal = (...args) => appBridge().closeModal(...args);
+export const openDrawer = (...args) => appBridge().openDrawer(...args);
+export const closeDrawer = (...args) => appBridge().closeDrawer(...args);
+export const navigate = (...args) => appBridge().navigate(...args);
+
+export const state = new Proxy({}, {
+  get: (_, prop) => {
+    const s = appBridge().state;
+    return s ? s[prop] : undefined;
+  },
+  set: (_, prop, val) => {
+    if (window.App && window.App.state) window.App.state[prop] = val;
+    return true;
+  },
+  has: (_, prop) => Boolean(appBridge().state && prop in appBridge().state),
+  ownKeys: () => (appBridge().state ? Reflect.ownKeys(appBridge().state) : []),
+  getOwnPropertyDescriptor: (_, prop) => (appBridge().state ? Object.getOwnPropertyDescriptor(appBridge().state, prop) : undefined),
+});
 
 export function updateBookingBadge(stats) {
   if (!stats) return;
