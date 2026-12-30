@@ -1,7 +1,7 @@
 /**
  * VizBill — Pendaftaran & Manajemen Mitra (Reseller Voucher, Reseller + Biller, & Loket Biller)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, state, isFinFilterOpen, renderFinFilterToggle } from './shared.js?v=11.56';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, state, isFinFilterOpen, renderFinFilterToggle } from './shared.js?v=11.57';
 
 let _rpTab = 'all';
 let _rpHier = 'all'; // 'all' | 'master' | 'loket'
@@ -496,24 +496,28 @@ async function openPartnerModal(existing = null, presetAgentType = null, onSaved
             <div class="form-group" style="margin:0;">
               <label class="form-label" style="font-size:11px;">Komisi / Diskon Voucher (%)</label>
               <input class="input mono" type="number" step="0.5" min="0" max="60" name="voucher_discount_pct" id="rfVDisc" value="${e.voucher_discount_pct ?? 15}">
+              <div class="text-muted" style="font-size:10px;margin-top:3px;line-height:1.35;">Potongan harga modal voucher untuk reseller (dipakai jika paket tidak set margin tetap).</div>
             </div>
             <div class="form-group" style="margin:0;">
               <label class="form-label" style="font-size:11px;">Limit Kasbon / Piutang (Rp)</label>
               <input class="input mono" type="number" step="50000" min="0" name="credit_limit" id="rfCredit" value="${Math.round(Number(e.credit_limit || 0))}">
+              <div class="text-muted" style="font-size:10px;margin-top:3px;line-height:1.35;">Batas maksimal saldo boleh minus (utang sementara) saat transaksi.</div>
             </div>
             <div class="form-group" style="margin:0;">
               <label class="form-label" style="font-size:11px;">Biaya Admin Loket Biller (Rp)</label>
               <input class="input mono" type="number" step="500" min="0" name="biller_admin_charge" id="rfAdminCharge" value="${Math.round(Number(e.biller_admin_charge ?? 2500))}">
+              <div id="rfAdminHint" class="text-muted" style="font-size:10px;margin-top:3px;line-height:1.35;">Ditambahkan ke total bayar pelanggan di struk loket sebagai pendapatan loket (tidak memotong saldo).</div>
             </div>
             <div class="form-group" style="margin:0;">
-              <label class="form-label" style="font-size:11px;">Fee Biller</label>
-              <div style="display:grid;grid-template-columns:95px 1fr;gap:6px;">
+              <label class="form-label" style="font-size:11px;">Fee Biller <span class="text-muted" style="font-weight:500;">(Komisi ISP)</span></label>
+              <div style="display:grid;grid-template-columns:108px 1fr;gap:6px;">
                 <select class="input" name="biller_fee_type" id="rfFeeType">
                   <option value="flat" ${(e.biller_fee_type || 'flat') === 'flat' ? 'selected' : ''}>Flat (Rp)</option>
                   <option value="percent" ${e.biller_fee_type === 'percent' ? 'selected' : ''}>Persen (%)</option>
                 </select>
                 <input class="input mono" type="number" step="0.5" min="0" name="biller_fee_value" id="rfFeeVal" value="${e.biller_fee_value ?? 2500}">
               </div>
+              <div id="rfFeeHint" style="font-size:10px;margin-top:3px;line-height:1.35;color:#475569;"></div>
             </div>
             <div class="form-group" style="margin:0;">
               <label class="form-label" style="font-size:11px;">Kode Mitra ${isEdit ? '(Tetap)' : '(Auto)'}</label>
@@ -701,9 +705,31 @@ async function openPartnerModal(existing = null, presetAgentType = null, onSaved
   });
   syncPkgSelCount();
 
-  // Collapsible Advanced Fields
+  // Collapsible Advanced Fields & Biller Fee Live Explanation
   const advBtn = document.getElementById('rfAdvBtn');
   const advBox = document.getElementById('rfAdvBox');
+  const feeTypeEl = document.getElementById('rfFeeType');
+  const feeValEl = document.getElementById('rfFeeVal');
+  const feeHintEl = document.getElementById('rfFeeHint');
+  const syncBillerFeeHint = () => {
+    if (!feeHintEl) return;
+    const fType = feeTypeEl?.value || 'flat';
+    const fVal = Math.max(0, Number(feeValEl?.value || 0));
+    if (fType === 'percent') {
+      feeHintEl.style.color = '#047857';
+      feeHintEl.innerHTML = `Komisi dari ISP sebesar <b>${fVal}%</b> dari nominal tagihan (otomatis mengurangi saldo yang terpotong saat bayar tagihan).`;
+    } else if (fVal > 0 && fVal < 50) {
+      feeHintEl.style.color = '#b45309';
+      feeHintEl.innerHTML = `⚠ Nominal <b>${fmtRp(fVal)}</b> sangat kecil untuk tipe Flat — jika maksudnya persen, ubah pilihan di kiri menjadi <b>Persen (%)</b>.`;
+    } else {
+      feeHintEl.style.color = '#475569';
+      feeHintEl.innerHTML = `Komisi tetap dari ISP sebesar <b>${fmtRp(fVal)}</b> per transaksi (otomatis mengurangi saldo terpotong mitra).`;
+    }
+  };
+  feeTypeEl?.addEventListener('change', syncBillerFeeHint);
+  feeValEl?.addEventListener('input', syncBillerFeeHint);
+  syncBillerFeeHint();
+
   advBtn?.addEventListener('click', () => {
     const open = advBox.style.display === 'none';
     advBox.style.display = open ? 'block' : 'none';
