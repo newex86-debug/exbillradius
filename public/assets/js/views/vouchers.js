@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.48';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.49';
 
 // =========================================================================
 // 8. HOTSPOT & VOUCHER GENERATOR (SMART MIKHMON-CLASS ENGINE)
@@ -48,15 +48,15 @@ async function vouchers(el, overrideFilter = null) {
   if (overrideFilter && typeof overrideFilter === 'object') {
     _voucherFilter = { ..._voucherFilter, ...overrideFilter };
   }
-  const qs = new URLSearchParams();
-  if (_voucherFilter.batch && _voucherFilter.batch !== 'all') qs.set('batch', _voucherFilter.batch);
-  if (_voucherFilter.status && _voucherFilter.status !== 'all') qs.set('status', _voucherFilter.status);
-  if (_voucherFilter.reseller && _voucherFilter.reseller !== 'all') qs.set('reseller', _voucherFilter.reseller);
-  if (_voucherFilter.package_id && _voucherFilter.package_id !== 'all') qs.set('package_id', _voucherFilter.package_id);
-  if (_voucherChannel && _voucherChannel !== 'all') qs.set('channel', _voucherChannel);
-  if (_voucherFilter.q) qs.set('q', _voucherFilter.q);
+  const params = {};
+  if (_voucherFilter.batch && _voucherFilter.batch !== 'all') params.batch = _voucherFilter.batch;
+  if (_voucherFilter.status && _voucherFilter.status !== 'all') params.status = _voucherFilter.status;
+  if (_voucherFilter.reseller && _voucherFilter.reseller !== 'all') params.reseller = _voucherFilter.reseller;
+  if (_voucherFilter.package_id && _voucherFilter.package_id !== 'all') params.package_id = _voucherFilter.package_id;
+  if (_voucherChannel && _voucherChannel !== 'all') params.channel = _voucherChannel;
+  if (_voucherFilter.q) params.q = _voucherFilter.q;
 
-  const res = await api('vouchers' + (qs.toString() ? '&' + qs.toString() : ''));
+  const res = await api('vouchers', { params });
   let items = res.data.items || [];
   if (_voucherBillMode === 'kasbon') {
     items = items.filter(v => Number(v.is_kasbon || 0) === 1 && String(v.kasbon_status || '') !== 'paid');
@@ -581,7 +581,9 @@ function printFilteredVouchers() {
 
 async function free_vouchers(el) {
   _vcrRouteMode = 'free';
-  const res = await api('vouchers&free_only=1' + (_voucherFilter.q ? '&q=' + encodeURIComponent(_voucherFilter.q) : ''));
+  const params = { free_only: 1 };
+  if (_voucherFilter.q) params.q = _voucherFilter.q;
+  const res = await api('vouchers', { params });
   const d = res.data || {};
   const allFree = d.items || [];
   const fst = d.free_stats || {};
