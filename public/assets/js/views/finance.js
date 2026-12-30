@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=11.40';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=11.41';
 
 // =========================================================================
 // 10. KEUANGAN, KAS & LAPORAN P&L

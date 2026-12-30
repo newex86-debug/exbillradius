@@ -1,7 +1,7 @@
 /**
  * VizBill — Pendaftaran & Manajemen Mitra (Reseller Voucher, Reseller + Biller, & Loket Biller)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.40';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.41';
 
 let _rpTab = 'all';
 let _rpFilters = { tier: 'all', status: 'all', q: '' };
@@ -386,17 +386,19 @@ function openPartnerTopupModalById(id, afterCallback = null) {
 
 function openPartnerTopupModal(agent, afterCallback = null) {
   if (!agent) return;
+  const defaultDue = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+  const defaultPic = window.App?.state?.user?.full_name || 'Admin';
   openModal(`💳 Isi Saldo Deposit — ${esc(agent.name)}`, `
     <form id="rpTopupForm">
       <input type="hidden" name="reseller_id" value="${agent.id}">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
         <div style="padding:10px 12px;border-radius:10px;background:rgba(30,75,122,0.06);border:1px solid rgba(30,75,122,0.2);">
           <div style="font-size:10.5px;color:var(--text-muted);">Saldo Saat Ini</div>
-          <div class="mono" style="font-weight:800;font-size:16px;color:${agent.balance < 0 ? 'var(--rose)' : 'var(--emerald)'};">${fmtRp(agent.balance)}</div>
+          <div class="mono" style="font-weight:800;font-size:16px;white-space:nowrap;color:${agent.balance < 0 ? 'var(--rose)' : 'var(--emerald)'};">${fmtRp(agent.balance)}</div>
         </div>
         <div style="padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.24);">
           <div style="font-size:10.5px;color:var(--text-muted);">Estimasi Saldo Baru</div>
-          <div id="rpTopupNewBal" class="mono" style="font-weight:800;font-size:16px;color:var(--accent);">${fmtRp(agent.balance + 500000)}</div>
+          <div id="rpTopupNewBal" class="mono" style="font-weight:800;font-size:16px;white-space:nowrap;color:var(--accent);">${fmtRp(agent.balance + 500000)}</div>
         </div>
       </div>
 
@@ -405,12 +407,13 @@ function openPartnerTopupModal(agent, afterCallback = null) {
           <label class="form-label">Jenis Mutasi</label>
           <select class="input" name="tx_type" id="rpTopupType">
             <option value="topup">💳 Top-Up Deposit (+ Tambah Saldo &amp; Masuk Kas)</option>
+            <option value="topup_kasbon">⏳ Isi Saldo Kasbon (Masuk Penagihan Reseller)</option>
             <option value="settlement">💵 Pelunasan Kasbon Saldo (+ Kredit)</option>
             <option value="adjustment_credit">⚖ Koreksi Tambah Saldo (+ Kredit)</option>
             <option value="adjustment_debit">⚖ Koreksi Potong Saldo (- Debit)</option>
           </select>
         </div>
-        <div class="form-group">
+        <div class="form-group" id="rpPayMethodWrap">
           <label class="form-label">Metode Pembayaran</label>
           <select class="input" name="payment_method">
             <option value="Transfer BCA">Transfer BCA</option>
@@ -419,6 +422,14 @@ function openPartnerTopupModal(agent, afterCallback = null) {
             <option value="QRIS ISP">QRIS ISP</option>
             <option value="Tunai Kantor POP">Tunai Kantor POP</option>
           </select>
+        </div>
+        <div class="form-group" id="rpDueDateWrap" style="display:none;">
+          <label class="form-label">Tanggal Jatuh Tempo *</label>
+          <input type="date" class="input" name="due_date" value="${esc(defaultDue)}">
+        </div>
+        <div class="form-group full" id="rpCollectorWrap" style="display:none;">
+          <label class="form-label">Nama Penagih / PIC</label>
+          <input class="input" name="collector_name" value="${esc(defaultPic)}" placeholder="Nama penagih / kolektor mitra">
         </div>
         <div class="form-group full">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;flex-wrap:wrap;gap:4px;">
@@ -431,13 +442,16 @@ function openPartnerTopupModal(agent, afterCallback = null) {
         </div>
         <div class="form-group full">
           <label class="form-label">Catatan / Bukti Transfer</label>
-          <input class="input" name="notes" placeholder="Contoh: Transfer masuk a.n ${esc(agent.owner_name || '')}">
+          <input id="rpNotesInp" class="input" name="notes" placeholder="Contoh: Transfer masuk a.n ${esc(agent.owner_name || '')}">
+        </div>
+        <div id="rpKasbonHint" class="full" style="display:none;padding:9px 12px;border-radius:10px;background:rgba(217,119,6,0.08);border:1px solid rgba(217,119,6,0.28);font-size:11.5px;color:#92400e;line-height:1.45;margin-bottom:6px;">
+          <b>⏳ Mode Penagihan Kasbon:</b> Saldo deposit mitra langsung bertambah saat ini, dan tagihan piutang otomatis masuk ke <b>Penagihan Reseller</b>. Dana baru masuk ke <b>Buku Kas Global</b> setelah dibayar &amp; divalidasi di <b>Pelunasan Reseller</b>.
         </div>
       </div>
 
       <div class="modal-footer-bar">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-emerald">✓ Proses Isi Saldo</button>
+        <button id="rpSubmitBtn" type="submit" class="btn btn-emerald">✓ Proses Isi Saldo</button>
       </div>
     </form>
   `, 560);
@@ -446,7 +460,27 @@ function openPartnerTopupModal(agent, afterCallback = null) {
   const elType = document.getElementById('rpTopupType');
   const elAmt = document.getElementById('rpTopupAmt');
   const elNew = document.getElementById('rpTopupNewBal');
+  const elNotes = document.getElementById('rpNotesInp');
+  const payWrap = document.getElementById('rpPayMethodWrap');
+  const dueWrap = document.getElementById('rpDueDateWrap');
+  const colWrap = document.getElementById('rpCollectorWrap');
+  const kasHint = document.getElementById('rpKasbonHint');
+  const submitBtn = document.getElementById('rpSubmitBtn');
+
   const recalc = () => {
+    const isKasbon = elType?.value === 'topup_kasbon';
+    if (payWrap) payWrap.style.display = isKasbon ? 'none' : '';
+    if (dueWrap) dueWrap.style.display = isKasbon ? '' : 'none';
+    if (colWrap) colWrap.style.display = isKasbon ? '' : 'none';
+    if (kasHint) kasHint.style.display = isKasbon ? 'block' : 'none';
+    if (elNotes) {
+      elNotes.placeholder = isKasbon
+        ? 'Contoh: Isi saldo kasbon tempo 2 hari'
+        : `Contoh: Transfer masuk a.n ${agent.owner_name || ''}`;
+    }
+    if (submitBtn) {
+      submitBtn.textContent = isKasbon ? '⏳ Proses Isi Saldo Kasbon' : '✓ Proses Isi Saldo';
+    }
     const amt = Math.max(0, Number(elAmt.value || 0));
     const bal = elType.value === 'adjustment_debit' ? (Number(agent.balance) - amt) : (Number(agent.balance) + amt);
     elNew.textContent = fmtRp(bal);
@@ -463,6 +497,7 @@ function openPartnerTopupModal(agent, afterCallback = null) {
       const res = await api('reseller_topup', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) });
       closeModal();
       toast(res.message, 'success');
+      window.App?.refreshNavBadges?.();
       if (typeof afterCallback === 'function') {
         afterCallback();
       } else {

@@ -217,7 +217,8 @@ class Container
             $c->get('incentiveSvc')
         ));
         $c->singleton('resCtrl', fn (self $c): \App\Controllers\ResellerController => new \App\Controllers\ResellerController(
-            $c->get('resellerSvc')
+            $c->get('resellerSvc'),
+            $c->get('resellerBillingSvc')
         ));
         $c->singleton('resBillCtrl', fn (self $c): \App\Controllers\ResellerBillingController => new \App\Controllers\ResellerBillingController(
             $c->get('resellerBillingSvc'),

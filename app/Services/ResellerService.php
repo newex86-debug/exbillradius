@@ -1458,11 +1458,13 @@ class ResellerService
             $popArg
         ) ?: [];
         $txAgg = $this->db->queryOne(
-            "SELECT COALESCE(SUM(CASE WHEN tx_type = 'topup' THEN net_amount ELSE 0 END), 0) AS topup_in,
-                    SUM(CASE WHEN tx_type = 'topup' THEN 1 ELSE 0 END) AS topup_cnt,
+            "SELECT COALESCE(SUM(CASE WHEN tx_type = 'topup' AND COALESCE(reference_type, '') NOT IN ('reseller_bill', 'reseller_bill_payment') THEN net_amount ELSE 0 END), 0) AS topup_in,
+                    SUM(CASE WHEN tx_type = 'topup' AND COALESCE(reference_type, '') NOT IN ('reseller_bill', 'reseller_bill_payment') THEN 1 ELSE 0 END) AS topup_cnt,
+                    COALESCE(SUM(CASE WHEN tx_type = 'topup' AND reference_type = 'reseller_bill' AND status = 'unpaid' THEN net_amount ELSE 0 END), 0) AS kasbon_unpaid_amt,
+                    SUM(CASE WHEN tx_type = 'topup' AND reference_type = 'reseller_bill' AND status = 'unpaid' THEN 1 ELSE 0 END) AS kasbon_unpaid_cnt,
                     SUM(CASE WHEN tx_type IN ('adjustment', 'settlement') THEN 1 ELSE 0 END) AS adj_cnt
              FROM reseller_transactions
-             WHERE status = 'completed'{$popWhere}",
+             WHERE (status = 'completed' OR (tx_type = 'topup' AND reference_type = 'reseller_bill' AND status = 'unpaid')){$popWhere}",
             $popArg
         ) ?: [];
 
@@ -1481,6 +1483,8 @@ class ResellerService
             'kpis' => [
                 'total_topup_in'        => round((float) ($txAgg['topup_in'] ?? 0), 2),
                 'topup_count'           => (int) ($txAgg['topup_cnt'] ?? 0),
+                'kasbon_unpaid_amount'  => round((float) ($txAgg['kasbon_unpaid_amt'] ?? 0), 2),
+                'kasbon_unpaid_count'   => (int) ($txAgg['kasbon_unpaid_cnt'] ?? 0),
                 'pending_count'         => count($pendingReqs),
                 'pending_amount'        => round($pendingAmt, 2),
                 'total_deposit_balance' => round((float) ($balAgg['total_deposit'] ?? 0), 2),

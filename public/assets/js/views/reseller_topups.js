@@ -1,13 +1,20 @@
 /**
  * VizBill — Riwayat Isi Saldo Mitra (Persetujuan Top-Up Portal, Isi Saldo Deposit & Mutasi Buku Besar)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.40';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.41';
 
 let _rtTab = 'ledger';
 let _rtFilters = { reseller_id: '', tx_type: 'topup_only', date_from: '', date_to: '', q: '' };
 let _rtCache = { kpis: {}, pending_requests: [], requests: [], ledger: [], resellers: [] };
 
-function txTypeBadge(txType) {
+function txTypeBadge(txType, r = null) {
+  if (r && txType === 'topup' && r.reference_type === 'reseller_bill') {
+    const paid = r.status === 'completed';
+    return `<span class="badge badge-warning inv-tag-xs">⏳ Isi Saldo Kasbon</span>`
+      + (paid
+        ? `<span class="badge badge-success inv-tag-xs" style="margin-left:4px;">✓ Kasbon Lunas</span>`
+        : `<span class="badge badge-warning inv-tag-xs" style="margin-left:4px;">⏳ Kasbon Belum Lunas</span><button type="button" class="btn btn-ghost btn-sm inv-btn-xs" style="padding:1px 6px;font-size:10px;margin-left:4px;" onclick="App.navigate('reseller_billing')">Penagihan →</button>`);
+  }
   const m = {
     topup:            ['💳 Top-Up Saldo', 'badge-success'],
     settlement:       ['💵 Setoran / Lunas', 'badge-info'],
@@ -16,7 +23,8 @@ function txTypeBadge(txType) {
     bill_payment:     ['🧾 Bayar Tagihan', 'badge-muted'],
   };
   const [lbl, cls] = m[txType] || [String(txType || '-').toUpperCase(), 'badge-muted'];
-  return `<span class="badge ${cls} inv-tag-xs">${lbl}</span>`;
+  const extra = txType === 'topup' ? '<span class="badge badge-success inv-tag-xs" style="margin-left:4px;">✓ Masuk Kas</span>' : '';
+  return `<span class="badge ${cls} inv-tag-xs">${lbl}</span>${extra}`;
 }
 
 export async function reseller_topups(el, forcedTab = null) {
@@ -151,7 +159,9 @@ export async function reseller_topups(el, forcedTab = null) {
           key: 'ledger', tone: 'fin-tone-emerald',
           title: 'Total Isi Saldo Masuk', value: fmtRp(k.total_topup_in || 0),
           pill: `${Number(k.topup_count || 0)}x top-up`, valStyle: 'color:var(--emerald);',
-          meta: 'Tercatat otomatis di Keuangan & Buku Kas Global',
+          meta: Number(k.kasbon_unpaid_count || 0) > 0
+            ? `Piutang Top-Up Kasbon: ${fmtRp(k.kasbon_unpaid_amount || 0)} (${Number(k.kasbon_unpaid_count || 0)} tagihan)`
+            : 'Tercatat otomatis di Keuangan & Buku Kas Global',
           onclick: "Views.switchTopupTab('ledger')",
         },
         {
@@ -204,7 +214,7 @@ export async function reseller_topups(el, forcedTab = null) {
                         <div class="text-muted mono" style="font-size:10.5px;">${esc(r.reseller_code)}</div>
                       </td>
                       <td>
-                        <div>${txTypeBadge(r.tx_type)} ${r.reference_code ? `<span class="mono text-muted" style="font-size:10.5px;margin-left:4px;">${esc(r.reference_code)}</span>` : ''}</div>
+                        <div>${txTypeBadge(r.tx_type, r)} ${r.reference_code ? `<span class="mono text-muted" style="font-size:10.5px;margin-left:4px;">${esc(r.reference_code)}</span>` : ''}</div>
                         ${r.notes ? `<div class="text-muted" style="font-size:11px;margin-top:2px;">${esc(r.notes)}</div>` : ''}
                       </td>
                       <td>
@@ -304,6 +314,8 @@ function openTopupDirectModal() {
     toast('Belum ada Mitra Reseller / Biller aktif. Daftarkan mitra terlebih dahulu.', 'warning');
     return;
   }
+  const defaultDue = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+  const defaultPic = window.App?.state?.user?.full_name || 'Admin';
   openModal('💳 Isi Saldo / Penyesuaian Deposit Mitra', `
     <form id="rtDirectTopupForm">
       <div class="form-grid">
@@ -317,12 +329,13 @@ function openTopupDirectModal() {
           <label class="form-label">Jenis Mutasi</label>
           <select id="rtMutType" class="input" name="tx_type">
             <option value="topup">💳 Top-Up Deposit (+ Masuk Buku Kas Global)</option>
+            <option value="topup_kasbon">⏳ Isi Saldo Kasbon (Masuk Penagihan Reseller)</option>
             <option value="settlement">💵 Pelunasan Kasbon Saldo (+ Kredit)</option>
             <option value="adjustment_credit">⚖ Koreksi Tambah Saldo (+ Kredit)</option>
             <option value="adjustment_debit">⚖ Koreksi Potong Saldo (- Debit)</option>
           </select>
         </div>
-        <div class="form-group">
+        <div class="form-group" id="rtPayMethodWrap">
           <label class="form-label">Metode Pembayaran</label>
           <select class="input" name="payment_method">
             <option value="Transfer BCA">Transfer BCA</option>
@@ -331,6 +344,14 @@ function openTopupDirectModal() {
             <option value="QRIS ISP">QRIS ISP</option>
             <option value="Tunai Kantor POP">Tunai Kantor POP</option>
           </select>
+        </div>
+        <div class="form-group" id="rtDueDateWrap" style="display:none;">
+          <label class="form-label">Tanggal Jatuh Tempo *</label>
+          <input type="date" class="input" name="due_date" value="${esc(defaultDue)}">
+        </div>
+        <div class="form-group full" id="rtCollectorWrap" style="display:none;">
+          <label class="form-label">Nama Penagih / PIC</label>
+          <input class="input" name="collector_name" value="${esc(defaultPic)}" placeholder="Nama penagih / kolektor mitra">
         </div>
         <div class="form-group full">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;flex-wrap:wrap;gap:4px;">
@@ -343,16 +364,19 @@ function openTopupDirectModal() {
         </div>
         <div class="form-group full">
           <label class="form-label">Catatan / Referensi Bukti Transfer</label>
-          <input class="input" name="notes" placeholder="Contoh: Top-up transfer masuk BCA">
+          <input id="rtNotesInp" class="input" name="notes" placeholder="Contoh: Top-up transfer masuk BCA">
         </div>
-        <div class="full" style="padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.24);display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <div id="rtKasbonHint" class="full" style="display:none;padding:9px 12px;border-radius:10px;background:rgba(217,119,6,0.08);border:1px solid rgba(217,119,6,0.28);font-size:11.5px;color:#92400e;line-height:1.45;margin-bottom:6px;">
+          <b>⏳ Mode Penagihan Kasbon:</b> Saldo deposit mitra langsung bertambah saat ini, dan tagihan piutang otomatis masuk ke <b>Penagihan Reseller</b>. Dana baru masuk ke <b>Buku Kas Global</b> setelah dibayar &amp; divalidasi di <b>Pelunasan Reseller</b>.
+        </div>
+        <div class="full" style="padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.24);display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px;">
           <span style="font-size:12px;">Estimasi Saldo Mitra Setelah Mutasi:</span>
-          <b id="rtDirectPreview" class="mono" style="font-size:15px;color:var(--emerald);">Rp 0</b>
+          <b id="rtDirectPreview" class="mono" style="font-size:15px;color:var(--emerald);white-space:nowrap;flex-shrink:0;">Rp 0</b>
         </div>
       </div>
       <div class="modal-footer-bar">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-emerald">✓ Proses Isi Saldo</button>
+        <button id="rtSubmitBtn" type="submit" class="btn btn-emerald">✓ Proses Isi Saldo</button>
       </div>
     </form>
   `, 560);
@@ -361,8 +385,28 @@ function openTopupDirectModal() {
   const selAg = document.getElementById('rtAgentSel');
   const selTp = document.getElementById('rtMutType');
   const inpAm = document.getElementById('rtDirectAmt');
+  const inpNotes = document.getElementById('rtNotesInp');
   const out = document.getElementById('rtDirectPreview');
+  const payWrap = document.getElementById('rtPayMethodWrap');
+  const dueWrap = document.getElementById('rtDueDateWrap');
+  const colWrap = document.getElementById('rtCollectorWrap');
+  const kasHint = document.getElementById('rtKasbonHint');
+  const submitBtn = document.getElementById('rtSubmitBtn');
+
   const syncPreview = () => {
+    const isKasbon = selTp?.value === 'topup_kasbon';
+    if (payWrap) payWrap.style.display = isKasbon ? 'none' : '';
+    if (dueWrap) dueWrap.style.display = isKasbon ? '' : 'none';
+    if (colWrap) colWrap.style.display = isKasbon ? '' : 'none';
+    if (kasHint) kasHint.style.display = isKasbon ? 'block' : 'none';
+    if (inpNotes) {
+      inpNotes.placeholder = isKasbon
+        ? 'Contoh: Isi saldo kasbon tempo 2 hari'
+        : 'Contoh: Top-up transfer masuk BCA';
+    }
+    if (submitBtn) {
+      submitBtn.textContent = isKasbon ? '⏳ Proses Isi Saldo Kasbon' : '✓ Proses Isi Saldo';
+    }
     const curBal = Number(selAg?.selectedOptions?.[0]?.dataset?.bal || 0);
     const amt = Math.max(0, Number(inpAm?.value || 0));
     const after = selTp?.value === 'adjustment_debit' ? (curBal - amt) : (curBal + amt);
@@ -383,6 +427,7 @@ function openTopupDirectModal() {
       const res = await api('reseller_topup', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) });
       closeModal();
       toast(res.message, 'success');
+      window.App?.refreshNavBadges?.();
       const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
       if (vc) reseller_topups(vc);
     } catch (err) { toast(err.message, 'error'); }

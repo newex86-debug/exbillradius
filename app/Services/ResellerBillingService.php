@@ -383,6 +383,9 @@ class ResellerBillingService
     {
         $resellerId = !empty($in['reseller_id']) ? (int) $in['reseller_id'] : null;
         $ag = $resellerId ? $this->db->queryOne('SELECT * FROM resellers WHERE id = :id', [':id' => $resellerId]) : null;
+        if ($popScope && $ag && (int) ($ag['pop_id'] ?? 1) !== $popScope) {
+            throw new \RuntimeException('Akses ditolak: Mitra berada di POP yang berbeda.');
+        }
 
         $resellerName = $ag ? (string) $ag['name'] : mb_substr(trim((string) ($in['reseller_name'] ?? '')), 0, 140);
         if ($resellerName === '') {
@@ -1172,6 +1175,33 @@ class ResellerBillingService
                 );
             }
 
+            $reversedCredit = 0.0;
+            if (($bill['bill_type'] ?? '') === 'topup_credit' && !empty($bill['reseller_id'])) {
+                $ag = $this->db->queryOne(
+                    'SELECT id, balance FROM resellers WHERE id = :id',
+                    [':id' => (int) $bill['reseller_id']]
+                );
+                $billAmt = round((float) ($bill['total_amount'] ?? 0), 2);
+                if ($ag && $billAmt > 0) {
+                    $curBal = round((float) ($ag['balance'] ?? 0), 2);
+                    if ($curBal + 0.01 < $billAmt) {
+                        throw new \RuntimeException(
+                            "Tagihan Isi Saldo Kasbon {$bill['bill_no']} tidak dapat dihapus karena saldo mitra tersisa (Rp "
+                            . number_format($curBal, 0, ',', '.')
+                            . ") lebih kecil dari nilai kasbon (Rp "
+                            . number_format($billAmt, 0, ',', '.')
+                            . "). Sebagian saldo sudah terpakai untuk transaksi!"
+                        );
+                    }
+                    $newBal = round($curBal - $billAmt, 2);
+                    $this->db->update('resellers', [
+                        'balance'    => $newBal,
+                        'updated_at' => date('Y-m-d H:i:s'),
+                    ], 'id = :id', [':id' => (int) $ag['id']]);
+                    $reversedCredit = $billAmt;
+                }
+            }
+
             $this->db->execute(
                 "DELETE FROM reseller_transactions WHERE reference_code = :bno AND status = 'unpaid'",
                 [':bno' => $bill['bill_no']]
@@ -1189,7 +1219,9 @@ class ResellerBillingService
             (int) $actor['id'],
             $actor['full_name'],
             'RESELLER_BILL_DELETE',
-            "Hapus tagihan reseller {$bill['bill_no']} ({$bill['reseller_name']})" . ($deletedUnusedVouchers > 0 ? " + {$deletedUnusedVouchers} voucher unused" : '')
+            "Hapus tagihan reseller {$bill['bill_no']} ({$bill['reseller_name']})"
+                . ($deletedUnusedVouchers > 0 ? " + {$deletedUnusedVouchers} voucher unused" : '')
+                . ($reversedCredit > 0 ? ' + tarik balik saldo kasbon Rp ' . number_format($reversedCredit, 0, ',', '.') : '')
         );
 
         return [

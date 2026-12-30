@@ -2,15 +2,18 @@
 namespace App\Controllers;
 
 use App\Core\Response;
+use App\Services\ResellerBillingService;
 use App\Services\ResellerService;
 
 class ResellerController
 {
     private ResellerService $service;
+    private ?ResellerBillingService $billingService;
 
-    public function __construct(ResellerService $service)
+    public function __construct(ResellerService $service, ?ResellerBillingService $billingService = null)
     {
         $this->service = $service;
+        $this->billingService = $billingService;
     }
 
     public function dashboard(?int $popId = null): never
@@ -60,9 +63,33 @@ class ResellerController
             $in = Response::input();
             $rid = (int) ($in['reseller_id'] ?? 0);
             $amount = (float) ($in['amount'] ?? 0);
-            $txType = (string) ($in['tx_type'] ?? 'topup');
-            $method = trim((string) ($in['payment_method'] ?? 'Transfer Bank'));
+            $txType = strtolower(trim((string) ($in['tx_type'] ?? 'topup')));
             $notes = trim((string) ($in['notes'] ?? ''));
+            if (in_array($txType, ['topup_kasbon', 'topup_credit'], true)) {
+                if (!$this->billingService) {
+                    throw new \RuntimeException('Layanan Penagihan Reseller belum terkonfigurasi.');
+                }
+                if ($rid <= 0) {
+                    throw new \RuntimeException('Pilih Mitra Reseller / Biller yang valid.');
+                }
+                $dueDate = trim((string) ($in['due_date'] ?? date('Y-m-d', strtotime('+2 days'))));
+                $collector = trim((string) ($in['collector_name'] ?? ($actor['full_name'] ?? 'Admin')));
+                $billRes = $this->billingService->createBill([
+                    'reseller_id'    => $rid,
+                    'bill_type'      => 'topup_credit',
+                    'total_amount'   => $amount,
+                    'due_date'       => $dueDate,
+                    'collector_name' => $collector,
+                    'package_name'   => 'Isi Saldo Kasbon Mitra',
+                    'notes'          => $notes,
+                ], $actor, $popScope);
+                $msg = "Isi Saldo Kasbon berhasil! Saldo mitra bertambah Rp "
+                    . number_format((float) ($billRes['total_amount'] ?? $amount), 0, ',', '.')
+                    . " & Tagihan {$billRes['bill_no']} masuk Penagihan Reseller (Jatuh tempo {$billRes['due_date']}).";
+                Response::ok($billRes, $msg);
+            }
+
+            $method = trim((string) ($in['payment_method'] ?? 'Transfer Bank'));
             $res = $this->service->topupOrAdjust($rid, $amount, $txType, $method, $notes, $actor, null, $popScope);
             Response::ok(
                 $res,

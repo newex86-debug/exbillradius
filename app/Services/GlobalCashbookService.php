@@ -221,7 +221,7 @@ class GlobalCashbookService
              FROM reseller_transactions rt
              JOIN resellers r ON r.id = rt.reseller_id
              LEFT JOIN pops pop ON pop.id = rt.pop_id
-             WHERE rt.tx_type = 'topup' AND rt.status = 'completed' AND COALESCE(rt.reference_type, '') != 'reseller_bill_payment'"
+             WHERE rt.tx_type = 'topup' AND rt.status = 'completed' AND COALESCE(rt.reference_type, '') NOT IN ('reseller_bill_payment', 'reseller_bill')"
         );
         foreach ($topupRows as $r) {
             $amt = round((float) ($r['net_amount'] ?? 0), 2);
