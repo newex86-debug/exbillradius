@@ -2,9 +2,9 @@
  * VizBill — Modular ES View Loader & Lazy Registry Bridge
  * Splits the 11 domain modules cleanly into assets/js/views/*.js with on-demand browser caching.
  */
-import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.60';
+import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.61';
 
-const VERSION = '11.60';
+const VERSION = '11.61';
 const VIEWS_BASE = new URL('./views/', import.meta.url).href;
 const METHOD_TO_MODULE = {
     "dashboard": "dashboard.js",
@@ -368,6 +368,16 @@ const METHOD_TO_MODULE = {
     "setFinanceWalletFilter": "voucher_finance.js",
     "setVfMonPageSize": "voucher_finance.js",
     "goVfMonPage": "voucher_finance.js",
+    "toggleResellerPkgExpand": "voucher_finance.js",
+    "openResellerVouchersModal": "voucher_finance.js",
+    "setVfVcrTab": "voucher_finance.js",
+    "setVfVcrQuery": "voucher_finance.js",
+    "setVfVcrDateField": "voucher_finance.js",
+    "setVfVcrPageSize": "voucher_finance.js",
+    "goVfVcrPage": "voucher_finance.js",
+    "setVfVcrDate": "voucher_finance.js",
+    "setVfVcrPreset": "voucher_finance.js",
+    "printResellerVouchersModal": "voucher_finance.js",
     "openResellerPkgModal": "voucher_finance.js",
     "exportFinanceWalletsCsv": "voucher_finance.js",
     "voucher_monitor": "voucher_monitor.js",

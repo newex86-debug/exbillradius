@@ -36,6 +36,7 @@ return static function (Router $router): void {
     $router->authRoute('voucher_mark_sold', fn (Container $c, array $actor) => $c->get('opsCtrl')->markVoucherSold($actor));
     $router->authRoute('voucher_batch_delete', fn (Container $c, array $actor) => $c->get('opsCtrl')->deleteVoucherBatch($actor));
     $router->authRoute('voucher_finance', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->voucherFinance($popScope));
+    $router->authRoute('voucher_finance_reseller_vouchers', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->voucherFinanceResellerVouchers($popScope));
     $router->authRoute('voucher_finance_expense', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->addVoucherExpense($actor, $popScope));
     $router->authRoute('voucher_finance_csv', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->exportVoucherFinanceCsv($popScope));
     $router->authRoute('voucher_monitor', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->voucherMonitor($popScope));

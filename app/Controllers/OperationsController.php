@@ -1911,6 +1911,17 @@ class OperationsController
         Response::ok($data);
     }
 
+    public function voucherFinanceResellerVouchers(?int $popScope = null): never
+    {
+        $rid = (int) ($_GET['reseller_id'] ?? 0);
+        $rname = trim((string) ($_GET['reseller_name'] ?? ''));
+        try {
+            Response::ok($this->voucherFinance->getResellerVouchersDetail($popScope, $rid, $rname));
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
     public function addVoucherExpense(array $actor, ?int $popScope = null): never
     {
         try {

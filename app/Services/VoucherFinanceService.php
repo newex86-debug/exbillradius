@@ -1062,14 +1062,32 @@ class VoucherFinanceService
                 $monResRows[$rk]['qty_expired']++;
             }
             if (!isset($monResRows[$rk]['pkg_map'][$pKey])) {
-                $monResRows[$rk]['pkg_map'][$pKey] = ['name' => $pName, 'sold' => 0, 'gen' => 0, 'omzet' => 0.0, 'modal' => 0.0, 'laba' => 0.0];
+                $dTagPk = $pkgMetaMap[$pid]['dur_tag'] ?? (max(1, (int) ($v['validity_hours'] ?? 24)) . 'h');
+                $monResRows[$rk]['pkg_map'][$pKey] = [
+                    'name'        => $pName,
+                    'dur_tag'     => $dTagPk,
+                    'sold'        => 0,
+                    'gen'         => 0,
+                    'stock'       => 0,
+                    'omzet'       => 0.0,
+                    'modal'       => 0.0,
+                    'setor_isp'   => 0.0,
+                    'belum_setor' => 0.0,
+                    'laba'        => 0.0,
+                ];
             }
             $monResRows[$rk]['pkg_map'][$pKey]['gen']++;
             $monResRows[$rk]['pkg_map'][$pKey]['modal'] += $netIsp;
+            $monResRows[$rk]['pkg_map'][$pKey]['setor_isp'] += $vSetor;
             if ($isSold) {
                 $monResRows[$rk]['pkg_map'][$pKey]['sold']++;
                 $monResRows[$rk]['pkg_map'][$pKey]['omzet'] += $gross;
                 $monResRows[$rk]['pkg_map'][$pKey]['laba'] += $comm;
+                if ($vSetor + 0.01 < $netIsp) {
+                    $monResRows[$rk]['pkg_map'][$pKey]['belum_setor'] += max(0.0, round($netIsp - $vSetor, 2));
+                }
+            } else {
+                $monResRows[$rk]['pkg_map'][$pKey]['stock']++;
             }
         }
 
@@ -1164,5 +1182,135 @@ class VoucherFinanceService
         );
 
         return ['id' => $id, 'expense_no' => $expNo, 'amount' => $amount, 'title' => $title];
+    }
+
+    public function getResellerVouchersDetail(?int $popScope, int $resellerId, string $resellerName = ''): array
+    {
+        if ($resellerId <= 0 && trim($resellerName) === '') {
+            throw new \InvalidArgumentException('Identitas reseller wajib disertakan.');
+        }
+        $partner = $resellerId > 0
+            ? $this->db->queryOne('SELECT id, code, name, owner_name, phone, area, tier, balance, pop_id FROM resellers WHERE id = :id', [':id' => $resellerId])
+            : $this->db->queryOne('SELECT id, code, name, owner_name, phone, area, tier, balance, pop_id FROM resellers WHERE LOWER(name) = LOWER(:nm) LIMIT 1', [':nm' => trim($resellerName)]);
+        if ($popScope && $partner && !empty($partner['pop_id']) && (int) $partner['pop_id'] !== $popScope) {
+            throw new \RuntimeException('Mitra berada di luar POP akses Anda.');
+        }
+
+        $where = ['v.price > 0', 'COALESCE(v.is_unlimited, 0) = 0'];
+        $params = [];
+        if ($resellerId > 0) {
+            if ($partner && !empty($partner['name'])) {
+                $where[] = '(v.reseller_id = :rid OR (v.reseller_id IS NULL AND LOWER(v.reseller_name) = LOWER(:rnm)))';
+                $params[':rid'] = $resellerId;
+                $params[':rnm'] = (string) $partner['name'];
+            } else {
+                $where[] = 'v.reseller_id = :rid';
+                $params[':rid'] = $resellerId;
+            }
+        } else {
+            $where[] = 'LOWER(v.reseller_name) = LOWER(:rnm)';
+            $params[':rnm'] = trim($resellerName);
+        }
+        if ($popScope) {
+            $where[] = 'COALESCE(rt.pop_id, res.pop_id, 1) = :pid';
+            $params[':pid'] = $popScope;
+        }
+
+        $rows = $this->db->query(
+            "SELECT v.*, p.name AS package_name, p.validity_days, p.validity_unit
+             FROM vouchers v
+             LEFT JOIN packages p ON p.id = v.package_id
+             LEFT JOIN routers rt ON rt.id = v.router_id
+             LEFT JOIN resellers res ON res.id = v.reseller_id
+             WHERE " . implode(' AND ', $where) . "
+             ORDER BY v.id DESC
+             LIMIT 1500",
+            $params
+        );
+
+        $bills = $this->db->query(
+            "SELECT batch_code, bill_type, total_amount, paid_amount, status FROM reseller_bills WHERE status != 'void'"
+        );
+        $billMap = [];
+        foreach ($bills as $b) {
+            $bc = trim((string) ($b['batch_code'] ?? ''));
+            if ($bc !== '') {
+                $billMap[$bc] = $b;
+            }
+        }
+
+        $nowTs = time();
+        $items = [];
+        foreach ($rows as $v) {
+            $price = round((float) ($v['price'] ?? 0), 2);
+            $commPct = (float) ($v['reseller_commission_pct'] ?? 0) > 0 ? min(60.0, (float) $v['reseller_commission_pct']) : 0.0;
+            $laba = round($price * ($commPct / 100), 2);
+            $modalIsp = max(0.0, round($price - $laba, 2));
+            $rawSt = strtolower((string) ($v['status'] ?? 'unused'));
+            $isSold = in_array($rawSt, ['active', 'used', 'expired'], true);
+            $expTs = !empty($v['expires_at']) ? (strtotime((string) $v['expires_at']) ?: 0) : 0;
+            $isExpired = $rawSt === 'expired' || ($expTs > 0 && $expTs <= $nowTs && $rawSt !== 'unused');
+            $pm = strtolower(trim((string) ($v['reseller_pay_method'] ?? '')));
+            $bc = trim((string) ($v['batch_code'] ?? ''));
+
+            $isDisetor = false;
+            $setorAmt = 0.0;
+            if (in_array($pm, ['saldo', 'tunai'], true)) {
+                $isDisetor = true;
+                $setorAmt = $modalIsp;
+            } elseif ($bc !== '' && isset($billMap[$bc])) {
+                $bb = $billMap[$bc];
+                $totB = round((float) ($bb['total_amount'] ?? 0), 2);
+                $paidB = round((float) ($bb['paid_amount'] ?? 0), 2);
+                if ($bb['status'] === 'paid' || ($totB > 0 && $paidB >= $totB - 0.01)) {
+                    $isDisetor = true;
+                    $setorAmt = $modalIsp;
+                } elseif ($totB > 0 && $paidB > 0) {
+                    $setorAmt = round($modalIsp * min(1.0, $paidB / $totB), 2);
+                }
+            } elseif ((string) ($v['kasbon_status'] ?? '') === 'paid') {
+                $isDisetor = true;
+                $setorAmt = $modalIsp;
+            }
+
+            $vUnit = (string) ($v['validity_unit'] ?? 'days');
+            $vDays = max(1, (int) ($v['validity_days'] ?? 1));
+            $durTag = !empty($v['validity_unit'])
+                ? ($vUnit === 'hours' ? ($vDays >= 24 && $vDays % 24 === 0 ? ($vDays / 24) . 'd' : $vDays . 'h') : ($vDays . 'd'))
+                : (max(1, (int) ($v['validity_hours'] ?? 24)) . 'h');
+
+            $items[] = [
+                'id'           => (int) $v['id'],
+                'code'         => (string) $v['code'],
+                'password'     => (string) ($v['password'] ?? $v['code']),
+                'package_name' => (string) ($v['package_name'] ?: ($v['profile_name'] ?: 'Hotspot')),
+                'dur_tag'      => $durTag,
+                'status'       => $rawSt,
+                'is_sold'      => $isSold,
+                'is_expired'   => $isExpired,
+                'is_disetor'   => $isDisetor,
+                'setor_amt'    => $setorAmt,
+                'modal_isp'    => $modalIsp,
+                'price'        => $price,
+                'laba'         => $laba,
+                'pay_method'   => $pm ?: 'tunai',
+                'buyer_name'   => (string) ($v['buyer_name'] ?? ''),
+                'created_at'   => (string) ($v['created_at'] ?? ''),
+                'used_at'      => (string) ($v['used_at'] ?? ''),
+                'expires_at'   => (string) ($v['expires_at'] ?? ''),
+            ];
+        }
+
+        return [
+            'reseller' => [
+                'id'      => (int) ($partner['id'] ?? $resellerId),
+                'code'    => (string) ($partner['code'] ?? ''),
+                'name'    => (string) ($partner['name'] ?? ($resellerName ?: 'Reseller')),
+                'area'    => (string) ($partner['area'] ?? ''),
+                'phone'   => (string) ($partner['phone'] ?? ''),
+                'balance' => round((float) ($partner['balance'] ?? 0), 2),
+            ],
+            'items' => $items,
+        ];
     }
 }

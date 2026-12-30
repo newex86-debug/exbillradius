@@ -1,7 +1,7 @@
 /**
  * VizBill — Keuangan & Profitabilitas Voucher Hotspot
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.60';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.61';
 
 let _vfTab = 'wallets'; // 'wallets' | 'monitoring' | 'ledger' | 'profiles' | 'expenses'
 let _vfWalletFilter = 'all'; // 'all' | 'saldo' | 'piutang'
@@ -9,6 +9,8 @@ let _vfWalletsCache = [];
 let _vfMonRowsCache = [];
 let _vfMonPage = 1;
 let _vfMonPageSize = 10;
+let _vfExpandedResKey = null;
+let _vfVcrModalState = null;
 let _vfFilters = {
   period: new Date().toISOString().slice(0, 7),
   date_from: '',
@@ -447,6 +449,15 @@ export async function voucher_finance(el, forcedTab = null) {
                   const bgCol = monColors[i % monColors.length];
                   const topPkgs = (r.pkg_breakdown || []).slice(0, 3);
                   const extraPkgCnt = Math.max(0, (r.pkg_breakdown || []).length - 3);
+                  const rKey = r.reseller_id ? `id_${r.reseller_id}` : `name_${String(r.reseller_name || '').toLowerCase()}`;
+                  const isExpanded = _vfExpandedResKey === rKey;
+                  const totPkgGen = (r.pkg_breakdown || []).reduce((a, p) => a + Number(p.gen || 0), 0);
+                  const totPkgSold = (r.pkg_breakdown || []).reduce((a, p) => a + Number(p.sold || 0), 0);
+                  const totPkgStock = (r.pkg_breakdown || []).reduce((a, p) => a + Number(p.stock ?? Math.max(0, Number(p.gen || 0) - Number(p.sold || 0))), 0);
+                  const totPkgModal = (r.pkg_breakdown || []).reduce((a, p) => a + Number(p.modal || 0), 0);
+                  const totPkgOmzet = (r.pkg_breakdown || []).reduce((a, p) => a + Number(p.omzet || 0), 0);
+                  const totPkgSetor = (r.pkg_breakdown || []).reduce((a, p) => a + Number(p.setor_isp || 0), 0);
+                  const totPkgLaba = (r.pkg_breakdown || []).reduce((a, p) => a + Number(p.laba || 0), 0);
                   return `
                   <tr>
                     <td>
@@ -503,11 +514,66 @@ export async function voucher_finance(el, forcedTab = null) {
                     <td class="text-right" style="white-space:nowrap;">
                       <div style="display:inline-flex;gap:4px;">
                         ${Number(r.sisa_setor || 0) > 0 ? `<button type="button" class="btn btn-emerald btn-sm inv-btn-xs" onclick="App.navigate('reseller_billing')">💰 Terima Setoran</button>` : ''}
-                        <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.openResellerPkgModal(${r.reseller_id || 0}, '${escJs(r.reseller_name)}')">Paket</button>
-                        <button type="button" class="btn btn-primary btn-sm inv-btn-xs" onclick="App.navigate('vouchers')">Voucher</button>
+                        <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" style="${isExpanded ? 'border:1.5px solid #0f172a;font-weight:800;color:#0f172a;' : ''}" onclick="Views.toggleResellerPkgExpand('${escJs(rKey)}')">${isExpanded ? 'Tutup' : 'Paket'}</button>
+                        <button type="button" class="btn btn-primary btn-sm inv-btn-xs" onclick="Views.openResellerVouchersModal(${r.reseller_id || 0}, '${escJs(r.reseller_name)}')">Voucher</button>
                       </div>
                     </td>
-                  </tr>`;
+                  </tr>
+                  ${isExpanded ? `
+                  <tr style="background:#f8fafc;">
+                    <td colspan="8" style="padding:12px 14px;">
+                      <div style="font-size:11.5px;font-weight:800;color:#4f46e5;margin-bottom:8px;">Rincian Profil Voucher — ${esc(r.reseller_name)}</div>
+                      <div style="border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg-card);">
+                        <table class="data-table gcb-table" style="margin:0;">
+                          <thead>
+                            <tr>
+                              <th>PROFIL PAKET</th>
+                              <th>DURASI</th>
+                              <th class="text-right">GENERATE</th>
+                              <th class="text-right">TERJUAL</th>
+                              <th class="text-right">SISA STOK</th>
+                              <th class="text-right">MODAL ISP (GEN)</th>
+                              <th class="text-right">OMZET TERJUAL</th>
+                              <th class="text-right">SETOR KE ISP</th>
+                              <th class="text-right">LABA RESELLER</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            ${(r.pkg_breakdown || []).map(pk => {
+                              const pkStock = Number(pk.stock ?? Math.max(0, Number(pk.gen || 0) - Number(pk.sold || 0)));
+                              const pkBelum = Number(pk.belum_setor || 0);
+                              const pkSetor = Number(pk.setor_isp || 0);
+                              return `
+                              <tr>
+                                <td><b>${esc(pk.name)}</b></td>
+                                <td class="mono text-muted">${esc(pk.dur_tag || '-')}</td>
+                                <td class="text-right mono">${Number(pk.gen || 0)}</td>
+                                <td class="text-right mono" style="font-weight:700;">${Number(pk.sold || 0)}</td>
+                                <td class="text-right mono">${pkStock}</td>
+                                <td class="text-right mono">${fmtRp(pk.modal || 0)}</td>
+                                <td class="text-right mono" style="font-weight:700;">${fmtRp(pk.omzet || 0)}</td>
+                                <td class="text-right" style="white-space:nowrap;">
+                                  <div class="mono" style="font-weight:700;">${fmtRp(pkSetor)}</div>
+                                  ${pkBelum > 0 ? `<div style="font-size:10px;color:#b45309;font-weight:700;">Belum setor: ${fmtRp(pkBelum)}</div>` : (pkSetor > 0 ? `<div style="font-size:10px;color:#059669;font-weight:700;">✓ Disetor: ${fmtRp(pkSetor)}</div>` : '')}
+                                </td>
+                                <td class="text-right mono" style="font-weight:700;">${fmtRp(pk.laba || 0)}</td>
+                              </tr>`;
+                            }).join('')}
+                            <tr style="background:#f8fafc;font-weight:800;border-top:1.5px solid var(--border);">
+                              <td colspan="2" style="font-size:11px;letter-spacing:0.03em;">TOTAL ${esc(String(r.reseller_name || '').toUpperCase())}</td>
+                              <td class="text-right mono">${totPkgGen}</td>
+                              <td class="text-right mono">${totPkgSold}</td>
+                              <td class="text-right mono">${totPkgStock}</td>
+                              <td class="text-right mono">${fmtRp(totPkgModal)}</td>
+                              <td class="text-right mono">${fmtRp(totPkgOmzet)}</td>
+                              <td class="text-right mono">${fmtRp(totPkgSetor)}</td>
+                              <td class="text-right mono">${fmtRp(totPkgLaba)}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </td>
+                  </tr>` : ''}`;
                 }).join('') : '<tr><td colspan="8" class="text-center text-muted" style="padding:36px;">Belum ada aktivitas penjualan reseller pada filter ini.</td></tr>'}
               </tbody>
             </table>
@@ -871,6 +937,314 @@ function goVfMonPage(page) {
   if (el) voucher_finance(el);
 }
 
+function toggleResellerPkgExpand(rKey) {
+  _vfExpandedResKey = (_vfExpandedResKey === rKey) ? null : rKey;
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
+  if (el) voucher_finance(el);
+}
+
+function renderResellerVouchersModalBody(keepSearchFocus = false) {
+  const st = _vfVcrModalState;
+  const host = document.getElementById('vfVcrModalBodyWrap');
+  if (!st || !host) return;
+  const prevInp = keepSearchFocus ? document.getElementById('vfVcrSearchInp') : null;
+  const prevSelStart = (prevInp && typeof prevInp.selectionStart === 'number') ? prevInp.selectionStart : null;
+  const res = st.reseller || {};
+  const allItems = st.items || [];
+
+  const dateFiltered = allItems.filter(it => {
+    const rawDt = st.dateField === 'used' ? (it.used_at || '') : (it.created_at || '');
+    const day = String(rawDt).slice(0, 10);
+    if (st.dateFrom && (!day || day < st.dateFrom)) return false;
+    if (st.dateTo && (!day || day > st.dateTo)) return false;
+    return true;
+  });
+
+  const qLow = String(st.q || '').trim().toLowerCase();
+  const searched = qLow ? dateFiltered.filter(it =>
+    String(it.code || '').toLowerCase().includes(qLow)
+    || String(it.package_name || '').toLowerCase().includes(qLow)
+    || String(it.buyer_name || '').toLowerCase().includes(qLow)
+  ) : dateFiltered;
+
+  const cntAll = searched.length;
+  const cntSold = searched.filter(it => it.is_sold).length;
+  const cntStock = searched.filter(it => !it.is_sold && !it.is_expired).length;
+  const cntExp = searched.filter(it => it.is_expired).length;
+
+  const filtered = searched.filter(it => {
+    if (st.statusTab === 'sold') return Boolean(it.is_sold);
+    if (st.statusTab === 'stock') return !it.is_sold && !it.is_expired;
+    if (st.statusTab === 'expired') return Boolean(it.is_expired);
+    return true;
+  });
+  st._lastFiltered = filtered;
+
+  const totPages = Math.max(1, Math.ceil(filtered.length / st.pageSize));
+  if (st.page > totPages) st.page = totPages;
+  if (st.page < 1) st.page = 1;
+  const start = (st.page - 1) * st.pageSize;
+  const slice = filtered.slice(start, start + st.pageSize);
+
+  const sumModal = filtered.reduce((a, it) => a + Number(it.modal_isp || 0), 0);
+  const sumSetor = filtered.reduce((a, it) => a + Number(it.setor_amt || 0), 0);
+  const sumGross = filtered.reduce((a, it) => a + Number(it.price || 0), 0);
+  const sumOmzetSold = filtered.filter(it => it.is_sold).reduce((a, it) => a + Number(it.price || 0), 0);
+  const sumLaba = filtered.reduce((a, it) => a + Number(it.laba || 0), 0);
+  const sumLabaSold = filtered.filter(it => it.is_sold).reduce((a, it) => a + Number(it.laba || 0), 0);
+
+  const fmtIndoDate = (dt) => {
+    if (!dt) return '-';
+    const p = String(dt).slice(0, 10).split('-');
+    if (p.length !== 3) return dt;
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return `${Number(p[2])} ${m[Math.max(0, Number(p[1]) - 1)] || p[1]} ${p[0]}`;
+  };
+  const fmtHm = (dt) => String(dt || '').slice(11, 16).replace(':', '.') || '-';
+  const tabNameMap = { all: 'Semua', sold: 'Terjual / Terpakai', stock: 'Stok Tersedia', expired: 'Expired' };
+  const periodTxt = (st.dateFrom || st.dateTo) ? `Periode ${st.dateFrom || '...'} s.d. ${st.dateTo || '...'}` : 'Semua Waktu';
+  const initials = String(res.name || 'RS').trim().split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'RS';
+
+  host.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:12px;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="width:36px;height:36px;border-radius:10px;background:#4f46e5;color:#fff;font-weight:800;font-size:13px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${esc(initials)}</span>
+        <div>
+          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+            <b style="font-size:15px;">Detail Voucher — ${esc(res.name)}</b>
+            ${res.area ? `<span class="badge badge-success inv-tag-xs">📍 ${esc(res.area)}</span>` : ''}
+          </div>
+          <div class="text-muted" style="font-size:11.5px;margin-top:2px;">${esc(periodTxt)} • <span style="color:#4f46e5;font-weight:700;">${st.dateField === 'used' ? 'Tgl Terpakai' : 'Tgl Generate'}</span> • Total <b>${filtered.length}</b> voucher</div>
+        </div>
+      </div>
+      <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;font-weight:700;" onclick="Views.printResellerVouchersModal()">🖨 Print</button>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+      <div class="ex-card-tabs">
+        <button type="button" class="ex-card-tab-btn ${st.statusTab === 'all' ? 'is-active' : ''}" onclick="Views.setVfVcrTab('all')">Semua <span class="ex-ch-cnt">${cntAll}</span></button>
+        <button type="button" class="ex-card-tab-btn ${st.statusTab === 'sold' ? 'is-active' : ''}" onclick="Views.setVfVcrTab('sold')">Terjual / Terpakai <span class="ex-ch-cnt">${cntSold}</span></button>
+        <button type="button" class="ex-card-tab-btn ${st.statusTab === 'stock' ? 'is-active' : ''}" onclick="Views.setVfVcrTab('stock')">Stok Tersedia <span class="ex-ch-cnt">${cntStock}</span></button>
+        <button type="button" class="ex-card-tab-btn ${st.statusTab === 'expired' ? 'is-active' : ''}" onclick="Views.setVfVcrTab('expired')">Expired <span class="ex-ch-cnt">${cntExp}</span></button>
+      </div>
+      <input id="vfVcrSearchInp" class="input" style="max-width:250px;padding:6px 10px;font-size:12px;" value="${esc(st.q)}" placeholder="Cari kode / profil / pembeli..." oninput="Views.setVfVcrQuery(this.value)">
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" style="${st.preset === 'today' ? 'background:#0f172a;color:#fff;' : ''}" onclick="Views.setVfVcrPreset('today')">Hari Ini</button>
+        <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" style="${st.preset === '7d' ? 'background:#0f172a;color:#fff;' : ''}" onclick="Views.setVfVcrPreset('7d')">7 Hari</button>
+        <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" style="${st.preset === 'month' ? 'background:#0f172a;color:#fff;' : ''}" onclick="Views.setVfVcrPreset('month')">Bulan Ini</button>
+        <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" style="${st.preset === 'prev_month' ? 'background:#0f172a;color:#fff;' : ''}" onclick="Views.setVfVcrPreset('prev_month')">Bulan Lalu</button>
+        <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" style="${st.preset === 'all' ? 'background:#0f172a;color:#fff;' : ''}" onclick="Views.setVfVcrPreset('all')">Semua Waktu</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;">
+        <span class="text-muted">DARI</span>
+        <input type="date" class="input mono" style="width:auto;padding:4px 7px;font-size:11px;" value="${esc(st.dateFrom)}" onchange="Views.setVfVcrDate('from', this.value)">
+        <span>–</span>
+        <span class="text-muted">SAMPAI</span>
+        <input type="date" class="input mono" style="width:auto;padding:4px 7px;font-size:11px;" value="${esc(st.dateTo)}" onchange="Views.setVfVcrDate('to', this.value)">
+        <div style="display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;">
+          <button type="button" class="btn btn-sm inv-btn-xs" style="border-radius:0;${st.dateField === 'created' ? 'background:#eef2ff;color:#4f46e5;font-weight:800;' : 'background:transparent;'}" onclick="Views.setVfVcrDateField('created')">Tgl Generate</button>
+          <button type="button" class="btn btn-sm inv-btn-xs" style="border-radius:0;${st.dateField === 'used' ? 'background:#eef2ff;color:#4f46e5;font-weight:800;' : 'background:transparent;'}" onclick="Views.setVfVcrDateField('used')">Tgl Terpakai</button>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.setVfVcrPreset('all')">↺ Reset</button>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px;">
+      <div style="padding:9px 11px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);">
+        <div style="font-size:9.5px;font-weight:800;color:#64748b;text-transform:uppercase;">FILTER AKTIF</div>
+        <div style="font-size:13.5px;font-weight:800;margin-top:2px;">${filtered.length} Voucher <span class="text-muted" style="font-weight:600;font-size:11px;">(${esc(tabNameMap[st.statusTab] || 'Semua')})</span></div>
+      </div>
+      <div style="padding:9px 11px;border-radius:10px;background:rgba(37,99,235,0.06);border:1px solid rgba(37,99,235,0.2);">
+        <div style="font-size:9.5px;font-weight:800;color:#2563eb;text-transform:uppercase;">MODAL ISP (DAFTAR INI)</div>
+        <div class="mono" style="font-size:13.5px;font-weight:800;color:#1d4ed8;margin-top:2px;">${fmtRp(sumModal)} <span style="font-size:10.5px;font-weight:600;">• Setor: ${fmtRp(sumSetor)}</span></div>
+      </div>
+      <div style="padding:9px 11px;border-radius:10px;background:rgba(16,185,129,0.07);border:1px solid rgba(16,185,129,0.25);">
+        <div style="font-size:9.5px;font-weight:800;color:#059669;text-transform:uppercase;">HARGA JUAL / OMZET</div>
+        <div class="mono" style="font-size:13.5px;font-weight:800;color:#047857;margin-top:2px;">${fmtRp(sumGross)} <span style="font-size:10.5px;font-weight:600;">• Terjual: ${fmtRp(sumOmzetSold)}</span></div>
+      </div>
+      <div style="padding:9px 11px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);">
+        <div style="font-size:9.5px;font-weight:800;color:#b45309;text-transform:uppercase;">LABA RESELLER</div>
+        <div class="mono" style="font-size:13.5px;font-weight:800;color:#b45309;margin-top:2px;">${fmtRp(sumLaba)} <span style="font-size:10.5px;font-weight:600;">• Terjual: ${fmtRp(sumLabaSold)}</span></div>
+      </div>
+    </div>
+
+    <div class="table-wrap" style="max-height:360px;overflow:auto;border:1px solid var(--border);border-radius:10px;">
+      <table class="data-table gcb-table" style="margin:0;">
+        <thead>
+          <tr>
+            <th>NO</th>
+            <th>KODE / USER</th>
+            <th>PROFIL PAKET</th>
+            <th>STATUS</th>
+            <th class="text-right">MODAL ISP</th>
+            <th class="text-right">HARGA JUAL</th>
+            <th class="text-right">LABA</th>
+            <th>TGL GENERATE</th>
+            <th>TGL TERPAKAI</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${slice.length ? slice.map((it, idx) => `
+            <tr>
+              <td class="mono text-muted">${start + idx + 1}</td>
+              <td>
+                <div class="mono" style="font-weight:800;font-size:12.5px;color:#0f172a;">${esc(it.code)}</div>
+                <div style="font-size:10px;color:#7c3aed;font-weight:600;">🤝 ${esc(it.buyer_name || res.name)}</div>
+              </td>
+              <td>
+                <div style="font-weight:700;font-size:12px;">${esc(it.package_name)}</div>
+                <div class="text-muted mono" style="font-size:10px;">⏱ ${esc(it.dur_tag)}</div>
+              </td>
+              <td style="white-space:nowrap;">
+                <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                  ${it.is_sold ? '<span class="badge badge-success inv-tag-xs">TERJUAL</span>' : '<span class="badge badge-muted inv-tag-xs">TERSEDIA</span>'}
+                  ${it.is_expired ? '<span class="badge badge-danger inv-tag-xs">EXPIRED</span>' : ''}
+                </div>
+                ${it.is_disetor ? '<div style="margin-top:2px;"><span class="badge badge-success inv-tag-xs">✓ Disetor</span></div>' : ''}
+              </td>
+              <td class="text-right mono" style="font-weight:700;color:#2563eb;">${fmtRp(it.modal_isp)}</td>
+              <td class="text-right mono" style="font-weight:700;">${fmtRp(it.price)}</td>
+              <td class="text-right mono" style="font-weight:700;color:#d97706;">${fmtRp(it.laba)}</td>
+              <td style="white-space:nowrap;">
+                <div style="font-weight:700;font-size:11.5px;">${esc(fmtIndoDate(it.created_at))}</div>
+                <div class="text-muted mono" style="font-size:10px;">${esc(fmtHm(it.created_at))} WIB</div>
+              </td>
+              <td style="white-space:nowrap;">
+                ${it.used_at ? `
+                  <div style="font-weight:700;font-size:11.5px;">${esc(fmtIndoDate(it.used_at))} <span class="text-muted">• ${esc(fmtHm(it.used_at))}</span></div>
+                  ${it.expires_at ? `<div class="mono" style="font-size:10px;color:${it.is_expired ? '#e11d48' : 'var(--text-muted)'};">${it.is_expired ? 'Habis: ' : 's.d. '}${esc(fmtIndoDate(it.expires_at).slice(0, 6))}, ${esc(fmtHm(it.expires_at))}</div>` : ''}
+                ` : '<span class="text-muted">-</span>'}
+              </td>
+            </tr>
+          `).join('') : '<tr><td colspan="9" class="text-center text-muted" style="padding:28px;">Tidak ada voucher yang cocok dengan filter ini.</td></tr>'}
+        </tbody>
+        ${filtered.length ? `
+        <tfoot>
+          <tr style="background:#f8fafc;font-weight:800;border-top:1.5px solid var(--border);">
+            <td colspan="4" style="font-size:11px;">TOTAL ${filtered.length} VOUCHER (FILTER AKTIF)</td>
+            <td class="text-right mono" style="color:#2563eb;">${fmtRp(sumModal)}</td>
+            <td class="text-right mono">${fmtRp(sumGross)}</td>
+            <td class="text-right mono" style="color:#d97706;">${fmtRp(sumLaba)}</td>
+            <td colspan="2"></td>
+          </tr>
+        </tfoot>` : ''}
+      </table>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:11.5px;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span class="text-muted">Hal. <b>${st.page} / ${totPages}</b> (${filtered.length} voucher dimuat)</span>
+        <select class="input" style="padding:3px 8px;font-size:11px;width:auto;" onchange="Views.setVfVcrPageSize(this.value)">
+          ${[15, 25, 50, 100].map(sz => `<option value="${sz}" ${st.pageSize === sz ? 'selected' : ''}>${sz} / hal</option>`).join('')}
+        </select>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" ${st.page <= 1 ? 'disabled' : ''} onclick="Views.goVfVcrPage(${st.page - 1})">← Sebelumnya</button>
+        <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" ${st.page >= totPages ? 'disabled' : ''} onclick="Views.goVfVcrPage(${st.page + 1})">Berikutnya →</button>
+      </div>
+    </div>
+  `;
+  if (keepSearchFocus) {
+    const newInp = document.getElementById('vfVcrSearchInp');
+    if (newInp && typeof newInp.focus === 'function') {
+      newInp.focus();
+      const pos = prevSelStart !== null ? prevSelStart : String(newInp.value || '').length;
+      if (typeof newInp.setSelectionRange === 'function') {
+        newInp.setSelectionRange(pos, pos);
+      }
+    }
+  }
+}
+
+function fmtLocalYmd(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+async function openResellerVouchersModal(resellerId, resellerName) {
+  openModal(`🎫 Detail Voucher — ${esc(resellerName || 'Reseller')}`, '<div id="vfVcrModalBodyWrap" style="padding:32px;text-align:center;" class="text-muted">⏳ Memuat detail voucher...</div>', 960);
+  try {
+    const res = await api('voucher_finance_reseller_vouchers', { params: { reseller_id: resellerId || 0, reseller_name: resellerName || '' } });
+    const d = res.data || {};
+    const now = new Date();
+    const curMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const initFrom = _vfFilters.date_from || (curMonth + '-01');
+    const initTo = _vfFilters.date_to || fmtLocalYmd(now);
+    _vfVcrModalState = {
+      reseller: d.reseller || { id: resellerId, name: resellerName },
+      items: d.items || [],
+      statusTab: 'all',
+      q: '',
+      preset: _vfFilters.period === 'all' ? 'all' : 'month',
+      dateFrom: _vfFilters.period === 'all' ? '' : initFrom,
+      dateTo: _vfFilters.period === 'all' ? '' : initTo,
+      dateField: 'created',
+      page: 1,
+      pageSize: 15,
+      _lastFiltered: [],
+    };
+    renderResellerVouchersModalBody(false);
+  } catch (err) {
+    const host = document.getElementById('vfVcrModalBodyWrap');
+    if (host) host.innerHTML = `<div style="color:var(--rose);font-weight:700;">⚠ ${esc(err.message)}</div>`;
+  }
+}
+
+function setVfVcrTab(tab) { if (_vfVcrModalState) { _vfVcrModalState.statusTab = tab; _vfVcrModalState.page = 1; renderResellerVouchersModalBody(false); } }
+function setVfVcrQuery(q) { if (_vfVcrModalState) { _vfVcrModalState.q = q; _vfVcrModalState.page = 1; renderResellerVouchersModalBody(true); } }
+function setVfVcrDateField(f) { if (_vfVcrModalState) { _vfVcrModalState.dateField = f; _vfVcrModalState.page = 1; renderResellerVouchersModalBody(false); } }
+function setVfVcrPageSize(sz) { if (_vfVcrModalState) { _vfVcrModalState.pageSize = Math.max(15, Number(sz || 15)); _vfVcrModalState.page = 1; renderResellerVouchersModalBody(false); } }
+function goVfVcrPage(p) { if (_vfVcrModalState) { _vfVcrModalState.page = Math.max(1, Number(p || 1)); renderResellerVouchersModalBody(false); } }
+function setVfVcrDate(bound, val) {
+  if (!_vfVcrModalState) return;
+  _vfVcrModalState.preset = '';
+  if (bound === 'from') _vfVcrModalState.dateFrom = val || '';
+  else _vfVcrModalState.dateTo = val || '';
+  _vfVcrModalState.page = 1;
+  renderResellerVouchersModalBody(false);
+}
+function setVfVcrPreset(preset) {
+  if (!_vfVcrModalState) return;
+  _vfVcrModalState.preset = preset;
+  const now = new Date();
+  if (preset === 'today') {
+    _vfVcrModalState.dateFrom = fmtLocalYmd(now);
+    _vfVcrModalState.dateTo = fmtLocalYmd(now);
+  } else if (preset === '7d') {
+    const d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+    _vfVcrModalState.dateFrom = fmtLocalYmd(d0);
+    _vfVcrModalState.dateTo = fmtLocalYmd(now);
+  } else if (preset === 'month') {
+    _vfVcrModalState.dateFrom = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+    _vfVcrModalState.dateTo = fmtLocalYmd(now);
+  } else if (preset === 'prev_month') {
+    const pmFirst = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const pmLast = new Date(now.getFullYear(), now.getMonth(), 0);
+    _vfVcrModalState.dateFrom = fmtLocalYmd(pmFirst);
+    _vfVcrModalState.dateTo = fmtLocalYmd(pmLast);
+  } else {
+    _vfVcrModalState.dateFrom = '';
+    _vfVcrModalState.dateTo = '';
+  }
+  _vfVcrModalState.page = 1;
+  renderResellerVouchersModalBody(false);
+}
+function printResellerVouchersModal() {
+  const st = _vfVcrModalState;
+  if (!st) return;
+  const rows = st._lastFiltered || [];
+  const w = window.open('', '_blank', 'width=960,height=720');
+  if (!w) return;
+  const sumModal = rows.reduce((a, it) => a + Number(it.modal_isp || 0), 0);
+  const sumGross = rows.reduce((a, it) => a + Number(it.price || 0), 0);
+  const sumLaba = rows.reduce((a, it) => a + Number(it.laba || 0), 0);
+  w.document.open();
+  w.document.write(`<!DOCTYPE html><html><head><title>Detail Voucher — ${esc(st.reseller?.name || 'Reseller')}</title><style>body{font-family:Arial,sans-serif;padding:20px;font-size:12px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}th{background:#f1f5f9}.r{text-align:right}</style></head><body><h2>Detail Voucher — ${esc(st.reseller?.name || 'Reseller')}</h2><div>Area: ${esc(st.reseller?.area || '-')} | Total: ${rows.length} voucher | Modal ISP: ${fmtRp(sumModal)} | Omzet: ${fmtRp(sumGross)} | Laba: ${fmtRp(sumLaba)}</div><table><thead><tr><th>No</th><th>Kode</th><th>Paket</th><th>Status</th><th class="r">Modal ISP</th><th class="r">Harga Jual</th><th class="r">Laba</th><th>Tgl Generate</th><th>Tgl Terpakai</th></tr></thead><tbody>${rows.map((it, i) => `<tr><td>${i + 1}</td><td><b>${esc(it.code)}</b></td><td>${esc(it.package_name)} (${esc(it.dur_tag)})</td><td>${it.is_sold ? 'TERJUAL' : 'TERSEDIA'}${it.is_expired ? ' / EXPIRED' : ''}</td><td class="r">${fmtRp(it.modal_isp)}</td><td class="r">${fmtRp(it.price)}</td><td class="r">${fmtRp(it.laba)}</td><td>${esc(it.created_at || '-')}</td><td>${esc(it.used_at || '-')}</td></tr>`).join('')}</tbody></table><script>window.print();</script></body></html>`);
+  w.document.close();
+}
+
 function openResellerPkgModal(resellerId, resellerName) {
   const row = (_vfMonRowsCache || []).find(x => (resellerId && Number(x.reseller_id) === Number(resellerId)) || String(x.reseller_name) === String(resellerName));
   if (!row) return;
@@ -906,6 +1280,16 @@ export const exportsMap = {
   setFinanceWalletFilter,
   setVfMonPageSize,
   goVfMonPage,
+  toggleResellerPkgExpand,
+  openResellerVouchersModal,
+  setVfVcrTab,
+  setVfVcrQuery,
+  setVfVcrDateField,
+  setVfVcrPageSize,
+  goVfVcrPage,
+  setVfVcrDate,
+  setVfVcrPreset,
+  printResellerVouchersModal,
   openResellerPkgModal,
   exportFinanceWalletsCsv,
   applyVoucherFinanceFilters,
