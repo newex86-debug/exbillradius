@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=11.68';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=11.69';
 
 let _routerSearch = '';
 let _routerAreaFilter = '';
@@ -626,7 +626,6 @@ async function openRouterModal(existing = null) {
               <option value="l2tp" ${initVpnType === 'l2tp' ? 'selected' : ''}>L2TP / IPSec</option>
               <option value="sstp" ${initVpnType === 'sstp' ? 'selected' : ''}>SSTP</option>
               <option value="openvpn" ${initVpnType === 'openvpn' ? 'selected' : ''}>OpenVPN</option>
-              <option value="zerotier" ${initVpnType === 'zerotier' ? 'selected' : ''}>ZeroTier / Tailscale</option>
             </select>
           </div>
           <div class="form-group full" id="rtrVpnAccountWrap" style="display:none;">
@@ -2113,7 +2112,6 @@ async function openRadiusConfigModal() {
             <option value="l2tp" ${initVpnType === 'l2tp' ? 'selected' : ''}>L2TP / IPSec</option>
             <option value="sstp" ${initVpnType === 'sstp' ? 'selected' : ''}>SSTP</option>
             <option value="openvpn" ${initVpnType === 'openvpn' ? 'selected' : ''}>OpenVPN</option>
-            <option value="zerotier" ${initVpnType === 'zerotier' ? 'selected' : ''}>ZeroTier / Tailscale</option>
           </select>
         </div>
         <div class="form-group">
@@ -2203,8 +2201,11 @@ async function openNasModal(existing = null) {
   const n = existing || {};
   const defaultPopId = n.pop_id || state.selectedPopId || (pops[0]?.id || 1);
   const initConn = n.connection_type === 'vpn' ? 'vpn' : 'public_ip';
-  const initVpnType = n.vpn_type || 'wireguard';
+  const rawVpnType = String(n.vpn_type || 'wireguard');
+  const initVpnType = ['wireguard', 'l2tp', 'sstp', 'openvpn'].includes(rawVpnType) ? rawVpnType : 'wireguard';
   const initRosVer = normalizeRosKey(n.ros_version, 'auto');
+  const initVendorType = !n.type || n.type === 'mikrotik' ? 'mikrotik' : 'other';
+  const initCoaMode = n.id ? (n.mode === 'live' ? 'live' : 'simulator') : 'live';
   const initVpnIp = n.vpn_ip || (initConn === 'vpn' ? (n.nasname || '') : '');
   const initPubIp = n.public_ip || (initConn === 'public_ip' ? (n.nasname || '') : '');
   const radCfg = window._radiusConfigCache || {};
@@ -2214,21 +2215,21 @@ async function openNasModal(existing = null) {
     <form id="nasForm">
       <input type="hidden" name="id" value="${n.id || ''}">
       <input type="hidden" id="nasConnTypeHid" name="connection_type" value="${initConn}">
-      <div class="form-grid">
-        <div class="form-group full" style="margin-bottom:2px;">
+      <div class="form-grid" style="gap:10px 12px;">
+        <div class="form-group full" style="margin-bottom:0;">
           <label class="form-label">Metode Koneksi NAS ke Server RADIUS *</label>
           <div class="inv-radio-grid-2" id="nasConnCards">
-            <button type="button" class="inv-radio-card ${initConn === 'public_ip' ? 'active' : ''}" data-val="public_ip" style="padding:9px 11px;">
+            <button type="button" class="inv-radio-card ${initConn === 'public_ip' ? 'active' : ''}" data-val="public_ip" style="padding:8px 10px;">
               <div>
                 <b style="font-size:12px;">🌐 IP Public Langsung</b>
                 <div class="text-muted" style="font-size:10.5px;">NAS mengirim Auth &amp; menerima CoA lewat IP Public Static.</div>
               </div>
               <span class="inv-radio-dot">✓</span>
             </button>
-            <button type="button" class="inv-radio-card ${initConn === 'vpn' ? 'active' : ''}" data-val="vpn" style="padding:9px 11px;">
+            <button type="button" class="inv-radio-card ${initConn === 'vpn' ? 'active' : ''}" data-val="vpn" style="padding:8px 10px;">
               <div>
                 <b style="font-size:12px;">🔒 VPN Tunnel (Bypass CGNAT)</b>
-                <div class="text-muted" style="font-size:10.5px;">Cocok untuk router tanpa IP Public via WireGuard / L2TP / SSTP.</div>
+                <div class="text-muted" style="font-size:10.5px;">Untuk router tanpa IP Public via WireGuard / L2TP / SSTP / OpenVPN.</div>
               </div>
               <span class="inv-radio-dot">✓</span>
             </button>
@@ -2242,76 +2243,106 @@ async function openNasModal(existing = null) {
         <div class="form-group" id="nasVpnIpWrap" style="display:${initConn === 'vpn' ? 'block' : 'none'};">
           <label class="form-label">IP Tunnel VPN NAS *</label>
           <input class="input mono" id="nasVpnIpInp" name="vpn_ip" value="${esc(initVpnIp)}" placeholder="10.88.0.11">
+          <div class="text-muted" style="font-size:10px;margin-top:2px;">Isi IP tunnel manual, atau gunakan <b>+ Tambah Data Router</b> untuk alokasi IP VPN otomatis.</div>
         </div>
         <div class="form-group" id="nasVpnTypeWrap" style="display:${initConn === 'vpn' ? 'block' : 'none'};">
-          <label class="form-label">Tipe Tunnel VPN</label>
-          <select class="input" name="vpn_type">
-            <option value="wireguard" ${initVpnType === 'wireguard' ? 'selected' : ''}>WireGuard</option>
+          <label class="form-label" for="nasVpnTypeSel">Tipe Tunnel VPN</label>
+          <select class="input" id="nasVpnTypeSel" name="vpn_type">
+            <option value="wireguard" ${initVpnType === 'wireguard' ? 'selected' : ''}>WireGuard (RouterOS v7)</option>
             <option value="l2tp" ${initVpnType === 'l2tp' ? 'selected' : ''}>L2TP / IPSec</option>
             <option value="sstp" ${initVpnType === 'sstp' ? 'selected' : ''}>SSTP (Port 443)</option>
             <option value="openvpn" ${initVpnType === 'openvpn' ? 'selected' : ''}>OpenVPN</option>
-            <option value="zerotier" ${initVpnType === 'zerotier' ? 'selected' : ''}>ZeroTier / Tailscale</option>
           </select>
         </div>
 
         <div class="form-group"><label class="form-label">Shortname *</label><input class="input" name="shortname" required value="${esc(n.shortname || '')}" placeholder="CCR-POP-JKT"></div>
-        <div class="form-group"><label class="form-label">POP / Cabang Induk *</label>
-          <select class="input" name="pop_id">
+        <div class="form-group"><label class="form-label" for="nasPopSel">POP / Cabang Induk *</label>
+          <select class="input" id="nasPopSel" name="pop_id" style="text-overflow:ellipsis;overflow:hidden;">
             ${pops.map(p => `<option value="${p.id}" ${Number(defaultPopId) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.name)}</option>`).join('')}
           </select>
         </div>
         <div class="form-group"><label class="form-label">Shared Secret *</label><input class="input mono" name="secret" required value="${esc(defSecret)}"></div>
-        <div class="form-group"><label class="form-label">Vendor / Tipe</label>
+        <div class="form-group"><label class="form-label" for="nasTypeSel">Vendor / Tipe</label>
           <select class="input" id="nasTypeSel" name="type">
-            <option value="mikrotik" ${n.type === 'mikrotik' || !n.type ? 'selected' : ''}>MikroTik RouterOS</option>
-            <option value="cisco" ${n.type === 'cisco' ? 'selected' : ''}>Cisco IOS / ASR</option>
-            <option value="juniper" ${n.type === 'juniper' ? 'selected' : ''}>Juniper MX/BNG</option>
-            <option value="other" ${n.type === 'other' ? 'selected' : ''}>Other NAS</option>
+            <option value="mikrotik" ${initVendorType === 'mikrotik' ? 'selected' : ''}>MikroTik RouterOS</option>
+            <option value="other" ${initVendorType === 'other' ? 'selected' : ''}>Standard NAS / Lainnya (RADIUS)</option>
           </select>
         </div>
-        <div class="form-group" id="nasRosVerWrap" style="display:${(!n.type || n.type === 'mikrotik') ? 'block' : 'none'};">
+        <div class="form-group" id="nasRosVerWrap" style="display:${initVendorType === 'mikrotik' ? 'block' : 'none'};">
           <label class="form-label" for="nasRosVerSel">Versi RouterOS Target</label>
           <select class="input" id="nasRosVerSel" name="ros_version">
             ${renderRosGroupedOptions(initRosVer)}
           </select>
         </div>
-        <div class="form-group"><label class="form-label">Mode Eksekusi CoA</label>
-          <select class="input" name="mode">
-            <option value="simulator" ${n.mode === 'simulator' ? 'selected' : ''}>Simulator (Demo Aman)</option>
-            <option value="live" ${n.mode === 'live' ? 'selected' : ''}>Live UDP RFC 5176 CoA</option>
+        <div class="form-group"><label class="form-label" for="nasCoaModeSel">Mode Eksekusi CoA</label>
+          <select class="input" id="nasCoaModeSel" name="mode">
+            <option value="live" ${initCoaMode === 'live' ? 'selected' : ''}>Live UDP RFC 5176 CoA</option>
+            <option value="simulator" ${initCoaMode === 'simulator' ? 'selected' : ''}>Simulasi / Uji Coba (Tanpa Router Nyata)</option>
           </select>
         </div>
-        <div class="form-group"><label class="form-label">Auth / CoA Port (UDP)</label>
+        <div class="form-group full" id="nasRosVpnWarn" style="display:none;padding:8px 11px;border-radius:10px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.4);font-size:11.5px;color:var(--text-primary);margin:0;"></div>
+        <div class="form-group"><label class="form-label">Port RADIUS (UDP)</label>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <input class="input mono" type="number" name="ports" value="${n.ports || 1812}" title="Auth Port">
-            <input class="input mono" type="number" name="coa_port" value="${n.coa_port || 3799}" title="CoA Port">
+            <div>
+              <div class="text-muted" style="font-size:10px;margin-bottom:2px;">Auth Port</div>
+              <input class="input mono" type="number" min="1" max="65535" required name="ports" value="${n.ports || 1812}" title="Auth Port (UDP 1812)">
+            </div>
+            <div>
+              <div class="text-muted" style="font-size:10px;margin-bottom:2px;">CoA / PoD Port</div>
+              <input class="input mono" type="number" min="1" max="65535" required name="coa_port" value="${n.coa_port || 3799}" title="CoA / PoD Port (UDP 3799)">
+            </div>
           </div>
         </div>
-        <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Deskripsi</label><input class="input" name="description" value="${esc(n.description || '')}" placeholder="Contoh: MikroTik Core PPPoE &amp; Hotspot POP Bandung (via WireGuard)"></div>
+        <div class="form-group"><label class="form-label">Deskripsi</label><input class="input" name="description" value="${esc(n.description || '')}" placeholder="Contoh: MikroTik Core PPPoE &amp; Hotspot POP"></div>
       </div>
-      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:6px;">
+      <div style="position:sticky;bottom:-22px;background:var(--bg-card-solid);padding:10px 0 4px;margin-top:10px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;z-index:2;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
         <button type="submit" class="btn btn-primary">Simpan NAS</button>
       </div>
     </form>
   `, 660);
 
+  const nasConnHid = document.getElementById('nasConnTypeHid');
+  const nasVpnTypeSel = document.getElementById('nasVpnTypeSel');
+  const nasTypeSel = document.getElementById('nasTypeSel');
+  const nasRosVerSel = document.getElementById('nasRosVerSel');
+  const nasRosVpnWarn = document.getElementById('nasRosVpnWarn');
+  const syncNasRosVpnWarn = () => {
+    if (!nasRosVpnWarn) return;
+    const isMikrotik = !nasTypeSel || nasTypeSel.value === 'mikrotik';
+    const isVpn = nasConnHid && nasConnHid.value === 'vpn';
+    const isWg = nasVpnTypeSel && nasVpnTypeSel.value === 'wireguard';
+    const isV6 = nasRosVerSel && String(nasRosVerSel.value || '').startsWith('v6_');
+    if (isMikrotik && isVpn && isWg && isV6) {
+      nasRosVpnWarn.style.display = 'block';
+      nasRosVpnWarn.innerHTML = '<b>⚠ Ketidakcocokan Protokol:</b> WireGuard hanya berjalan di RouterOS v7+. Untuk router v6, ubah <i>Tipe Tunnel VPN</i> ke <b>SSTP</b>, <b>OpenVPN</b>, atau <b>L2TP / IPSec</b>.';
+    } else {
+      nasRosVpnWarn.style.display = 'none';
+      nasRosVpnWarn.innerHTML = '';
+    }
+  };
   const syncNasConn = (val) => {
     const isVpn = val === 'vpn';
-    document.getElementById('nasConnTypeHid').value = val;
+    nasConnHid.value = val;
     document.getElementById('nasPubIpWrap').style.display = isVpn ? 'none' : 'block';
     document.getElementById('nasVpnIpWrap').style.display = isVpn ? 'block' : 'none';
     document.getElementById('nasVpnTypeWrap').style.display = isVpn ? 'block' : 'none';
     document.querySelectorAll('#nasConnCards .inv-radio-card').forEach(c => c.classList.toggle('active', c.getAttribute('data-val') === val));
+    syncNasRosVpnWarn();
   };
   document.querySelectorAll('#nasConnCards .inv-radio-card').forEach(btn => {
     btn.addEventListener('click', () => syncNasConn(btn.getAttribute('data-val') || 'public_ip'));
   });
-  document.getElementById('nasTypeSel')?.addEventListener('change', (e) => {
+  nasTypeSel?.addEventListener('change', (e) => {
     const wrap = document.getElementById('nasRosVerWrap');
     if (wrap) wrap.style.display = e.target.value === 'mikrotik' ? 'block' : 'none';
+    syncNasRosVpnWarn();
   });
+  nasVpnTypeSel?.addEventListener('change', syncNasRosVpnWarn);
+  nasRosVerSel?.addEventListener('change', syncNasRosVpnWarn);
+  syncNasRosVpnWarn();
 
+  const ipv4Re = /^((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
   document.getElementById('nasForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
@@ -2319,6 +2350,16 @@ async function openNasModal(existing = null) {
       body.nasname = body.connection_type === 'vpn' ? (body.vpn_ip || '').trim() : (body.public_ip || '').trim();
       if (!body.nasname) {
         toast(`Masukkan ${body.connection_type === 'vpn' ? 'IP Tunnel VPN NAS' : 'IP Public NAS'} terlebih dahulu.`, 'error');
+        return;
+      }
+      if (!ipv4Re.test(body.nasname)) {
+        toast('Format IPv4 NAS tidak valid (contoh yang benar: 103.145.22.1 atau 10.88.0.11).', 'error');
+        return;
+      }
+      const pAuth = Number(body.ports || 1812);
+      const pCoa = Number(body.coa_port || 3799);
+      if (!Number.isInteger(pAuth) || pAuth < 1 || pAuth > 65535 || !Number.isInteger(pCoa) || pCoa < 1 || pCoa > 65535) {
+        toast('Port Auth dan Port CoA harus berada di antara 1 sampai 65535.', 'error');
         return;
       }
       const res = await api('radius_nas_save', { method: 'POST', body });

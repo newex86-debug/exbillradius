@@ -4,6 +4,7 @@ namespace App\Controllers;
 use App\Core\Auth;
 use App\Core\Database;
 use App\Core\Response;
+use App\Services\MikroTikScriptService;
 use App\Services\RadiusService;
 
 class RadiusController
@@ -41,10 +42,9 @@ class RadiusController
     {
         $in = Response::input();
         $id = isset($in['id']) && (int) $in['id'] > 0 ? (int) $in['id'] : null;
-        $connType = in_array((string) ($in['connection_type'] ?? 'public_ip'), ['public_ip', 'vpn'], true)
-            ? (string) $in['connection_type']
-            : 'public_ip';
-        $vpnType = in_array((string) ($in['vpn_type'] ?? ''), ['', 'wireguard', 'l2tp', 'sstp', 'openvpn', 'pptp', 'zerotier'], true)
+        $rawConnType = (string) ($in['connection_type'] ?? 'public_ip');
+        $connType = in_array($rawConnType, ['public_ip', 'vpn'], true) ? $rawConnType : 'public_ip';
+        $vpnType = in_array((string) ($in['vpn_type'] ?? ''), ['', 'wireguard', 'l2tp', 'sstp', 'openvpn'], true)
             ? (string) ($in['vpn_type'] ?? '')
             : '';
         if ($connType === 'vpn' && $vpnType === '') {
@@ -70,16 +70,30 @@ class RadiusController
         if ($nasname === '' || $secret === '') {
             Response::error('IP NAS (' . ($connType === 'vpn' ? 'IP Tunnel VPN' : 'IP Public') . ') dan Shared Secret wajib diisi.');
         }
+        if (!filter_var($nasname, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            Response::error('Format IPv4 NAS tidak valid (contoh: 103.145.22.1 atau 10.88.0.11).', 422);
+        }
+        $dupNas = $this->db->queryOne(
+            'SELECT id, shortname FROM nas WHERE LOWER(nasname) = LOWER(:ip) AND id != :id LIMIT 1',
+            [':ip' => $nasname, ':id' => $id ?: 0]
+        );
+        if ($dupNas) {
+            Response::error('IP NAS ' . $nasname . ' sudah terdaftar pada NAS "' . ($dupNas['shortname'] ?? '#' . $dupNas['id']) . '". Gunakan IP berbeda atau edit NAS tersebut.', 409);
+        }
 
-        $popId = !empty($in['pop_id']) ? (int) $in['pop_id'] : ($popScope ?: 1);
+        $popId = $popScope ?: (!empty($in['pop_id']) ? (int) $in['pop_id'] : 1);
         $rawMode = (string) ($in['mode'] ?? 'simulator');
         $mode = in_array($rawMode, ['simulator', 'live'], true) ? $rawMode : 'simulator';
+        $nasVendor = in_array(trim((string) ($in['type'] ?? 'mikrotik')), ['mikrotik', 'other'], true)
+            ? trim((string) ($in['type'] ?? 'mikrotik'))
+            : 'other';
         $transLbl = $connType === 'vpn' ? 'VPN ' . strtoupper($vpnType ?: 'TUNNEL') : 'IP Public';
 
+        $rosVer = MikroTikScriptService::normalizeVersionKey($in['ros_version'] ?? 'auto', 'auto');
         $data = [
             'nasname' => $nasname,
             'shortname' => $shortname ?: $nasname,
-            'type' => trim((string) ($in['type'] ?? 'mikrotik')),
+            'type' => $nasVendor,
             'ports' => max(1, min(65535, (int) ($in['ports'] ?? 1812))),
             'secret' => $secret,
             'coa_port' => max(1, min(65535, (int) ($in['coa_port'] ?? 3799))),
@@ -88,22 +102,32 @@ class RadiusController
             'vpn_type' => $connType === 'vpn' ? $vpnType : '',
             'vpn_ip' => $vpnIp !== '' ? $vpnIp : null,
             'public_ip' => $publicIp !== '' ? $publicIp : null,
+            'ros_version' => $rosVer,
             'mode' => $mode,
             'description' => trim((string) ($in['description'] ?? 'MikroTik RADIUS NAS')),
             'status' => 'online',
         ];
 
         if ($id) {
-            $existing = $this->db->queryOne('SELECT router_id FROM nas WHERE id = :id', [':id' => $id]);
+            $existing = $this->db->queryOne('SELECT router_id, pop_id FROM nas WHERE id = :id', [':id' => $id]);
+            if (!$existing || ($popScope !== null && (int) $existing['pop_id'] !== $popScope)) {
+                Response::error('NAS client tidak ditemukan.', 404);
+            }
             $this->db->update('nas', $data, 'id = :id', [':id' => $id]);
             if (!empty($existing['router_id'])) {
-                $this->db->update('routers', [
+                $rUpdate = [
                     'host' => $nasname,
                     'connection_type' => $connType,
                     'vpn_type' => $data['vpn_type'],
                     'vpn_ip' => $data['vpn_ip'],
                     'public_ip' => $data['public_ip'],
-                ], 'id = :rid', [':rid' => (int) $existing['router_id']]);
+                    'ros_version' => $rosVer,
+                    'mode' => $mode,
+                ];
+                if ($popScope === null && $popId > 0) {
+                    $rUpdate['pop_id'] = $popId;
+                }
+                $this->db->update('routers', $rUpdate, 'id = :rid', [':rid' => (int) $existing['router_id']]);
             }
             $this->auth->audit((int) $actor['id'], $actor['full_name'], 'RADIUS_NAS_UPDATE', "Update NAS {$shortname} ({$nasname} via {$transLbl}) POP #{$popId}", 'nas', $id);
             Response::ok(['id' => $id], "Konfigurasi NAS RADIUS [{$transLbl}] berhasil diperbarui.");

@@ -4,6 +4,7 @@ namespace App\Controllers;
 use App\Core\Auth;
 use App\Core\Database;
 use App\Core\Response;
+use App\Services\MikroTikScriptService;
 use App\Services\MikroTikService;
 use App\Services\RadiusService;
 use App\Services\RemoteOntService;
@@ -75,10 +76,9 @@ class NetworkController
         $in = Response::input();
         $id = isset($in['id']) && (int) $in['id'] > 0 ? (int) $in['id'] : null;
         $name = trim((string) ($in['name'] ?? ''));
-        $connType = in_array((string) ($in['connection_type'] ?? 'public_ip'), ['public_ip', 'vpn'], true)
-            ? (string) $in['connection_type']
-            : 'public_ip';
-        $vpnType = in_array((string) ($in['vpn_type'] ?? ''), ['', 'wireguard', 'l2tp', 'sstp', 'openvpn', 'pptp', 'zerotier'], true)
+        $rawConnType = (string) ($in['connection_type'] ?? 'public_ip');
+        $connType = in_array($rawConnType, ['public_ip', 'vpn'], true) ? $rawConnType : 'public_ip';
+        $vpnType = in_array((string) ($in['vpn_type'] ?? ''), ['', 'wireguard', 'l2tp', 'sstp', 'openvpn'], true)
             ? (string) ($in['vpn_type'] ?? '')
             : '';
         if ($connType === 'vpn' && $vpnType === '') {
@@ -166,6 +166,7 @@ class NetworkController
             'vpn_type' => $connType === 'vpn' ? $vpnType : '',
             'vpn_ip' => $vpnIp !== '' ? $vpnIp : null,
             'public_ip' => $publicIp !== '' ? $publicIp : null,
+            'ros_version' => MikroTikScriptService::normalizeVersionKey($in['ros_version'] ?? 'auto', 'auto'),
             'api_port' => $apiPort,
             'winbox_port' => $winboxPort,
             'username' => trim((string) ($in['username'] ?? 'admin')) ?: 'admin',
@@ -380,55 +381,30 @@ class NetworkController
         $cfg = $this->radius ? $this->radius->getServerConnectionConfig() : [];
         $secret = $nas['secret'] ?? ($cfg['default_secret'] ?? 'NexaRadiusSecret2026!');
         $isVpn = ($router['connection_type'] ?? 'public_ip') === 'vpn';
-        $radIp = $isVpn ? ($cfg['vpn_ip'] ?? '10.88.0.1') : ($cfg['public_ip'] ?? ($cfg['active_server_ip'] ?? '103.145.22.10'));
+        $protocol = ($router['vpn_type'] ?? '') ?: 'wireguard';
+        $radIp = $isVpn
+            ? ($cfg['vpn_ips'][$protocol] ?? $cfg['vpn_ip'] ?? '10.88.0.1')
+            : ($cfg['public_ip'] ?? ($cfg['active_server_ip'] ?? '103.145.22.10'));
         $srcIp = (string) ($router['host'] ?? '');
-        $apiPort = (int) ($router['api_port'] ?? 8728);
-        $winboxPort = (int) ($router['winbox_port'] ?? 8291) ?: 8291;
-        $authPort = (int) ($cfg['auth_port'] ?? 1812);
-        $acctPort = (int) ($cfg['acct_port'] ?? 1813);
-        $coaPort = (int) ($cfg['coa_port'] ?? 3799);
-        $apiUser = trim((string) ($router['username'] ?? 'api_vizbill')) ?: 'api_vizbill';
-        $connBadge = $isVpn ? ('VPN TUNNEL (' . strtoupper((string) ($router['vpn_type'] ?: 'wireguard')) . ')') : 'IP PUBLIC LANGSUNG';
 
-        $script = <<<RSC
-# ============================================================
-# VizBill — Script Integrasi RouterOS: {$router['name']}
-# Jalur: {$connBadge} | NAS IP: {$srcIp}
-# API Port: {$apiPort} | Winbox Port: {$winboxPort}
-# ============================================================
-
-# 1. Identity & Port Akses API / Winbox
-/system identity set name="{$router['name']}"
-/ip service set api port={$apiPort} disabled=no address={$radIp}/32
-/ip service set winbox port={$winboxPort} disabled=no
-
-# 2. Akun API khusus VizBill (jika belum ada)
-# /user add name="{$apiUser}" group=full password="PASSWORD_API_ANDA" comment="VizBill API & Auto-Isolir"
-
-# 3. Integrasi FreeRADIUS 3.x (Auth :{$authPort} / Acct :{$acctPort} / CoA :{$coaPort})
-/radius add service=ppp,hotspot address={$radIp} src-address={$srcIp} secret="{$secret}" authentication-port={$authPort} accounting-port={$acctPort} timeout=3000ms comment="VizBill RADIUS ({$router['name']})"
-/radius incoming set accept=yes port={$coaPort}
-/ppp aaa set use-radius=yes accounting=yes interim-update=5m
-/ip hotspot profile set [find default=yes] use-radius=yes radius-accounting=yes radius-interim-update=5m
-
-# 4. Auto-Failover Netwatch: Jika Server RADIUS putus -> Aktifkan Backup Secret Lokal [VizBill-Standby-Backup]
-/tool netwatch add host={$radIp} interval=15s timeout=2s comment="VizBill Auto-Failover RADIUS" \\
-  up-script="/ppp aaa set use-radius=yes; /ppp secret disable [find comment=\\"VizBill-Standby-Backup\\"]; /ip hotspot user disable [find comment=\\"VizBill-Standby-Backup\\"];" \\
-  down-script="/ppp aaa set use-radius=no; /ppp secret enable [find comment=\\"VizBill-Standby-Backup\\"]; /ip hotspot user enable [find comment=\\"VizBill-Standby-Backup\\"];"
-
-# 5. Firewall Keamanan & Auto-Isolir
-/ip firewall filter add chain=input protocol=udp dst-port={$coaPort} src-address={$radIp} action=accept comment="Izinkan CoA RADIUS dari VizBill"
-/ip firewall filter add chain=forward src-address-list=ISOLIR protocol=udp dst-port=53 action=accept comment="DNS Pelanggan Isolir"
-/ip firewall filter add chain=forward src-address-list=ISOLIR action=drop comment="Blokir Internet Pelanggan Terisolir"
-RSC;
+        $scripts = (new MikroTikScriptService())->variants($router, $cfg, $secret);
+        $detectedFromNote = MikroTikScriptService::detectFromVersionString((string) ($router['last_status_note'] ?? ''));
+        $storedVer = MikroTikScriptService::normalizeVersionKey($router['ros_version'] ?? 'auto', 'auto');
+        $defaultVer = ($storedVer !== 'auto') ? $storedVer : ($detectedFromNote !== '' ? $detectedFromNote : 'auto');
+        $requested = isset($_GET['ros_version']) ? MikroTikScriptService::normalizeVersionKey((string) $_GET['ros_version'], $defaultVer) : $defaultVer;
+        $selectedVer = isset($scripts[$requested]) ? $requested : $defaultVer;
 
         Response::ok([
             'router_id' => $id,
             'router_name' => $router['name'],
             'connection_type' => $router['connection_type'] ?? 'public_ip',
-            'endpoint' => $srcIp,
+            'vpn_type' => $isVpn ? $protocol : '',
+            'vpn_account' => $router['vpn_account'] ?? '',
+            'endpoint' => $isVpn ? ($router['vpn_ip'] ?? $router['host']) : $srcIp,
             'radius_server' => $radIp,
-            'script' => $script,
+            'ros_version' => $selectedVer,
+            'script' => $scripts[$selectedVer]['script'] ?? ($scripts['auto']['script'] ?? ''),
+            'scripts' => $scripts,
         ]);
     }
 
