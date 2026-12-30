@@ -1,7 +1,8 @@
 /**
  * VizBill — Keuangan & Profitabilitas Voucher Hotspot
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.62';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.63';
+import { system_guide } from './system_guide.js?v=11.63';
 
 let _vfTab = 'wallets'; // 'wallets' | 'monitoring' | 'ledger' | 'profiles' | 'expenses'
 let _vfWalletFilter = 'all'; // 'all' | 'saldo' | 'piutang'
@@ -185,7 +186,7 @@ export async function voucher_finance(el, forcedTab = null) {
 
   el.innerHTML = `
     <div class="fin-page">
-      ${_vfTab === 'monitoring' ? `
+      ${_vfTab === 'guide' ? '' : (_vfTab === 'monitoring' ? `
       <div class="ex-kpi-row ex-kpi-5">
         <div class="ex-kpi-card" style="--ex-accent:#4f46e5;">
           <div>
@@ -279,9 +280,9 @@ export async function voucher_finance(el, forcedTab = null) {
           </div>
           <div class="ex-kpi-ico">🏦</div>
         </div>
-      </div>`}
+      </div>`)}
 
-      <div class="ex-filter-bar">
+      ${_vfTab === 'guide' ? '' : `<div class="ex-filter-bar">
         <div class="ex-search-wrap">
           <span class="ex-search-ico">🔍</span>
           <input id="vfQueryInp" class="input" value="${esc(_vfFilters.q)}" placeholder="${_vfTab === 'monitoring' ? 'Cari nama reseller / no WA...' : 'Cari nama reseller, kode, nomor WA, email...'}" onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyVoucherFinanceFilters();}">
@@ -292,28 +293,30 @@ export async function voucher_finance(el, forcedTab = null) {
         <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="window.open('${escJs(buildVfUrl('print.php?type=voucher_finance&'))}','_blank','noopener')">🖨 Cetak</button>
         <button type="button" class="btn btn-ghost btn-sm" onclick="Views.switchVoucherFinanceTab('${_vfTab === 'ledger' ? 'wallets' : 'ledger'}')">⇄ ${_vfTab === 'ledger' ? 'Rekap Mitra' : 'Mutasi'}</button>
         <button type="button" class="btn btn-danger btn-sm" onclick="Views.openVoucherExpenseModal()">+ Beban Mitra</button>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="window.App?.navigate?.('system_guide')" title="Buka Panduan Alur Voucher & Keuangan">📘 Panduan</button>
-      </div>
+      </div>`}
 
       <div class="ex-summary-bar">
-        ${_vfTab === 'wallets' ? `
+        ${_vfTab === 'guide' ? `<span class="text-muted" style="font-size:11.5px;font-weight:600;">📘 Panduan Lengkap Alur Keuangan, Voucher &amp; Update Otomatis</span>` : (_vfTab === 'wallets' ? `
           <span class="badge" style="background:#0f172a;color:#fff;">● ${rwFiltered.length} / ${Number(rwSum.total_mitra || rwRows.length)} Mitra</span>
           <span>Saldo: <b class="mono" style="color:#4f46e5;">${fmtRp(fSaldo)}</b></span>
           <span class="text-muted">|</span>
           <span>Piutang: <b class="mono" style="color:#d97706;">${fmtRp(fPiutang)}</b></span>
           <span class="text-muted">|</span>
           <span>Setoran/Modal: <b class="mono" style="color:var(--emerald);">${fmtRp(fSetoran)}</b></span>
-        ` : `<span class="text-muted" style="font-size:11.5px;font-weight:600;">📊 Laporan Keuangan &amp; Monitoring Penjualan Voucher Reseller</span>`}
+        ` : `<span class="text-muted" style="font-size:11.5px;font-weight:600;">📊 Laporan Keuangan &amp; Monitoring Penjualan Voucher Reseller</span>`)}
         <div style="margin-left:auto;display:flex;gap:4px;flex-wrap:wrap;">
           <button type="button" class="btn ${_vfTab === 'wallets' ? 'btn-primary' : 'btn-ghost'} btn-sm inv-btn-xs" onclick="Views.switchVoucherFinanceTab('wallets')">Laporan Keuangan</button>
           <button type="button" class="btn ${_vfTab === 'monitoring' ? 'btn-primary' : 'btn-ghost'} btn-sm inv-btn-xs" onclick="Views.switchVoucherFinanceTab('monitoring')">Monitoring Penjualan</button>
           <button type="button" class="btn ${_vfTab === 'profiles' ? 'btn-primary' : 'btn-ghost'} btn-sm inv-btn-xs" onclick="Views.switchVoucherFinanceTab('profiles')">Profit Profil</button>
           <button type="button" class="btn ${_vfTab === 'ledger' ? 'btn-primary' : 'btn-ghost'} btn-sm inv-btn-xs" onclick="Views.switchVoucherFinanceTab('ledger')">Mutasi Kas</button>
           <button type="button" class="btn ${_vfTab === 'expenses' ? 'btn-primary' : 'btn-ghost'} btn-sm inv-btn-xs" onclick="Views.switchVoucherFinanceTab('expenses')">Beban (${expenses.length})</button>
+          <button type="button" class="btn ${_vfTab === 'guide' ? 'btn-primary' : 'btn-ghost'} btn-sm inv-btn-xs" onclick="Views.switchVoucherFinanceTab('guide')">📘 Panduan</button>
         </div>
       </div>
 
-      <div id="vfFilterPanel" class="fin-filter-panel ${vfFilterOpen ? '' : 'is-hidden'}" style="margin-bottom:12px;">
+      ${_vfTab === 'guide' ? '<div id="vfGuideHost" style="margin-top:10px;"><div class="card text-center text-muted" style="padding:36px;">⏳ Memuat Panduan Alur &amp; Auto-Docs...</div></div>' : ''}
+
+      <div id="vfFilterPanel" class="fin-filter-panel ${(vfFilterOpen && _vfTab !== 'guide') ? '' : 'is-hidden'}" style="margin-bottom:12px;">
         <div class="fin-filter-grid">
           <div>
             <label class="fin-filter-lbl">Periode Bulan</label>
@@ -590,7 +593,7 @@ export async function voucher_finance(el, forcedTab = null) {
         </div>
       ` : ''}
 
-      <div class="card" style="padding:14px 16px;${_vfTab === 'monitoring' ? 'display:none;' : ''}">
+      <div class="card" style="padding:14px 16px;${(_vfTab === 'monitoring' || _vfTab === 'guide') ? 'display:none;' : ''}">
         <div class="card-header" style="margin-bottom:10px;flex-wrap:wrap;gap:8px;">
           <div>
             <h3 class="card-title" style="margin:0;">${_vfTab === 'wallets' ? 'Rincian Per Reseller' : 'Buku Besar &amp; Analisis Profitabilitas Voucher'}</h3>
@@ -782,6 +785,22 @@ export async function voucher_finance(el, forcedTab = null) {
       </div>
     </div>
   `;
+  if (_vfTab === 'guide') {
+    const gHost = document.getElementById('vfGuideHost');
+    if (gHost) {
+      await system_guide(gHost);
+    }
+  }
+}
+
+function openVoucherFinanceGuide() {
+  _vfTab = 'guide';
+  if (window.App?.navigate) {
+    window.App.navigate('voucher_finance');
+  } else {
+    const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
+    if (el) voucher_finance(el, 'guide');
+  }
 }
 
 function switchVoucherFinanceTab(tab) {
@@ -1297,4 +1316,5 @@ export const exportsMap = {
   resetVoucherFinanceFilters,
   goVoucherFinancePage,
   openVoucherExpenseModal,
+  openVoucherFinanceGuide,
 };

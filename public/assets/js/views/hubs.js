@@ -1,7 +1,7 @@
 /**
  * VizBill — Unified Tabbed Hub Views (Jaringan & NOC, Master Data, Komunikasi & Sistem)
  */
-import { esc } from './shared.js?v=11.62';
+import { esc } from './shared.js?v=11.63';
 
 const HUB_DEFS = {
   voucher_hub: {
@@ -59,14 +59,13 @@ const HUB_DEFS = {
   },
   system_hub: {
     title: 'Komunikasi & Sistem',
-    subtitle: 'Smart AI Insights, WhatsApp Gateway, Pengaturan Aplikasi, Manajemen Sewa SaaS & Panduan Auto-Sync',
+    subtitle: 'Smart AI Insights, WhatsApp Gateway, Pengaturan Aplikasi & Manajemen Sewa SaaS',
     tabs: [
-      { id: 'intelligence', label: 'Smart AI Insights',    icon: '🧠', badge: 'AI' },
-      { id: 'whatsapp',     label: 'WhatsApp Gateway',     icon: '💬' },
-      { id: 'settings',     label: 'Pengaturan & Audit',   icon: '⚙️' },
-      { id: 'saas_manager', label: 'Sewa SaaS & Tenant',   icon: '💼', badge: 'SAAS' },
+      { id: 'intelligence', label: 'Smart AI Insights',  icon: '🧠', badge: 'AI' },
+      { id: 'whatsapp',     label: 'WhatsApp Gateway',   icon: '💬' },
+      { id: 'settings',     label: 'Pengaturan & Audit',  icon: '⚙️' },
+      { id: 'saas_manager', label: 'Sewa SaaS & Tenant',  icon: '💼', badge: 'SAAS' },
       { id: 'migration',    label: 'Migrasi Billing Lain', icon: '🚚', badge: 'IMPORT' },
-      { id: 'system_guide', label: 'Panduan & Auto-Docs',  icon: '📘', badge: 'AUTO' },
     ],
   },
 };
@@ -83,7 +82,14 @@ const _activeHubTab = (() => {
   };
   try {
     const raw = sessionStorage.getItem(HUB_TAB_STORAGE_KEY);
-    if (raw) return { ...defaults, ...JSON.parse(raw) };
+    if (raw) {
+      const merged = { ...defaults, ...JSON.parse(raw) };
+      for (const k of Object.keys(defaults)) {
+        const allowed = (HUB_DEFS[k]?.tabs || []).map(t => t.id);
+        if (!allowed.includes(merged[k])) merged[k] = defaults[k];
+      }
+      return merged;
+    }
   } catch (_) {}
   return defaults;
 })();

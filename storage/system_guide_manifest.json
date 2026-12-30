@@ -1,19 +1,40 @@
 {
-    "app_version": "11.62",
+    "app_version": "11.63",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-30 20:32:53",
-    "fingerprint": "6aef9dd1ca2b",
-    "latest_mtime": "2026-12-30 20:29:06",
+    "generated_at": "2026-12-30 20:53:40",
+    "fingerprint": "84c5579d4876",
+    "latest_mtime": "2026-12-30 20:51:35",
     "service_count": 25,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "voucher_saldo": "v11.60",
-        "customer_billing": "v11.60",
-        "cashbook_audit": "v11.60",
-        "biller_ppob": "v11.60"
+        "voucher_saldo": "v11.61",
+        "customer_billing": "v11.61",
+        "biller_ppob": "v11.61",
+        "cashbook_audit": "v11.61"
     },
     "commits": [
+        {
+            "hash": "fad98c9",
+            "version": "v11.63",
+            "date": "2026-12-30 20:53",
+            "title": "v11.63: Move Auto-Sync Panduan tab into Keuangan Voucher",
+            "modules": [
+                "voucher_saldo",
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "assets/js/app.js",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "9ad4ab0",
             "version": "v11.62",
@@ -316,26 +337,6 @@
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js",
                 "assets/js/views/finance.js"
-            ]
-        },
-        {
-            "hash": "de0a32c",
-            "version": "v11.48",
-            "date": "2026-12-30 13:35",
-            "title": "fix(v11.48): eliminate window.App/shared.js race condition, sync 5-tab sidebar badge & add router vpn_ip_auto columns",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Core/Schema.php",
-                "assets/js/app.js",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js"
             ]
         }
     ]

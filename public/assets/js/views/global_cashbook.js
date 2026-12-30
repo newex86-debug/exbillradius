@@ -1,7 +1,7 @@
 /**
  * VizBill — Keuangan & Buku Kas Global (Terpadu: Multi-Akun Kas, Mutasi Saldo Berjalan & Laporan Laba Rugi)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.62';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.63';
 
 let _gcbTab = 'ledger'; // 'ledger' | 'report'
 let _gcbFilters = {
@@ -190,7 +190,7 @@ export async function global_cashbook(el, forcedTab = null) {
             <button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(159,41,66,0.32);" onclick="Views.openExpenseModal()">- Pengeluaran</button>
             <button type="button" class="btn btn-ghost btn-sm" style="color:#1e4b7a;border-color:rgba(30,75,122,0.30);" onclick="Views.openCashbookEntryModal('transfer')">⇄ Transfer</button>
             <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="window.open('${escJs(buildGcbUrl('print.php?type=global_cashbook&'))}','_blank','noopener')">🖨 Print / PDF</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('system_guide')" title="Buka Panduan Alur Keuangan & Audit">📘 Panduan</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openVoucherFinanceGuide()" title="Buka Panduan Alur Keuangan di Keuangan Voucher">📘 Panduan</button>
           </div>
         </div>
 

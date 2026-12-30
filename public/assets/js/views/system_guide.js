@@ -1,11 +1,12 @@
 /**
  * VizBill — Panduan Lengkap Alur Sistem & Auto-Update Dokumentasi
  */
-import { api, esc, escJs, toast } from './shared.js?v=11.62';
+import { api, esc, escJs, toast } from './shared.js?v=11.63';
 
 let _sgCat = 'all'; // 'all' | 'Voucher & Reseller' | 'Kas Kantor' | 'Tagihan Pelanggan' | 'Biller PPOB' | 'Audit & Sinkron' | 'changelog'
 let _sgQuery = '';
 let _sgCache = null;
+let _sgHostEl = null;
 
 function renderStepCard(step) {
   return `
@@ -83,7 +84,7 @@ function renderSectionCard(sec) {
 }
 
 function renderSystemGuideBody() {
-  const host = document.getElementById('hubSubContent') || document.getElementById('viewContainer');
+  const host = _sgHostEl || document.getElementById('vfGuideHost') || document.getElementById('hubSubContent') || document.getElementById('viewContainer');
   if (!host || !_sgCache) return;
   const d = _sgCache;
   const meta = d.meta || {};
@@ -217,6 +218,7 @@ function renderSystemGuideBody() {
 }
 
 export async function system_guide(el, forceRefresh = false) {
+  if (el) _sgHostEl = el;
   const res = await api('system_guide', { params: forceRefresh ? { refresh: '1' } : {} });
   _sgCache = res.data || {};
   renderSystemGuideBody();
@@ -243,7 +245,7 @@ function setSystemGuideQuery(q) {
 }
 
 async function refreshSystemGuideNow() {
-  const host = document.getElementById('hubSubContent') || document.getElementById('viewContainer');
+  const host = document.getElementById('vfGuideHost') || _sgHostEl || document.getElementById('hubSubContent') || document.getElementById('viewContainer');
   await system_guide(host, true);
   toast('Panduan & manifest update berhasil disinkronkan ulang!', 'success');
 }

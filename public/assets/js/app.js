@@ -878,7 +878,7 @@ window.App = (() => {
     settings:     ['system_hub',  'settings'],
     saas_manager: ['system_hub',  'saas_manager'],
     migration:    ['system_hub',  'migration'],
-    system_guide: ['system_hub',  'system_guide'],
+    system_guide: ['reseller_billing_hub', 'voucher_finance'],
   };
 
   let navigationRevision = 0;
