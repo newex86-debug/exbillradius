@@ -38,6 +38,10 @@ export function updateBookingBadge(stats) {
   setPill('badgeBkCancelled', stats.cancelled, true);
 }
 
+export function getViewTarget() {
+  return document.getElementById('hubSubContent') || document.getElementById('viewContainer');
+}
+
 export function copyCode(elIdOrText) {
   const el = document.getElementById(elIdOrText);
   if (el && typeof el.value === 'string') {

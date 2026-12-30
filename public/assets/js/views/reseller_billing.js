@@ -1,7 +1,7 @@
 /**
  * VizBill — Penagihan Reseller Voucher (Kasbon, Konsinyasi, Janji Bayar & Penerimaan Setoran)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.38';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.39';
 
 let _rbTab = 'unpaid';
 let _rbFilters = { area: 'all', due_from: '', due_to: '', q: '' };
@@ -291,7 +291,7 @@ async function reseller_billing(el, forcedTab = null) {
                           ? `<div class="mono" style="font-weight:800;color:var(--emerald);margin-top:2px;">Lunas: ${fmtRp(r.paid_amount)}</div>`
                           : `<div class="mono" style="font-weight:800;font-size:13.5px;color:var(--primary,#4f46e5);margin-top:2px;">Sisa: ${fmtRp(r.remaining_amount)}</div>`}
                         ${!isPaid && Number(r.paid_amount || 0) > 0 ? `<div class="text-muted mono" style="font-size:10.5px;">Terbayar: ${fmtRp(r.paid_amount)}</div>` : ''}
-                        ${!isPaid && Number(r.pending_amount || 0) > 0 ? `<div class="badge badge-warning mono" style="font-size:10px;margin-top:3px;cursor:pointer;" onclick="Views.reseller_settlements(document.getElementById('viewContainer'), 'pending')">⏳ Menunggu Validasi: ${fmtRp(r.pending_amount)}</div>` : ''}
+                        ${!isPaid && Number(r.pending_amount || 0) > 0 ? `<div class="badge badge-warning mono" style="font-size:10px;margin-top:3px;cursor:pointer;" onclick="Views.reseller_settlements((document.getElementById('hubSubContent') || document.getElementById('viewContainer')), 'pending')">⏳ Menunggu Validasi: ${fmtRp(r.pending_amount)}</div>` : ''}
                       </td>
                       <td>
                         <div style="font-weight:700;font-size:13px;">${esc(fmtIdDate(r.due_date))}</div>
@@ -326,7 +326,7 @@ async function reseller_billing(el, forcedTab = null) {
 
 function switchResellerBillingTab(tab) {
   _rbTab = tab;
-  const el = document.getElementById('viewContainer');
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (el) reseller_billing(el);
 }
 
@@ -337,13 +337,13 @@ function applyResellerBillingFilters() {
     due_to: document.getElementById('rbToInp')?.value || '',
     q: (document.getElementById('rbQueryInp')?.value || '').trim(),
   };
-  const el = document.getElementById('viewContainer');
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (el) reseller_billing(el);
 }
 
 function resetResellerBillingFilters() {
   _rbFilters = { area: 'all', due_from: '', due_to: '', q: '' };
-  const el = document.getElementById('viewContainer');
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (el) reseller_billing(el);
 }
 
@@ -838,7 +838,7 @@ async function reseller_settlements(el, forcedTab = null) {
 
 function switchResellerSettlementTab(tab) {
   _rsTab = tab;
-  const el = document.getElementById('viewContainer');
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (el) reseller_settlements(el);
 }
 
@@ -852,13 +852,13 @@ function applyResellerSettlementFilters() {
     date_from: document.getElementById('rsFromInp')?.value || '',
     date_to: document.getElementById('rsToInp')?.value || '',
   };
-  const el = document.getElementById('viewContainer');
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (el) reseller_settlements(el);
 }
 
 function resetResellerSettlementFilters() {
   _rsFilters = { q: '', area: 'all', collector: 'all', method: 'all', bill_type: 'all', date_from: '', date_to: '' };
-  const el = document.getElementById('viewContainer');
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (el) reseller_settlements(el);
 }
 
@@ -883,7 +883,7 @@ async function validateResellerSettlement(paymentId, resellerName, amount) {
   try {
     const res = await api('reseller_settlement_validate', { method: 'POST', body: { payment_id: paymentId } });
     toast(res.message, 'success');
-    const el = document.getElementById('viewContainer');
+    const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
     if (el) reseller_settlements(el);
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -895,7 +895,7 @@ async function validateBatchResellerSettlements() {
   try {
     const res = await api('reseller_settlement_validate_batch', { method: 'POST', body: { ids } });
     toast(res.message, 'success');
-    const el = document.getElementById('viewContainer');
+    const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
     if (el) reseller_settlements(el);
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -926,7 +926,7 @@ function openCancelResellerSettlementModal(paymentId, payNo, resellerName, amoun
       const res = await api('reseller_settlement_cancel', { method: 'POST', body });
       closeModal();
       toast(res.message, 'warning');
-      const el = document.getElementById('viewContainer');
+      const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
       if (el) reseller_settlements(el);
     } catch (err) { toast(err.message, 'error'); }
   });
@@ -1006,7 +1006,7 @@ function openSubmitResellerSettlementModal() {
       const res = await api('reseller_bill_receive', { method: 'POST', body });
       closeModal();
       toast(res.message, 'success');
-      const el = document.getElementById('viewContainer');
+      const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
       if (el) reseller_settlements(el, body.validation_mode === 'validated' ? 'validated' : 'pending');
     } catch (err) { toast(err.message, 'error'); }
   });

@@ -1,9 +1,36 @@
 /**
  * VizBill — Unified Tabbed Hub Views (Jaringan & NOC, Master Data, Komunikasi & Sistem)
  */
-import { esc } from './shared.js?v=11.38';
+import { esc } from './shared.js?v=11.39';
 
 const HUB_DEFS = {
+  voucher_hub: {
+    title: 'Hotspot & Voucher Terpadu',
+    subtitle: 'Generator Batch Voucher, Monitor Online/Offline Real-Time, & Penjualan POS Kantor/Reseller',
+    tabs: [
+      { id: 'vouchers',        label: 'Generator & Stok Voucher', icon: '🎫', badge: 'STOK' },
+      { id: 'voucher_monitor', label: 'Monitor Online / Offline', icon: '📡', badgeKey: 'voucher_online', badgeSuffix: ' ON' },
+      { id: 'voucher_sales',   label: 'Penjualan Voucher POS',    icon: '🛍️', badge: 'POS' },
+    ],
+  },
+  mitra_hub: {
+    title: 'Mitra Reseller, Master Biller & Isi Saldo',
+    subtitle: 'Pendaftaran Reseller Voucher/Biller, Master Tarif & POS Loket Biller, serta Riwayat Isi Saldo',
+    tabs: [
+      { id: 'reseller_partners', label: 'Pendaftaran Mitra',   icon: '🏪', badge: 'MITRA' },
+      { id: 'biller_master',     label: 'Master Biller',       icon: '🧾', badge: 'LOKET' },
+      { id: 'reseller_topups',   label: 'Riwayat Isi Saldo',   icon: '💳', badgeKey: 'topup_pending' },
+    ],
+  },
+  reseller_billing_hub: {
+    title: 'Penagihan, Pelunasan & Keuangan Mitra',
+    subtitle: 'Penagihan Kasbon & Konsinyasi, Validasi Setoran Kolektor & Analisis Profitabilitas Voucher',
+    tabs: [
+      { id: 'reseller_billing',     label: 'Penagihan Reseller',  icon: '📋', badgeKey: 'reseller_unpaid' },
+      { id: 'reseller_settlements', label: 'Pelunasan & Validasi', icon: '✅', badgeKey: 'reseller_pending_settle' },
+      { id: 'voucher_finance',      label: 'Keuangan Voucher',    icon: '📊', badge: 'P&L' },
+    ],
+  },
   network_hub: {
     title: 'Jaringan, RADIUS & NOC',
     subtitle: 'FreeRADIUS 3.x / NAS, MikroTik Live Monitor, Peta FTTH (OLT/ODP) & Remote ONT via IP',
@@ -42,10 +69,22 @@ const HUB_DEFS = {
 };
 
 const _activeHubTab = {
+  voucher_hub: 'vouchers',
+  mitra_hub: 'reseller_partners',
+  reseller_billing_hub: 'reseller_billing',
   network_hub: 'radius',
   master_hub: 'master_data',
   system_hub: 'intelligence',
 };
+
+function resolveTabBadge(t) {
+  const nb = window.App?.state?.navBadges;
+  if (t.badgeKey && nb) {
+    const val = Number(nb[t.badgeKey] || 0);
+    if (val > 0) return `${val}${t.badgeSuffix || ''}`;
+  }
+  return t.badge || '';
+}
 
 function renderHubShell(el, hubKey, activeTab) {
   const def = HUB_DEFS[hubKey];
@@ -57,11 +96,12 @@ function renderHubShell(el, hubKey, activeTab) {
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
         ${def.tabs.map(t => {
           const isAct = t.id === activeTab;
+          const badgeTxt = resolveTabBadge(t);
           return `
             <button type="button" class="btn ${isAct ? 'btn-primary' : 'btn-ghost'} btn-sm" style="display:inline-flex;align-items:center;gap:6px;padding:7px 13px;font-weight:${isAct ? '700' : '600'};" onclick="Views.switchHubTab('${hubKey}', '${t.id}')">
               <span>${t.icon}</span>
               <span>${esc(t.label)}</span>
-              ${t.badge ? `<span class="badge ${isAct ? '' : 'badge-info'}" style="${isAct ? 'background:rgba(255,255,255,0.22);color:#fff;border-color:transparent;' : ''}font-size:9.5px;padding:1px 6px;">${esc(t.badge)}</span>` : ''}
+              ${badgeTxt ? `<span class="badge ${isAct ? '' : (t.badgeKey ? 'badge-warning' : 'badge-info')}" style="${isAct ? 'background:rgba(255,255,255,0.22);color:#fff;border-color:transparent;' : ''}font-size:9.5px;padding:1px 6px;">${esc(badgeTxt)}</span>` : ''}
             </button>`;
         }).join('')}
       </div>
@@ -115,6 +155,18 @@ async function renderHub(el, hubKey, forcedTab = null) {
   }
 }
 
+export async function voucher_hub(el, forcedTab = null) {
+  return renderHub(el, 'voucher_hub', forcedTab);
+}
+
+export async function mitra_hub(el, forcedTab = null) {
+  return renderHub(el, 'mitra_hub', forcedTab);
+}
+
+export async function reseller_billing_hub(el, forcedTab = null) {
+  return renderHub(el, 'reseller_billing_hub', forcedTab);
+}
+
 export async function network_hub(el, forcedTab = null) {
   return renderHub(el, 'network_hub', forcedTab);
 }
@@ -141,10 +193,24 @@ function getActiveHubTab(hubKey) {
   return _activeHubTab[hubKey] || HUB_DEFS[hubKey]?.tabs?.[0]?.id || '';
 }
 
+function syncActiveHubBadges() {
+  const shell = document.querySelector('#viewContainer .hub-shell[data-hub]');
+  if (!shell) return;
+  const hubKey = shell.getAttribute('data-hub');
+  const activeTab = _activeHubTab[hubKey];
+  if (hubKey && activeTab) {
+    renderHubShell(document.getElementById('viewContainer'), hubKey, activeTab);
+  }
+}
+
 export const exportsMap = {
+  voucher_hub,
+  mitra_hub,
+  reseller_billing_hub,
   network_hub,
   master_hub,
   system_hub,
   switchHubTab,
   getActiveHubTab,
+  syncActiveHubBadges,
 };

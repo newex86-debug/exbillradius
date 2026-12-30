@@ -1,7 +1,7 @@
 /**
  * VizBill — Keuangan & Profitabilitas Voucher Hotspot
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.38';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.39';
 
 let _vfTab = 'ledger';
 let _vfFilters = {
@@ -429,7 +429,7 @@ export async function voucher_finance(el, forcedTab = null) {
 
 function switchVoucherFinanceTab(tab) {
   _vfTab = tab;
-  const el = document.getElementById('viewContainer');
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (el) voucher_finance(el);
 }
 
@@ -444,20 +444,20 @@ function applyVoucherFinanceFilters() {
     q: (document.getElementById('vfQueryInp')?.value || '').trim(),
   };
   _vfPage = 1;
-  const el = document.getElementById('viewContainer');
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (el) voucher_finance(el);
 }
 
 function resetVoucherFinanceFilters() {
   _vfFilters = { period: new Date().toISOString().slice(0, 7), date_from: '', date_to: '', channel: 'all', reseller: 'all', package_id: 'all', q: '' };
   _vfPage = 1;
-  const el = document.getElementById('viewContainer');
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (el) voucher_finance(el);
 }
 
 function goVoucherFinancePage(page) {
   _vfPage = Math.max(1, Number(page || 1));
-  const el = document.getElementById('viewContainer');
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (el) voucher_finance(el);
 }
 
@@ -515,7 +515,7 @@ function openVoucherExpenseModal() {
       const res = await api('voucher_finance_expense', { method: 'POST', body });
       closeModal();
       toast(res.message, 'success');
-      const vc = document.getElementById('viewContainer');
+      const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
       if (vc) voucher_finance(vc);
     } catch (err) { toast(err.message, 'error'); }
   });

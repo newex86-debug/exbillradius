@@ -1,7 +1,7 @@
 /**
  * VizBill — Pendaftaran & Manajemen Mitra (Reseller Voucher, Reseller + Biller, & Loket Biller)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.38';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.39';
 
 let _rpTab = 'all';
 let _rpFilters = { tier: 'all', status: 'all', q: '' };
@@ -197,7 +197,7 @@ export async function reseller_partners(el, forcedTab = null) {
 
 function switchPartnerTab(tab) {
   _rpTab = tab;
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) reseller_partners(vc);
 }
 
@@ -207,13 +207,13 @@ function applyPartnerFilters() {
     tier: document.getElementById('rpTierSel')?.value || 'all',
     status: document.getElementById('rpStatusSel')?.value || 'all',
   };
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) reseller_partners(vc);
 }
 
 function resetPartnerFilters() {
   _rpFilters = { tier: 'all', status: 'all', q: '' };
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) reseller_partners(vc);
 }
 
@@ -367,7 +367,7 @@ async function openPartnerModal(existing = null, presetAgentType = null, onSaved
       if (typeof onSaved === 'function') {
         onSaved(res.data);
       } else {
-        const vc = document.getElementById('viewContainer');
+        const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
         if (vc && typeof Views[state.route] === 'function') Views[state.route](vc);
       }
     } catch (err) { toast(err.message, 'error'); }
@@ -466,7 +466,7 @@ function openPartnerTopupModal(agent, afterCallback = null) {
       if (typeof afterCallback === 'function') {
         afterCallback();
       } else {
-        const vc = document.getElementById('viewContainer');
+        const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
         if (vc && typeof Views[state.route] === 'function') Views[state.route](vc);
       }
     } catch (err) { toast(err.message, 'error'); }
@@ -479,7 +479,7 @@ async function togglePartnerStatus(id, name, currentStatus) {
   try {
     const res = await api('reseller_toggle', { method: 'POST', body: { id } });
     toast(res.message, 'success');
-    const vc = document.getElementById('viewContainer');
+    const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
     if (vc && typeof Views[state.route] === 'function') Views[state.route](vc);
   } catch (err) { toast(err.message, 'error'); }
 }

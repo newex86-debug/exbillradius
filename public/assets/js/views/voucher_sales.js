@@ -1,7 +1,7 @@
 /**
  * VizBill — Penjualan Voucher (Reseller & Kantor / System POS Center)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.38';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.39';
 
 let _vsTab = 'all';
 let _vsFilters = {
@@ -416,7 +416,7 @@ export async function voucher_sales(el, forcedTab = null) {
 
 function switchVoucherSalesTab(tab) {
   _vsTab = tab;
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) voucher_sales(vc);
 }
 
@@ -429,7 +429,7 @@ function applyVoucherSalesFilters() {
     reseller_id: document.getElementById('vsResSel')?.value || 'all',
     status: document.getElementById('vsStatusSel')?.value || 'all',
   };
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) voucher_sales(vc);
 }
 
@@ -437,7 +437,7 @@ function filterSalesByReseller(resellerId) {
   if (!resellerId) return;
   _vsFilters.reseller_id = String(resellerId);
   _vsTab = 'reseller';
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) voucher_sales(vc);
 }
 
@@ -452,7 +452,7 @@ function resetVoucherSalesFilters() {
     status: 'all',
     q: '',
   };
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) voucher_sales(vc);
 }
 
@@ -564,7 +564,7 @@ function openOfficeVoucherPosModal() {
           <button type="button" class="btn btn-primary" onclick="App.closeModal()">Selesai</button>
         </div>
       `, 480);
-      const vc = document.getElementById('viewContainer');
+      const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
       if (vc) voucher_sales(vc, 'office');
     } catch (err) { toast(err.message, 'error'); }
   });
@@ -684,7 +684,7 @@ function openResellerOrderPosModal() {
       const res = await api('voucher_sales_reseller', { method: 'POST', body });
       closeModal();
       toast(res.message, 'success');
-      const vc = document.getElementById('viewContainer');
+      const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
       if (vc) voucher_sales(vc, 'reseller');
     } catch (err) { toast(err.message, 'error'); }
   });
@@ -736,7 +736,7 @@ async function confirmOfficeVoucherSale(id, code) {
   try {
     const res = await api('voucher_sales_confirm', { method: 'POST', body: { id } });
     toast(res.message, 'success');
-    const vc = document.getElementById('viewContainer');
+    const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
     if (vc) voucher_sales(vc);
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -747,7 +747,7 @@ async function voidOfficeVoucherSale(id, code) {
   try {
     const res = await api('voucher_sales_void', { method: 'POST', body: { id, reason } });
     toast(res.message, 'warning');
-    const vc = document.getElementById('viewContainer');
+    const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
     if (vc) voucher_sales(vc);
   } catch (err) { toast(err.message, 'error'); }
 }

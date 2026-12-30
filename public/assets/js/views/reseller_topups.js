@@ -1,7 +1,7 @@
 /**
  * VizBill — Riwayat Isi Saldo Mitra (Persetujuan Top-Up Portal, Isi Saldo Deposit & Mutasi Buku Besar)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.38';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.39';
 
 let _rtTab = 'ledger';
 let _rtFilters = { reseller_id: '', tx_type: 'topup_only', date_from: '', date_to: '', q: '' };
@@ -276,7 +276,7 @@ export async function reseller_topups(el, forcedTab = null) {
 
 function switchTopupTab(tab) {
   _rtTab = tab;
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) reseller_topups(vc);
 }
 
@@ -288,13 +288,13 @@ function applyTopupFilters() {
     date_from: document.getElementById('rtFromInp')?.value || '',
     date_to: document.getElementById('rtToInp')?.value || '',
   };
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) reseller_topups(vc);
 }
 
 function resetTopupFilters() {
   _rtFilters = { reseller_id: '', tx_type: 'topup_only', date_from: '', date_to: '', q: '' };
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) reseller_topups(vc);
 }
 
@@ -383,7 +383,7 @@ function openTopupDirectModal() {
       const res = await api('reseller_topup', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) });
       closeModal();
       toast(res.message, 'success');
-      const vc = document.getElementById('viewContainer');
+      const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
       if (vc) reseller_topups(vc);
     } catch (err) { toast(err.message, 'error'); }
   });
@@ -397,7 +397,7 @@ async function reviewTopupRequestItem(id, decision, reqNo) {
   try {
     const res = await api('reseller_topup_review', { method: 'POST', body: { id, decision } });
     toast(res.message, decision === 'approve' ? 'success' : 'warning');
-    const vc = document.getElementById('viewContainer');
+    const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
     if (vc) reseller_topups(vc);
   } catch (err) { toast(err.message, 'error'); }
 }

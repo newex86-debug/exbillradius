@@ -12,6 +12,7 @@ return static function (Router $router): void {
 
     // Dashboard & Smart AI
     $router->authRoute('dashboard', fn (Container $c, array $actor, ?int $popScope) => $c->get('dashCtrl')->overview($popScope));
+    $router->authRoute('nav_badges', fn (Container $c, array $actor, ?int $popScope) => $c->get('dashCtrl')->navBadges($popScope));
     $router->authRoute('intelligence', fn (Container $c) => $c->get('dashCtrl')->intelligence());
 
     // Customers & Packages

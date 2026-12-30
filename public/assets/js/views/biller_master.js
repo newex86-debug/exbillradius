@@ -1,7 +1,7 @@
 /**
  * VizBill — Master Biller (Konfigurasi Tarif Biller, POS Loket Bayar Tagihan & Riwayat Transaksi Biller)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.38';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.39';
 
 let _bmTab = 'master';
 let _bmFilters = { status: 'all', reseller_id: '', q: '' };
@@ -366,7 +366,7 @@ export async function biller_master(el, forcedTab = null) {
 
 function switchBillerTab(tab) {
   _bmTab = tab;
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) biller_master(vc);
 }
 
@@ -376,20 +376,20 @@ function applyBillerFilters() {
     status: document.getElementById('bmStatusSel')?.value || 'all',
     reseller_id: document.getElementById('bmResSel')?.value || '',
   };
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) biller_master(vc);
 }
 
 function resetBillerFilters() {
   _bmFilters = { status: 'all', reseller_id: '', q: '' };
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) biller_master(vc);
 }
 
 function openBillerCreateModal() {
   if (typeof Views.openPartnerModal === 'function') {
     Views.openPartnerModal(null, 'biller', () => {
-      const vc = document.getElementById('viewContainer');
+      const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
       if (vc) biller_master(vc);
     });
   }
@@ -399,7 +399,7 @@ function openBillerEditModal(id) {
   const b = (_bmCache.billers || []).find(x => Number(x.id) === Number(id));
   if (b && typeof Views.openPartnerModal === 'function') {
     Views.openPartnerModal(b, b.agent_type || 'biller', () => {
-      const vc = document.getElementById('viewContainer');
+      const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
       if (vc) biller_master(vc);
     });
   }
@@ -409,7 +409,7 @@ function openBillerTopupModal(id) {
   const b = (_bmCache.billers || []).find(x => Number(x.id) === Number(id));
   if (b && typeof Views.openPartnerTopupModal === 'function') {
     Views.openPartnerTopupModal(b, () => {
-      const vc = document.getElementById('viewContainer');
+      const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
       if (vc) biller_master(vc);
     });
   }
@@ -428,13 +428,13 @@ function openBillerPosFor(billerId) {
   _bmPosState.billerId = Number(billerId);
   _bmPosState.receipt = null;
   _bmTab = 'pos';
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) biller_master(vc);
 }
 
 function selectMasterBillerAgent(id) {
   _bmPosState.billerId = Number(id || 0);
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) biller_master(vc, 'pos');
 }
 
@@ -443,7 +443,7 @@ async function searchMasterBillerBills() {
   try {
     const res = await api('reseller_bill_search', { params: { q } });
     _bmPosState.invoices = res.data || [];
-    const vc = document.getElementById('viewContainer');
+    const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
     if (vc) biller_master(vc, 'pos');
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -451,7 +451,7 @@ async function searchMasterBillerBills() {
 function pickMasterBillerBill(invId) {
   _bmPosState.selectedInv = (_bmPosState.invoices || []).find(x => Number(x.id) === Number(invId)) || null;
   _bmPosState.receipt = null;
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) biller_master(vc, 'pos');
 }
 
@@ -495,7 +495,7 @@ async function submitMasterBillerPayment() {
     _bmPosState.selectedInv = null;
     _bmPosState.invoices = [];
     toast(res.message, 'success');
-    const vc = document.getElementById('viewContainer');
+    const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
     if (vc) biller_master(vc, 'pos');
   } catch (err) { toast(err.message, 'error'); }
 }

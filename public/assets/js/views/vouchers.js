@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.38';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.39';
 
 // =========================================================================
 // 8. HOTSPOT & VOUCHER GENERATOR (SMART MIKHMON-CLASS ENGINE)
@@ -470,7 +470,7 @@ async function vouchers(el, overrideFilter = null) {
 
 function switchVoucherTab(tab) {
   _voucherTab = tab;
-  const el = document.getElementById('viewContainer');
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (el) vouchers(el);
 }
 
@@ -483,14 +483,14 @@ function applyVoucherFilters() {
     status: document.getElementById('vcrFilterStatus')?.value || 'all',
     reseller: document.getElementById('vcrFilterReseller')?.value || 'all',
   };
-  const el = document.getElementById('viewContainer');
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (el) vouchers(el);
 }
 
 function resetVoucherFilters() {
   _vcrPage = 1;
   _voucherFilter = { batch: 'all', status: 'all', reseller: 'all', q: '' };
-  const el = document.getElementById('viewContainer');
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (el) vouchers(el);
 }
 
@@ -498,20 +498,20 @@ function quickFilterVoucherStatus(st) {
   _voucherTab = 'list';
   _vcrPage = 1;
   _voucherFilter.status = _voucherFilter.status === st ? 'all' : st;
-  const el = document.getElementById('viewContainer');
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (el) vouchers(el);
 }
 
 function changeVoucherPageSize(val) {
   _vcrPageSize = Math.max(10, Number(val || 25));
   _vcrPage = 1;
-  const el = document.getElementById('viewContainer');
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (el) vouchers(el);
 }
 
 function goVoucherPage(page) {
   _vcrPage = Math.max(1, Number(page || 1));
-  const el = document.getElementById('viewContainer');
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (el) vouchers(el);
 }
 
@@ -519,7 +519,7 @@ function filterVoucherByBatch(batchCode) {
   _voucherTab = 'list';
   _vcrPage = 1;
   _voucherFilter = { ..._voucherFilter, batch: batchCode };
-  const el = document.getElementById('viewContainer');
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (el) vouchers(el);
 }
 
@@ -536,7 +536,7 @@ async function markVoucherSold(id, code) {
   try {
     const res = await api('voucher_mark_sold', { method: 'POST', body: { id } });
     toast(res.message, 'success');
-    const el = document.getElementById('viewContainer');
+    const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
     if (el) vouchers(el);
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -550,7 +550,7 @@ async function deleteVoucher(id, code, status = '') {
   try {
     const res = await api('voucher_delete', { method: 'POST', body: { id } });
     toast(res.message || `Voucher ${code} berhasil dihapus.`, 'success');
-    const el = document.getElementById('viewContainer');
+    const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
     if (el) vouchers(el);
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -561,7 +561,7 @@ async function deleteVoucherBatch(batchCode, unusedCount) {
     const res = await api('voucher_batch_delete', { method: 'POST', body: { batch_code: batchCode } });
     toast(res.message, 'success');
     if (_voucherFilter.batch === batchCode) _voucherFilter.batch = 'all';
-    const el = document.getElementById('viewContainer');
+    const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
     if (el) vouchers(el);
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -571,7 +571,7 @@ async function payKasbonBatch(batchCode, amount) {
   try {
     const res = await api('voucher_kasbon_pay', { method: 'POST', body: { batch_code: batchCode } });
     toast(res.message, 'success');
-    const el = document.getElementById('viewContainer');
+    const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
     if (el) vouchers(el);
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -949,7 +949,7 @@ function openVoucherProfileModal(existing = null) {
       await App.prefetchReferenceData();
       if (state.route === 'vouchers') {
         _voucherTab = 'profiles';
-        const el = document.getElementById('viewContainer');
+        const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
         if (el) vouchers(el);
       } else {
         navigate(state.route || 'packages');

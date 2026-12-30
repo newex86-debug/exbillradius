@@ -181,6 +181,93 @@ class DashboardController
         ]);
     }
 
+    public function navBadges(?int $popId = null): never
+    {
+        $cWhere = $popId ? ' WHERE pop_id = :pid' : '';
+        $cAnd = $popId ? ' AND c.pop_id = :pid' : '';
+        $pArg = $popId ? [':pid' => $popId] : [];
+
+        $cust = $this->db->queryOne(
+            "SELECT COUNT(*) AS total,
+                    SUM(CASE WHEN COALESCE(is_free, 0) = 1 AND status != 'terminated' THEN 1 ELSE 0 END) AS free_cnt,
+                    SUM(CASE WHEN is_online = 1 THEN 1 ELSE 0 END) AS online_cnt
+             FROM customers{$cWhere}",
+            $pArg
+        ) ?: [];
+
+        $bk = $this->db->queryOne(
+            "SELECT COUNT(*) AS total,
+                    SUM(CASE WHEN status = 'booked' THEN 1 ELSE 0 END) AS booked_cnt,
+                    SUM(CASE WHEN status = 'survey_scheduled' THEN 1 ELSE 0 END) AS scheduled_cnt,
+                    SUM(CASE WHEN status = 'installing' THEN 1 ELSE 0 END) AS installing_cnt,
+                    SUM(CASE WHEN status = 'installed_pending_activation' THEN 1 ELSE 0 END) AS ready_cnt,
+                    SUM(CASE WHEN status = 'activated' THEN 1 ELSE 0 END) AS activated_cnt,
+                    SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled_cnt,
+                    SUM(CASE WHEN status IN ('booked','survey_scheduled','installing','installed_pending_activation') THEN 1 ELSE 0 END) AS open_pipeline_cnt
+             FROM installation_bookings" . ($popId ? ' WHERE pop_id = :pid' : ''),
+            $pArg
+        ) ?: [];
+
+        $openTickets = (int) ($this->db->queryOne(
+            "SELECT COUNT(*) AS c FROM tickets t JOIN customers c ON c.id = t.customer_id WHERE t.status IN ('open', 'in_progress'){$cAnd}",
+            $pArg
+        )['c'] ?? 0);
+
+        $overdueCount = (int) ($this->db->queryOne(
+            "SELECT COUNT(*) AS c FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.status = 'overdue'{$cAnd}",
+            $pArg
+        )['c'] ?? 0);
+
+        $custPending = (int) ($this->db->queryOne(
+            "SELECT COUNT(*) AS c FROM payments pay JOIN customers c ON c.id = pay.customer_id WHERE COALESCE(pay.validation_status, 'validated') = 'pending'{$cAnd}",
+            $pArg
+        )['c'] ?? 0);
+
+        $vOnline = (int) ($this->db->queryOne(
+            "SELECT COUNT(*) AS c FROM vouchers v LEFT JOIN routers r ON r.id = v.router_id
+             WHERE v.status = 'active'" . ($popId ? ' AND (r.pop_id = :pid OR v.router_id IS NULL)' : ''),
+            $pArg
+        )['c'] ?? 0);
+
+        $rbUnpaid = (int) ($this->db->queryOne(
+            "SELECT COUNT(*) AS c FROM reseller_bills WHERE status IN ('unpaid', 'partial', 'overdue', 'promised')" . ($popId ? ' AND pop_id = :pid' : ''),
+            $pArg
+        )['c'] ?? 0);
+
+        $rbPending = (int) ($this->db->queryOne(
+            "SELECT COUNT(*) AS c FROM reseller_bill_payments WHERE COALESCE(validation_status, 'validated') = 'pending'" . ($popId ? ' AND pop_id = :pid' : ''),
+            $pArg
+        )['c'] ?? 0);
+
+        $topupPending = (int) ($this->db->queryOne(
+            "SELECT COUNT(*) AS c FROM reseller_topup_requests q JOIN resellers r ON r.id = q.reseller_id WHERE q.status = 'pending'" . ($popId ? ' AND r.pop_id = :pid' : ''),
+            $pArg
+        )['c'] ?? 0);
+
+        Response::ok([
+            'customers_total'         => (int) ($cust['total'] ?? 0),
+            'customers_free'          => (int) ($cust['free_cnt'] ?? 0),
+            'customers_online'        => (int) ($cust['online_cnt'] ?? 0),
+            'open_tickets'            => $openTickets,
+            'overdue_count'           => $overdueCount,
+            'cust_pending_settle'     => $custPending,
+            'voucher_online'          => $vOnline,
+            'reseller_unpaid'         => $rbUnpaid,
+            'reseller_pending_settle' => $rbPending,
+            'topup_pending'           => $topupPending,
+            'booking_stats' => [
+                'total'                        => (int) ($bk['total'] ?? 0),
+                'booked'                       => (int) ($bk['booked_cnt'] ?? 0),
+                'survey_scheduled'             => (int) ($bk['scheduled_cnt'] ?? 0),
+                'installing'                   => (int) ($bk['installing_cnt'] ?? 0),
+                'installed_pending_activation' => (int) ($bk['ready_cnt'] ?? 0),
+                'activated'                    => (int) ($bk['activated_cnt'] ?? 0),
+                'cancelled'                    => (int) ($bk['cancelled_cnt'] ?? 0),
+                'open_pipeline'                => (int) ($bk['open_pipeline_cnt'] ?? 0),
+            ],
+        ]);
+    }
+
     public function intelligence(): never
     {
         Response::ok($this->ai->getFullIntelligence());

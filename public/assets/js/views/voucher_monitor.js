@@ -1,7 +1,7 @@
 /**
  * VizBill — Voucher Online & Offline Monitor + RADIUS/MikroTik Action Center
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.38';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.39';
 
 let _vmTab = 'online';
 let _vmFilters = { router_id: 'all', batch: 'all', package_id: 'all', reseller: 'all', q: '' };
@@ -81,7 +81,7 @@ export async function voucher_monitor(el, forcedTab = null) {
   if (_vmAutoRefresh) {
     _vmTimer = setInterval(() => {
       if (window.App?.state?.route === 'voucher_monitor') {
-        const vc = document.getElementById('viewContainer');
+        const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
         if (vc && !document.getElementById('activeModalBackdrop')) {
           voucher_monitor(vc);
         }
@@ -332,7 +332,7 @@ export async function voucher_monitor(el, forcedTab = null) {
 function switchVoucherMonitorTab(tab) {
   _vmTab = tab;
   _vmPage = 1;
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) voucher_monitor(vc);
 }
 
@@ -345,33 +345,33 @@ function applyVoucherMonitorFilters() {
     package_id: document.getElementById('vmPkgSel')?.value || 'all',
     reseller: document.getElementById('vmResSel')?.value || 'all',
   };
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) voucher_monitor(vc);
 }
 
 function resetVoucherMonitorFilters() {
   _vmPage = 1;
   _vmFilters = { router_id: 'all', batch: 'all', package_id: 'all', reseller: 'all', q: '' };
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) voucher_monitor(vc);
 }
 
 function changeVoucherMonitorPageSize(val) {
   _vmPageSize = Math.max(10, Number(val || 25));
   _vmPage = 1;
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) voucher_monitor(vc);
 }
 
 function goVoucherMonitorPage(page) {
   _vmPage = Math.max(1, Number(page || 1));
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) voucher_monitor(vc);
 }
 
 function toggleVoucherMonitorAutoRefresh() {
   _vmAutoRefresh = !_vmAutoRefresh;
-  const vc = document.getElementById('viewContainer');
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) voucher_monitor(vc);
 }
 
@@ -401,7 +401,7 @@ async function runVoucherBatch(action) {
   try {
     const res = await api('voucher_batch_action', { method: 'POST', body: { ids, action, reason } });
     toast(res.message, 'success');
-    const vc = document.getElementById('viewContainer');
+    const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
     if (vc) voucher_monitor(vc);
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -411,7 +411,7 @@ async function kickVoucherNow(id, code) {
   try {
     const res = await api('voucher_kick', { method: 'POST', body: { id } });
     toast(res.message, 'warning');
-    const vc = document.getElementById('viewContainer');
+    const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
     if (vc) voucher_monitor(vc);
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -420,7 +420,7 @@ async function connectVoucherNow(id, code) {
   try {
     const res = await api('voucher_connect', { method: 'POST', body: { id } });
     toast(res.message, 'success');
-    const vc = document.getElementById('viewContainer');
+    const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
     if (vc) voucher_monitor(vc, 'online');
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -450,7 +450,7 @@ function openBlockVoucherModal(id, code) {
       const res = await api('voucher_block', { method: 'POST', body });
       closeModal();
       toast(res.message, 'warning');
-      const vc = document.getElementById('viewContainer');
+      const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
       if (vc) voucher_monitor(vc);
     } catch (err) { toast(err.message, 'error'); }
   });
@@ -460,7 +460,7 @@ async function unblockVoucherNow(id, code) {
   try {
     const res = await api('voucher_unblock', { method: 'POST', body: { id } });
     toast(res.message, 'success');
-    const vc = document.getElementById('viewContainer');
+    const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
     if (vc) voucher_monitor(vc);
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -470,7 +470,7 @@ async function resetVoucherMac(id, code) {
   try {
     const res = await api('voucher_reset_mac', { method: 'POST', body: { id } });
     toast(res.message, 'success');
-    const vc = document.getElementById('viewContainer');
+    const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
     if (vc) voucher_monitor(vc);
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -525,7 +525,7 @@ function openExtendVoucherModal(id) {
       const res = await api('voucher_extend', { method: 'POST', body });
       closeModal();
       toast(res.message, 'success');
-      const vc = document.getElementById('viewContainer');
+      const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
       if (vc) voucher_monitor(vc);
     } catch (err) { toast(err.message, 'error'); }
   });
@@ -536,7 +536,7 @@ async function deleteSingleVoucher(id, code) {
   try {
     const res = await api('voucher_delete', { method: 'POST', body: { id } });
     toast(res.message, 'warning');
-    const vc = document.getElementById('viewContainer');
+    const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
     if (vc) voucher_monitor(vc);
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -545,7 +545,7 @@ async function cleanupExpiredVouchers() {
   try {
     const res = await api('voucher_cleanup_expired', { method: 'POST', body: {} });
     toast(res.message, 'success');
-    const vc = document.getElementById('viewContainer');
+    const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
     if (vc) voucher_monitor(vc);
   } catch (err) { toast(err.message, 'error'); }
 }

@@ -68,9 +68,9 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.38'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.38'),
-                import(/* @vite-ignore */ assets + '/views.js?v=11.38'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.39'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.39'),
+                import(/* @vite-ignore */ assets + '/views.js?v=11.39'),
             ]);
 
             if (!runtime.signal.aborted) {
@@ -234,53 +234,24 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                       <span className="nav-group-title"><span className="nav-group-dot"></span>Hotspot &amp; Reseller</span>
                       <svg className="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
                     </button>
-                    <div className="nav-group-items">
-                      <button className="nav-item" data-route="vouchers" data-search="hotspot voucher wifi batch cetak kartu">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
-                        <span className="nav-text">Hotspot &amp; Voucher</span>
-                      </button>
-                      <button className="nav-item" data-route="voucher_monitor" data-search="voucher online offline radius sesi aktif kick blokir mac coa">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
-                        <span className="nav-text">Voucher Online / Offline</span>
-                        <span id="badgeVoucherOnline" className="nav-pill" style={{ display: 'none' }}>0</span>
-                      </button>
-                      <button className="nav-item" data-route="voucher_sales" data-search="penjualan voucher penjualan reseller kantor system kasir pos transfer qris portal">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-                        <span className="nav-text">Penjualan Voucher</span>
-                        <span id="badgeVoucherSalesToday" className="nav-pill gold">POS</span>
-                      </button>
-            <button className="nav-item" data-route="reseller_partners" data-search="pendaftaran reseller voucher reseller biller mitra agen registrasi">
+                              <div className="nav-group-items">
+            <button className="nav-item" data-route="voucher_hub" data-search="hotspot voucher wifi batch cetak kartu monitor online offline radius kick blokir penjualan kasir pos transfer qris portal">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
+              <span className="nav-text">Hotspot &amp; Voucher</span>
+              <span id="badgeHotspotHub" className="nav-pill">3 TAB</span>
+            </button>
+            <button className="nav-item" data-route="mitra_hub" data-search="pendaftaran reseller voucher reseller biller mitra agen master biller pos loket bayar tagihan fee riwayat isi saldo topup deposit mutasi">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
-              <span className="nav-text">Pendaftaran Mitra</span>
-              <span className="nav-pill">MITRA</span>
+              <span className="nav-text">Mitra, Biller &amp; Saldo</span>
+              <span id="badgeMitraHub" className="nav-pill">3 TAB</span>
             </button>
-            <button className="nav-item" data-route="biller_master" data-search="master biller pos loket bayar tagihan fee admin tarif ppob">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 9l2-4h14l2 4"/><path d="M3 9h18v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9z"/><path d="M9 22V12h6v10"/></svg>
-              <span className="nav-text">Master Biller</span>
-              <span className="nav-pill">LOKET</span>
+            <button className="nav-item" data-route="reseller_billing_hub" data-search="penagihan reseller pelunasan validasi setoran kasbon konsinyasi keuangan voucher profitabilitas komisi">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><path d="M7 15h3"/></svg>
+              <span className="nav-text">Penagihan &amp; Keuangan</span>
+              <span id="badgeResellerFinHub" className="nav-pill">3 TAB</span>
             </button>
-            <button className="nav-item" data-route="reseller_topups" data-search="riwayat isi saldo topup deposit mutasi reseller approve pending">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-              <span className="nav-text">Riwayat Isi Saldo</span>
-              <span id="badgeTopupPending" className="nav-pill gold" style={{ display: 'none' }}>0</span>
-            </button>
-
-                      <button className="nav-item" data-route="reseller_billing" data-search="penagihan reseller voucher kasbon konsinyasi terima uang janji bayar">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><path d="M7 15h3"/></svg>
-                        <span className="nav-text">Penagihan Reseller</span>
-                        <span id="badgeResellerBilling" className="nav-pill danger" style={{ display: 'none' }}>0</span>
-                      </button>
-                      <button className="nav-item" data-route="reseller_settlements" data-search="pelunasan reseller validasi setoran kasbon konsinyasi buku kas">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                        <span className="nav-text">Pelunasan Reseller</span>
-                        <span id="badgeResellerSettlements" className="nav-pill gold" style={{ display: 'none' }}>0</span>
-                      </button>
-                      <button className="nav-item" data-route="voucher_finance" data-search="keuangan voucher profitabilitas komisi kasbon konsinyasi arus kas hotspot">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                        <span className="nav-text">Keuangan Voucher</span>
-                      </button>
-                    </div>
-                  </div>
+          </div>
+        </div>
 
                   {/* Unified Tabbed Hubs */}
                   <button className="nav-item" data-route="network_hub" data-search="jaringan noc radius nas server aaa coa pod freeradius data router mikrotik winbox backup failover live router traffic sesi pppoe data jaringan odp peta ftth olt socket port fisik vlan redaman optik radar tikor gps pelanggan belum bayar terdekat remote ont ip proxy modem webui tunnel nat">
