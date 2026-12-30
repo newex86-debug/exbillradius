@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.49';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.50';
 
 // =========================================================================
 // 8. HOTSPOT & VOUCHER GENERATOR (SMART MIKHMON-CLASS ENGINE)
@@ -663,7 +663,7 @@ async function free_vouchers(el) {
           <span class="ex-search-ico">🔍</span>
           <input id="vcrFreeQ" class="input" placeholder="Cari kode, username, pelanggan ONT, catatan..." value="${esc(_voucherFilter.q)}" onkeydown="if(event.key==='Enter'){_voucherFilter.q=this.value.trim();Views.free_vouchers((document.getElementById('hubSubContent')||document.getElementById('viewContainer')));}">
         </div>
-        <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="Views.openVoucherModal(${freePkg ? freePkg.id : 'null'})">🎁 + Generate Gratis</button>
+        <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="Views.openVoucherModal(${freePkg ? freePkg.id : 'null'}, 'free')">🎁 + Generate Gratis</button>
       </div>
 
       ${_vcrFreeSubTab !== 'ont' ? `
@@ -1218,7 +1218,9 @@ function openVoucherProfileModal(existing = null) {
   });
 }
 
-async function openVoucherModal(preselectPkgId = null) {
+async function openVoucherModal(preselectPkgId = null, modeOrTariff = null) {
+  const initTariffFree = modeOrTariff === 'free' || (modeOrTariff && modeOrTariff.tariff === 'free');
+  const initTabMode = (modeOrTariff && typeof modeOrTariff === 'object' && modeOrTariff.tab === 'batch') ? 'batch' : 'single';
   if (!state.cache.packages || !state.cache.packages.length) {
     try { const p = await api('packages'); state.cache.packages = p.data || []; } catch (_) {}
   }
@@ -1268,7 +1270,7 @@ async function openVoucherModal(preselectPkgId = null) {
   };
 
   const resellerSelectOptions = `
-    <option value="">-- System / Kantor (Bukan Reseller) --</option>
+    <option value="">-- System (Tanpa Reseller) --</option>
     ${resellerAgents.map(a => `<option value="agent:${a.id}" data-id="${a.id}" data-name="${esc(a.name)}" data-disc="${Number(a.voucher_discount_pct || 0)}" data-balance="${Number(a.balance || 0)}" data-limit="${Number(a.credit_limit || 0)}">${esc(a.name)} (Saldo: ${fmtRp(a.balance || 0)})</option>`).join('')}
     ${(_voucherResellersCache || []).filter(n => !resellerAgents.some(a => a.name === n)).map(n => `<option value="name:${esc(n)}" data-id="" data-name="${esc(n)}" data-disc="0" data-balance="0" data-limit="0">${esc(n)}</option>`).join('')}
   `;
@@ -1443,210 +1445,207 @@ async function openVoucherModal(preselectPkgId = null) {
 
     <!-- ================= TAB 2: GENERATE MASSAL (BATCH OTOMATIS) ================= -->
     <form id="vcrForm" style="display:none;">
-      <!-- Smart Preset Bar -->
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:9px 12px;border-radius:12px;background:rgba(56,189,248,0.06);border:1px solid rgba(56,189,248,0.2);margin-bottom:14px;">
-        <span style="font-size:11px;font-weight:800;color:var(--accent);letter-spacing:0.05em;">✦ PRESET CEPAT:</span>
-        <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" data-vpreset="3h">⚡ 3 Jam • Rp 3rb</button>
-        <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" data-vpreset="24h">☀️ 24 Jam • Rp 5rb</button>
-        <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" data-vpreset="7d">📅 7 Hari • Rp 25rb</button>
-        <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" data-vpreset="30d">🏠 30 Hari • Rp 60rb</button>
-        <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" data-vpreset="reseller">🏪 Paket Agen (50 lbr • 15%)</button>
-      </div>
-
-      <!-- Section 1 -->
-      <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:var(--accent);text-transform:uppercase;margin-bottom:8px;">1. Paket Hotspot &amp; Jumlah Cetak</div>
-      <div class="form-grid" style="margin-bottom:12px;">
-        <div class="form-group">
-          <label class="form-label">Paket Hotspot *</label>
+      <!-- Row 1: Profil & Jenis Tarif -->
+      <div class="form-grid" style="gap:12px;margin-bottom:12px;align-items:start;">
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-size:11px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;">PILIH PROFIL <span style="color:#ef4444;">*</span></label>
           <select class="input" name="package_id" id="vcrPkg">
-            ${pkgOptions.map(p => {
-              const h = fmtShortDur(p);
-              return `<option value="${p.id}" ${Number(p.id) === Number(firstPkg.id) ? 'selected' : ''}>${esc(p.name)} • Durasi: ${esc(h)} • Tarif: ${Number(p.price || 0) <= 0 ? 'Gratis' : fmtRp(p.price)}</option>`;
-            }).join('')}
+            ${pkgOptions.map(p => `<option value="${p.id}" ${Number(p.id) === Number(firstPkg.id) ? 'selected' : ''}>${esc(p.name)} (${Number(p.price || 0) <= 0 ? 'Gratis' : fmtRp(p.price)})</option>`).join('')}
           </select>
         </div>
-        <div class="form-group">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-            <label class="form-label" style="margin:0;">Jumlah Voucher (1–500)</label>
-            <div style="display:flex;gap:4px;">
-              ${[12, 24, 50, 100, 200].map(q => `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;" data-vqty="${q}">${q}</button>`).join('')}
-            </div>
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-size:11px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;">JENIS TARIF <span style="color:#ef4444;">*</span></label>
+          <input type="hidden" id="vcrTariffHid" name="tariff_mode" value="${initTariffFree ? 'free' : 'paid'}">
+          <div class="inv-radio-grid-2" id="vcrTariffCards" style="gap:8px;">
+            <button type="button" class="inv-radio-card ${initTariffFree ? '' : 'active'}" data-val="paid" style="padding:8px 12px;justify-content:flex-start;gap:8px;">
+              <span class="vcr-radio-dot"></span>
+              <span style="font-size:12.5px;font-weight:700;">💰 Berbayar</span>
+            </button>
+            <button type="button" class="inv-radio-card ${initTariffFree ? 'active' : ''}" data-val="free" style="padding:8px 12px;justify-content:flex-start;gap:8px;">
+              <span class="vcr-radio-dot"></span>
+              <span style="font-size:12.5px;font-weight:700;">🎁 Gratis</span>
+            </button>
           </div>
-          <input class="input mono" type="number" min="1" max="500" name="qty" id="vcrQty" value="24" required>
         </div>
       </div>
 
-      <!-- Section 2 -->
-      <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:var(--gold);text-transform:uppercase;margin-bottom:8px;">2. Format Kode &amp; Mode Login (Mikhmon Engine)</div>
-      <div class="form-grid" style="margin-bottom:12px;">
-        <div class="form-group">
-          <label class="form-label">Mode Login Hotspot</label>
-          <select class="input" name="user_mode" id="vcrUserMode">
-            <option value="same" selected>🎫 Kode Voucher (User = Pass)</option>
-            <option value="separate">🔐 Username &amp; Password Terpisah</option>
-          </select>
+      <!-- Row 2: Jumlah Generate -->
+      <div class="form-group" style="margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;gap:8px;flex-wrap:wrap;">
+          <label class="form-label" style="margin:0;font-size:11px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;">JUMLAH GENERATE <span style="color:#ef4444;">*</span></label>
+          <div style="display:flex;gap:5px;">
+            ${[10, 25, 50, 100].map(q => `<button type="button" class="vcr-qty-pill ${q === 10 ? 'active' : ''}" data-vqty="${q}">${q}</button>`).join('')}
+          </div>
         </div>
-        <div class="form-group">
-          <label class="form-label">Format Karakter Acak</label>
+        <input class="input mono" type="number" min="1" max="500" name="qty" id="vcrQty" value="10" required style="font-weight:700;">
+      </div>
+
+      <!-- Row 3: Panjang Karakter & Prefix -->
+      <div class="form-grid" style="gap:12px;margin-bottom:12px;">
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-size:11px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;">PANJANG KARAKTER <span style="color:#ef4444;">*</span></label>
+          <input class="input mono" type="number" min="4" max="10" name="code_length" id="vcrLen" value="6" style="font-weight:700;">
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-size:11px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;">PREFIX (OPSIONAL)</label>
+          <input class="input mono" name="prefix" id="vcrPrefix" value="" maxlength="6" placeholder="CONTOH: VC" style="text-transform:uppercase;">
+        </div>
+      </div>
+
+      <!-- Row 4: Kombinasi & Tipe Login -->
+      <div class="form-grid" style="gap:12px;margin-bottom:12px;">
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-size:11px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;">KOMBINASI <span style="color:#ef4444;">*</span></label>
           <select class="input" name="char_mode" id="vcrCharMode">
-            <option value="alnum_upper" selected>Huruf Besar + Angka (Anti-Rancu A-Z, 2-9)</option>
-            <option value="digits_only">Angka Saja (0-9 — Mudah Ketik di HP)</option>
+            <option value="alnum_upper" selected>Huruf Besar &amp; Angka (A1B2C)</option>
+            <option value="digits_only">Angka Saja (0-9)</option>
             <option value="alpha_lower">Huruf Kecil Saja (a-z)</option>
-            <option value="alnum_lower">Huruf Kecil + Angka (a-z, 2-9)</option>
+            <option value="alnum_lower">Huruf Kecil &amp; Angka (a1b2c)</option>
           </select>
         </div>
-        <div class="form-group">
-          <label class="form-label">Prefix Kode (Opsional, 0–6 Huruf/Angka)</label>
-          <input class="input mono" name="prefix" id="vcrPrefix" value="VB" maxlength="6" placeholder="Kosongkan jika tanpa prefix">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Panjang Karakter Acak (4–10)</label>
-          <input class="input mono" type="number" min="4" max="10" name="code_length" id="vcrLen" value="6">
-        </div>
-      </div>
-
-      <!-- Section 3 -->
-      <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:var(--purple);text-transform:uppercase;margin-bottom:8px;">3. Batas Layanan, Reseller &amp; DNS Login</div>
-      <div class="form-grid" style="margin-bottom:12px;">
-        <div class="form-group">
-          <label class="form-label">Harga Jual / Lembar (Rp)</label>
-          <input class="input mono" type="number" min="0" step="500" name="price" id="vcrPrice" value="${Math.round(Number(firstPkg.price || 5000))}">
-        </div>
-        <div class="form-group">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-            <label class="form-label" style="margin:0;">Masa Aktif (Jam)</label>
-            <div style="display:flex;gap:3px;">
-              ${[[3,'3j'],[6,'6j'],[12,'12j'],[24,'24j'],[168,'7h'],[720,'30h']].map(([h,lbl]) => `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10.5px;" data-vhours="${h}">${lbl}</button>`).join('')}
-            </div>
-          </div>
-          <input class="input mono" type="number" min="1" max="8760" name="validity_hours" id="vcrHours" value="${defaultHours}">
-        </div>
-        <div class="form-group">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-            <label class="form-label" style="margin:0;">Kuota Data (MB, 0 = Unlimited)</label>
-            <div style="display:flex;gap:3px;">
-              ${[[0,'Unl'],[1024,'1GB'],[3072,'3GB'],[5120,'5GB']].map(([m,lbl]) => `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10.5px;" data-vquota="${m}">${lbl}</button>`).join('')}
-            </div>
-          </div>
-          <input class="input mono" type="number" min="0" step="256" name="quota_mb" id="vcrQuota" value="0">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Shared Users (Simultaneous-Use)</label>
-          <input class="input mono" type="number" min="1" max="50" name="shared_users" id="vcrShared" value="${Number(firstPkg.shared_users || 1)}">
-        </div>
-        <div class="form-group">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-            <label class="form-label" style="margin:0;">Komisi Reseller (%)</label>
-            <div style="display:flex;gap:3px;">
-              ${[0, 10, 15, 20].map(c => `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10.5px;" data-vcomm="${c}">${c}%</button>`).join('')}
-            </div>
-          </div>
-          <input class="input mono" type="number" min="0" max="60" step="0.5" name="reseller_commission_pct" id="vcrComm" value="0">
-        </div>
-        <div class="form-group">
-          <label class="form-label">DNS Login Portal Hotspot</label>
-          <input class="input mono" name="dns_name" id="vcrDns" value="${esc(defaultVoucherDns)}" placeholder="wifi.domainanda.net">
-        </div>
-        <div class="form-group full">
-          <label class="form-label">Catatan Batch (Opsional)</label>
-          <input class="input" name="comment" id="vcrComment" placeholder="Contoh: Titip Warung Kopi Blok B">
-        </div>
-      </div>
-
-      <!-- Data Pembeli WA & Peruntukan Reseller -->
-      <div class="form-grid" style="gap:12px;margin-bottom:14px;align-items:start;">
-        <div style="padding:11px 13px;border-radius:12px;background:rgba(16,185,129,0.08);border:1.5px solid rgba(16,185,129,0.32);">
-          <div style="font-size:12px;font-weight:700;color:var(--emerald);margin-bottom:8px;">💬 Data Pembeli (Opsional — untuk kirim WA)</div>
-          <div class="form-grid" style="gap:8px;">
-            <div class="form-group" style="margin:0;">
-              <label class="form-label" style="font-size:11px;">Nama Pembeli</label>
-              <input id="vcrBuyerName" name="buyer_name" class="input" placeholder="Contoh: Budi">
-            </div>
-            <div class="form-group" style="margin:0;">
-              <label class="form-label" style="font-size:11px;">No. WhatsApp</label>
-              <input id="vcrBuyerPhone" name="buyer_phone" class="input mono" placeholder="Contoh: 08123456789">
-            </div>
-          </div>
-        </div>
-
-        <div style="padding:11px 13px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border-strong);">
-          <label class="form-label">Peruntukan Reseller (Opsional)</label>
-          <select class="input" id="vcrResellerSel" style="margin-bottom:10px;">
-            ${resellerSelectOptions}
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-size:11px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;">TIPE LOGIN <span style="color:#ef4444;">*</span></label>
+          <select class="input" name="user_mode" id="vcrUserMode">
+            <option value="same" selected>Satu Kode (User = Password)</option>
+            <option value="separate">Username &amp; Password Terpisah</option>
           </select>
-          <input type="hidden" name="reseller_id" id="vcrResellerIdHid" value="">
-          <input type="hidden" name="reseller_name" id="vcrReseller" value="">
-
-          <div id="vcrBatchResellerPayWrap" style="display:none;">
-            <label class="form-label" style="font-size:11.5px;margin-bottom:6px;">Metode Pembayaran Reseller:</label>
-            <input type="hidden" id="vcrBatchResellerPayHid" name="reseller_pay_method" value="saldo">
-            <div class="inv-radio-grid-2" id="vcrBatchResellerPayCards" style="gap:7px;">
-              <button type="button" class="inv-radio-card active" data-val="saldo" style="padding:7px 10px;justify-content:flex-start;gap:7px;">
-                <span class="inv-radio-dot" style="margin-left:0;">✓</span>
-                <span style="font-size:12px;font-weight:700;">💳 Saldo</span>
-              </button>
-              <button type="button" class="inv-radio-card" data-val="tunai" style="padding:7px 10px;justify-content:flex-start;gap:7px;">
-                <span class="inv-radio-dot" style="margin-left:0;">✓</span>
-                <span style="font-size:12px;font-weight:700;color:var(--emerald);">💵 Tunai</span>
-              </button>
-              <button type="button" class="inv-radio-card" data-val="kasbon" style="padding:7px 10px;justify-content:flex-start;gap:7px;">
-                <span class="inv-radio-dot" style="margin-left:0;">✓</span>
-                <span style="font-size:12px;font-weight:700;color:var(--rose);">⏳ Kasbon</span>
-              </button>
-              <button type="button" class="inv-radio-card" data-val="konsinyasi" style="padding:7px 10px;justify-content:flex-start;gap:7px;">
-                <span class="inv-radio-dot" style="margin-left:0;">✓</span>
-                <span style="font-size:12px;font-weight:700;color:#0284c7;">🤝 Konsinyasi</span>
-              </button>
-            </div>
-            <div id="vcrBatchResellerPayNote" style="margin-top:8px;font-size:11px;line-height:1.45;padding:6px 9px;border-radius:8px;display:none;"></div>
-          </div>
-
-          <div id="vcrBatchOfficePayWrap">
-            <label class="form-label" style="font-size:11.5px;">Status Pembayaran Kantor:</label>
-            <input type="hidden" id="vcrBatchOfficePay" name="office_payment_status" value="paid">
-            <div class="inv-radio-grid-2" id="vcrBatchOfficePayCards">
-              <button type="button" class="inv-radio-card active" data-val="paid" style="padding:8px 10px;">
-                <span style="font-size:12px;font-weight:700;">⚡ Lunas / System</span>
-                <span class="inv-radio-dot">✓</span>
-              </button>
-              <button type="button" class="inv-radio-card" data-val="kasbon" style="padding:8px 10px;">
-                <span style="font-size:12px;font-weight:700;">⏳ Kasbon / Belum Bayar</span>
-                <span class="inv-radio-dot">✓</span>
-              </button>
-            </div>
-          </div>
         </div>
       </div>
 
-      <!-- Live Smart Preview & Financial Calculator -->
-      <div class="grid-2" style="gap:12px;margin-bottom:14px;">
-        <div style="padding:12px 14px;border-radius:12px;background:rgba(56,189,248,0.06);border:1px solid rgba(56,189,248,0.28);">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <span style="font-size:10.5px;font-weight:800;color:var(--accent);letter-spacing:0.06em;">🎫 LIVE PREVIEW KARTU VOUCHER</span>
-            <button type="button" class="btn btn-ghost btn-sm" id="vcrRerollBtn" style="padding:2px 7px;font-size:10.5px;">🔄 Acak Contoh</button>
+      <!-- Box Generate Untuk Reseller (Opsional) -->
+      <div id="vcrResellerSection" style="padding:12px 14px;border-radius:12px;background:var(--bg-elevated);border:1.5px solid var(--border-strong);margin-bottom:10px;">
+        <label class="form-label" style="font-size:11.5px;font-weight:700;margin-bottom:6px;">Generate Untuk Reseller (Opsional)</label>
+        <select class="input" id="vcrResellerSel">
+          ${resellerSelectOptions}
+        </select>
+        <input type="hidden" name="reseller_id" id="vcrResellerIdHid" value="">
+        <input type="hidden" name="reseller_name" id="vcrReseller" value="">
+
+        <!-- Office Payment (when System / Tanpa Reseller selected) -->
+        <div id="vcrBatchOfficePayWrap" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+          <label class="form-label" style="font-size:11.5px;font-weight:600;margin-bottom:7px;">Status Pembayaran Kantor:</label>
+          <input type="hidden" id="vcrBatchOfficePay" name="office_payment_status" value="paid">
+          <div class="inv-radio-grid-2" id="vcrBatchOfficePayCards" style="gap:8px;">
+            <button type="button" class="inv-radio-card active" data-val="paid" style="padding:8px 12px;justify-content:flex-start;gap:8px;">
+              <span class="vcr-radio-dot"></span>
+              <span style="font-size:12px;font-weight:700;">⚡ Otomatis / System</span>
+            </button>
+            <button type="button" class="inv-radio-card" data-val="kasbon" style="padding:8px 12px;justify-content:flex-start;gap:8px;">
+              <span class="vcr-radio-dot"></span>
+              <span style="font-size:12px;font-weight:700;color:#be123c;">⏳ Kasbon / Belum Bayar</span>
+            </button>
           </div>
-          <div id="vcrCardPreview" style="background:var(--bg-card);border:1.5px dashed rgba(56,189,248,0.45);border-radius:10px;padding:10px 12px;"></div>
         </div>
-        <div style="padding:12px 14px;border-radius:12px;background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.28);">
-          <div style="font-size:10.5px;font-weight:800;color:var(--emerald);letter-spacing:0.06em;margin-bottom:8px;">💰 KALKULATOR OMZET &amp; RADIUS SYNC</div>
-          <div id="vcrFinPreview" style="font-size:12px;line-height:1.65;"></div>
+
+        <!-- Reseller Payment (when Reseller selected) -->
+        <div id="vcrBatchResellerPayWrap" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+          <label class="form-label" style="font-size:11.5px;font-weight:600;margin-bottom:7px;">Metode Pembayaran Reseller:</label>
+          <input type="hidden" id="vcrBatchResellerPayHid" name="reseller_pay_method" value="saldo">
+          <div class="inv-radio-grid-2" id="vcrBatchResellerPayCards" style="gap:8px;">
+            <button type="button" class="inv-radio-card active" data-val="saldo" style="padding:8px 12px;justify-content:flex-start;gap:8px;">
+              <span class="vcr-radio-dot"></span>
+              <span style="font-size:12px;font-weight:700;">💳 Potong Saldo</span>
+            </button>
+            <button type="button" class="inv-radio-card" data-val="tunai" style="padding:8px 12px;justify-content:flex-start;gap:8px;">
+              <span class="vcr-radio-dot"></span>
+              <span style="font-size:12px;font-weight:700;color:#047857;">💵 Bayar Tunai (Beli Putus)</span>
+            </button>
+            <button type="button" class="inv-radio-card" data-val="kasbon" style="padding:8px 12px;justify-content:flex-start;gap:8px;">
+              <span class="vcr-radio-dot"></span>
+              <span style="font-size:12px;font-weight:700;color:#be123c;">⏳ Kasbon / Tempo</span>
+            </button>
+            <button type="button" class="inv-radio-card" data-val="konsinyasi" style="padding:8px 12px;justify-content:flex-start;gap:8px;">
+              <span class="vcr-radio-dot"></span>
+              <span style="font-size:12px;font-weight:700;color:#0284c7;">🤝 Konsinyasi (Titip Jual)</span>
+            </button>
+          </div>
+          <div id="vcrBatchDueDateWrap" style="display:none;margin-top:8px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <label class="form-label" style="margin:0;font-size:11px;white-space:nowrap;">Jatuh Tempo Tagihan:</label>
+              <input type="date" class="input mono" name="due_date" id="vcrBatchDueDate" value="${new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10)}" style="max-width:165px;height:30px;padding:3px 8px;font-size:11.5px;">
+            </div>
+          </div>
+          <div id="vcrBatchResellerPayNote" style="margin-top:8px;font-size:11px;line-height:1.45;padding:6px 10px;border-radius:8px;display:none;"></div>
+        </div>
+      </div>
+
+      <!-- Compact Summary & Collapsible Options Bar -->
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 10px;border-radius:10px;background:rgba(15,23,42,0.03);border:1px solid var(--border);margin-bottom:10px;">
+        <div id="vcrBatchSummaryLine" style="font-size:11px;color:var(--text-secondary);"></div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;cursor:pointer;color:var(--text-secondary);">
+            <input type="checkbox" id="vcrAutoPrint" checked>
+            <span>🖨 Cetak</span>
+          </label>
+          <button type="button" id="vcrAdvToggleBtn" class="btn btn-ghost btn-sm" style="padding:2px 9px;font-size:11px;border:1px solid var(--border-strong);">⚙ Lanjutan &amp; Preview ▾</button>
+        </div>
+      </div>
+
+      <!-- Collapsible Advanced, WA Pembeli & Preview Panel -->
+      <div id="vcrAdvPanel" style="display:none;padding:12px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border-strong);margin-bottom:12px;">
+        <div class="form-grid" style="gap:10px;margin-bottom:10px;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-size:11px;">Harga Jual / Lembar (Rp)</label>
+            <input class="input mono" type="number" min="0" step="500" name="price" id="vcrPrice" value="${Math.round(Number(firstPkg.price || 5000))}">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-size:11px;">Masa Aktif (Jam)</label>
+            <input class="input mono" type="number" min="1" max="8760" name="validity_hours" id="vcrHours" value="${defaultHours}">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-size:11px;">Komisi / Margin Reseller (%)</label>
+            <input class="input mono" type="number" min="0" max="60" step="0.5" name="reseller_commission_pct" id="vcrComm" value="0">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-size:11px;">Shared Users / Voucher</label>
+            <input class="input mono" type="number" min="1" max="50" name="shared_users" id="vcrShared" value="${Number(firstPkg.shared_users || 1)}">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-size:11px;">Kuota Data (MB, 0 = Unlimited)</label>
+            <input class="input mono" type="number" min="0" step="256" name="quota_mb" id="vcrQuota" value="0">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-size:11px;">DNS Login &amp; Format Cetak</label>
+            <div style="display:flex;gap:6px;">
+              <input class="input mono" name="dns_name" id="vcrDns" value="${esc(defaultVoucherDns)}" placeholder="wifi.domain.net" style="flex:1;">
+              <select id="vcrPrintCols" class="input" style="width:auto;font-size:11px;">
+                <option value="3">3-Kolom</option>
+                <option value="4">4-Kolom</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-size:11px;">Nama Pembeli (WA Opsional)</label>
+            <input id="vcrBuyerName" name="buyer_name" class="input" placeholder="Contoh: Budi">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-size:11px;">No. WhatsApp Pembeli</label>
+            <input id="vcrBuyerPhone" name="buyer_phone" class="input mono" placeholder="08123456789">
+          </div>
+          <div class="form-group full" style="margin:0;">
+            <label class="form-label" style="font-size:11px;">Catatan Batch (Opsional)</label>
+            <input class="input" name="comment" id="vcrComment" placeholder="Contoh: Titip Warung Kopi Blok B">
+          </div>
+        </div>
+        <div class="grid-2" style="gap:10px;">
+          <div style="padding:10px 12px;border-radius:10px;background:rgba(56,189,248,0.06);border:1px solid rgba(56,189,248,0.28);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <span style="font-size:10px;font-weight:800;color:var(--accent);">🎫 PREVIEW KARTU</span>
+              <button type="button" class="btn btn-ghost btn-sm" id="vcrRerollBtn" style="padding:1px 7px;font-size:10px;">🔄 Acak</button>
+            </div>
+            <div id="vcrCardPreview" style="background:var(--bg-card);border:1px dashed rgba(56,189,248,0.45);border-radius:8px;padding:8px 10px;"></div>
+          </div>
+          <div style="padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.28);">
+            <div style="font-size:10px;font-weight:800;color:var(--emerald);margin-bottom:6px;">💰 RINCIAN MODAL &amp; RADIUS</div>
+            <div id="vcrFinPreview" style="font-size:11.5px;line-height:1.55;"></div>
+          </div>
         </div>
       </div>
 
       <!-- Footer -->
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-top:10px;padding-bottom:4px;border-top:1px solid var(--border);">
-        <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;color:var(--text-main);">
-          <input type="checkbox" id="vcrAutoPrint" checked>
-          <span>🖨 Langsung buka cetak kartu</span>
-          <select id="vcrPrintCols" class="input" style="width:auto;height:28px;padding:2px 8px;font-size:11.5px;">
-            <option value="3">3-Kolom (Standar)</option>
-            <option value="4">4-Kolom (Hemat Kertas)</option>
-          </select>
-        </label>
-        <div style="display:flex;gap:8px;">
-          <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-          <button type="submit" id="vcrSubmitBtn" class="btn btn-primary">⚡ Generate Voucher Sekarang</button>
-        </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:12px;padding-bottom:2px;border-top:1px solid var(--border);">
+        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
+        <button type="submit" id="vcrSubmitBtn" class="btn btn-primary" style="background:linear-gradient(135deg,#4f46e5,#4338ca);border-color:#4338ca;min-width:170px;">Generate 10 Voucher</button>
       </div>
     </form>
   `, 820);
@@ -1845,6 +1844,9 @@ async function openVoucherModal(preselectPkgId = null) {
   [vsCodeInp, vsPassInp].forEach(el => el.addEventListener('input', syncSinglePreview));
   vsResellerSel.addEventListener('change', syncSinglePreview);
 
+  if (initTariffFree && vsTariffHid) {
+    setActiveCardVal('vsTariffCards', vsTariffHid, 'free');
+  }
   syncSinglePreview();
 
   singleForm.addEventListener('submit', async (e) => {
@@ -1871,6 +1873,7 @@ async function openVoucherModal(preselectPkgId = null) {
     vsSubmitBtn.textContent = '⏳ Membuat Voucher...';
     try {
       const res = await api('vouchers_generate', { method: 'POST', body });
+      window._voucherResellerAgentsCache = null;
       const sv = res.data?.single_voucher || {};
       toast(res.message, 'success');
       openModal('🎫 Voucher Satuan Berhasil Dibuat!', `
@@ -1903,6 +1906,7 @@ async function openVoucherModal(preselectPkgId = null) {
 
   // ================= TAB 2 WIRING (GENERATE MASSAL BATCH) =================
   const elPkg = document.getElementById('vcrPkg');
+  const elTariffHid = document.getElementById('vcrTariffHid');
   const elQty = document.getElementById('vcrQty');
   const elUserMode = document.getElementById('vcrUserMode');
   const elCharMode = document.getElementById('vcrCharMode');
@@ -1912,6 +1916,7 @@ async function openVoucherModal(preselectPkgId = null) {
   const elHours = document.getElementById('vcrHours');
   const elQuota = document.getElementById('vcrQuota');
   const elShared = document.getElementById('vcrShared');
+  const elResellerSec = document.getElementById('vcrResellerSection');
   const elResellerSel = document.getElementById('vcrResellerSel');
   const elResellerIdHid = document.getElementById('vcrResellerIdHid');
   const elReseller = document.getElementById('vcrReseller');
@@ -1919,11 +1924,23 @@ async function openVoucherModal(preselectPkgId = null) {
   const elBatchResellerPayWrap = document.getElementById('vcrBatchResellerPayWrap');
   const elBatchResellerPayHid = document.getElementById('vcrBatchResellerPayHid');
   const elBatchResellerPayNote = document.getElementById('vcrBatchResellerPayNote');
+  const elBatchDueDateWrap = document.getElementById('vcrBatchDueDateWrap');
   const elBatchOfficePay = document.getElementById('vcrBatchOfficePay');
   const elBatchOfficePayWrap = document.getElementById('vcrBatchOfficePayWrap');
   const elDns = document.getElementById('vcrDns');
+  const elSummaryLine = document.getElementById('vcrBatchSummaryLine');
+  const elAdvBtn = document.getElementById('vcrAdvToggleBtn');
+  const elAdvPanel = document.getElementById('vcrAdvPanel');
   const elCardPrev = document.getElementById('vcrCardPreview');
   const elFinPrev = document.getElementById('vcrFinPreview');
+
+  if (elAdvBtn && elAdvPanel) {
+    elAdvBtn.addEventListener('click', () => {
+      const open = elAdvPanel.style.display === 'none';
+      elAdvPanel.style.display = open ? 'block' : 'none';
+      elAdvBtn.textContent = open ? '⚙ Sembunyikan Lanjutan ▴' : '⚙ Lanjutan & Preview ▾';
+    });
+  }
 
   let sampleSeed = Math.random();
   const genSample = (mode, len) => {
@@ -1945,34 +1962,54 @@ async function openVoucherModal(preselectPkgId = null) {
 
   const updatePreview = () => {
     const pkg = pkgOptions.find(p => Number(p.id) === Number(elPkg.value)) || firstPkg;
-    const isUnlPkg = Number(pkg.is_unlimited_free || 0) === 1;
+    const isUnlPkg = Number(pkg.is_unlimited_free || 0) === 1 || Number(pkg.is_free_customer_profile || 0) === 1;
+    const pkgPrice = Math.max(0, Number(pkg.price || 0));
+    const paidCardBtn = document.querySelector('#vcrTariffCards .inv-radio-card[data-val="paid"]');
+    if (isUnlPkg || pkgPrice <= 0) {
+      if (paidCardBtn) paidCardBtn.disabled = true;
+      setActiveCardVal('vcrTariffCards', elTariffHid, 'free');
+    } else if (paidCardBtn) {
+      paidCardBtn.disabled = false;
+    }
+
+    const isFreeMode = (elTariffHid?.value === 'free') || isUnlPkg || pkgPrice <= 0;
     const qty = Math.max(1, Math.min(500, Number(elQty.value || 1)));
-    if (isUnlPkg) {
+
+    // Sync active state of 10 | 25 | 50 | 100 quick pills
+    form.querySelectorAll('[data-vqty]').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.vqty) === qty);
+    });
+
+    if (isFreeMode) {
       elPrice.value = 0;
       elPrice.readOnly = true;
-      if (elResellerSel) { elResellerSel.disabled = true; elResellerSel.value = ''; }
+      if (elResellerSec) elResellerSec.style.display = 'none';
+      if (elResellerSel) elResellerSel.value = '';
       if (elResellerIdHid) elResellerIdHid.value = '';
-      elReseller.value = '';
+      if (elReseller) elReseller.value = '';
       elComm.disabled = true;
       elComm.value = 0;
     } else {
       elPrice.readOnly = false;
-      if (elResellerSel) elResellerSel.disabled = false;
+      if (elResellerSec) elResellerSec.style.display = 'block';
       elComm.disabled = false;
     }
-    if (elResellerSel) {
+
+    if (!isFreeMode && elResellerSel) {
       const bOpt = elResellerSel.options[elResellerSel.selectedIndex];
       elResellerIdHid.value = bOpt?.dataset?.id || '';
       elReseller.value = bOpt?.dataset?.name || '';
     }
-    const hasBatchReseller = Boolean((elReseller.value || '').trim());
-    if (!isUnlPkg) {
+
+    const resName = isFreeMode ? '' : (elReseller.value || '').trim();
+    const hasBatchReseller = Boolean(resName);
+    if (!isFreeMode) {
       elComm.readOnly = !hasBatchReseller;
       elComm.style.opacity = hasBatchReseller ? '1' : '0.6';
-      form.querySelectorAll('[data-vcomm]').forEach(b => { b.disabled = !hasBatchReseller; });
       if (!hasBatchReseller) elComm.value = 0;
     }
-    const price = isUnlPkg ? 0 : Math.max(0, Number(elPrice.value || 0));
+
+    const price = isFreeMode ? 0 : Math.max(0, Number(elPrice.value || 0));
     const hours = isUnlPkg ? 0 : Math.max(1, Number(elHours.value || 24));
     const quotaMb = Math.max(0, Number(elQuota.value || 0));
     const shared = Math.max(1, Math.min(50, Number(elShared.value || 1)));
@@ -1982,53 +2019,60 @@ async function openVoucherModal(preselectPkgId = null) {
     const userMode = elUserMode.value;
     const charMode = elCharMode.value;
     const dns = (elDns.value || defaultVoucherDns).trim() || defaultVoucherDns;
-    const resName = (elReseller.value || '').trim();
+
     if (elBatchResellerPayWrap) {
-      elBatchResellerPayWrap.style.display = (!isUnlPkg && price > 0 && Boolean(resName)) ? 'block' : 'none';
+      elBatchResellerPayWrap.style.display = (!isFreeMode && price > 0 && hasBatchReseller) ? 'block' : 'none';
     }
     if (elBatchOfficePayWrap) {
-      elBatchOfficePayWrap.style.display = (!isUnlPkg && price > 0 && !resName) ? 'block' : 'none';
+      elBatchOfficePayWrap.style.display = (!isFreeMode && price > 0 && !hasBatchReseller) ? 'block' : 'none';
     }
-    const resPayMethod = resName ? (elBatchResellerPayHid?.value || 'saldo') : '';
-    const isKasbonBatch = !isUnlPkg && price > 0 && (
-      (!resName && elBatchOfficePay && elBatchOfficePay.value === 'kasbon')
-      || (Boolean(resName) && (resPayMethod === 'kasbon' || resPayMethod === 'konsinyasi'))
+
+    const resPayMethod = hasBatchReseller ? (elBatchResellerPayHid?.value || 'saldo') : '';
+    if (elBatchDueDateWrap) {
+      elBatchDueDateWrap.style.display = (!isFreeMode && hasBatchReseller && (resPayMethod === 'kasbon' || resPayMethod === 'konsinyasi')) ? 'block' : 'none';
+    }
+
+    const isKasbonBatch = !isFreeMode && price > 0 && (
+      (!hasBatchReseller && elBatchOfficePay && elBatchOfficePay.value === 'kasbon')
+      || (hasBatchReseller && (resPayMethod === 'kasbon' || resPayMethod === 'konsinyasi'))
     );
 
     const sampleCode = prefix + genSample(charMode, len);
     const samplePass = genSample('alnum_upper', Math.max(4, Math.min(8, len)));
 
-    elCardPrev.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:6px;margin-bottom:7px;">
-        <div>
-          <div style="font-size:11px;font-weight:800;color:var(--text-main);">${esc(ispBrand.toUpperCase())} WIFI</div>
-          <div style="font-size:9.5px;color:var(--text-muted);">${esc(pkg.name || 'Hotspot')}</div>
-        </div>
-        <span style="background:var(--accent);color:#06121f;font-weight:800;font-size:11px;padding:2px 8px;border-radius:99px;">${fmtRp(price)}</span>
-      </div>
-      ${userMode === 'separate' ? `
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;text-align:center;margin-bottom:7px;">
-          <div style="background:rgba(56,189,248,0.1);border-radius:7px;padding:5px;">
-            <div style="font-size:9px;color:var(--text-muted);text-transform:uppercase;">Username</div>
-            <div class="mono" style="font-weight:800;font-size:13px;color:var(--accent);letter-spacing:0.06em;">${esc(sampleCode)}</div>
+    if (elCardPrev) {
+      elCardPrev.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:6px;margin-bottom:7px;">
+          <div>
+            <div style="font-size:11px;font-weight:800;color:var(--text-main);">${esc(ispBrand.toUpperCase())} WIFI</div>
+            <div style="font-size:9.5px;color:var(--text-muted);">${esc(pkg.name || 'Hotspot')}</div>
           </div>
-          <div style="background:rgba(245,158,11,0.12);border-radius:7px;padding:5px;">
-            <div style="font-size:9px;color:var(--text-muted);text-transform:uppercase;">Password</div>
-            <div class="mono" style="font-weight:800;font-size:13px;color:var(--gold);letter-spacing:0.06em;">${esc(samplePass)}</div>
+          <span style="background:${isFreeMode ? '#10b981' : 'var(--accent)'};color:${isFreeMode ? '#fff' : '#06121f'};font-weight:800;font-size:11px;padding:2px 8px;border-radius:99px;">${isFreeMode ? 'GRATIS' : fmtRp(price)}</span>
+        </div>
+        ${userMode === 'separate' ? `
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;text-align:center;margin-bottom:7px;">
+            <div style="background:rgba(56,189,248,0.1);border-radius:7px;padding:5px;">
+              <div style="font-size:9px;color:var(--text-muted);text-transform:uppercase;">Username</div>
+              <div class="mono" style="font-weight:800;font-size:13px;color:var(--accent);letter-spacing:0.06em;">${esc(sampleCode)}</div>
+            </div>
+            <div style="background:rgba(245,158,11,0.12);border-radius:7px;padding:5px;">
+              <div style="font-size:9px;color:var(--text-muted);text-transform:uppercase;">Password</div>
+              <div class="mono" style="font-weight:800;font-size:13px;color:var(--gold);letter-spacing:0.06em;">${esc(samplePass)}</div>
+            </div>
           </div>
+        ` : `
+          <div style="text-align:center;background:rgba(56,189,248,0.1);border-radius:7px;padding:7px;margin-bottom:7px;">
+            <div style="font-size:9px;color:var(--text-muted);text-transform:uppercase;">Kode Login Voucher</div>
+            <div class="mono" style="font-weight:900;font-size:16px;color:var(--accent);letter-spacing:0.12em;">${esc(sampleCode)}</div>
+          </div>
+        `}
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);">
+          <span>⏱ ${isUnlPkg ? '∞ Unlimited' : fmtVoucherDuration(hours)} • ${fmtVoucherQuota(quotaMb)} • ${shared} Dev</span>
+          <span class="mono">http://${esc(dns)}</span>
         </div>
-      ` : `
-        <div style="text-align:center;background:rgba(56,189,248,0.1);border-radius:7px;padding:7px;margin-bottom:7px;">
-          <div style="font-size:9px;color:var(--text-muted);text-transform:uppercase;">Kode Login Voucher</div>
-          <div class="mono" style="font-weight:900;font-size:16px;color:var(--accent);letter-spacing:0.12em;">${esc(sampleCode)}</div>
-        </div>
-      `}
-      <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);">
-        <span>⏱ ${isUnlPkg ? '∞ Unlimited' : fmtVoucherDuration(hours)} • ${fmtVoucherQuota(quotaMb)} • ${shared} Dev</span>
-        <span class="mono">http://${esc(dns)}</span>
-      </div>
-      ${resName ? `<div style="font-size:9.5px;color:var(--emerald);margin-top:4px;text-align:right;">Agen: ${esc(resName)}</div>` : ''}
-    `;
+        ${resName ? `<div style="font-size:9.5px;color:var(--emerald);margin-top:4px;text-align:right;">Agen: ${esc(resName)}</div>` : ''}
+      `;
+    }
 
     const gross = Math.round(qty * price);
     const comm = Math.round(gross * (commPct / 100));
@@ -2037,29 +2081,35 @@ async function openVoucherModal(preselectPkgId = null) {
     const bResBal = Number(bOptFin?.dataset?.balance || 0);
     const bResLim = Number(bOptFin?.dataset?.limit || 0);
     const bResId = bOptFin?.dataset?.id || '';
-    const batchSaldoShort = Boolean(resName) && resPayMethod === 'saldo' && (!bResId || (bResBal + bResLim) < net);
+    const batchSaldoShort = !isFreeMode && price > 0 && hasBatchReseller && resPayMethod === 'saldo' && (!bResId || (bResBal + bResLim) < net);
+
+    if (elSummaryLine) {
+      elSummaryLine.innerHTML = isFreeMode
+        ? `<b>${qty}× Gratis</b> • Profil RADIUS: <span class="mono">${esc(pkg.mikrotik_profile || '-')}</span>`
+        : `Estimasi: <b>${qty} × ${fmtRp(price)} = ${fmtRp(gross)}</b>${comm > 0 ? ` • Modal: <b style="color:#047857;">${fmtRp(net)}</b>` : ''} • Profil: <span class="mono">${esc(pkg.mikrotik_profile || '-')}</span>`;
+    }
 
     if (elBatchResellerPayNote) {
-      if (!isUnlPkg && price > 0 && Boolean(resName)) {
+      if (!isFreeMode && price > 0 && hasBatchReseller) {
         elBatchResellerPayNote.style.display = 'block';
         if (resPayMethod === 'saldo') {
           if (!bResId) {
             elBatchResellerPayNote.style.background = 'rgba(245,158,11,0.12)';
             elBatchResellerPayNote.style.color = '#b45309';
-            elBatchResellerPayNote.innerHTML = 'ℹ Reseller belum terdaftar di dompet saldo — pilih <b>Tunai / Kasbon / Konsinyasi</b>.';
+            elBatchResellerPayNote.innerHTML = 'ℹ Reseller belum terdaftar di dompet saldo — pilih <b>Bayar Tunai / Kasbon / Konsinyasi</b>.';
           } else if ((bResBal + bResLim) < net) {
             elBatchResellerPayNote.style.background = 'rgba(244,63,94,0.1)';
             elBatchResellerPayNote.style.color = '#be123c';
-            elBatchResellerPayNote.innerHTML = `⚠ Saldo <b>${fmtRp(bResBal)}</b> kurang dari modal <b>${fmtRp(net)}</b>. Pilih Tunai / Kasbon / Konsinyasi.`;
+            elBatchResellerPayNote.innerHTML = `⚠ Saldo <b>${fmtRp(bResBal)}</b> kurang dari modal <b>${fmtRp(net)}</b> (${qty} lbr${comm > 0 ? `, komisi ${fmtRp(comm)}` : ''}). Pilih Bayar Tunai / Kasbon / Konsinyasi.`;
           } else {
             elBatchResellerPayNote.style.background = 'rgba(16,185,129,0.1)';
             elBatchResellerPayNote.style.color = '#047857';
-            elBatchResellerPayNote.innerHTML = `✓ Saldo dipotong modal <b>${fmtRp(net)}</b>${comm > 0 ? ` • Komisi <b>${fmtRp(comm)}</b>` : ''}.`;
+            elBatchResellerPayNote.innerHTML = `✓ Saldo dipotong modal <b>${fmtRp(net)}</b>${comm > 0 ? ` • Komisi <b>${fmtRp(comm)}</b>` : ''} • Sisa saldo <b>${fmtRp(bResBal - net)}</b>.`;
           }
         } else if (resPayMethod === 'tunai') {
           elBatchResellerPayNote.style.background = 'rgba(16,185,129,0.1)';
           elBatchResellerPayNote.style.color = '#047857';
-          elBatchResellerPayNote.innerHTML = `💵 Lunas Tunai modal <b>${fmtRp(net)}</b> — saldo agen tidak terpotong.`;
+          elBatchResellerPayNote.innerHTML = `💵 Lunas Tunai modal <b>${fmtRp(net)}</b> (masuk Buku Kas otomatis) — saldo agen tidak terpotong.`;
         } else if (resPayMethod === 'kasbon') {
           elBatchResellerPayNote.style.background = 'rgba(245,158,11,0.12)';
           elBatchResellerPayNote.style.color = '#b45309';
@@ -2067,42 +2117,47 @@ async function openVoucherModal(preselectPkgId = null) {
         } else {
           elBatchResellerPayNote.style.background = 'rgba(56,189,248,0.12)';
           elBatchResellerPayNote.style.color = '#0369a1';
-          elBatchResellerPayNote.innerHTML = `🤝 Titip Jual Konsinyasi modal <b>${fmtRp(net)}</b> — masuk tab <b>Konsinyasi</b>.`;
+          elBatchResellerPayNote.innerHTML = `🤝 Titip Jual Konsinyasi modal <b>${fmtRp(net)}</b> — masuk tab <b>Konsinyasi</b> & <b>Penagihan Reseller</b>.`;
         }
       } else {
         elBatchResellerPayNote.style.display = 'none';
       }
     }
-    elFinPrev.innerHTML = `
-      <div style="display:flex;justify-content:space-between;">
-        <span class="text-muted">Nilai Kotor (${qty} × ${fmtRp(price)}):</span>
-        <span class="mono" style="font-weight:700;">${fmtRp(gross)}</span>
-      </div>
-      <div style="display:flex;justify-content:space-between;">
-        <span class="text-muted">Komisi Reseller (${commPct}%):</span>
-        <span class="mono" style="color:var(--gold);">${comm > 0 ? '- ' + fmtRp(comm) : 'Rp 0'}</span>
-      </div>
-      <div style="display:flex;justify-content:space-between;border-top:1px dashed var(--border);margin-top:5px;padding-top:5px;font-size:13px;">
-        <span style="font-weight:700;">Net Setoran / Modal ISP:</span>
-        <span class="mono" style="font-weight:800;color:var(--emerald);">${fmtRp(net)}</span>
-      </div>
-      <div style="margin-top:8px;padding-top:7px;border-top:1px solid var(--border);font-size:10.5px;color:var(--text-muted);line-height:1.5;">
-        <div>🛡 FreeRADIUS Profile: <b class="mono" style="color:var(--text-main);">${esc(pkg.mikrotik_profile || 'PROF-HS-24H')}</b></div>
-        <div style="word-break:break-word;">📶 Rate Limit: <b class="mono">${esc(pkg.rate_limit_str || pkg.mikrotik_rate_limit || '-')}</b></div>
-        <div>⚡ Timeout: <b class="mono">${isUnlPkg ? '∞ Tanpa Timeout' : `${hours * 3600}s`}</b> • Shared: <b>${shared}</b> • Quota: <b>${fmtVoucherQuota(quotaMb)}</b></div>
-        ${resName && resPayMethod === 'saldo' && batchSaldoShort ? `<div style="color:var(--rose);font-weight:700;margin-top:2px;">⚠ Saldo ${esc(resName)} (${fmtRp(bResBal)}) kurang dari modal ${fmtRp(net)}!</div>` : ''}
-        ${resName && resPayMethod === 'tunai' ? `<div style="color:var(--emerald);font-weight:700;margin-top:2px;">💵 Lunas Tunai (${esc(resName)}) — saldo agen tidak dipotong</div>` : ''}
-        ${isKasbonBatch ? `<div style="color:var(--rose);font-weight:700;margin-top:2px;">${resPayMethod === 'konsinyasi' ? '🤝 Batch Titip Jual Konsinyasi — masuk pantauan Konsinyasi' : '⏳ Batch ini masuk ke Penagihan Kasbon'}</div>` : ''}
-      </div>
-    `;
+
+    if (elFinPrev) {
+      elFinPrev.innerHTML = `
+        <div style="display:flex;justify-content:space-between;">
+          <span class="text-muted">Nilai Kotor (${qty} × ${fmtRp(price)}):</span>
+          <span class="mono" style="font-weight:700;">${fmtRp(gross)}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;">
+          <span class="text-muted">Komisi Reseller (${commPct}%):</span>
+          <span class="mono" style="color:var(--gold);">${comm > 0 ? '- ' + fmtRp(comm) : 'Rp 0'}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;border-top:1px dashed var(--border);margin-top:5px;padding-top:5px;font-size:12.5px;">
+          <span style="font-weight:700;">Net Setoran / Modal ISP:</span>
+          <span class="mono" style="font-weight:800;color:var(--emerald);">${fmtRp(net)}</span>
+        </div>
+        <div style="margin-top:7px;padding-top:6px;border-top:1px solid var(--border);font-size:10.5px;color:var(--text-muted);line-height:1.45;">
+          <div>🛡 FreeRADIUS Profile: <b class="mono" style="color:var(--text-main);">${esc(pkg.mikrotik_profile || 'PROF-HS-24H')}</b></div>
+          <div style="word-break:break-word;">📶 Rate Limit: <b class="mono">${esc(pkg.rate_limit_str || pkg.mikrotik_rate_limit || '-')}</b></div>
+          <div>⚡ Timeout: <b class="mono">${isUnlPkg ? '∞ Tanpa Timeout' : `${hours * 3600}s`}</b> • Shared: <b>${shared}</b> • Quota: <b>${fmtVoucherQuota(quotaMb)}</b></div>
+          ${isKasbonBatch ? `<div style="color:var(--rose);font-weight:700;margin-top:2px;">${resPayMethod === 'konsinyasi' ? '🤝 Batch Konsinyasi — masuk pantauan Konsinyasi' : '⏳ Batch Kasbon — masuk pantauan Kasbon'}</div>` : ''}
+        </div>
+      `;
+    }
+
     const batchSubmitBtn = document.getElementById('vcrSubmitBtn');
     if (batchSubmitBtn) {
-      batchSubmitBtn.disabled = Boolean(batchSaldoShort && !isUnlPkg && price > 0);
+      batchSubmitBtn.disabled = Boolean(batchSaldoShort);
+      batchSubmitBtn.textContent = isFreeMode ? `Generate ${qty} Voucher Gratis` : `Generate ${qty} Voucher`;
     }
   };
 
+  bindSingleCards('vcrTariffCards', elTariffHid, () => updatePreview());
   bindSingleCards('vcrBatchResellerPayCards', elBatchResellerPayHid, () => updatePreview());
   bindSingleCards('vcrBatchOfficePayCards', elBatchOfficePay, () => updatePreview());
+
   const applyBatchCommissionDefault = () => {
     const bOpt = elResellerSel ? elResellerSel.options[elResellerSel.selectedIndex] : null;
     if (!bOpt?.value) {
@@ -2131,9 +2186,15 @@ async function openVoucherModal(preselectPkgId = null) {
   const syncBatchPkgDefaults = (pkg) => {
     if (!pkg) return;
     const pPrice = Number(pkg.price || 0);
+    const isPkgFree = Number(pkg.is_unlimited_free || 0) === 1 || Number(pkg.is_free_customer_profile || 0) === 1 || pPrice <= 0;
     elPrice.value = Math.round(pPrice);
     elHours.value = pkg.validity_unit === 'hours' ? Number(pkg.validity_days || 1) : Number(pkg.validity_days || 1) * 24;
     elShared.value = Number(pkg.shared_users || 1);
+    if (isPkgFree) {
+      setActiveCardVal('vcrTariffCards', elTariffHid, 'free');
+    } else if (!initTariffFree) {
+      setActiveCardVal('vcrTariffCards', elTariffHid, 'paid');
+    }
     applyBatchCommissionDefault();
     setActiveCardVal('vcrBatchOfficePayCards', elBatchOfficePay, Number(pkg.require_kasbon || 0) === 1 ? 'kasbon' : 'paid');
   };
@@ -2142,53 +2203,52 @@ async function openVoucherModal(preselectPkgId = null) {
     updatePreview();
   });
   syncBatchPkgDefaults(firstPkg);
+  if (initTariffFree) setActiveCardVal('vcrTariffCards', elTariffHid, 'free');
 
   form.querySelectorAll('input, select').forEach(inp => {
     inp.addEventListener('input', updatePreview);
     inp.addEventListener('change', updatePreview);
   });
 
-  document.getElementById('vcrRerollBtn').addEventListener('click', () => {
-    sampleSeed = Math.random();
-    updatePreview();
-  });
+  const rerollBtn = document.getElementById('vcrRerollBtn');
+  if (rerollBtn) {
+    rerollBtn.addEventListener('click', () => {
+      sampleSeed = Math.random();
+      updatePreview();
+    });
+  }
 
-  form.querySelectorAll('[data-vqty]').forEach(btn => btn.addEventListener('click', () => { elQty.value = btn.dataset.vqty; updatePreview(); }));
-  form.querySelectorAll('[data-vhours]').forEach(btn => btn.addEventListener('click', () => { elHours.value = btn.dataset.vhours; updatePreview(); }));
-  form.querySelectorAll('[data-vquota]').forEach(btn => btn.addEventListener('click', () => { elQuota.value = btn.dataset.vquota; updatePreview(); }));
-  form.querySelectorAll('[data-vcomm]').forEach(btn => btn.addEventListener('click', () => { elComm.value = btn.dataset.vcomm; updatePreview(); }));
-
-  form.querySelectorAll('[data-vpreset]').forEach(btn => btn.addEventListener('click', () => {
-    const p = btn.dataset.vpreset;
-    if (p === '3h') { elQty.value = 24; elHours.value = 3; elPrice.value = 3000; elCharMode.value = 'digits_only'; elUserMode.value = 'same'; elLen.value = 6; elQuota.value = 0; }
-    else if (p === '24h') { elQty.value = 24; elHours.value = 24; elPrice.value = 5000; elCharMode.value = 'alnum_upper'; elUserMode.value = 'same'; elLen.value = 6; elQuota.value = 0; }
-    else if (p === '7d') { elQty.value = 12; elHours.value = 168; elPrice.value = 25000; elCharMode.value = 'alnum_upper'; elUserMode.value = 'same'; elLen.value = 6; elQuota.value = 0; }
-    else if (p === '30d') { elQty.value = 10; elHours.value = 720; elPrice.value = 60000; elCharMode.value = 'alnum_upper'; elUserMode.value = 'separate'; elLen.value = 6; elQuota.value = 0; }
-    else if (p === 'reseller') {
-      elQty.value = 50;
-      if (elResellerSel && !elResellerSel.value && resellerAgents[0]) {
-        elResellerSel.value = `agent:${resellerAgents[0].id}`;
-      }
-      applyBatchCommissionDefault();
-      if (Number(elComm.value || 0) <= 0) elComm.value = 15;
-    }
+  form.querySelectorAll('[data-vqty]').forEach(btn => btn.addEventListener('click', () => {
+    elQty.value = btn.dataset.vqty;
     updatePreview();
   }));
 
+  if (initTabMode === 'batch') switchGenMode('batch');
   updatePreview();
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const submitBtn = document.getElementById('vcrSubmitBtn');
+    const qtyVal = Math.max(1, Math.min(500, Number(elQty.value || 1)));
+    const isFreeSubmit = elTariffHid?.value === 'free';
     if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '⏳ Membuat Batch & Sync RADIUS...'; }
     try {
       const body = Object.fromEntries(new FormData(e.target).entries());
       body.gen_mode = 'batch';
-      body.reseller_id = body.reseller_id ? Number(body.reseller_id) : null;
-      if (!body.reseller_name) body.reseller_pay_method = '';
+      body.tariff_mode = elTariffHid ? elTariffHid.value : 'paid';
+      body.reseller_id = (!isFreeSubmit && body.reseller_id) ? Number(body.reseller_id) : null;
+      if (isFreeSubmit || !body.reseller_name) {
+        body.reseller_name = '';
+        body.reseller_pay_method = '';
+      }
+      if (isFreeSubmit) {
+        body.price = 0;
+        body.office_payment_status = 'paid';
+      }
       const autoPrint = document.getElementById('vcrAutoPrint')?.checked;
       const cols = document.getElementById('vcrPrintCols')?.value || '3';
       const res = await api('vouchers_generate', { method: 'POST', body });
+      window._voucherResellerAgentsCache = null;
       closeModal();
       toast(res.message + (res.data?.wa_sent ? ' • Daftar voucher terkirim ke WhatsApp!' : ''), 'success');
       if (autoPrint && res.data && res.data.batch_code) {
@@ -2196,10 +2256,13 @@ async function openVoucherModal(preselectPkgId = null) {
       }
       _voucherFilter = { batch: res.data?.batch_code || 'all', status: 'all', reseller: 'all', q: '' };
       _voucherTab = 'list';
-      navigate('vouchers');
+      navigate(isFreeSubmit ? 'free_vouchers' : 'vouchers');
     } catch (err) {
       toast(err.message, 'error');
-      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = '⚡ Generate Voucher Sekarang'; }
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = isFreeSubmit ? `Generate ${qtyVal} Voucher Gratis` : `Generate ${qtyVal} Voucher`;
+      }
     }
   });
 }

@@ -360,10 +360,9 @@ class OperationsController
         if ($isUnlimitedFree || $isFreeCustProf || $tariffFree) {
             $price = 0.0;
             $commPct = 0.0;
-            if ($isUnlimitedFree || $isFreeCustProf) {
-                $resellerId = null;
-                $resellerName = '';
-            }
+            $resellerId = null;
+            $resellerName = '';
+            $resellerRow = null;
         } else {
             $price = isset($in['price']) && $in['price'] !== '' ? max(0, (float) $in['price']) : (float) ($pkg['price'] ?? 10000);
             if ($resellerName === '') {
@@ -557,6 +556,9 @@ class OperationsController
                     'reseller_id'             => $resellerId,
                     'reseller_name'           => $resellerName,
                     'reseller_pay_method'     => $resellerPayMethod,
+                    'sale_channel'            => $resellerName !== ''
+                        ? ('reseller_' . $resellerPayMethod)
+                        : ($isKasbon === 1 ? 'kasbon_kantor' : ''),
                     'reseller_commission_pct' => $commPct,
                     'dns_name'                => $dnsName,
                     'comment'                 => $comment,
