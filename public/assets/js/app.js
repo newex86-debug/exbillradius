@@ -1111,12 +1111,16 @@ window.App = (() => {
     if (logoutPending) return;
     logoutPending = true;
     try {
-      await api('auth_logout', { method: 'POST' });
+      const res = await api('auth_logout', { method: 'POST' });
       try { sessionStorage.removeItem(ROUTE_STORAGE_KEY); } catch (_) {}
       try { localStorage.removeItem(ROUTE_STORAGE_KEY); } catch (_) {}
       try { sessionStorage.removeItem(SIDEBAR_SCROLL_KEY); } catch (_) {}
       try { sessionStorage.removeItem('vizbill_hub_tabs'); } catch (_) {}
       try { sessionStorage.removeItem('vizbill_md_tab'); } catch (_) {}
+      if (res?.data?.cleared_preview || state.tenantInfo?.is_preview) {
+        window.location.replace(new URL('?tenant=default', window.location.href).toString());
+        return;
+      }
       if (window.history && typeof window.history.replaceState === 'function') {
         try {
           window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -1224,6 +1228,7 @@ window.App = (() => {
       state.tenantInfo = {
         slug: me.data.tenant_slug || 'default',
         is_landlord: me.data.is_landlord !== false,
+        is_preview: !!me.data.tenant_preview,
         suspended: !!me.data.tenant_suspended,
         suspend_reason: me.data.tenant_suspend_reason || '',
         subscription: me.data.subscription || null,

@@ -115,11 +115,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.67'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.67'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.68'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.68'),
             ]);
             if (runtime.signal.aborted) return;
-            await import(/* @vite-ignore */ assets + '/views.js?v=11.67');
+            await import(/* @vite-ignore */ assets + '/views.js?v=11.68');
 
             if (!runtime.signal.aborted) {
                 await window.App.boot(runtime.signal, initialAuth);
@@ -148,6 +148,7 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                 <link head-key="app-favicon" id="appFavicon" rel="icon" href={faviconUrl || defaultFavicon} />
             </Head>
             <LoginScreen authBrand={authBrand} basePath={basePath} hidden={authPhase !== 'guest'}
+                tenantSlug={initialAuth?.tenant_slug || 'default'} ispName={initialAuth?.isp_name || 'VizBill'} isLandlord={initialAuth?.is_landlord !== false}
                 status={status} onLogin={credentials => window.App.login(credentials, lifecycle.current.signal)} />
 
             {/* MAIN APP SHELL */}

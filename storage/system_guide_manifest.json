@@ -1,18 +1,50 @@
 {
-    "app_version": "11.67",
+    "app_version": "11.68",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-30 22:48:01",
-    "fingerprint": "e3f1ef141b1c",
-    "latest_mtime": "2026-12-30 22:47:20",
+    "generated_at": "2026-12-30 23:04:51",
+    "fingerprint": "980747f257f2",
+    "latest_mtime": "2026-12-30 23:01:40",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
         "customer_billing": "v11.67",
-        "biller_ppob": "v11.66",
-        "system_core": "v11.66"
+        "biller_ppob": "v11.67",
+        "system_core": "v11.67"
     },
     "commits": [
+        {
+            "hash": "194a07c",
+            "version": "v11.68",
+            "date": "2026-12-30 23:03",
+            "title": "v11.68: Fix sticky VIZBILL_TENANT preview cookie & add workspace notice on LoginScreen",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Core/TenantContext.php",
+                "app/Routes/public.php",
+                "assets/js/app.js",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js"
+            ]
+        },
+        {
+            "hash": "8d6af48",
+            "version": "v11.67",
+            "date": "2026-12-30 22:48",
+            "title": "v11.67: Sync local system_guide_manifest.json",
+            "modules": [
+                "system_core"
+            ],
+            "changed_files": [
+                "storage/system_guide_manifest.json"
+            ]
+        },
         {
             "hash": "e152700",
             "version": "v11.67",
@@ -264,51 +296,6 @@
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js",
                 "assets/js/views/finance.js"
-            ]
-        },
-        {
-            "hash": "32f2dbf",
-            "version": "v11.56",
-            "date": "2026-12-30 17:54",
-            "title": "v11.56: Audit & auto-sync Buat Akun Reseller Baru, Portal Mitra, PG Topup, Biller & Edit Mode",
-            "modules": [
-                "voucher_saldo",
-                "office_voucher",
-                "customer_billing",
-                "biller_ppob",
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "app/Services/PaymentGatewayService.php",
-                "app/Services/ResellerService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js"
-            ]
-        },
-        {
-            "hash": "083966d",
-            "version": "v11.55",
-            "date": "2026-12-30 17:35",
-            "title": "v11.55: Redesign Buat Akun Reseller Baru & full schema/portal/POS sync",
-            "modules": [
-                "voucher_saldo",
-                "office_voucher",
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Controllers/OperationsController.php",
-                "app/Core/Schema.php",
-                "app/Services/ResellerService.php",
-                "app/Services/VoucherSalesService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js"
             ]
         }
     ]

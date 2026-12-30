@@ -44,6 +44,7 @@ final class DashboardPageController
                 'db_driver'             => strtoupper($database->driver()),
                 'tenant_slug'           => $ctx['slug'] ?? 'default',
                 'is_landlord'           => !empty($ctx['is_landlord']),
+                'tenant_preview'        => TenantContext::isPreviewMode(),
                 'tenant_suspended'      => !empty($ctx['suspended']),
                 'tenant_suspend_reason' => (string) ($ctx['suspend_reason'] ?? ''),
                 'subscription'          => $tSub,

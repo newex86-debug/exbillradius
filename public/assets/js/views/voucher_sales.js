@@ -1,7 +1,7 @@
 /**
  * VizBill — Penjualan Voucher (Reseller & Kantor / System POS Center)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.67';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.68';
 
 let _vsTab = 'all';
 let _vsFilters = {

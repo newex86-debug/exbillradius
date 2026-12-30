@@ -48,6 +48,7 @@ return static function (Router $router): void {
             'db_driver'     => strtoupper($c->get('db')->driver()),
             'tenant_slug'   => $ctx['slug'] ?? 'default',
             'is_landlord'   => !empty($ctx['is_landlord']),
+            'tenant_preview' => \App\Core\TenantContext::isPreviewMode(),
             'tenant_suspended' => !empty($ctx['suspended']),
             'tenant_suspend_reason' => (string) ($ctx['suspend_reason'] ?? ''),
             'subscription'  => $tSub,
@@ -56,7 +57,8 @@ return static function (Router $router): void {
 
     $router->publicRoute('auth_logout', function (Container $c): void {
         $c->get('auth')->logout();
-        Response::ok(null, 'Logout berhasil.');
+        $clearedPreview = \App\Core\TenantContext::clearPreviewCookie();
+        Response::ok(['cleared_preview' => $clearedPreview], 'Logout berhasil.');
     });
 
     // Customer Portal

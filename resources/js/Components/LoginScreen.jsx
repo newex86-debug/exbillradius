@@ -1,7 +1,8 @@
 import { Link } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 
-export default function LoginScreen({ authBrand, basePath, status, hidden = false, onLogin }) {
+export default function LoginScreen({ authBrand, basePath, status, hidden = false, onLogin, tenantSlug = 'default', ispName = 'VizBill', isLandlord = true }) {
+    const inTenantWorkspace = !isLandlord && tenantSlug && tenantSlug !== 'default';
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [passwordVisible, setPasswordVisible] = useState(false);
@@ -23,7 +24,9 @@ export default function LoginScreen({ authBrand, basePath, status, hidden = fals
             setPassword('');
             setPasswordVisible(false);
         } catch (failure) {
-            setError(failure.message);
+            setError(inTenantWorkspace
+                ? `${failure.message} (Sedang membuka workspace penyewa "${ispName}" / ${tenantSlug}. Untuk akun Pusat/Owner, klik "Kembali ke Panel Pusat".)`
+                : failure.message);
         } finally {
             submitting.current = false;
             setPending(false);
@@ -48,6 +51,15 @@ export default function LoginScreen({ authBrand, basePath, status, hidden = fals
                 <section className="login-panel" aria-labelledby="loginTitle">
                     <h2 id="loginTitle">Masuk ke dashboard</h2>
                     <p>Gunakan akun staf untuk mengakses sistem.</p>
+                    {inTenantWorkspace && (
+                        <div style={{ margin: '-12px 0 18px', padding: '11px 13px', borderRadius: 10, background: 'rgba(14,165,233,0.09)', border: '1px solid rgba(14,165,233,0.34)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 12 }}>
+                            <div>
+                                <div style={{ fontWeight: 700, color: '#0369a1' }}>🏢 Workspace Penyewa: {ispName} ({tenantSlug})</div>
+                                <div style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>Gunakan akun penyewa, atau kembali ke Panel Pusat untuk akun Owner.</div>
+                            </div>
+                            <a href={`${basePath}/?tenant=default`} className="btn btn-ghost btn-sm" style={{ whiteSpace: 'nowrap', fontWeight: 700 }}>↩ Panel Pusat (Owner)</a>
+                        </div>
+                    )}
 
                     <form id="loginForm" aria-busy={pending} onSubmit={submit}>
                         <label htmlFor="loginUsername">Username atau email</label>

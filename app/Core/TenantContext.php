@@ -13,6 +13,7 @@ class TenantContext
 {
     private static ?array $resolved = null;
     private static ?Database $landlordDb = null;
+    private static bool $previewMode = false;
     private const LANDLORD_SCHEMA_VERSION = '2026_12_27_003_saas_cycle_pg';
     /** @var array<string, bool> */
     private static array $landlordReady = [];
@@ -125,9 +126,61 @@ class TenantContext
         return self::$resolved ?? self::resolve();
     }
 
+    public static function isPreviewMode(): bool
+    {
+        self::current();
+        return self::$previewMode;
+    }
+
+    public static function isSubdomainHost(): bool
+    {
+        if (PHP_SAPI === 'cli') {
+            return false;
+        }
+        $rawHost = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+        $host = preg_replace('/:\d+$/', '', $rawHost);
+        if ($host === '' || filter_var($host, FILTER_VALIDATE_IP)) {
+            return false;
+        }
+        $parts = explode('.', $host);
+        if ((count($parts) === 2 && $parts[1] === 'localhost') || count($parts) >= 3) {
+            $sub = self::cleanSlug($parts[0]);
+            return $sub !== '' && !in_array($sub, self::RESERVED_SUBDOMAINS, true);
+        }
+        return false;
+    }
+
+    private static function cookieOptions(int $expires = 0): array
+    {
+        $isHttps = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+            || ((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        return [
+            'expires' => $expires,
+            'path' => '/',
+            'samesite' => 'Lax',
+            'httponly' => true,
+            'secure' => $isHttps,
+        ];
+    }
+
+    public static function clearPreviewCookie(): bool
+    {
+        $hadCookie = !empty($_COOKIE['VIZBILL_TENANT']) || self::$previewMode;
+        if (!self::isSubdomainHost()) {
+            if (!headers_sent()) {
+                setcookie('VIZBILL_TENANT', '', self::cookieOptions(time() - 3600));
+            }
+            unset($_COOKIE['VIZBILL_TENANT']);
+            self::$previewMode = false;
+            return $hadCookie;
+        }
+        return false;
+    }
+
     public static function reset(): void
     {
         self::$resolved = null;
+        self::$previewMode = false;
     }
 
     public static function sessionName(): string
@@ -237,22 +290,24 @@ class TenantContext
             return $envSlug ? self::cleanSlug((string) $envSlug) : 'default';
         }
 
-        // 1. Explicit ?tenant=slug or X-Tenant header (supports easy preview/switching on localhost or IP VPS)
+        // 1. Explicit ?tenant=slug or X-Tenant header (session-scoped preview switching on root domain / IP VPS)
         $paramSlug = trim((string) ($_GET['tenant'] ?? ($_SERVER['HTTP_X_TENANT'] ?? '')));
         if ($paramSlug !== '') {
             $clean = self::cleanSlug($paramSlug);
             if ($clean === 'default' || $clean === 'owner') {
                 if (!headers_sent()) {
-                    setcookie('VIZBILL_TENANT', '', ['expires' => time() - 3600, 'path' => '/']);
+                    setcookie('VIZBILL_TENANT', '', self::cookieOptions(time() - 3600));
                 }
                 unset($_COOKIE['VIZBILL_TENANT']);
+                self::$previewMode = false;
                 return 'default';
             }
             if ($clean !== '') {
                 if (!headers_sent()) {
-                    setcookie('VIZBILL_TENANT', $clean, ['expires' => time() + 86400 * 30, 'path' => '/', 'samesite' => 'Lax']);
+                    setcookie('VIZBILL_TENANT', $clean, self::cookieOptions(0));
                 }
                 $_COOKIE['VIZBILL_TENANT'] = $clean;
+                self::$previewMode = true;
                 return $clean;
             }
         }
@@ -265,15 +320,17 @@ class TenantContext
             if ((count($parts) === 2 && $parts[1] === 'localhost') || count($parts) >= 3) {
                 $sub = self::cleanSlug($parts[0]);
                 if ($sub !== '' && !in_array($sub, self::RESERVED_SUBDOMAINS, true)) {
+                    self::$previewMode = false;
                     return $sub;
                 }
             }
         }
 
-        // 3. Preview cookie from prior ?tenant= selection
+        // 3. Preview session cookie from prior ?tenant= selection (auto-clears on browser restart / logout)
         if (!empty($_COOKIE['VIZBILL_TENANT'])) {
             $cookieSlug = self::cleanSlug((string) $_COOKIE['VIZBILL_TENANT']);
             if ($cookieSlug !== '' && $cookieSlug !== 'default') {
+                self::$previewMode = true;
                 return $cookieSlug;
             }
         }
