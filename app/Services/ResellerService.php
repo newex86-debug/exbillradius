@@ -1318,12 +1318,6 @@ class ResellerService
             . ' ORDER BY name ASC',
             $popArg
         );
-        $bookingCandidates = $this->db->query(
-            "SELECT id, customer_code, full_name, phone, address, area, odp_id, status
-             FROM customers
-             WHERE status IN ('booking','scheduled','installation','pending_activation')
-             ORDER BY id DESC LIMIT 40"
-        );
         $pops = $this->db->query(
             'SELECT id, code, name, city FROM pops' . ($popScope ? ' WHERE id = :pid' : '') . ' ORDER BY id ASC',
             $popArg
@@ -1343,10 +1337,9 @@ class ResellerService
                 'total_commission'    => (float) ($allStats['total_commission'] ?? 0),
                 'pending_topups'      => (int) ($dash['kpis']['pending_topups'] ?? 0),
             ],
-            'agents'             => $dash['agents'],
-            'master_billers'     => $masterBillers,
-            'booking_candidates' => $bookingCandidates,
-            'pops'               => $pops,
+            'agents'         => $dash['agents'],
+            'master_billers' => $masterBillers,
+            'pops'           => $pops,
         ];
     }
 

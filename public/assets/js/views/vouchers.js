@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.53';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.54';
 
 // =========================================================================
 // 8. HOTSPOT & VOUCHER GENERATOR (SMART MIKHMON-CLASS ENGINE)

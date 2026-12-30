@@ -1,12 +1,12 @@
 /**
  * VizBill — Pendaftaran & Manajemen Mitra (Reseller Voucher, Reseller + Biller, & Loket Biller)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, state, isFinFilterOpen, renderFinFilterToggle } from './shared.js?v=11.53';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, state, isFinFilterOpen, renderFinFilterToggle } from './shared.js?v=11.54';
 
 let _rpTab = 'all';
 let _rpHier = 'all'; // 'all' | 'master' | 'loket'
 let _rpFilters = { tier: 'all', status: 'all', q: '' };
-let _rpCache = { kpis: {}, agents: [], master_billers: [], booking_candidates: [], pops: [] };
+let _rpCache = { kpis: {}, agents: [], master_billers: [], pops: [] };
 
 function fmtShortDate(dt) {
   if (!dt) return '';
@@ -77,7 +77,6 @@ export async function reseller_partners(el, forcedTab = null) {
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openPartnerModal(null, 'voucher')">+ Buat Akun Reseller Baru</button>
           <button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyPartnerRegLink()">🔗 Link Daftar Mandiri</button>
-          <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="Views.openPartnerFromBookingModal()">➕ Tambah dari Booking</button>
         </div>
       </div>
 
@@ -257,46 +256,6 @@ function copyPartnerRegLink() {
     () => toast('Link portal pendaftaran reseller disalin: ' + link, 'success'),
     () => prompt('Salin link pendaftaran reseller:', link)
   );
-}
-
-function openPartnerFromBookingModal() {
-  const list = _rpCache.booking_candidates || [];
-  if (!list.length) {
-    toast('Saat ini belum ada antrean Booking / Pemasangan Baru yang bisa dikonversi.', 'info');
-    return;
-  }
-  openModal('➕ Tambah Reseller dari Antrean Booking', `
-    <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Pilih data pelanggan / booking untuk langsung dijadikan akun Reseller / Mitra Biller:</div>
-    <div class="table-wrap">
-      <table class="data-table gcb-table">
-        <thead><tr><th>Nama &amp; Kode</th><th>No HP / Area</th><th>Status</th><th class="text-right">Aksi</th></tr></thead>
-        <tbody>
-          ${list.map(c => `
-            <tr>
-              <td><b>${esc(c.full_name)}</b><div class="mono text-muted" style="font-size:10.5px;">${esc(c.customer_code || '')}</div></td>
-              <td><div class="mono">${esc(c.phone || '-')}</div><div class="text-muted" style="font-size:10.5px;">${esc(c.area || c.address || '-')}</div></td>
-              <td><span class="badge badge-info inv-tag-xs">${esc(c.status)}</span></td>
-              <td class="text-right"><button type="button" class="btn btn-primary btn-sm inv-btn-xs" onclick="Views.pickBookingForReseller(${c.id})">Pilih →</button></td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    </div>
-  `, 620);
-}
-
-function pickBookingForReseller(custId) {
-  const c = (_rpCache.booking_candidates || []).find(x => Number(x.id) === Number(custId));
-  closeModal();
-  if (!c) return;
-  openPartnerModal({
-    name: c.full_name,
-    owner_name: c.full_name,
-    phone: c.phone,
-    area: c.area,
-    address: c.address,
-    agent_type: 'voucher',
-  }, 'voucher');
 }
 
 function switchPartnerTab(tab) {
@@ -675,8 +634,6 @@ export const exportsMap = {
   switchPartnerTab,
   setPartnerHierarchyTab,
   copyPartnerRegLink,
-  openPartnerFromBookingModal,
-  pickBookingForReseller,
   applyPartnerFilters,
   resetPartnerFilters,
   openPartnerModal,
