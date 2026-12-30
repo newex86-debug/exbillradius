@@ -1,7 +1,7 @@
 /**
  * VizBill — Pendaftaran & Manajemen Mitra (Reseller Voucher, Reseller + Biller, & Loket Biller)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.43';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.44';
 
 let _rpTab = 'all';
 let _rpFilters = { tier: 'all', status: 'all', q: '' };
@@ -416,11 +416,9 @@ function openPartnerTopupModal(agent, afterCallback = null) {
         <div class="form-group" id="rpPayMethodWrap">
           <label class="form-label">Metode Pembayaran</label>
           <select id="rpPayMethodSel" class="input" name="payment_method">
-            <option value="Transfer BCA">Transfer BCA</option>
-            <option value="Transfer Mandiri">Transfer Mandiri</option>
-            <option value="Transfer BRI">Transfer BRI</option>
-            <option value="QRIS ISP">QRIS ISP</option>
-            <option value="Tunai Kantor POP">Tunai Kantor POP</option>
+            <option value="Cash / Tunai">💵 Cash / Tunai</option>
+            <option value="Transfer">🏦 Transfer</option>
+            <option value="Kasbon / Tempo" hidden>⏳ Kasbon / Tempo (Bayar Nanti)</option>
           </select>
         </div>
         <div class="form-group" id="rpDueDateWrap">
@@ -431,8 +429,8 @@ function openPartnerTopupModal(agent, afterCallback = null) {
           <input id="rpDueDateInp" type="date" class="input mono" name="due_date" value="${esc(defaultDue)}" disabled>
         </div>
         <div class="form-group" id="rpCollectorWrap" style="display:none;">
-          <label class="form-label">Nama Penagih / PIC</label>
-          <input class="input" name="collector_name" value="${esc(defaultPic)}" placeholder="Nama penagih / kolektor mitra">
+          <label class="form-label">Nama Penagih / PIC <span class="text-muted" style="font-size:10px;font-weight:600;">🔒 Sesuai Akun</span></label>
+          <input class="input" name="collector_name" value="${esc(defaultPic)}" readonly style="background:var(--bg-elevated);color:var(--text-secondary);cursor:not-allowed;" title="Terkunci sesuai akun login">
         </div>
         <div class="form-group" id="rpAreaWrap" style="display:none;">
           <label class="form-label">Wilayah / Area Penagihan</label>
@@ -451,7 +449,7 @@ function openPartnerTopupModal(agent, afterCallback = null) {
           <label class="form-label">Catatan / Bukti Transfer</label>
           <input id="rpNotesInp" class="input" name="notes" placeholder="Contoh: Transfer masuk a.n ${esc(agent.owner_name || '')}">
         </div>
-        <div id="rpKasbonHint" class="full" style="display:none;padding:9px 12px;border-radius:10px;background:rgba(217,119,6,0.08);border:1px solid rgba(217,119,6,0.28);font-size:11.5px;color:#92400e;line-height:1.45;margin-bottom:6px;">
+        <div id="rpKasbonHint" class="form-group full" style="display:none;padding:9px 12px;border-radius:10px;background:rgba(217,119,6,0.08);border:1px solid rgba(217,119,6,0.28);font-size:11.5px;color:#92400e;line-height:1.45;margin-bottom:0;">
           <b>⏳ Mode Penagihan Kasbon:</b> Saldo deposit mitra langsung bertambah saat ini, dan tagihan piutang otomatis masuk ke <b>Penagihan Reseller</b> sesuai <b>Tanggal Jatuh Tempo</b> &amp; <b>PIC</b>. Dana masuk ke <b>Buku Kas Global</b> setelah dibayar &amp; divalidasi di <b>Pelunasan Reseller</b>.
         </div>
       </div>
@@ -486,7 +484,14 @@ function openPartnerTopupModal(agent, afterCallback = null) {
 
   const recalc = () => {
     const isKasbon = elType?.value === 'topup_kasbon';
-    if (paySel) paySel.disabled = isKasbon;
+    if (paySel) {
+      paySel.disabled = isKasbon;
+      if (isKasbon) {
+        paySel.value = 'Kasbon / Tempo';
+      } else if (paySel.value === 'Kasbon / Tempo') {
+        paySel.value = 'Cash / Tunai';
+      }
+    }
     if (dueInp) {
       dueInp.disabled = !isKasbon;
       dueInp.required = isKasbon;

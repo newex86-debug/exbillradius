@@ -76,7 +76,7 @@ class ResellerController
                 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dueDate)) {
                     $dueDate = date('Y-m-d', strtotime('+2 days'));
                 }
-                $collector = trim((string) ($in['collector_name'] ?? ($actor['full_name'] ?? 'Admin')));
+                $collector = trim((string) ($actor['full_name'] ?? 'Admin')) ?: 'Admin';
                 $area = trim((string) ($in['area'] ?? ''));
                 $billRes = $this->billingService->createBill([
                     'reseller_id'    => $rid,

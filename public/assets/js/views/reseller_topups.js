@@ -1,7 +1,7 @@
 /**
  * VizBill — Riwayat Isi Saldo Mitra (Persetujuan Top-Up Portal, Isi Saldo Deposit & Mutasi Buku Besar)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.43';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.44';
 
 let _rtTab = 'ledger';
 let _rtFilters = { reseller_id: '', tx_type: 'topup_only', date_from: '', date_to: '', q: '' };
@@ -350,11 +350,9 @@ function openTopupDirectModal() {
         <div class="form-group" id="rtPayMethodWrap">
           <label class="form-label">Metode Pembayaran</label>
           <select id="rtPayMethodSel" class="input" name="payment_method">
-            <option value="Transfer BCA">Transfer BCA</option>
-            <option value="Transfer Mandiri">Transfer Mandiri</option>
-            <option value="Transfer BRI">Transfer BRI</option>
-            <option value="QRIS ISP">QRIS ISP</option>
-            <option value="Tunai Kantor POP">Tunai Kantor POP</option>
+            <option value="Cash / Tunai">💵 Cash / Tunai</option>
+            <option value="Transfer">🏦 Transfer</option>
+            <option value="Kasbon / Tempo" hidden>⏳ Kasbon / Tempo (Bayar Nanti)</option>
           </select>
         </div>
         <div class="form-group" id="rtDueDateWrap">
@@ -365,8 +363,8 @@ function openTopupDirectModal() {
           <input id="rtDueDateInp" type="date" class="input mono" name="due_date" value="${esc(defaultDue)}" disabled>
         </div>
         <div class="form-group" id="rtCollectorWrap" style="display:none;">
-          <label class="form-label">Nama Penagih / PIC</label>
-          <input class="input" name="collector_name" value="${esc(defaultPic)}" placeholder="Nama penagih / kolektor mitra">
+          <label class="form-label">Nama Penagih / PIC <span class="text-muted" style="font-size:10px;font-weight:600;">🔒 Sesuai Akun</span></label>
+          <input class="input" name="collector_name" value="${esc(defaultPic)}" readonly style="background:var(--bg-elevated);color:var(--text-secondary);cursor:not-allowed;" title="Terkunci sesuai akun login">
         </div>
         <div class="form-group" id="rtAreaWrap" style="display:none;">
           <label class="form-label">Wilayah / Area Penagihan</label>
@@ -385,10 +383,10 @@ function openTopupDirectModal() {
           <label class="form-label">Catatan / Referensi Bukti Transfer</label>
           <input id="rtNotesInp" class="input" name="notes" placeholder="Contoh: Top-up transfer masuk BCA">
         </div>
-        <div id="rtKasbonHint" class="full" style="display:none;padding:9px 12px;border-radius:10px;background:rgba(217,119,6,0.08);border:1px solid rgba(217,119,6,0.28);font-size:11.5px;color:#92400e;line-height:1.45;margin-bottom:6px;">
+        <div id="rtKasbonHint" class="form-group full" style="display:none;padding:9px 12px;border-radius:10px;background:rgba(217,119,6,0.08);border:1px solid rgba(217,119,6,0.28);font-size:11.5px;color:#92400e;line-height:1.45;margin-bottom:0;">
           <b>⏳ Mode Penagihan Kasbon:</b> Saldo deposit mitra langsung bertambah saat ini, dan tagihan piutang otomatis masuk ke <b>Penagihan Reseller</b> sesuai <b>Tanggal Jatuh Tempo</b> &amp; <b>PIC</b>. Dana masuk ke <b>Buku Kas Global</b> setelah dibayar &amp; divalidasi di <b>Pelunasan Reseller</b>.
         </div>
-        <div class="full" style="padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.24);display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px;">
+        <div class="form-group full" style="padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.24);display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:0;">
           <span style="font-size:12px;">Estimasi Saldo Mitra Setelah Mutasi:</span>
           <b id="rtDirectPreview" class="mono" style="font-size:15px;color:var(--emerald);white-space:nowrap;flex-shrink:0;">Rp 0</b>
         </div>
@@ -430,7 +428,14 @@ function openTopupDirectModal() {
 
   const syncPreview = () => {
     const isKasbon = selTp?.value === 'topup_kasbon';
-    if (paySel) paySel.disabled = isKasbon;
+    if (paySel) {
+      paySel.disabled = isKasbon;
+      if (isKasbon) {
+        paySel.value = 'Kasbon / Tempo';
+      } else if (paySel.value === 'Kasbon / Tempo') {
+        paySel.value = 'Cash / Tunai';
+      }
+    }
     if (dueInp) {
       dueInp.disabled = !isKasbon;
       dueInp.required = isKasbon;
