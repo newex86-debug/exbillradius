@@ -63,11 +63,19 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                 vouchers: 'voucher_hub', voucher_monitor: 'voucher_hub', voucher_sales: 'voucher_hub', voucher_expired: 'voucher_hub', free_vouchers: 'voucher_hub',
                 reseller_partners: 'mitra_hub', biller_master: 'mitra_hub', reseller_topups: 'mitra_hub',
                 reseller_billing: 'reseller_billing_hub', reseller_settlements: 'reseller_billing_hub', voucher_finance: 'reseller_billing_hub',
-                radius: 'network_hub', routers: 'network_hub', noc: 'network_hub', ftth: 'network_hub', radar_tikor: 'network_hub', remote_ont: 'network_hub',
+                routers: 'radius',
                 master_data: 'master_hub', packages: 'master_hub', pops: 'master_hub', payroll: 'master_hub', billing_cycle: 'master_hub', gateway: 'master_hub',
                 intelligence: 'system_hub', whatsapp: 'system_hub', settings: 'system_hub', saas_manager: 'system_hub', migration: 'system_hub', system_guide: 'reseller_billing_hub',
             };
-            const sbR = hubMap[savedR] || (savedR === 'bookings_activated' ? 'bookings_ready' : savedR);
+            let sbR = hubMap[savedR] || (savedR === 'bookings_activated' ? 'bookings_ready' : savedR);
+            if (sbR === 'network_hub') {
+                try {
+                    const storedTabs = JSON.parse(sessionStorage.getItem('vizbill_hub_tabs') || '{}');
+                    sbR = ['radius', 'noc', 'ftth', 'radar_tikor', 'remote_ont'].includes(storedTabs.network_hub) ? storedTabs.network_hub : 'radius';
+                } catch (_) {
+                    sbR = 'radius';
+                }
+            }
             const nav = document.getElementById('sidebarNav');
             if (nav) {
                 const btns = nav.querySelectorAll('.nav-item[data-route]');
@@ -81,6 +89,8 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                     const fb = nav.querySelector('.nav-item[data-route="dashboard"]');
                     if (fb) { fb.classList.add('active'); targetBtn = fb; }
                 }
+                const subWrap = targetBtn ? targetBtn.closest('.nav-submenu') : null;
+                if (subWrap) { subWrap.classList.add('open'); subWrap.classList.add('has-active'); }
                 const grp = targetBtn ? targetBtn.closest('.nav-group') : null;
                 if (grp) { grp.classList.remove('collapsed'); grp.classList.add('has-active'); }
                 const st = Number(sessionStorage.getItem('vizbill_sidebar_scroll') || 0);
@@ -105,11 +115,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.64'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.64'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.65'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.65'),
             ]);
             if (runtime.signal.aborted) return;
-            await import(/* @vite-ignore */ assets + '/views.js?v=11.64');
+            await import(/* @vite-ignore */ assets + '/views.js?v=11.65');
 
             if (!runtime.signal.aborted) {
                 await window.App.boot(runtime.signal, initialAuth);
@@ -227,10 +237,6 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                         <span className="nav-text">Tiket Gangguan SLA</span>
                         <span id="badgeTickets" className="nav-pill" style={{ display: 'none' }}>0</span>
                       </button>
-                      <button className="nav-item" data-route="radar_tikor" data-search="radar tikor gps peta koordinat odp pelanggan belum bayar menunggak terdekat radius maps lokasi">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
-                        <span className="nav-text">Radar Tikor GPS</span>
-                      </button>
                     </div>
                   </div>
 
@@ -297,10 +303,37 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
         </div>
 
                   {/* Unified Tabbed Hubs */}
-                  <button className="nav-item" data-route="network_hub" data-search="jaringan noc radius nas server aaa coa pod freeradius data router mikrotik winbox backup failover live router traffic sesi pppoe data jaringan odp peta ftth olt socket port fisik vlan redaman optik radar tikor gps pelanggan belum bayar terdekat remote ont ip proxy modem webui tunnel nat">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>
-                    <span className="nav-text">Jaringan &amp; NOC</span>
-                  </button>
+                  <div className="nav-submenu" id="networkSubmenuWrap">
+                    <button type="button" className="nav-item nav-submenu-trigger" id="networkSubmenuToggle" onClick={() => window.App.toggleNetworkSubmenu()} data-search="jaringan noc radius nas server aaa coa pod freeradius data router mikrotik winbox backup failover live router traffic sesi pppoe data jaringan odp peta ftth olt socket port fisik vlan redaman optik radar tikor gps pelanggan belum bayar terdekat remote ont ip proxy modem webui tunnel nat">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>
+                      <span className="nav-text">Jaringan &amp; NOC</span>
+                      <span className="nav-pill">5 TAB</span>
+                      <svg className="nav-sub-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
+                    <div className="nav-submenu-items" id="networkSubmenuItems">
+                      <button className="nav-item nav-subitem" data-route="radius" data-search="radius nas server aaa coa pod freeradius data router mikrotik winbox backup failover vpn wireguard">
+                        <span className="sub-dot"></span>
+                        <span className="nav-text">RADIUS, NAS &amp; Router</span>
+                      </button>
+                      <button className="nav-item nav-subitem" data-route="noc" data-search="mikrotik live noc monitor traffic throughput sesi pppoe hotspot">
+                        <span className="sub-dot"></span>
+                        <span className="nav-text">MikroTik &amp; Live NOC</span>
+                      </button>
+                      <button className="nav-item nav-subitem" data-route="ftth" data-search="data jaringan odp peta ftth olt socket port fisik vlan redaman optik">
+                        <span className="sub-dot"></span>
+                        <span className="nav-text">Data Jaringan ODP</span>
+                      </button>
+                      <button className="nav-item nav-subitem" data-route="radar_tikor" data-search="radar tikor terdekat gps peta koordinat odp pelanggan belum bayar menunggak maps lokasi">
+                        <span className="sub-dot"></span>
+                        <span className="nav-text">Radar Tikor &amp; Terdekat</span>
+                        <span className="nav-pill">GPS</span>
+                      </button>
+                      <button className="nav-item nav-subitem" data-route="remote_ont" data-search="remote ont ip proxy modem webui tunnel nat acs">
+                        <span className="sub-dot"></span>
+                        <span className="nav-text">Remote ONT (IP)</span>
+                      </button>
+                    </div>
+                  </div>
 
                   <button className="nav-item" data-route="master_hub" data-search="master data wilayah area desa ont cpe paket internet bandwidth speed profil pop cabang karyawan payroll gaji hr bpjs pph jabatan pengaturan invoice siklus prorata jatuh tempo payment gateway qris virtual account tripay midtrans xendit">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 6h16M4 12h16M4 18h7"/><circle cx="17" cy="18" r="3"/></svg>

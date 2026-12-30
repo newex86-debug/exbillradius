@@ -786,61 +786,113 @@ window.App = (() => {
     saveNavGroupState(map);
   }
 
-  function applyBookingSubmenuState() {
-    const wrap = document.getElementById('bookingSubmenuWrap');
+  const NETWORK_SUBMENU_ROUTES = ['network_hub', 'radius', 'routers', 'noc', 'ftth', 'radar_tikor', 'remote_ont'];
+
+  function applySubmenuState(wrapId, storageKey, isActive) {
+    const wrap = document.getElementById(wrapId);
     if (!wrap) return;
     let isOpen = false;
     try {
-      const saved = localStorage.getItem('vizbill_booking_submenu_open');
+      const saved = localStorage.getItem(storageKey);
       if (saved !== null) isOpen = saved === '1';
     } catch (_) {}
-    const isBookingRoute = String(state.route || '').startsWith('bookings');
-    wrap.classList.toggle('open', isOpen || isBookingRoute);
-    wrap.classList.toggle('has-active', isBookingRoute);
+    wrap.classList.toggle('open', isOpen || isActive);
+    wrap.classList.toggle('has-active', isActive);
   }
 
-  function toggleBookingSubmenu() {
-    const wrap = document.getElementById('bookingSubmenuWrap');
+  function toggleSubmenu(wrapId, storageKey, isActive, defaultRouteFn) {
+    const wrap = document.getElementById(wrapId);
     if (!wrap) return;
-    const isBookingRoute = String(state.route || '').startsWith('bookings');
-    if (!isBookingRoute) {
+    if (!isActive) {
       wrap.classList.add('open');
-      try { localStorage.setItem('vizbill_booking_submenu_open', '1'); } catch (_) {}
-      navigate(state.lastBookingRoute || 'bookings_all');
+      try { localStorage.setItem(storageKey, '1'); } catch (_) {}
+      navigate(defaultRouteFn());
       return;
     }
     const willOpen = !wrap.classList.contains('open');
     wrap.classList.toggle('open', willOpen);
-    try { localStorage.setItem('vizbill_booking_submenu_open', willOpen ? '1' : '0'); } catch (_) {}
+    try { localStorage.setItem(storageKey, willOpen ? '1' : '0'); } catch (_) {}
+  }
+
+  function applyBookingSubmenuState() {
+    applySubmenuState('bookingSubmenuWrap', 'vizbill_booking_submenu_open', String(state.route || '').startsWith('bookings'));
+  }
+
+  function toggleBookingSubmenu() {
+    toggleSubmenu(
+      'bookingSubmenuWrap',
+      'vizbill_booking_submenu_open',
+      String(state.route || '').startsWith('bookings'),
+      () => state.lastBookingRoute || 'bookings_all'
+    );
+  }
+
+  function applyNetworkSubmenuState() {
+    applySubmenuState('networkSubmenuWrap', 'vizbill_network_submenu_open', NETWORK_SUBMENU_ROUTES.includes(String(state.route || '')));
+  }
+
+  function toggleNetworkSubmenu() {
+    toggleSubmenu(
+      'networkSubmenuWrap',
+      'vizbill_network_submenu_open',
+      NETWORK_SUBMENU_ROUTES.includes(String(state.route || '')),
+      () => (window.Views && typeof window.Views.getActiveHubTab === 'function' && window.Views.getActiveHubTab('network_hub')) || 'radius'
+    );
+  }
+
+  function resolveSidebarRoute(route) {
+    if (route === 'bookings_activated') return 'bookings_ready';
+    if (route === 'network_hub') {
+      const remembered = (window.Views && typeof window.Views.getActiveHubTab === 'function')
+        ? window.Views.getActiveHubTab('network_hub')
+        : '';
+      return remembered || 'radius';
+    }
+    const hubMapping = ROUTE_TO_HUB[route] || null;
+    if (hubMapping && hubMapping[0] === 'network_hub') {
+      return route === 'routers' ? 'radius' : route;
+    }
+    return hubMapping ? hubMapping[0] : route;
   }
 
   function filterSidebarMenu(query) {
     const q = String(query || '').trim().toLowerCase();
     const items = document.querySelectorAll('#sidebarNav .nav-item[data-route]');
-    const subWrap = document.getElementById('bookingSubmenuWrap');
-    const subTrig = document.getElementById('bookingSubmenuToggle');
+    const submenus = [
+      { wrap: document.getElementById('bookingSubmenuWrap'), trig: document.getElementById('bookingSubmenuToggle'), apply: applyBookingSubmenuState },
+      { wrap: document.getElementById('networkSubmenuWrap'), trig: document.getElementById('networkSubmenuToggle'), apply: applyNetworkSubmenuState },
+    ];
     if (!q) {
       items.forEach(btn => { btn.style.display = ''; });
-      if (subWrap) subWrap.style.display = '';
-      if (subTrig) subTrig.style.display = '';
+      submenus.forEach(s => {
+        if (s.wrap) s.wrap.style.display = '';
+        if (s.trig) s.trig.style.display = '';
+        s.apply();
+      });
       document.querySelectorAll('#sidebarNav .nav-group').forEach(g => { g.style.display = ''; });
       applyNavGroupState();
-      applyBookingSubmenuState();
       return true;
     }
-    const trigMatch = subTrig && ((subTrig.textContent || '').toLowerCase().includes(q) || (subTrig.getAttribute('data-search') || '').toLowerCase().includes(q));
+    const trigMatches = new Map();
+    submenus.forEach(s => {
+      const m = Boolean(s.trig && ((s.trig.textContent || '').toLowerCase().includes(q) || (s.trig.getAttribute('data-search') || '').toLowerCase().includes(q)));
+      trigMatches.set(s.wrap, m);
+    });
     items.forEach(btn => {
       const text = (btn.textContent || '').toLowerCase();
       const kw = (btn.getAttribute('data-search') || '').toLowerCase();
-      const isSub = btn.classList.contains('nav-subitem');
-      btn.style.display = (text.includes(q) || kw.includes(q) || (isSub && trigMatch)) ? '' : 'none';
+      const parentSub = btn.classList.contains('nav-subitem') ? btn.closest('.nav-submenu') : null;
+      const tMatch = parentSub ? Boolean(trigMatches.get(parentSub)) : false;
+      btn.style.display = (text.includes(q) || kw.includes(q) || tMatch) ? '' : 'none';
     });
-    if (subWrap) {
-      const anySubVisible = [...subWrap.querySelectorAll('.nav-subitem')].some(b => b.style.display !== 'none');
-      subWrap.style.display = (anySubVisible || trigMatch) ? '' : 'none';
-      if (subTrig) subTrig.style.display = subWrap.style.display;
-      if (anySubVisible || trigMatch) subWrap.classList.add('open');
-    }
+    submenus.forEach(s => {
+      if (!s.wrap) return;
+      const anySubVisible = [...s.wrap.querySelectorAll('.nav-subitem')].some(b => b.style.display !== 'none');
+      const show = anySubVisible || Boolean(trigMatches.get(s.wrap));
+      s.wrap.style.display = show ? '' : 'none';
+      if (s.trig) s.trig.style.display = s.wrap.style.display;
+      if (show) s.wrap.classList.add('open');
+    });
     document.querySelectorAll('#sidebarNav .nav-group').forEach(grp => {
       const visible = [...grp.querySelectorAll('.nav-item[data-route]')].some(b => b.style.display !== 'none');
       grp.style.display = visible ? '' : 'none';
@@ -967,18 +1019,24 @@ window.App = (() => {
     }
     const hubMapping = ROUTE_TO_HUB[route] || null;
     const isDirectHub = ['voucher_hub', 'mitra_hub', 'reseller_billing_hub', 'network_hub', 'master_hub', 'system_hub'].includes(route);
-    const sidebarRoute = hubMapping ? hubMapping[0] : (route === 'bookings_activated' ? 'bookings_ready' : route);
-
-    const changedRoute = state.route !== route;
-    state.route = route;
-    if (route.startsWith('bookings_')) {
-      state.lastBookingRoute = route;
+    let effectiveRoute = route;
+    if (isDirectHub && window.Views && typeof window.Views.getActiveHubTab === 'function') {
+      const remembered = window.Views.getActiveHubTab(route);
+      if (remembered) effectiveRoute = remembered;
     }
-    persistRoute(route);
+    const sidebarRoute = resolveSidebarRoute(effectiveRoute);
+
+    const changedRoute = state.route !== effectiveRoute;
+    state.route = effectiveRoute;
+    if (effectiveRoute.startsWith('bookings_')) {
+      state.lastBookingRoute = effectiveRoute;
+    }
+    persistRoute(effectiveRoute);
     document.querySelectorAll('.nav-item[data-route]').forEach(btn => {
       markCurrent(btn, btn.getAttribute('data-route') === sidebarRoute);
     });
     applyBookingSubmenuState();
+    applyNetworkSubmenuState();
     syncSidebarFocusAndScroll({ restoreSaved: false });
     setSidebarOpen(false);
     document.querySelectorAll('#mobileBottomNav .mbn-item[data-route]').forEach(btn => {
@@ -987,7 +1045,7 @@ window.App = (() => {
       markCurrent(btn, match);
     });
 
-    const [title, sub] = ROUTE_META[route] || ['VizBill', ''];
+    const [title, sub] = ROUTE_META[effectiveRoute] || ROUTE_META[route] || ['VizBill', ''];
     document.getElementById('pageTitle').textContent = title;
     document.getElementById('pageSubtitle').textContent = sub;
 
@@ -1018,6 +1076,11 @@ window.App = (() => {
             if (remembered) {
               state.route = remembered;
               persistRoute(remembered);
+              const sbAfter = resolveSidebarRoute(remembered);
+              document.querySelectorAll('.nav-item[data-route]').forEach(btn => {
+                markCurrent(btn, btn.getAttribute('data-route') === sbAfter);
+              });
+              applyNetworkSubmenuState();
               const [subTitle, subDesc] = ROUTE_META[remembered] || [title, sub];
               document.getElementById('pageTitle').textContent = subTitle;
               document.getElementById('pageSubtitle').textContent = subDesc;
@@ -1087,12 +1150,12 @@ window.App = (() => {
     const psEl = document.getElementById('pageSubtitle');
     if (ptEl) ptEl.textContent = tTitle;
     if (psEl) psEl.textContent = tSub;
-    const hubMapping = ROUTE_TO_HUB[targetRoute] || null;
-    const sidebarRoute = hubMapping ? hubMapping[0] : (targetRoute === 'bookings_activated' ? 'bookings_ready' : targetRoute);
+    const sidebarRoute = resolveSidebarRoute(targetRoute);
     document.querySelectorAll('.nav-item[data-route]').forEach(btn => {
       markCurrent(btn, btn.getAttribute('data-route') === sidebarRoute);
     });
     applyBookingSubmenuState();
+    applyNetworkSubmenuState();
     syncSidebarFocusAndScroll({ restoreSaved: true });
     const host = document.getElementById('dashboardMain');
     if (host) showViewLoading(host, `Memuat ${tTitle}…`);
@@ -1131,6 +1194,7 @@ window.App = (() => {
     }
     applyNavGroupState();
     applyBookingSubmenuState();
+    applyNetworkSubmenuState();
 
     // Global Escape key closes active modal or drawer cleanly
     document.addEventListener('keydown', (e) => {
@@ -1216,6 +1280,7 @@ window.App = (() => {
     toggleNavGroup,
     toggleAllNavGroups,
     toggleBookingSubmenu,
+    toggleNetworkSubmenu,
     filterSidebarMenu,
     THEMES,
     setTheme,

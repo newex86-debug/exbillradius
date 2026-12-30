@@ -1,19 +1,38 @@
 {
-    "app_version": "11.64",
+    "app_version": "11.65",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-30 21:40:27",
-    "fingerprint": "e3c91eea9558",
-    "latest_mtime": "2026-12-30 21:15:18",
+    "generated_at": "2026-12-30 21:52:16",
+    "fingerprint": "4ba97db65aaf",
+    "latest_mtime": "2026-12-30 21:47:59",
     "service_count": 25,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v11.62",
+        "customer_billing": "v11.63",
         "biller_ppob": "v11.63",
-        "voucher_saldo": "v11.62",
-        "cashbook_audit": "v11.62"
+        "voucher_saldo": "v11.63"
     },
     "commits": [
+        {
+            "hash": "4cd41bc",
+            "version": "v11.65",
+            "date": "2026-12-30 21:52",
+            "title": "v11.65: Move Data Jaringan ODP & Radar Tikor into Jaringan & NOC sidebar submenu",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "assets/js/app.js",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "a8c67ed",
             "version": "v11.64",
@@ -304,27 +323,6 @@
                 "customer_billing",
                 "biller_ppob",
                 "cashbook_audit"
-            ],
-            "changed_files": [
-                "app/Controllers/OperationsController.php",
-                "assets/css/nexabill.css",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js"
-            ]
-        },
-        {
-            "hash": "61c08ba",
-            "version": "v11.50",
-            "date": "2026-12-30 15:07",
-            "title": "v11.50: Redesign Generate Massal (Batch) modal + tariff free/reseller guard",
-            "modules": [
-                "voucher_saldo",
-                "customer_billing",
-                "biller_ppob"
             ],
             "changed_files": [
                 "app/Controllers/OperationsController.php",
