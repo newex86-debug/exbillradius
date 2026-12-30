@@ -1,19 +1,52 @@
 {
-    "app_version": "11.70",
+    "app_version": "11.71",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-31 02:03:34",
-    "fingerprint": "2fe1872c328b",
-    "latest_mtime": "2026-12-31 01:59:27",
+    "generated_at": "2026-12-31 02:18:28",
+    "fingerprint": "e6d3918be63a",
+    "latest_mtime": "2026-12-31 02:18:19",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v11.69",
-        "biller_ppob": "v11.69",
-        "cashbook_audit": "v11.69",
-        "system_core": "v11.69"
+        "customer_billing": "v11.70",
+        "biller_ppob": "v11.70",
+        "cashbook_audit": "v11.70",
+        "system_core": "v11.70"
     },
     "commits": [
+        {
+            "hash": "83e0500",
+            "version": "v11.71",
+            "date": "2026-12-31 02:18",
+            "title": "v11.71: Audit & fix NOC idle simulator telemetry, table header right alignment, card balance, and session filters",
+            "modules": [
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Controllers/NetworkController.php",
+                "app/Services/MikroTikService.php",
+                "assets/css/nexabill.css",
+                "assets/js/app.js",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js"
+            ]
+        },
+        {
+            "hash": "57265d4",
+            "version": "v11.70",
+            "date": "2026-12-31 02:04",
+            "title": "v11.70: Sync local system_guide_manifest.json",
+            "modules": [
+                "system_core"
+            ],
+            "changed_files": [
+                "storage/system_guide_manifest.json"
+            ]
+        },
         {
             "hash": "29ee002",
             "version": "v11.70",
@@ -234,49 +267,6 @@
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "9ad4ab0",
-            "version": "v11.62",
-            "date": "2026-12-30 20:32",
-            "title": "v11.62: Fix voucher-cashbook accounting sync & add Auto-Updating System Guide",
-            "modules": [
-                "voucher_saldo",
-                "customer_billing",
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "app/Controllers/BillingController.php",
-                "app/Controllers/OperationsController.php",
-                "app/Core/GuideManifestBuilder.php",
-                "app/Core/Schema.php",
-                "app/Routes/operations.php",
-                "app/Services/GlobalCashbookService.php",
-                "app/Services/ResellerService.php",
-                "app/Services/SystemGuideService.php"
-            ]
-        },
-        {
-            "hash": "ab60a66",
-            "version": "v11.61",
-            "date": "2026-12-30 20:04",
-            "title": "v11.61: Add inline Paket breakdown & Detail Voucher modal in Monitoring Reseller",
-            "modules": [
-                "voucher_saldo",
-                "customer_billing",
-                "biller_ppob",
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "app/Controllers/OperationsController.php",
-                "app/Routes/operations.php",
-                "app/Services/VoucherFinanceService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js"
             ]
         }
     ]

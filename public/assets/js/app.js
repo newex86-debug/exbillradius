@@ -674,6 +674,11 @@ window.App = (() => {
     if (rxBadge) rxBadge.textContent = `Total RX: ${rx.toFixed(2)} Mbps`;
     const txBadge = document.getElementById('nocTotalTxBadge');
     if (txBadge) txBadge.textContent = `Total TX: ${tx.toFixed(2)} Mbps`;
+    const sessBadge = document.getElementById('nocOnlineSessionsBadge');
+    if (sessBadge) {
+      const totalOnline = routers.reduce((acc, r) => acc + Number(r.active_sessions || 0), 0);
+      sessBadge.textContent = `${totalOnline} Sesi Online`;
+    }
 
     // Live-update router card metrics without re-rendering whole page
     routers.forEach(r => {
@@ -683,6 +688,7 @@ window.App = (() => {
       const ramBar = document.querySelector(`[data-router-ram-bar="${r.id}"]`);
       const rxTxt = document.querySelector(`[data-router-rx="${r.id}"]`);
       const txTxt = document.querySelector(`[data-router-tx="${r.id}"]`);
+      const sessTxt = document.querySelector(`[data-router-sess="${r.id}"]`);
       if (cpuTxt) cpuTxt.textContent = `${r.cpu_load}%`;
       if (cpuBar) {
         cpuBar.style.width = `${r.cpu_load}%`;
@@ -692,6 +698,7 @@ window.App = (() => {
       if (ramBar) ramBar.style.width = `${r.ram_usage}%`;
       if (rxTxt) rxTxt.textContent = `↓ ${r.rx_mbps} Mbps`;
       if (txTxt) txTxt.textContent = `↑ ${r.tx_mbps} Mbps`;
+      if (sessTxt) sessTxt.textContent = `${Number(r.active_sessions || 0)} Online`;
     });
 
     const liveCanvas = document.getElementById('liveTrafficCanvas');

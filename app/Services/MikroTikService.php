@@ -20,16 +20,31 @@ class MikroTikService
     public function testConnection(array $router): array
     {
         if (($router['mode'] ?? 'simulator') === 'simulator') {
-            $cpu = max(8, min(78, (int) ($router['cpu_load'] ?? 22) + rand(-4, 5)));
-            $ram = max(20, min(84, (int) ($router['ram_usage'] ?? 38) + rand(-3, 4)));
-            $rx = round(max(120, (float) ($router['rx_mbps'] ?? 500) + rand(-80, 95)), 2);
-            $tx = round(max(45, (float) ($router['tx_mbps'] ?? 180) + rand(-30, 40)), 2);
+            $active = 0;
+            $custRx = 0.0;
+            $custTx = 0.0;
+            if (!empty($router['id'])) {
+                $row = $this->db->queryOne(
+                    "SELECT COUNT(*) AS c, COALESCE(SUM(current_rx_mbps), 0) AS srx, COALESCE(SUM(current_tx_mbps), 0) AS stx FROM customers WHERE router_id = :rid AND status = 'active' AND is_online = 1",
+                    [':rid' => $router['id']]
+                );
+                $active = (int) ($row['c'] ?? 0);
+                $custRx = (float) ($row['srx'] ?? 0);
+                $custTx = (float) ($row['stx'] ?? 0);
+            }
+            if ($active === 0) {
+                $cpu = rand(3, 8);
+                $ram = rand(15, 24);
+                $rx = 0.0;
+                $tx = 0.0;
+            } else {
+                $cpu = max(8, min(78, (int) ($router['cpu_load'] ?? 22) + rand(-4, 5)));
+                $ram = max(20, min(84, (int) ($router['ram_usage'] ?? 38) + rand(-3, 4)));
+                $rx = round(max(120, $custRx, (float) ($router['rx_mbps'] ?? 500) + rand(-80, 95)), 2);
+                $tx = round(max(45, $custTx, (float) ($router['tx_mbps'] ?? 180) + rand(-30, 40)), 2);
+            }
 
             if (!empty($router['id'])) {
-                $active = (int) ($this->db->queryOne(
-                    "SELECT COUNT(*) AS c FROM customers WHERE router_id = :rid AND status = 'active' AND is_online = 1",
-                    [':rid' => $router['id']]
-                )['c'] ?? 0);
                 $lat = (float) rand(10, 40) / 10;
                 $this->db->update('routers', [
                     'status' => 'online',
@@ -125,8 +140,9 @@ class MikroTikService
             $latency = round((microtime(true) - $t0) * 1000, 1);
             fclose($sock);
 
+            $detectedRosKey = MikroTikScriptService::detectFromVersionString($version);
             if (!empty($router['id'])) {
-                $this->db->update('routers', [
+                $upd = [
                     'status' => 'online',
                     'cpu_load' => $cpuLoad,
                     'ram_usage' => $ramUsage,
@@ -135,7 +151,11 @@ class MikroTikService
                     'last_latency_ms' => $latency,
                     'last_status_note' => "API terautentikasi ({$latency} ms • {$version}).",
                     'last_sync' => date('Y-m-d H:i:s'),
-                ], 'id = :id', [':id' => $router['id']]);
+                ];
+                if ($detectedRosKey !== '' && (empty($router['ros_version']) || ($router['ros_version'] ?? '') === 'auto')) {
+                    $upd['ros_version'] = $detectedRosKey;
+                }
+                $this->db->update('routers', $upd, 'id = :id', [':id' => $router['id']]);
             }
 
             return [
@@ -143,6 +163,7 @@ class MikroTikService
                 'mode' => 'live',
                 'identity' => $router['name'],
                 'version' => $version,
+                'ros_version_detected' => $detectedRosKey,
                 'cpu_load' => $cpuLoad,
                 'ram_usage' => $ramUsage,
                 'uptime' => $uptime,
@@ -519,13 +540,32 @@ class MikroTikService
 
         foreach ($routers as &$r) {
             $isSim = ($r['mode'] ?? 'simulator') === 'simulator';
+            $cnt = $this->db->queryOne(
+                "SELECT COUNT(*) AS total,
+                        SUM(CASE WHEN is_online = 1 AND status != 'terminated' THEN 1 ELSE 0 END) AS online_cnt,
+                        COALESCE(SUM(CASE WHEN is_online = 1 AND status != 'terminated' THEN current_rx_mbps ELSE 0 END), 0) AS cust_rx,
+                        COALESCE(SUM(CASE WHEN is_online = 1 AND status != 'terminated' THEN current_tx_mbps ELSE 0 END), 0) AS cust_tx
+                 FROM customers WHERE router_id = :rid AND status != 'terminated'",
+                [':rid' => $r['id']]
+            );
+            $onlineCnt = (int) ($cnt['online_cnt'] ?? 0);
+            $custRx = (float) ($cnt['cust_rx'] ?? 0);
+            $custTx = (float) ($cnt['cust_tx'] ?? 0);
+
             if ($r['status'] === 'online') {
                 if ($isSim) {
-                    // Only apply realistic NOC jitter for simulator routers; never falsify LIVE RouterOS stats
-                    $r['cpu_load'] = max(9, min(86, (int) ($r['cpu_load'] ?? 22) + rand(-3, 4)));
-                    $r['ram_usage'] = max(24, min(88, (int) ($r['ram_usage'] ?? 36) + rand(-2, 2)));
-                    $r['rx_mbps'] = round(max(120, (float) ($r['rx_mbps'] ?? 450) + rand(-45, 55)), 2);
-                    $r['tx_mbps'] = round(max(40, (float) ($r['tx_mbps'] ?? 150) + rand(-18, 22)), 2);
+                    if ($onlineCnt === 0) {
+                        $r['cpu_load'] = max(3, min(8, (int) ($r['cpu_load'] ?? 5)));
+                        $r['ram_usage'] = max(14, min(26, (int) ($r['ram_usage'] ?? 18)));
+                        $r['rx_mbps'] = 0.0;
+                        $r['tx_mbps'] = 0.0;
+                    } else {
+                        // Only apply realistic NOC jitter when simulator router actually has active online sessions
+                        $r['cpu_load'] = max(9, min(86, (int) ($r['cpu_load'] ?? 22) + rand(-3, 4)));
+                        $r['ram_usage'] = max(24, min(88, (int) ($r['ram_usage'] ?? 36) + rand(-2, 2)));
+                        $r['rx_mbps'] = round(max(120, $custRx, (float) ($r['rx_mbps'] ?? 450) + rand(-45, 55)), 2);
+                        $r['tx_mbps'] = round(max(40, $custTx, (float) ($r['tx_mbps'] ?? 150) + rand(-18, 22)), 2);
+                    }
                 } else {
                     $r['cpu_load'] = max(0, min(100, (int) ($r['cpu_load'] ?? 0)));
                     $r['ram_usage'] = max(0, min(100, (int) ($r['ram_usage'] ?? 0)));
@@ -540,13 +580,9 @@ class MikroTikService
                 $r['rx_mbps'] = 0.0;
                 $r['tx_mbps'] = 0.0;
             }
-            $cnt = $this->db->queryOne(
-                "SELECT COUNT(*) AS total, SUM(CASE WHEN is_online = 1 AND status != 'terminated' THEN 1 ELSE 0 END) AS online_cnt FROM customers WHERE router_id = :rid AND status != 'terminated'",
-                [':rid' => $r['id']]
-            );
             $r['total_customers'] = (int) ($cnt['total'] ?? 0);
             if ($isSim || (int) ($r['active_sessions'] ?? 0) === 0) {
-                $r['active_sessions'] = (int) ($cnt['online_cnt'] ?? 0);
+                $r['active_sessions'] = $onlineCnt;
             }
             $odpCnt = (int) ($this->db->queryOne(
                 'SELECT COUNT(*) AS c FROM odp_nodes WHERE pop_id = :pid',
@@ -570,6 +606,8 @@ class MikroTikService
             $r['local_failover_active'] = (int) ($r['local_failover_active'] ?? 0);
             $r['backup_synced_count'] = (int) ($r['backup_synced_count'] ?? 0);
             $r['uptime'] = trim((string) ($r['uptime'] ?? '')) ?: '—';
+            $r['ros_version'] = MikroTikScriptService::normalizeVersionKey($r['ros_version'] ?? 'auto', 'auto');
+            $r['ros_version_label'] = MikroTikScriptService::labelFor($r['ros_version']);
             // Security: never leak plaintext RouterOS API password to the browser
             $r['has_password'] = !empty($r['password']);
             unset($r['password']);

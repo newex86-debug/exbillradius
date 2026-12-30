@@ -1491,7 +1491,12 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
 .mono { font-family: var(--font-mono); font-size: 12.5px; }
 .text-muted { color: var(--text-muted); }
 .text-secondary { color: var(--text-secondary); }
-.text-right { text-align: right; }
+.text-right,
+table.data-table th.text-right,
+table.data-table td.text-right { text-align: right; }
+.text-center,
+table.data-table th.text-center,
+table.data-table td.text-center { text-align: center; }
 
 /* Progress Bars */
 .progress-track {

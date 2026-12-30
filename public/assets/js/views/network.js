@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=11.70';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=11.71';
 
 let _routerSearch = '';
 let _routerAreaFilter = '';
@@ -455,29 +455,75 @@ async function toggleRouterAutoFailover(id) {
 // =========================================================================
 // 6. MIKROTIK & NOC LIVE MONITOR
 // =========================================================================
+let _nocSessSearch = '';
+let _nocSessStatus = 'all';
+
 async function noc(el) {
   const res = await api('noc');
   const tel = res.data.telemetry;
   const sessions = res.data.sessions || [];
   state.cache.routers = tel.routers || [];
 
+  const renderSessionRows = () => {
+    const q = _nocSessSearch.trim().toLowerCase();
+    const filtered = sessions.filter(s => {
+      if (_nocSessStatus === 'online' && !Number(s.is_online)) return false;
+      if (_nocSessStatus === 'offline' && (Number(s.is_online) || s.status === 'isolated' || s.status === 'suspended')) return false;
+      if (_nocSessStatus === 'isolated' && s.status !== 'isolated' && s.status !== 'suspended') return false;
+      if (!q) return true;
+      const hay = `${s.full_name || ''} ${s.pppoe_username || ''} ${s.mac_address || ''} ${s.router_name || ''} ${s.mikrotik_profile || ''} ${s.odp_code || ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+    if (!filtered.length) {
+      return `<tr><td colspan="6" class="text-center text-muted" style="padding:26px;">Tidak ada sesi yang cocok dengan filter aktif.</td></tr>`;
+    }
+    return filtered.map(s => `
+      <tr>
+        <td>
+          <div style="font-weight:700;cursor:pointer;" onclick="Views.openCustomerDrawer(${s.id})">${esc(s.full_name)}</div>
+          <div class="mono text-muted" style="font-size:11.5px;">${esc(s.pppoe_username || '-')}${s.mac_address ? ' • ' + esc(s.mac_address) : ''}</div>
+        </td>
+        <td>
+          <div style="font-size:12.5px;">${esc(s.router_name || '-')}</div>
+          <div class="mono text-muted" style="font-size:11px;">${esc(s.mikrotik_profile || '-')} • ${esc(s.odp_code || '-')}</div>
+        </td>
+        <td>${s.service_type === 'hotspot' ? '<span class="badge badge-muted">WiFi</span>' : opticalBadge(s.rx_power_dbm)}</td>
+        <td class="mono" style="font-size:12px;">
+          <span style="color:var(--accent);">↓ ${s.current_rx_mbps}M</span> / <span style="color:var(--purple);">↑ ${s.current_tx_mbps}M</span>
+        </td>
+        <td>${Number(s.is_online) ? statusBadge('online') : statusBadge(s.status === 'isolated' ? 'isolated' : (s.status === 'suspended' ? 'suspended' : 'offline'))}</td>
+        <td class="text-right" style="white-space:nowrap;">
+          <button class="btn btn-ghost btn-sm" style="color:var(--accent);" onclick="Views.openRemoteOntByIp('${escJs(s.static_ip || '')}', ${s.id}, null, '')" title="Remote ONT via IP">🌐 ONT</button>
+          ${Number(s.is_online)
+            ? `<button class="btn btn-danger btn-sm" onclick="Views.sessionAction(${s.id}, 'kick')">Kick</button>`
+            : (s.status === 'active'
+                ? `<button class="btn btn-emerald btn-sm" onclick="Views.sessionAction(${s.id}, 'reconnect')">Reconnect</button>`
+                : (s.status === 'isolated'
+                    ? `<button class="btn btn-ghost btn-sm" onclick="Views.toggleIsolir(${s.id}, false)">Un-Isolir</button>`
+                    : `<button class="btn btn-emerald btn-sm" onclick="Views.toggleIsolir(${s.id}, false)">▶ Aktifkan Cuti</button>`))
+          }
+        </td>
+      </tr>
+    `).join('');
+  };
+
   el.innerHTML = `
     <div class="toolbar">
       <div style="display:flex;gap:12px;flex-wrap:wrap;">
         <span class="badge badge-info mono" id="nocTotalRxBadge">Total RX: ${Number(tel.total_rx_mbps || 0).toFixed(2)} Mbps</span>
         <span class="badge badge-purple mono" id="nocTotalTxBadge">Total TX: ${Number(tel.total_tx_mbps || 0).toFixed(2)} Mbps</span>
-        <span class="badge badge-success">${sessions.filter(s => Number(s.is_online)).length} Sesi Online</span>
+        <span class="badge badge-success" id="nocOnlineSessionsBadge">${sessions.filter(s => Number(s.is_online)).length} Sesi Online</span>
       </div>
       <button class="btn btn-primary btn-sm" onclick="Views.openRouterModal()">+ Tambah Router MikroTik</button>
     </div>
 
     <div class="grid-3">
-      ${(tel.routers || []).map(r => `
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
-            <div>
-              <div style="font-weight:800;font-size:15px;">${esc(r.name)}</div>
-              <div class="mono text-muted" style="font-size:11.5px;">${esc(r.host)}:${r.api_port} • ${esc(r.location || '-')}</div>
+      ${(tel.routers || []).length ? (tel.routers || []).map(r => `
+        <div class="card" style="display:flex;flex-direction:column;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px;">
+            <div style="min-width:0;flex:1;">
+              <div style="font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(r.name)}">${esc(r.name)}</div>
+              <div class="mono text-muted" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(r.host)}:${r.api_port} • ${esc(r.pop_name || r.area_display || r.location || '-')}">${esc(r.host)}:${r.api_port} • ${esc(r.pop_name || r.area_display || r.location || '-')}</div>
             </div>
             ${statusBadge(r.status)}
           </div>
@@ -487,7 +533,7 @@ async function noc(el) {
               ? `<span class="badge badge-info">🔒 VPN ${esc((r.vpn_type || 'WG').toUpperCase())}</span>`
               : '<span class="badge badge-muted">🌐 IP Public</span>'}
             <span class="badge badge-muted mono">Up: ${esc(r.uptime || '—')}</span>
-            <span class="badge badge-info">${r.active_sessions} Online</span>
+            <span class="badge badge-info" data-router-sess="${r.id}">${r.active_sessions} Online</span>
           </div>
           <div style="margin-bottom:8px;">
             <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:3px;"><span>CPU Load</span><b data-router-cpu-txt="${r.id}">${r.cpu_load}%</b></div>
@@ -501,12 +547,12 @@ async function noc(el) {
             <span style="color:var(--accent);" data-router-rx="${r.id}">↓ ${r.rx_mbps} Mbps</span>
             <span style="color:var(--purple);" data-router-tx="${r.id}">↑ ${r.tx_mbps} Mbps</span>
           </div>
-          <div style="display:flex;gap:8px;">
+          <div style="display:flex;gap:8px;margin-top:auto;">
             <button class="btn btn-primary btn-sm" style="flex:1;" onclick="Views.testRouter(${r.id})">⟳ Test &amp; Sync API</button>
             <button class="btn btn-ghost btn-sm" onclick="Views.openRouterModalById(${r.id})">Config</button>
           </div>
         </div>
-      `).join('')}
+      `).join('') : `<div class="card" style="grid-column:1/-1;text-align:center;padding:28px;" class="text-muted">Belum ada router MikroTik terdaftar pada POP ini.</div>`}
     </div>
 
     <div class="card" style="margin-bottom:20px;">
@@ -517,49 +563,40 @@ async function noc(el) {
     </div>
 
     <div class="card">
-      <div class="card-header">
+      <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
         <div><h3 class="card-title">Active PPPoE, Hotspot &amp; Dedicated Sessions</h3><div class="card-subtitle">Monitor pemakaian bandwidth pelanggan &amp; kontrol sesi langsung ke FreeRADIUS / RouterOS</div></div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <input id="nocSessSearchInp" class="input" style="min-width:210px;padding:6px 10px;font-size:12px;" value="${esc(_nocSessSearch)}" placeholder="Cari pelanggan / PPPoE / router...">
+          <select id="nocSessFilterSel" class="input" style="width:auto;padding:6px 10px;font-size:12px;">
+            <option value="all" ${_nocSessStatus === 'all' ? 'selected' : ''}>Semua Status (${sessions.length})</option>
+            <option value="online" ${_nocSessStatus === 'online' ? 'selected' : ''}>Online (${sessions.filter(s => Number(s.is_online)).length})</option>
+            <option value="offline" ${_nocSessStatus === 'offline' ? 'selected' : ''}>Offline</option>
+            <option value="isolated" ${_nocSessStatus === 'isolated' ? 'selected' : ''}>Isolir / Cuti</option>
+          </select>
+        </div>
       </div>
       <div class="table-wrap">
         <table class="data-table">
           <thead><tr><th>Pelanggan / Akun</th><th>Router &amp; Profile</th><th>Optik</th><th>Live Traffic</th><th>Status</th><th class="text-right">Kontrol</th></tr></thead>
-          <tbody>
-            ${sessions.map(s => `
-              <tr>
-                <td>
-                  <div style="font-weight:700;cursor:pointer;" onclick="Views.openCustomerDrawer(${s.id})">${esc(s.full_name)}</div>
-                  <div class="mono text-muted" style="font-size:11.5px;">${esc(s.pppoe_username || '-')}${s.mac_address ? ' • ' + esc(s.mac_address) : ''}</div>
-                </td>
-                <td>
-                  <div style="font-size:12.5px;">${esc(s.router_name || '-')}</div>
-                  <div class="mono text-muted" style="font-size:11px;">${esc(s.mikrotik_profile || '-')} • ${esc(s.odp_code || '-')}</div>
-                </td>
-                <td>${s.service_type === 'hotspot' ? '<span class="badge badge-muted">WiFi</span>' : opticalBadge(s.rx_power_dbm)}</td>
-                <td class="mono" style="font-size:12px;">
-                  <span style="color:var(--accent);">↓ ${s.current_rx_mbps}M</span> / <span style="color:var(--purple);">↑ ${s.current_tx_mbps}M</span>
-                </td>
-                <td>${Number(s.is_online) ? statusBadge('online') : statusBadge(s.status === 'isolated' ? 'isolated' : (s.status === 'suspended' ? 'suspended' : 'offline'))}</td>
-                <td class="text-right" style="white-space:nowrap;">
-                  <button class="btn btn-ghost btn-sm" style="color:var(--accent);" onclick="Views.openRemoteOntByIp('${escJs(s.static_ip || '')}', ${s.id}, 80, 'http')" title="Remote ONT via IP">🌐 ONT</button>
-                  ${Number(s.is_online)
-                    ? `<button class="btn btn-danger btn-sm" onclick="Views.sessionAction(${s.id}, 'kick')">Kick</button>`
-                    : (s.status === 'active'
-                        ? `<button class="btn btn-emerald btn-sm" onclick="Views.sessionAction(${s.id}, 'reconnect')">Reconnect</button>`
-                        : (s.status === 'isolated'
-                            ? `<button class="btn btn-ghost btn-sm" onclick="Views.toggleIsolir(${s.id}, false)">Un-Isolir</button>`
-                            : `<button class="btn btn-emerald btn-sm" onclick="Views.toggleIsolir(${s.id}, false)">▶ Aktifkan Cuti</button>`))
-                  }
-                </td>
-              </tr>
-            `).join('')}
-          </tbody>
+          <tbody id="nocSessionsTbody">${renderSessionRows()}</tbody>
         </table>
       </div>
     </div>
   `;
 
+  document.getElementById('nocSessSearchInp')?.addEventListener('input', (e) => {
+    _nocSessSearch = e.target.value;
+    const tb = document.getElementById('nocSessionsTbody');
+    if (tb) tb.innerHTML = renderSessionRows();
+  });
+  document.getElementById('nocSessFilterSel')?.addEventListener('change', (e) => {
+    _nocSessStatus = e.target.value || 'all';
+    const tb = document.getElementById('nocSessionsTbody');
+    if (tb) tb.innerHTML = renderSessionRows();
+  });
+
   requestAnimationFrame(() => {
-    if (App.syncTelemetrySnapshot) App.syncTelemetrySnapshot(tel);
+    if (window.App?.syncTelemetrySnapshot) window.App.syncTelemetrySnapshot(tel);
   });
 }
 

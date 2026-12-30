@@ -196,10 +196,10 @@ class NetworkController
             Response::ok(['id' => $id], 'Konfigurasi Router MikroTik & NAS RADIUS berhasil diperbarui.');
         }
 
-        $data['cpu_load'] = $mode === 'simulator' ? 18 : 0;
-        $data['ram_usage'] = $mode === 'simulator' ? 32 : 0;
-        $data['rx_mbps'] = $mode === 'simulator' ? 280.0 : 0.0;
-        $data['tx_mbps'] = $mode === 'simulator' ? 95.0 : 0.0;
+        $data['cpu_load'] = $mode === 'simulator' ? 5 : 0;
+        $data['ram_usage'] = $mode === 'simulator' ? 18 : 0;
+        $data['rx_mbps'] = 0.0;
+        $data['tx_mbps'] = 0.0;
         $data['uptime'] = $mode === 'simulator' ? '0d 00h 01m' : '—';
         $data['created_at'] = date('Y-m-d H:i:s');
         $newId = $this->db->insert('routers', $data);
