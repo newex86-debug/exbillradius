@@ -3,7 +3,7 @@ namespace App\Core;
 
 class Schema
 {
-    public const SCHEMA_VERSION = '2026_12_30_005_reseller_partner_onboarding';
+    public const SCHEMA_VERSION = '2026_12_30_006_voucher_cashbook_sync';
     /** @var array<string, bool> */
     private static array $initializedDbs = [];
 
@@ -1098,6 +1098,10 @@ class Schema
         self::ensureColumnExists($db, 'vouchers', 'sold_by', $isMysql ? "VARCHAR(120) DEFAULT ''" : "TEXT DEFAULT ''");
         self::ensureColumnExists($db, 'vouchers', 'buyer_name', $isMysql ? "VARCHAR(120) DEFAULT ''" : "TEXT DEFAULT ''");
         self::ensureColumnExists($db, 'vouchers', 'buyer_phone', $isMysql ? "VARCHAR(40) DEFAULT ''" : "TEXT DEFAULT ''");
+        // Idempotent backfill for legacy portal reseller saldo batches missing reseller_pay_method
+        $db->execute(
+            "UPDATE vouchers SET reseller_pay_method = 'saldo', sale_channel = CASE WHEN COALESCE(sale_channel, '') = '' THEN 'reseller_saldo' ELSE sale_channel END WHERE reseller_id IS NOT NULL AND COALESCE(reseller_pay_method, '') = '' AND COALESCE(is_kasbon, 0) = 0"
+        );
         self::ensureColumnExists($db, 'payment_gateway_transactions', 'tx_purpose', $isMysql ? "VARCHAR(30) DEFAULT 'invoice'" : "TEXT DEFAULT 'invoice'");
         self::ensureColumnExists($db, 'payment_gateway_transactions', 'reseller_id', 'INTEGER NULL');
         self::ensureColumnExists($db, 'payment_gateway_transactions', 'topup_request_id', 'INTEGER NULL');

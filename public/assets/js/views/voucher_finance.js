@@ -1,7 +1,7 @@
 /**
  * VizBill — Keuangan & Profitabilitas Voucher Hotspot
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.61';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.62';
 
 let _vfTab = 'wallets'; // 'wallets' | 'monitoring' | 'ledger' | 'profiles' | 'expenses'
 let _vfWalletFilter = 'all'; // 'all' | 'saldo' | 'piutang'
@@ -292,6 +292,7 @@ export async function voucher_finance(el, forcedTab = null) {
         <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="window.open('${escJs(buildVfUrl('print.php?type=voucher_finance&'))}','_blank','noopener')">🖨 Cetak</button>
         <button type="button" class="btn btn-ghost btn-sm" onclick="Views.switchVoucherFinanceTab('${_vfTab === 'ledger' ? 'wallets' : 'ledger'}')">⇄ ${_vfTab === 'ledger' ? 'Rekap Mitra' : 'Mutasi'}</button>
         <button type="button" class="btn btn-danger btn-sm" onclick="Views.openVoucherExpenseModal()">+ Beban Mitra</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="window.App?.navigate?.('system_guide')" title="Buka Panduan Alur Voucher & Keuangan">📘 Panduan</button>
       </div>
 
       <div class="ex-summary-bar">

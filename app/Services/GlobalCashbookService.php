@@ -214,14 +214,14 @@ class GlobalCashbookService
             ];
         }
 
-        // 4. Reseller Deposit Top-Ups (Completed cash inflows)
+        // 4. Reseller Deposit Top-Ups & Direct Balance Settlements (Completed cash inflows)
         $topupRows = $this->db->query(
-            "SELECT rt.id, rt.tx_no, rt.net_amount, rt.payment_method, rt.notes, rt.created_by, rt.created_at, rt.pop_id,
+            "SELECT rt.id, rt.tx_no, rt.tx_type, rt.net_amount, rt.payment_method, rt.notes, rt.created_by, rt.created_at, rt.pop_id,
                     r.name AS reseller_name, pop.code AS pop_code
              FROM reseller_transactions rt
              JOIN resellers r ON r.id = rt.reseller_id
              LEFT JOIN pops pop ON pop.id = rt.pop_id
-             WHERE rt.tx_type = 'topup' AND rt.status = 'completed' AND COALESCE(rt.reference_type, '') NOT IN ('reseller_bill_payment', 'reseller_bill')"
+             WHERE rt.tx_type IN ('topup', 'settlement') AND rt.status = 'completed' AND COALESCE(rt.reference_type, '') NOT IN ('reseller_bill_payment', 'reseller_bill')"
         );
         foreach ($topupRows as $r) {
             $amt = round((float) ($r['net_amount'] ?? 0), 2);
@@ -233,19 +233,20 @@ class GlobalCashbookService
             if ($ym !== '') {
                 $periodSet[$ym] = true;
             }
+            $isSettleTx = ((string) ($r['tx_type'] ?? 'topup')) === 'settlement';
             $accId = $this->mapMethodToAccountId((string) ($r['payment_method'] ?? 'Transfer Bank'), $roleAccounts, $defaultAccId);
             $popId = (int) ($r['pop_id'] ?: 1);
             $allEvents[] = [
-                'uid'           => 'topup-' . $r['id'],
-                'sort_seq'      => 250000 + (int) $r['id'],
+                'uid'           => ($isSettleTx ? 'rtset-' : 'topup-') . $r['id'],
+                'sort_seq'      => ($isSettleTx ? 255000 : 250000) + (int) $r['id'],
                 'tx_date'       => $dt,
                 'tx_day'        => substr($dt, 0, 10),
                 'ref_no'        => (string) ($r['tx_no'] ?? ''),
                 'direction'     => 'in',
-                'source'        => 'reseller_topup',
-                'source_label'  => 'Top-Up Reseller',
-                'category'      => 'Top-Up Saldo Deposit Mitra',
-                'title'         => 'Top-Up Deposit: ' . ($r['reseller_name'] ?? 'Mitra'),
+                'source'        => $isSettleTx ? 'reseller_settlement' : 'reseller_topup',
+                'source_label'  => $isSettleTx ? 'Pelunasan Reseller' : 'Top-Up Reseller',
+                'category'      => $isSettleTx ? 'Setoran Saldo Mitra' : 'Top-Up Saldo Deposit Mitra',
+                'title'         => ($isSettleTx ? 'Setoran Saldo: ' : 'Top-Up Deposit: ') . ($r['reseller_name'] ?? 'Mitra'),
                 'notes'         => (string) ($r['notes'] ?? ''),
                 'method'        => (string) ($r['payment_method'] ?? 'Transfer Bank'),
                 'actor'         => (string) ($r['created_by'] ?: 'Admin'),
@@ -317,7 +318,7 @@ class GlobalCashbookService
              LEFT JOIN pops pop ON pop.id = COALESCE(rt.pop_id, res.pop_id, 1)
              WHERE v.price > 0 AND COALESCE(v.is_unlimited, 0) = 0
                AND (
-                    ((COALESCE(v.reseller_name, '') = '' OR (v.reseller_id IS NULL AND (v.reseller_name LIKE 'Portal Mandiri%' OR v.batch_code LIKE 'PORTAL-%'))) AND COALESCE(v.is_kasbon, 0) = 0 AND v.status IN ('active', 'used', 'expired'))
+                    ((COALESCE(v.reseller_name, '') = '' OR (v.reseller_id IS NULL AND (v.reseller_name LIKE 'Portal Mandiri%' OR v.batch_code LIKE 'PORTAL-%'))) AND COALESCE(v.is_kasbon, 0) = 0 AND (v.status IN ('active', 'used', 'expired') OR LOWER(COALESCE(v.sale_channel, '')) IN ('kantor_cash', 'kantor_transfer', 'kantor_qris', 'system_portal')))
                     OR (COALESCE(v.reseller_name, '') = '' AND COALESCE(v.is_kasbon, 0) = 1 AND v.kasbon_status = 'paid')
                     OR LOWER(COALESCE(v.reseller_pay_method, '')) = 'tunai'
                )"

@@ -91,6 +91,7 @@ return static function (Router $router): void {
     $router->authRoute('whatsapp_template_save', fn (Container $c, array $actor) => $c->get('opsCtrl')->saveWaTemplate($actor));
     $router->authRoute('settings', fn (Container $c) => $c->get('opsCtrl')->getSettings());
     $router->authRoute('settings_save', fn (Container $c, array $actor) => $c->get('opsCtrl')->saveSettings($actor));
+    $router->authRoute('system_guide', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->systemGuide($popScope));
     $router->authRoute('branding_get', fn (Container $c) => $c->get('opsCtrl')->getBranding());
     $router->authRoute('branding_save', fn (Container $c, array $actor) => $c->get('opsCtrl')->saveBranding($actor));
     $router->authRoute('branding_upload', fn (Container $c, array $actor) => $c->get('opsCtrl')->uploadBrandingLogo($actor));

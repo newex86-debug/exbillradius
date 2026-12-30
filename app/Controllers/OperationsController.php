@@ -8,6 +8,7 @@ use App\Services\BillingService;
 use App\Services\BrandingService;
 use App\Services\NotificationService;
 use App\Services\RadiusService;
+use App\Services\SystemGuideService;
 use App\Services\VoucherFinanceService;
 use App\Services\VoucherMonitorService;
 use App\Services\VoucherSalesService;
@@ -1475,6 +1476,13 @@ class OperationsController
                 'server_time' => date('Y-m-d H:i:s'),
             ],
         ]);
+    }
+
+    public function systemGuide(?int $popScope = null): never
+    {
+        $force = !empty($_GET['refresh']) && $_GET['refresh'] === '1';
+        $guide = new SystemGuideService($this->db);
+        Response::ok($guide->getGuidePayload($popScope, $force));
     }
 
     public function getBranding(): never

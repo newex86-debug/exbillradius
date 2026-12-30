@@ -83,12 +83,12 @@ class VoucherFinanceService
              ORDER BY v.id DESC"
         );
 
-        // 2. Load reseller bills for Kasbon/Konsinyasi (used to avoid any double counting)
+        // 2. Load reseller bills (Kasbon, Konsinyasi & Isi Saldo Kasbon) so receivables & wallet totals stay complete
         $resellerBills = $this->db->query(
             "SELECT rb.*, COALESCE(r.phone, rb.reseller_phone) AS eff_phone
              FROM reseller_bills rb
              LEFT JOIN resellers r ON r.id = rb.reseller_id
-             WHERE rb.bill_type IN ('kasbon', 'konsinyasi') AND rb.status != 'void'
+             WHERE rb.bill_type IN ('kasbon', 'konsinyasi', 'topup_credit') AND rb.status != 'void'
              ORDER BY rb.id DESC"
         );
         $billedBatches = [];
@@ -99,13 +99,13 @@ class VoucherFinanceService
             }
         }
 
-        // 3. Load reseller_bill_payments (validated & pending) for Kasbon/Konsinyasi
+        // 3. Load reseller_bill_payments (validated & pending) for Kasbon, Konsinyasi & Topup Kasbon
         $billPayments = $this->db->query(
             "SELECT rbp.*, rb.bill_no, rb.reseller_name, rb.bill_type, rb.batch_code, rb.area,
                     COALESCE(rbp.validation_status, 'validated') AS validation_status
              FROM reseller_bill_payments rbp
              JOIN reseller_bills rb ON rb.id = rbp.bill_id
-             WHERE rb.bill_type IN ('kasbon', 'konsinyasi') AND rb.status != 'void'
+             WHERE rb.bill_type IN ('kasbon', 'konsinyasi', 'topup_credit') AND rb.status != 'void'
              ORDER BY COALESCE(rbp.validated_at, rbp.paid_at) DESC, rbp.id DESC"
         );
 
@@ -181,12 +181,14 @@ class VoucherFinanceService
             }
 
             $pm = strtolower(trim((string) ($v['reseller_pay_method'] ?? '')));
+            $scLow = strtolower(trim((string) ($v['sale_channel'] ?? '')));
             $isKasbon = ((int) ($v['is_kasbon'] ?? 0) === 1) || in_array($pm, ['kasbon', 'konsinyasi'], true);
             $ch = match (true) {
-                $pm === 'konsinyasi' => 'konsinyasi',
-                $pm === 'kasbon' || $isKasbon => 'kasbon',
-                $pm === 'saldo' => 'saldo',
-                $pm === 'tunai' || $hasRes => 'tunai',
+                $hasRes && $pm === 'konsinyasi' => 'konsinyasi',
+                $hasRes && ($pm === 'kasbon' || $isKasbon) => 'kasbon',
+                $hasRes && ($pm === 'saldo' || $scLow === 'reseller_saldo') => 'saldo',
+                $hasRes && $pm === 'tunai' => 'tunai',
+                $hasRes => 'saldo',
                 default => 'retail',
             };
 
@@ -227,18 +229,23 @@ class VoucherFinanceService
             $netIsp = max(0.0, round($gross - $comm, 2));
 
             $isSold = in_array((string) ($v['status'] ?? 'unused'), ['active', 'used', 'expired'], true);
-            $isUnused = !$isSold;
+            $isUpfrontOffice = ($ch === 'retail') && empty($v['is_kasbon']) && in_array($scLow, ['kantor_cash', 'kantor_transfer', 'kantor_qris', 'system_portal'], true);
+            $isPaidOfficeKasbon = ($ch === 'retail') && !empty($v['is_kasbon']) && ((string) ($v['kasbon_status'] ?? '') === 'paid');
+            $isRetailCashEligible = $isUpfrontOffice || ($ch === 'retail' && empty($v['is_kasbon']) && $isSold) || $isPaidOfficeKasbon;
+            $isUnused = !$isSold && !$isUpfrontOffice;
 
             // Stock potential reflects currently unsold retail/direct inventory (regardless of period, respecting POP/filters)
-            if ($isUnused && $ch === 'retail') {
+            if ($isUnused && $ch === 'retail' && empty($v['is_kasbon'])) {
                 $summary['unused_count']++;
                 $summary['potential_stock_gross'] += $gross;
                 $summary['potential_stock_net'] += $netIsp;
             }
 
-            $effActivityDt = ($ch === 'retail' && $isSold && !empty($v['used_at']))
-                ? (string) $v['used_at']
-                : (string) ($v['created_at'] ?? '');
+            $effActivityDt = $isPaidOfficeKasbon && !empty($v['kasbon_paid_at'])
+                ? (string) $v['kasbon_paid_at']
+                : (($ch === 'retail' && ($isSold || $isUpfrontOffice) && !empty($v['used_at']))
+                    ? (string) $v['used_at']
+                    : (string) ($v['created_at'] ?? ''));
 
             if (!$this->matchesDateWindow($effActivityDt, $period, $dateFrom, $dateTo)) {
                 continue;
@@ -246,7 +253,7 @@ class VoucherFinanceService
 
             $summary['total_issued_count']++;
             $channelDefs[$ch]['qty_total']++;
-            if ($isSold) {
+            if ($isSold || $isUpfrontOffice) {
                 $summary['sold_count']++;
                 $channelDefs[$ch]['qty_sold']++;
             } else {
@@ -254,9 +261,9 @@ class VoucherFinanceService
             }
 
             // Economic Omzet Value:
-            // - For retail: counted upon sale/activation (active/used)
+            // - For retail: counted upon sale/activation/upfront office POS
             // - For reseller batches (tunai/saldo/kasbon/konsinyasi): counted when issued to partner
-            $countAsEconomicOmzet = ($ch !== 'retail') || $isSold;
+            $countAsEconomicOmzet = ($ch !== 'retail') || $isSold || $isUpfrontOffice || $isPaidOfficeKasbon;
             if ($countAsEconomicOmzet) {
                 $summary['gross_omzet'] += $gross;
                 $summary['commission_total'] += $comm;
@@ -277,9 +284,9 @@ class VoucherFinanceService
                 }
             }
 
-            // Realized Cash from Retail Sold OR Reseller Upfront (Tunai / Saldo)
+            // Realized Cash from Retail/Office Sold + Reseller Tunai (Saldo Deposit cash enters at Top-Up, not here)
             $batchCode = (string) ($v['batch_code'] ?? '');
-            if ($ch === 'retail' && $isSold) {
+            if ($ch === 'retail' && $isRetailCashEligible) {
                 $summary['retail_cash_in'] += $netIsp;
                 $summary['confirmed_cash_in'] += $netIsp;
                 $channelDefs['retail']['collected'] += $netIsp;
@@ -287,16 +294,16 @@ class VoucherFinanceService
                 if ($dayKey !== '' && isset($dailyMap[$dayKey])) {
                     $dailyMap[$dayKey]['cash_in'] += $netIsp;
                 }
-                $bKey = 'RETAIL|' . $dayKey . '|' . ($v['package_id'] ?? $v['profile_name']);
+                $bKey = 'RETAIL|' . $dayKey . '|' . ($v['package_id'] ?? $v['profile_name']) . '|' . ($scLow ?: 'ret');
                 if (!isset($batchCashSummary[$bKey])) {
                     $batchCashSummary[$bKey] = [
                         'id'             => 'ret-' . md5($bKey),
                         'tx_date'        => $effActivityDt,
                         'ref_no'         => $batchCode ?: ('RETAIL-' . str_replace('-', '', $dayKey)),
-                        'title'          => 'Penjualan Retail: ' . ($v['package_name'] ?: $v['profile_name']),
-                        'partner'        => 'Retail / Portal Mandiri',
+                        'title'          => 'Penjualan Retail/Kantor: ' . ($v['package_name'] ?: $v['profile_name']),
+                        'partner'        => $scLow !== '' && str_starts_with($scLow, 'kantor_') ? 'Kasir Kantor' : 'Retail / Portal Mandiri',
                         'channel'        => 'retail',
-                        'channel_label'  => 'Retail / Portal Mandiri',
+                        'channel_label'  => 'Retail / Kantor',
                         'qty'            => 0,
                         'gross'          => 0.0,
                         'commission'     => 0.0,
@@ -308,7 +315,11 @@ class VoucherFinanceService
                 $batchCashSummary[$bKey]['qty']++;
                 $batchCashSummary[$bKey]['gross'] += $gross;
                 $batchCashSummary[$bKey]['net_amount'] += $netIsp;
-            } elseif (in_array($ch, ['tunai', 'saldo'], true)) {
+            } elseif ($ch === 'retail' && !empty($v['is_kasbon']) && ((string) ($v['kasbon_status'] ?? '') !== 'paid')) {
+                $summary['unpaid_receivable'] += $netIsp;
+                $summary['unpaid_receivable_count']++;
+                $channelDefs['retail']['outstanding'] += $netIsp;
+            } elseif ($ch === 'tunai') {
                 $summary['reseller_upfront_cash_in'] += $netIsp;
                 $summary['confirmed_cash_in'] += $netIsp;
                 $channelDefs[$ch]['collected'] += $netIsp;
@@ -316,7 +327,7 @@ class VoucherFinanceService
                 if ($dayKey !== '' && isset($dailyMap[$dayKey])) {
                     $dailyMap[$dayKey]['cash_in'] += $netIsp;
                 }
-                $bKey = strtoupper($ch) . '|' . $batchCode;
+                $bKey = 'TUNAI|' . $batchCode;
                 if (!isset($batchCashSummary[$bKey])) {
                     $batchCashSummary[$bKey] = [
                         'id'             => 'upf-' . md5($bKey),
@@ -325,13 +336,37 @@ class VoucherFinanceService
                         'title'          => 'Order Batch ' . ($v['package_name'] ?: $v['profile_name']),
                         'partner'        => $rName ?: 'Reseller',
                         'channel'        => $ch,
-                        'channel_label'  => $ch === 'saldo' ? 'Potong Saldo Deposit' : 'Reseller Tunai Kasir',
+                        'channel_label'  => 'Reseller Tunai Kasir',
                         'qty'            => 0,
                         'gross'          => 0.0,
                         'commission'     => 0.0,
                         'net_amount'     => 0.0,
                         'status'         => 'confirmed',
-                        'status_label'   => $ch === 'saldo' ? 'Potong Saldo' : 'Tunai Kasir',
+                        'status_label'   => 'Tunai Kasir',
+                    ];
+                }
+                $batchCashSummary[$bKey]['qty']++;
+                $batchCashSummary[$bKey]['gross'] += $gross;
+                $batchCashSummary[$bKey]['commission'] += $comm;
+                $batchCashSummary[$bKey]['net_amount'] += $netIsp;
+            } elseif ($ch === 'saldo') {
+                $channelDefs['saldo']['collected'] += $netIsp;
+                $bKey = 'SALDO|' . $batchCode;
+                if (!isset($batchCashSummary[$bKey])) {
+                    $batchCashSummary[$bKey] = [
+                        'id'             => 'sld-' . md5($bKey),
+                        'tx_date'        => $effActivityDt,
+                        'ref_no'         => $batchCode,
+                        'title'          => 'Order Potong Saldo ' . ($v['package_name'] ?: $v['profile_name']),
+                        'partner'        => $rName ?: 'Reseller',
+                        'channel'        => 'saldo',
+                        'channel_label'  => 'Potong Saldo Deposit (Non-Kas)',
+                        'qty'            => 0,
+                        'gross'          => 0.0,
+                        'commission'     => 0.0,
+                        'net_amount'     => 0.0,
+                        'status'         => 'confirmed',
+                        'status_label'   => 'Potong Saldo',
                     ];
                 }
                 $batchCashSummary[$bKey]['qty']++;
@@ -555,7 +590,9 @@ class VoucherFinanceService
                     'overdue_debt'      => 0.0,
                 ];
             }
-            $resellerMap[$rKey]['paid_cash'] += $amt;
+            if ($isNonDepositCash) {
+                $resellerMap[$rKey]['paid_cash'] += $amt;
+            }
 
             $ledger[] = [
                 'id'            => 'rbp-' . $bp['id'],
@@ -610,6 +647,130 @@ class VoucherFinanceService
                 'net_amount'    => -$amt,
                 'status'        => 'expense',
                 'status_label'  => 'Biaya Voucher',
+            ];
+        }
+
+        // 6b. Realized Cash from Reseller Deposit Top-Ups & Direct Settlements (aligned with GlobalCashbook #4)
+        $topupCashRows = $this->db->query(
+            "SELECT rt.*, r.name AS r_name
+             FROM reseller_transactions rt
+             JOIN resellers r ON r.id = rt.reseller_id
+             WHERE rt.tx_type IN ('topup', 'settlement') AND rt.status = 'completed'
+               AND COALESCE(rt.reference_type, '') NOT IN ('reseller_bill_payment', 'reseller_bill')
+             ORDER BY rt.id DESC"
+        );
+        foreach ($topupCashRows as $tr) {
+            $dt = (string) ($tr['created_at'] ?? '');
+            $ymT = substr($dt, 0, 7);
+            if ($ymT !== '') {
+                $periodSet[$ymT] = true;
+            }
+            if ($effPop && (int) ($tr['pop_id'] ?? 1) !== $effPop) {
+                continue;
+            }
+            if ($channelFilter !== 'all' && !in_array($channelFilter, ['saldo', 'tunai'], true)) {
+                continue;
+            }
+            $rNameT = trim((string) ($tr['r_name'] ?? 'Mitra'));
+            if ($resellerFilter !== 'all' && strcasecmp($rNameT, $resellerFilter) !== 0) {
+                continue;
+            }
+            if ($packageFilter !== 'all') {
+                continue;
+            }
+            if (!$this->matchesDateWindow($dt, $period, $dateFrom, $dateTo)) {
+                continue;
+            }
+            $amtT = round((float) ($tr['net_amount'] ?? 0), 2);
+            if ($amtT <= 0) {
+                continue;
+            }
+            if ($q !== '') {
+                $hayT = strtolower(implode(' ', [$tr['tx_no'] ?? '', $rNameT, $tr['payment_method'] ?? '', $tr['notes'] ?? '']));
+                if (!str_contains($hayT, $q)) {
+                    continue;
+                }
+            }
+            $isSettleT = ((string) ($tr['tx_type'] ?? 'topup')) === 'settlement';
+            $summary['reseller_upfront_cash_in'] += $amtT;
+            $summary['confirmed_cash_in'] += $amtT;
+            $dayKey = substr($dt, 0, 10);
+            if ($dayKey !== '') {
+                if (!isset($dailyMap[$dayKey])) {
+                    $dailyMap[$dayKey] = ['date' => $dayKey, 'gross' => 0.0, 'net_isp' => 0.0, 'commission' => 0.0, 'cash_in' => 0.0];
+                }
+                $dailyMap[$dayKey]['cash_in'] += $amtT;
+            }
+            $ledger[] = [
+                'id'            => ($isSettleT ? 'rtset-' : 'rttop-') . $tr['id'],
+                'tx_date'       => $dt,
+                'ref_no'        => (string) ($tr['tx_no'] ?? ''),
+                'title'         => ($isSettleT ? 'Setoran Saldo: ' : 'Top-Up Deposit: ') . $rNameT,
+                'partner'       => $rNameT,
+                'channel'       => $isSettleT ? 'tunai' : 'saldo',
+                'channel_label' => ($isSettleT ? 'Setoran Saldo' : 'Top-Up Deposit') . ' • ' . ($tr['payment_method'] ?? 'Transfer'),
+                'qty'           => 0,
+                'gross'         => $amtT,
+                'commission'    => 0.0,
+                'net_amount'    => $amtT,
+                'status'        => 'confirmed',
+                'status_label'  => 'Kas Masuk',
+            ];
+        }
+
+        // 6c. Archived Voucher Renewals (ARC- entries saved before Timer Reset 0, aligned with GlobalCashbook #7)
+        $arcRows = $this->db->query(
+            "SELECT * FROM cashbook_entries WHERE COALESCE(status, 'posted') = 'posted' AND (entry_no LIKE 'ARC-%' OR category = 'Penjualan Voucher (Siklus Sebelum Perpanjang)') ORDER BY id DESC"
+        );
+        foreach ($arcRows as $ar) {
+            $dt = (string) ($ar['entry_date'] ?? substr((string) ($ar['created_at'] ?? ''), 0, 10));
+            $fullDt = strlen($dt) === 10 ? ($dt . ' ' . substr((string) ($ar['created_at'] ?? '12:00:00'), 11, 8)) : $dt;
+            $ymA = substr($dt, 0, 7);
+            if ($ymA !== '') {
+                $periodSet[$ymA] = true;
+            }
+            if ($effPop && (int) ($ar['pop_id'] ?? 1) !== $effPop) {
+                continue;
+            }
+            if ($channelFilter !== 'all' || $resellerFilter !== 'all' || $packageFilter !== 'all') {
+                continue;
+            }
+            if (!$this->matchesDateWindow($dt, $period, $dateFrom, $dateTo)) {
+                continue;
+            }
+            $amtA = round((float) ($ar['amount'] ?? 0), 2);
+            if ($amtA <= 0) {
+                continue;
+            }
+            if ($q !== '') {
+                $hayA = strtolower(implode(' ', [$ar['entry_no'] ?? '', $ar['title'] ?? '', $ar['notes'] ?? '', $ar['reference_no'] ?? '']));
+                if (!str_contains($hayA, $q)) {
+                    continue;
+                }
+            }
+            $summary['retail_cash_in'] += $amtA;
+            $summary['confirmed_cash_in'] += $amtA;
+            $dayKey = substr($dt, 0, 10);
+            if ($dayKey !== '') {
+                if (!isset($dailyMap[$dayKey])) {
+                    $dailyMap[$dayKey] = ['date' => $dayKey, 'gross' => 0.0, 'net_isp' => 0.0, 'commission' => 0.0, 'cash_in' => 0.0];
+                }
+                $dailyMap[$dayKey]['cash_in'] += $amtA;
+            }
+            $ledger[] = [
+                'id'            => 'arc-' . $ar['id'],
+                'tx_date'       => $fullDt,
+                'ref_no'        => (string) ($ar['entry_no'] ?? ''),
+                'title'         => (string) ($ar['title'] ?? 'Arsip Perpanjang Voucher'),
+                'partner'       => 'Arsip Siklus Voucher',
+                'channel'       => 'retail',
+                'channel_label' => 'Perpanjang Voucher (Siklus Sebelumnya)',
+                'qty'           => 1,
+                'gross'         => $amtA,
+                'commission'    => 0.0,
+                'net_amount'    => $amtA,
+                'status'        => 'confirmed',
+                'status_label'  => 'Arsip Kas',
             ];
         }
 
@@ -800,7 +961,7 @@ class VoucherFinanceService
         }
         $rwSummary['saldo_beredar'] = round($rwSummary['saldo_beredar'], 2);
         $rwSummary['setoran_modal_total'] = round($sumSetoranModal, 2);
-        $rwSummary['total_pemasukan'] = round(max($summary['confirmed_cash_in'], $sumSetoranModal), 2);
+        $rwSummary['total_pemasukan'] = round($summary['confirmed_cash_in'], 2);
         $rwSummary['kas_bersih'] = round($rwSummary['total_pemasukan'] - $rwSummary['beban_mitra'], 2);
 
         // 8. Reseller Voucher Sales Monitoring (Paket Profile Cards + Per-Reseller Sales Scorecard)

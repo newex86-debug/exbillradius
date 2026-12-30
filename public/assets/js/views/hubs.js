@@ -1,7 +1,7 @@
 /**
  * VizBill — Unified Tabbed Hub Views (Jaringan & NOC, Master Data, Komunikasi & Sistem)
  */
-import { esc } from './shared.js?v=11.61';
+import { esc } from './shared.js?v=11.62';
 
 const HUB_DEFS = {
   voucher_hub: {
@@ -59,13 +59,14 @@ const HUB_DEFS = {
   },
   system_hub: {
     title: 'Komunikasi & Sistem',
-    subtitle: 'Smart AI Insights, WhatsApp Gateway, Pengaturan Aplikasi & Manajemen Sewa SaaS',
+    subtitle: 'Smart AI Insights, WhatsApp Gateway, Pengaturan Aplikasi, Manajemen Sewa SaaS & Panduan Auto-Sync',
     tabs: [
-      { id: 'intelligence', label: 'Smart AI Insights',  icon: '🧠', badge: 'AI' },
-      { id: 'whatsapp',     label: 'WhatsApp Gateway',   icon: '💬' },
-      { id: 'settings',     label: 'Pengaturan & Audit',  icon: '⚙️' },
-      { id: 'saas_manager', label: 'Sewa SaaS & Tenant',  icon: '💼', badge: 'SAAS' },
+      { id: 'intelligence', label: 'Smart AI Insights',    icon: '🧠', badge: 'AI' },
+      { id: 'whatsapp',     label: 'WhatsApp Gateway',     icon: '💬' },
+      { id: 'settings',     label: 'Pengaturan & Audit',   icon: '⚙️' },
+      { id: 'saas_manager', label: 'Sewa SaaS & Tenant',   icon: '💼', badge: 'SAAS' },
       { id: 'migration',    label: 'Migrasi Billing Lain', icon: '🚚', badge: 'IMPORT' },
+      { id: 'system_guide', label: 'Panduan & Auto-Docs',  icon: '📘', badge: 'AUTO' },
     ],
   },
 };

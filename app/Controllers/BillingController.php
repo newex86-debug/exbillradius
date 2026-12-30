@@ -742,104 +742,66 @@ class BillingController
     public function financeOverview(?int $popId = null): never
     {
         $period = trim((string) ($_GET['period'] ?? date('Y-m')));
-        $cAnd = $popId ? ' AND c.pop_id = :pid' : '';
-        $eWhere = $popId ? ' WHERE pop_id = :pid' : '';
-        $pArg = $popId ? [':pid' => $popId] : [];
-
-        $rAnd = $popId ? ' AND rbp.pop_id = :pid' : '';
-        $custPayments = $this->db->query(
-            "SELECT pay.id, pay.receipt_no, pay.amount, pay.method, COALESCE(pay.validated_at, pay.paid_at) AS paid_at, c.full_name, c.customer_code, i.invoice_no, i.billing_period, 'customer' AS source_type
-             FROM payments pay
-             JOIN customers c ON c.id = pay.customer_id
-             JOIN invoices i ON i.id = pay.invoice_id
-             WHERE COALESCE(pay.validation_status, 'validated') = 'validated'
-               AND COALESCE(pay.method, '') NOT IN ('Auto-Deduct Saldo Deposit', 'Saldo Deposit'){$cAnd}
-             ORDER BY COALESCE(pay.validated_at, pay.paid_at) DESC LIMIT 60",
-            $pArg
-        );
-        $resellerPayments = $this->db->query(
-            "SELECT rbp.id, rbp.payment_no AS receipt_no, rbp.amount, rbp.payment_method AS method, COALESCE(rbp.validated_at, rbp.paid_at) AS paid_at,
-                    COALESCE(rb.reseller_name, 'Mitra') AS full_name,
-                    COALESCE(r.code, rb.bill_no) AS customer_code,
-                    rb.bill_no AS invoice_no,
-                    SUBSTR(COALESCE(rbp.validated_at, rbp.paid_at), 1, 7) AS billing_period,
-                    'reseller' AS source_type
-             FROM reseller_bill_payments rbp
-             JOIN reseller_bills rb ON rb.id = rbp.bill_id
-             LEFT JOIN resellers r ON r.id = rbp.reseller_id
-             WHERE COALESCE(rbp.validation_status, 'validated') = 'validated'
-               AND rbp.payment_method != 'Saldo Deposit'{$rAnd}
-             ORDER BY COALESCE(rbp.validated_at, rbp.paid_at) DESC LIMIT 40",
-            $pArg
-        );
-        foreach ($resellerPayments as &$rp) {
-            $rp['full_name'] = 'Reseller: ' . $rp['full_name'];
+        if ($period === '') {
+            $period = date('Y-m');
         }
-        unset($rp);
-        $payments = array_merge($custPayments, $resellerPayments);
-        usort($payments, static fn (array $a, array $b): int => strcmp((string) ($b['paid_at'] ?? ''), (string) ($a['paid_at'] ?? '')));
-        $payments = array_slice($payments, 0, 60);
+        $monthData = $this->cashbook->getOverview($popId, ['period' => $period, 'unlimited' => true]);
+        $allData = $this->cashbook->getOverview($popId, ['period' => 'all', 'unlimited' => true]);
+
+        $revMonth = (float) ($monthData['summary']['total_in'] ?? 0);
+        $expMonth = (float) ($monthData['summary']['total_out'] ?? 0);
+        $revAll = (float) ($allData['summary']['total_in'] ?? 0);
+        $expAll = (float) ($allData['summary']['total_out'] ?? 0);
+
+        $payments = [];
+        foreach ($monthData['ledger'] ?? [] as $ev) {
+            if (($ev['direction'] ?? '') !== 'in') {
+                continue;
+            }
+            $payments[] = [
+                'id'             => $ev['uid'] ?? '',
+                'receipt_no'     => $ev['ref_no'] ?? '',
+                'amount'         => (float) ($ev['amount'] ?? 0),
+                'method'         => $ev['method'] ?? 'Tunai',
+                'paid_at'        => $ev['tx_date'] ?? '',
+                'full_name'      => $ev['title'] ?? '-',
+                'customer_code'  => $ev['source_label'] ?? '',
+                'invoice_no'     => $ev['ref_no'] ?? '',
+                'billing_period' => substr((string) ($ev['tx_date'] ?? ''), 0, 7),
+                'source_type'    => ($ev['source'] ?? '') === 'reseller_settlement' ? 'reseller' : ($ev['source'] ?? 'cashbook'),
+            ];
+            if (count($payments) >= 60) {
+                break;
+            }
+        }
 
         $expenses = $this->db->query(
             "SELECT e.*, pop.code AS pop_code FROM expenses e LEFT JOIN pops pop ON pop.id = e.pop_id" . ($popId ? ' WHERE e.pop_id = :pid' : '') . " ORDER BY e.expense_date DESC, e.id DESC LIMIT 60",
-            $pArg
+            $popId ? [':pid' => $popId] : []
         );
 
-        $revCustMonth = (float) ($this->db->queryOne(
-            "SELECT COALESCE(SUM(pay.amount), 0) AS s FROM payments pay JOIN customers c ON c.id = pay.customer_id WHERE COALESCE(pay.validation_status, 'validated') = 'validated' AND COALESCE(pay.method, '') NOT IN ('Auto-Deduct Saldo Deposit', 'Saldo Deposit') AND COALESCE(pay.validated_at, pay.paid_at) LIKE :p{$cAnd}",
-            array_merge([':p' => $period . '%'], $pArg)
-        )['s'] ?? 0);
-        $revResMonth = (float) ($this->db->queryOne(
-            "SELECT COALESCE(SUM(rbp.amount), 0) AS s FROM reseller_bill_payments rbp
-             WHERE COALESCE(rbp.validation_status, 'validated') = 'validated'
-               AND rbp.payment_method != 'Saldo Deposit'
-               AND COALESCE(rbp.validated_at, rbp.paid_at) LIKE :p{$rAnd}",
-            array_merge([':p' => $period . '%'], $pArg)
-        )['s'] ?? 0);
-        $revMonth = $revCustMonth + $revResMonth;
-        $expMonth = (float) ($this->db->queryOne(
-            "SELECT COALESCE(SUM(amount), 0) AS s FROM expenses WHERE expense_date LIKE :p" . ($popId ? ' AND pop_id = :pid' : ''),
-            array_merge([':p' => $period . '%'], $pArg)
-        )['s'] ?? 0);
+        $byMethod = array_map(static fn (array $b): array => [
+            'method' => $b['label'] ?? 'Lainnya',
+            'cnt'    => 1,
+            'total'  => (float) ($b['total'] ?? 0),
+        ], $allData['in_breakdown'] ?? []);
 
-        $revCustAll = (float) ($this->db->queryOne(
-            "SELECT COALESCE(SUM(pay.amount), 0) AS s FROM payments pay JOIN customers c ON c.id = pay.customer_id WHERE COALESCE(pay.validation_status, 'validated') = 'validated' AND COALESCE(pay.method, '') NOT IN ('Auto-Deduct Saldo Deposit', 'Saldo Deposit'){$cAnd}",
-            $pArg
-        )['s'] ?? 0);
-        $revResAll = (float) ($this->db->queryOne(
-            "SELECT COALESCE(SUM(rbp.amount), 0) AS s FROM reseller_bill_payments rbp
-             WHERE COALESCE(rbp.validation_status, 'validated') = 'validated'
-               AND rbp.payment_method != 'Saldo Deposit'{$rAnd}",
-            $pArg
-        )['s'] ?? 0);
-        $revAll = $revCustAll + $revResAll;
-        $expAll = (float) ($this->db->queryOne("SELECT COALESCE(SUM(amount), 0) AS s FROM expenses{$eWhere}", $pArg)['s'] ?? 0);
-
-        $byMethod = $this->db->query(
-            "SELECT pay.method, COUNT(*) AS cnt, COALESCE(SUM(pay.amount), 0) AS total
-             FROM payments pay JOIN customers c ON c.id = pay.customer_id
-             WHERE COALESCE(pay.validation_status, 'validated') = 'validated'
-               AND COALESCE(pay.method, '') NOT IN ('Auto-Deduct Saldo Deposit', 'Saldo Deposit'){$cAnd}
-             GROUP BY pay.method ORDER BY total DESC",
-            $pArg
-        );
-        $byExpCat = $this->db->query(
-            "SELECT category, COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS total
-             FROM expenses{$eWhere}
-             GROUP BY category ORDER BY total DESC",
-            $pArg
-        );
+        $byExpCat = array_map(static fn (array $b): array => [
+            'category' => $b['label'] ?? 'Operasional',
+            'cnt'      => 1,
+            'total'    => (float) ($b['total'] ?? 0),
+        ], $allData['out_breakdown'] ?? []);
 
         Response::ok([
             'period' => $period,
             'summary' => [
-                'revenue_month' => round($revMonth),
-                'expense_month' => round($expMonth),
-                'net_profit_month' => round($revMonth - $expMonth),
+                'revenue_month'     => round($revMonth),
+                'expense_month'     => round($expMonth),
+                'net_profit_month'  => round($revMonth - $expMonth),
                 'profit_margin_pct' => $revMonth > 0 ? round((($revMonth - $expMonth) / $revMonth) * 100, 1) : 0,
-                'revenue_total' => round($revAll),
-                'expense_total' => round($expAll),
-                'net_profit_total' => round($revAll - $expAll),
+                'revenue_total'     => round($revAll),
+                'expense_total'     => round($expAll),
+                'net_profit_total'  => round($revAll - $expAll),
             ],
             'payments' => $payments,
             'expenses' => $expenses,

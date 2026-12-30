@@ -225,9 +225,9 @@ class VoucherSalesService
             $isKasbon = ((int) ($v['is_kasbon'] ?? 0) === 1);
             $kasbonStatus = strtolower((string) ($v['kasbon_status'] ?? 'none'));
 
-            $effDt = ($grp === 'office' && !empty($v['used_at']))
-                ? (string) $v['used_at']
-                : (string) ($v['created_at'] ?? '');
+            $effDt = ($grp === 'office' && $isKasbon && $kasbonStatus === 'paid' && !empty($v['kasbon_paid_at']))
+                ? (string) $v['kasbon_paid_at']
+                : (($grp === 'office' && !empty($v['used_at'])) ? (string) $v['used_at'] : (string) ($v['created_at'] ?? ''));
             $ym = substr($effDt, 0, 7);
             if ($ym !== '') {
                 $periodSet[$ym] = true;
@@ -272,8 +272,9 @@ class VoucherSalesService
                 continue;
             }
 
+            $isUpfrontOffice = ($grp === 'office') && !$isKasbon && in_array($ch, ['kantor_cash', 'kantor_transfer', 'kantor_qris', 'system_portal'], true);
             $isSoldOffice = ($grp === 'office') && ($isActivated || trim((string) ($v['sale_channel'] ?? '')) !== '' || $isKasbon);
-            $isPaidOffice = $grp === 'office' && $isSoldOffice && (!$isKasbon || $kasbonStatus === 'paid');
+            $isPaidOffice = $grp === 'office' && ($isUpfrontOffice || ($isSoldOffice && (!$isKasbon || $kasbonStatus === 'paid')));
 
             if ($grp === 'office' && $isSoldOffice) {
                 if ($q !== '') {
@@ -683,7 +684,7 @@ class VoucherSalesService
                     $exp = ($activateNow && !$isUnl) ? date('Y-m-d H:i:s', time() + $sec) : null;
                     $upd = [
                         'status'       => $activateNow ? 'active' : 'unused',
-                        'used_at'      => $now,
+                        'used_at'      => $activateNow ? $now : null,
                         'expires_at'   => $exp,
                         'sale_channel' => $channel,
                         'sold_by'      => $soldBy,
@@ -800,7 +801,7 @@ class VoucherSalesService
                         'buyer_phone'      => $buyerPhone,
                         'comment'          => mb_substr(trim((string) ($in['notes'] ?? ($buyerName ? "Pembeli: {$buyerName}" : 'Penjualan POS Kantor'))), 0, 160),
                         'status'           => $activateNow ? 'active' : 'unused',
-                        'used_at'          => $now,
+                        'used_at'          => $activateNow ? $now : null,
                         'expires_at'       => $exp,
                         'created_at'       => $now,
                     ];
@@ -1155,7 +1156,7 @@ class VoucherSalesService
             $upd['expires_at'] = $isUnl ? null : date('Y-m-d H:i:s', time() + $sec);
         }
         if ((int) ($v['is_kasbon'] ?? 0) === 1 && ($v['kasbon_status'] ?? 'unpaid') !== 'paid') {
-            $upd['is_kasbon'] = 0;
+            $upd['is_kasbon'] = 1;
             $upd['kasbon_status'] = 'paid';
             $upd['kasbon_paid_at'] = $now;
         }

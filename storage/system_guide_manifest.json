@@ -1,0 +1,342 @@
+{
+    "app_version": "11.62",
+    "schema_version": "2026_12_30_006_voucher_cashbook_sync",
+    "generated_at": "2026-12-30 20:32:53",
+    "fingerprint": "6aef9dd1ca2b",
+    "latest_mtime": "2026-12-30 20:29:06",
+    "service_count": 25,
+    "route_files": 7,
+    "view_count": 31,
+    "recent_modules": {
+        "voucher_saldo": "v11.60",
+        "customer_billing": "v11.60",
+        "cashbook_audit": "v11.60",
+        "biller_ppob": "v11.60"
+    },
+    "commits": [
+        {
+            "hash": "9ad4ab0",
+            "version": "v11.62",
+            "date": "2026-12-30 20:32",
+            "title": "v11.62: Fix voucher-cashbook accounting sync & add Auto-Updating System Guide",
+            "modules": [
+                "voucher_saldo",
+                "customer_billing",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Controllers/BillingController.php",
+                "app/Controllers/OperationsController.php",
+                "app/Core/GuideManifestBuilder.php",
+                "app/Core/Schema.php",
+                "app/Routes/operations.php",
+                "app/Services/GlobalCashbookService.php",
+                "app/Services/ResellerService.php",
+                "app/Services/SystemGuideService.php"
+            ]
+        },
+        {
+            "hash": "ab60a66",
+            "version": "v11.61",
+            "date": "2026-12-30 20:04",
+            "title": "v11.61: Add inline Paket breakdown & Detail Voucher modal in Monitoring Reseller",
+            "modules": [
+                "voucher_saldo",
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Controllers/OperationsController.php",
+                "app/Routes/operations.php",
+                "app/Services/VoucherFinanceService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js"
+            ]
+        },
+        {
+            "hash": "ac37208",
+            "version": "v11.60",
+            "date": "2026-12-30 19:48",
+            "title": "v11.60: Upgrade Keuangan Voucher with Laporan Keuangan Reseller + Monitoring Penjualan Reseller",
+            "modules": [
+                "voucher_saldo",
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Services/VoucherFinanceService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
+        {
+            "hash": "ae0affd",
+            "version": "v11.59",
+            "date": "2026-12-30 19:34",
+            "title": "v11.59: Fix Master Biller & Riwayat Isi Saldo filter, POS checks, KPI math & ledger sync",
+            "modules": [
+                "voucher_saldo",
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Services/ResellerService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
+        {
+            "hash": "e1a94e3",
+            "version": "v11.58",
+            "date": "2026-12-30 19:27",
+            "title": "v11.58: Redesign Perpanjang Masa Aktif Voucher with Timer Reset 0, Custom Price, Owner & Accounting sync",
+            "modules": [
+                "voucher_saldo",
+                "office_voucher",
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Services/VoucherMonitorService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
+        {
+            "hash": "e2c04aa",
+            "version": "v11.57",
+            "date": "2026-12-30 18:07",
+            "title": "v11.57: Add clear inline hints on Biaya Admin Loket Biller & Fee Biller",
+            "modules": [
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js",
+                "assets/js/views/finance.js"
+            ]
+        },
+        {
+            "hash": "32f2dbf",
+            "version": "v11.56",
+            "date": "2026-12-30 17:54",
+            "title": "v11.56: Audit & auto-sync Buat Akun Reseller Baru, Portal Mitra, PG Topup, Biller & Edit Mode",
+            "modules": [
+                "voucher_saldo",
+                "office_voucher",
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Services/PaymentGatewayService.php",
+                "app/Services/ResellerService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js"
+            ]
+        },
+        {
+            "hash": "083966d",
+            "version": "v11.55",
+            "date": "2026-12-30 17:35",
+            "title": "v11.55: Redesign Buat Akun Reseller Baru & full schema/portal/POS sync",
+            "modules": [
+                "voucher_saldo",
+                "office_voucher",
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Controllers/OperationsController.php",
+                "app/Core/Schema.php",
+                "app/Services/ResellerService.php",
+                "app/Services/VoucherSalesService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js"
+            ]
+        },
+        {
+            "hash": "de36584",
+            "version": "v11.54",
+            "date": "2026-12-30 15:58",
+            "title": "v11.54: Remove Tambah dari Booking button and unused booking_candidates handlers",
+            "modules": [
+                "voucher_saldo",
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Services/ResellerService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
+        {
+            "hash": "3e615f0",
+            "version": "v11.53",
+            "date": "2026-12-30 15:43",
+            "title": "v11.53: Fix Data Voucher Gratis search scope/subtab/delete & Voucher Expired batch bar/pagination",
+            "modules": [
+                "voucher_saldo",
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js",
+                "assets/js/views/finance.js"
+            ]
+        },
+        {
+            "hash": "24b0475",
+            "version": "v11.52",
+            "date": "2026-12-30 15:36",
+            "title": "v11.52: Comprehensive Monitor Sesi, Penjualan Voucher & Voucher Expired audit fixes",
+            "modules": [
+                "voucher_saldo",
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Controllers/OperationsController.php",
+                "app/Services/VoucherMonitorService.php",
+                "app/Services/VoucherSalesService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js"
+            ]
+        },
+        {
+            "hash": "bd9ee20",
+            "version": "v11.51",
+            "date": "2026-12-30 15:27",
+            "title": "v11.51: Comprehensive voucher page audit fixes (badges, KPI channel sync, live session & usage, open_reseller_bills, multi-ID print)",
+            "modules": [
+                "voucher_saldo",
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Controllers/OperationsController.php",
+                "assets/css/nexabill.css",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js"
+            ]
+        },
+        {
+            "hash": "61c08ba",
+            "version": "v11.50",
+            "date": "2026-12-30 15:07",
+            "title": "v11.50: Redesign Generate Massal (Batch) modal + tariff free/reseller guard",
+            "modules": [
+                "voucher_saldo",
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Controllers/OperationsController.php",
+                "assets/css/nexabill.css",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js"
+            ]
+        },
+        {
+            "hash": "f839df5",
+            "version": "v11.49",
+            "date": "2026-12-30 13:52",
+            "title": "fix(v11.49): pass vouchers & free_vouchers filters via params object cleanly",
+            "modules": [
+                "voucher_saldo",
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js",
+                "assets/js/views/finance.js"
+            ]
+        },
+        {
+            "hash": "de0a32c",
+            "version": "v11.48",
+            "date": "2026-12-30 13:35",
+            "title": "fix(v11.48): eliminate window.App/shared.js race condition, sync 5-tab sidebar badge & add router vpn_ip_auto columns",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Core/Schema.php",
+                "assets/js/app.js",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js"
+            ]
+        }
+    ]
+}

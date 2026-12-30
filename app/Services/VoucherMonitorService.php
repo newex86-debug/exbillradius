@@ -811,8 +811,9 @@ class VoucherMonitorService
             $oldPm = strtolower(trim((string) ($v['reseller_pay_method'] ?? '')));
             $oldIsTunai = $oldPm === 'tunai';
             $oldIsOffice = empty($v['reseller_name']) || (empty($v['reseller_id']) && (stripos((string) $v['reseller_name'], 'Portal Mandiri') !== false || str_starts_with(strtoupper((string) ($v['batch_code'] ?? '')), 'PORTAL-')));
+            $oldScCheck = strtolower(trim((string) ($v['sale_channel'] ?? '')));
             $oldCountedInCashbook = $oldPrice > 0 && empty($v['is_unlimited']) && (
-                ($oldIsOffice && empty($v['is_kasbon']) && in_array((string) ($v['status'] ?? ''), ['active', 'used', 'expired'], true))
+                ($oldIsOffice && empty($v['is_kasbon']) && (in_array((string) ($v['status'] ?? ''), ['active', 'used', 'expired'], true) || in_array($oldScCheck, ['kantor_cash', 'kantor_transfer', 'kantor_qris', 'system_portal'], true)))
                 || (empty($v['reseller_name']) && !empty($v['is_kasbon']) && (string) ($v['kasbon_status'] ?? '') === 'paid')
                 || $oldIsTunai
             );

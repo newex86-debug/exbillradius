@@ -65,7 +65,7 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                 reseller_billing: 'reseller_billing_hub', reseller_settlements: 'reseller_billing_hub', voucher_finance: 'reseller_billing_hub',
                 radius: 'network_hub', routers: 'network_hub', noc: 'network_hub', ftth: 'network_hub', radar_tikor: 'network_hub', remote_ont: 'network_hub',
                 master_data: 'master_hub', packages: 'master_hub', pops: 'master_hub', payroll: 'master_hub', billing_cycle: 'master_hub', gateway: 'master_hub',
-                intelligence: 'system_hub', whatsapp: 'system_hub', settings: 'system_hub', saas_manager: 'system_hub', migration: 'system_hub',
+                intelligence: 'system_hub', whatsapp: 'system_hub', settings: 'system_hub', saas_manager: 'system_hub', migration: 'system_hub', system_guide: 'system_hub',
             };
             const sbR = hubMap[savedR] || (savedR === 'bookings_activated' ? 'bookings_ready' : savedR);
             const nav = document.getElementById('sidebarNav');
@@ -105,11 +105,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.61'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.61'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.62'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.62'),
             ]);
             if (runtime.signal.aborted) return;
-            await import(/* @vite-ignore */ assets + '/views.js?v=11.61');
+            await import(/* @vite-ignore */ assets + '/views.js?v=11.62');
 
             if (!runtime.signal.aborted) {
                 await window.App.boot(runtime.signal, initialAuth);

@@ -85,6 +85,7 @@ window.App = (() => {
     saas_manager: ['Manajemen Sewa Billing SaaS & Tenant', 'Kelola ISP Penyewa, Kuota Paket, Masa Aktif & Tagihan Langganan Cloud'],
     saas_calculator: ['Kalkulator Modal & Margin Sewa SaaS', 'Simulasi Biaya Server VPS, Variabel, BEP & Proyeksi Laba Penyewaan Aplikasi'],
     migration:    ['Migrasi Billing Sebelah & FreeRADIUS', 'Impor Pelanggan, Paket, Voucher & ODP dari RLRadius, MixRadius, Mikhmon, .rsc & SQL'],
+    system_guide: ['Panduan Alur Sistem & Auto-Docs', 'Dokumentasi Alur Tagihan, Voucher, Reseller, Buku Kas & Log Update Otomatis'],
   };
 
   async function api(action, { method = 'GET', body = null, params = {}, signal } = {}) {
@@ -877,6 +878,7 @@ window.App = (() => {
     settings:     ['system_hub',  'settings'],
     saas_manager: ['system_hub',  'saas_manager'],
     migration:    ['system_hub',  'migration'],
+    system_guide: ['system_hub',  'system_guide'],
   };
 
   let navigationRevision = 0;
