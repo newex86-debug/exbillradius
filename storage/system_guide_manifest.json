@@ -1,19 +1,52 @@
 {
-    "app_version": "11.69",
+    "app_version": "11.70",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-31 00:04:00",
-    "fingerprint": "c2261cd1d58b",
-    "latest_mtime": "2026-12-31 00:00:53",
+    "generated_at": "2026-12-31 02:03:34",
+    "fingerprint": "2fe1872c328b",
+    "latest_mtime": "2026-12-31 01:59:27",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v11.68",
-        "biller_ppob": "v11.68",
+        "customer_billing": "v11.69",
+        "biller_ppob": "v11.69",
         "cashbook_audit": "v11.69",
-        "system_core": "v11.68"
+        "system_core": "v11.69"
     },
     "commits": [
+        {
+            "hash": "29ee002",
+            "version": "v11.70",
+            "date": "2026-12-31 02:03",
+            "title": "v11.70: System-wide audit fixes for RADIUS script tab, IncentiveDeductionService PHP 8 guards, and UFW/CoA config",
+            "modules": [
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Services/IncentiveDeductionService.php",
+                "app/Services/MikroTikScriptService.php",
+                "app/Services/RadiusService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js"
+            ]
+        },
+        {
+            "hash": "864d503",
+            "version": "v11.69",
+            "date": "2026-12-31 00:05",
+            "title": "v11.69: Sync local system_guide_manifest.json",
+            "modules": [
+                "system_core"
+            ],
+            "changed_files": [
+                "storage/system_guide_manifest.json"
+            ]
+        },
         {
             "hash": "d5d0f03",
             "version": "v11.69",
@@ -244,49 +277,6 @@
                 "assets/js/views/bookings.js",
                 "assets/js/views/customer_billing.js",
                 "assets/js/views/customer_monitor.js"
-            ]
-        },
-        {
-            "hash": "ac37208",
-            "version": "v11.60",
-            "date": "2026-12-30 19:48",
-            "title": "v11.60: Upgrade Keuangan Voucher with Laporan Keuangan Reseller + Monitoring Penjualan Reseller",
-            "modules": [
-                "voucher_saldo",
-                "customer_billing",
-                "biller_ppob",
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "app/Services/VoucherFinanceService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "ae0affd",
-            "version": "v11.59",
-            "date": "2026-12-30 19:34",
-            "title": "v11.59: Fix Master Biller & Riwayat Isi Saldo filter, POS checks, KPI math & ledger sync",
-            "modules": [
-                "voucher_saldo",
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Services/ResellerService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
             ]
         }
     ]

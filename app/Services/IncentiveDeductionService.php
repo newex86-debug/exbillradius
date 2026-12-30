@@ -413,16 +413,20 @@ class IncentiveDeductionService
             throw new \InvalidArgumentException('Nama aturan otomatis wajib diisi.');
         }
 
-        $adjType = in_array((string) ($in['adj_type'] ?? 'incentive'), ['incentive', 'deduction'], true) ? (string) $in['adj_type'] : 'incentive';
+        $rawAdj = (string) ($in['adj_type'] ?? 'incentive');
+        $adjType = in_array($rawAdj, ['incentive', 'deduction'], true) ? $rawAdj : 'incentive';
         $category = trim((string) ($in['category'] ?? ($adjType === 'incentive' ? 'Bonus Otomatis' : 'Potongan Otomatis')));
-        $triggerMode = in_array((string) ($in['trigger_mode'] ?? 'fixed_monthly'), self::TRIGGER_MODES, true) ? (string) $in['trigger_mode'] : 'fixed_monthly';
-        $calcType = in_array((string) ($in['calc_type'] ?? 'fixed'), self::CALC_TYPES, true) ? (string) $in['calc_type'] : 'fixed';
+        $rawTrig = (string) ($in['trigger_mode'] ?? 'fixed_monthly');
+        $triggerMode = in_array($rawTrig, self::TRIGGER_MODES, true) ? $rawTrig : 'fixed_monthly';
+        $rawCalc = (string) ($in['calc_type'] ?? 'fixed');
+        $calcType = in_array($rawCalc, self::CALC_TYPES, true) ? $rawCalc : 'fixed';
         $amountOrRate = max(0, (float) ($in['amount_or_rate'] ?? 0));
         if ($amountOrRate <= 0) {
             throw new \InvalidArgumentException('Nominal atau persentase aturan harus lebih besar dari 0.');
         }
         $thresholdMin = max(0, (float) ($in['threshold_min'] ?? 0));
-        $targetScope = in_array((string) ($in['target_scope'] ?? 'all'), ['all', 'department', 'position', 'employee'], true) ? (string) $in['target_scope'] : 'all';
+        $rawScope = (string) ($in['target_scope'] ?? 'all');
+        $targetScope = in_array($rawScope, ['all', 'department', 'position', 'employee'], true) ? $rawScope : 'all';
         $targetDept = $targetScope === 'department' ? trim((string) ($in['target_department'] ?? '')) : '';
         $targetPosId = ($targetScope === 'position' && !empty($in['target_position_id'])) ? (int) $in['target_position_id'] : null;
         $targetEmpId = ($targetScope === 'employee' && !empty($in['target_employee_id'])) ? (int) $in['target_employee_id'] : null;

@@ -1279,8 +1279,15 @@ RSC;
         $pubIp = $cfg['public_ip'] ?? '103.145.22.10';
         $vpnIp = $cfg['vpn_ip'] ?? '10.88.0.1';
         $vpnSub = $cfg['vpn_subnet'] ?? '10.88.0.0/24';
-        $authP = $cfg['auth_port'] ?? 1812;
-        $acctP = $cfg['acct_port'] ?? 1813;
+        $authP = (int) ($cfg['auth_port'] ?? 1812);
+        $acctP = (int) ($cfg['acct_port'] ?? 1813);
+        $coaP = (int) ($cfg['coa_port'] ?? 3799);
+        $vpnPort = (int) ($cfg['vpn_port'] ?? 51820);
+        $connMode = (string) ($cfg['connection_mode'] ?? 'both');
+        $vpnTypeLbl = strtoupper((string) ($cfg['vpn_type'] ?? 'wireguard'));
+        $ufwPublic = $connMode === 'vpn'
+            ? "# ufw allow from <IP_PUBLIC_MIKROTIK> to any port {$authP},{$acctP} proto udp  # Nonaktif di mode VPN-only"
+            : "# ufw allow from <IP_PUBLIC_MIKROTIK> to any port {$authP},{$acctP},{$coaP} proto udp";
         return <<<CONF
 # /etc/freeradius/3.0/mods-available/sql (Linux FreeRADIUS Server)
 sql {
@@ -1308,9 +1315,10 @@ sql {
 # listen { type = auth; ipaddr = *; port = {$authP} }
 # listen { type = acct; ipaddr = *; port = {$acctP} }
 
-# Firewall VPS (UFW): Izinkan VPN Subnet & NAS IP Public
-# ufw allow from {$vpnSub} to any port {$authP},{$acctP} proto udp
-# ufw allow from <IP_PUBLIC_MIKROTIK> to any port {$authP},{$acctP} proto udp
+# Firewall VPS (UFW): Mode Server = {$connMode} ({$vpnTypeLbl})
+# ufw allow {$vpnPort}/udp comment "VPN {$vpnTypeLbl} RADIUS Tunnel"
+# ufw allow from {$vpnSub} to any port {$authP},{$acctP},{$coaP} proto udp
+{$ufwPublic}
 # Endpoint RADIUS Server: Public={$pubIp} | VPN={$vpnIp}
 CONF;
     }

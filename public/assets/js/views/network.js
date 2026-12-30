@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=11.69';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=11.70';
 
 let _routerSearch = '';
 let _routerAreaFilter = '';
@@ -284,6 +284,7 @@ function routerScriptPicker(id, versions, selected, account = '') {
     + '<div class="form-group"><label class="form-label" for="' + id + 'Password">Password VPN</label>'
     + '<input class="input" id="' + id + 'Password" type="password" autocomplete="off"></div></div>'
     + '<p id="' + id + 'Notice" class="text-muted" role="status" style="font-size:12px;"></p>'
+    + '<div id="' + id + 'Unavailable" style="display:none;padding:16px;border-radius:12px;background:rgba(245,158,11,0.09);border:1px dashed rgba(245,158,11,0.55);color:var(--text-primary);font-size:12.5px;line-height:1.55;"></div>'
     + '<textarea id="' + id + '" class="input mono" aria-label="Script RouterOS" style="min-height:330px;font-size:11.5px;line-height:1.55;" readonly></textarea>';
 }
 
@@ -297,7 +298,7 @@ function routerOsLiteral(value) {
   return '"' + escaped.join('') + '"';
 }
 
-function bindRouterScriptPicker(id, versions, onVersionChange = () => {}, vpnPassword = '') {
+function bindRouterScriptPicker(id, versions, onVersionChange = () => {}, vpnPassword = '', pickerOpts = {}) {
   const select = document.getElementById(id + 'Version');
   const compat = document.getElementById(id + 'Compat');
   const credentials = document.getElementById(id + 'Credentials');
@@ -306,11 +307,13 @@ function bindRouterScriptPicker(id, versions, onVersionChange = () => {}, vpnPas
   const user = document.getElementById(id + 'User');
   const password = document.getElementById(id + 'Password');
   const notice = document.getElementById(id + 'Notice');
+  const unavail = document.getElementById(id + 'Unavailable');
   const text = document.getElementById(id);
   const copy = document.getElementById(id + 'Copy');
   const dlBtn = document.getElementById(id + 'Download');
   if (!select || !text || !copy) return;
-  password.value = vpnPassword;
+  if (password) password.value = vpnPassword;
+  const serverConnMode = pickerOpts?.serverConnMode || 'both';
 
   function update() {
     const key = select.value;
@@ -319,30 +322,45 @@ function bindRouterScriptPicker(id, versions, onVersionChange = () => {}, vpnPas
     if (compat) {
       const wgOk = version?.wireguard ?? meta?.wireguard ?? false;
       const majorNum = version?.major ?? meta?.major ?? 0;
+      const vpnAllowed = serverConnMode !== 'public_ip';
+      const pubAllowed = serverConnMode !== 'vpn';
       compat.innerHTML = [
-        `<span class="badge ${wgOk ? 'badge-success' : 'badge-muted'}" style="font-size:10px;">${wgOk ? '✓ WireGuard Ready' : '✕ WireGuard (Butuh v7+)'}</span>`,
-        '<span class="badge badge-info" style="font-size:10px;">✓ SSTP</span>',
-        '<span class="badge badge-info" style="font-size:10px;">✓ OpenVPN</span>',
-        '<span class="badge badge-info" style="font-size:10px;">✓ L2TP/IPSec</span>',
-        '<span class="badge badge-success" style="font-size:10px;">✓ IP Public</span>',
+        `<span class="badge ${wgOk && vpnAllowed ? 'badge-success' : 'badge-muted'}" style="font-size:10px;">${!vpnAllowed ? '✕ WireGuard (Server IP Public Only)' : (wgOk ? '✓ WireGuard Ready' : '✕ WireGuard (Butuh v7+)')}</span>`,
+        `<span class="badge ${vpnAllowed ? 'badge-info' : 'badge-muted'}" style="font-size:10px;">${vpnAllowed ? '✓ SSTP' : '✕ SSTP'}</span>`,
+        `<span class="badge ${vpnAllowed ? 'badge-info' : 'badge-muted'}" style="font-size:10px;">${vpnAllowed ? '✓ OpenVPN' : '✕ OpenVPN'}</span>`,
+        `<span class="badge ${vpnAllowed ? 'badge-info' : 'badge-muted'}" style="font-size:10px;">${vpnAllowed ? '✓ L2TP/IPSec' : '✕ L2TP/IPSec'}</span>`,
+        `<span class="badge ${pubAllowed ? 'badge-success' : 'badge-muted'}" style="font-size:10px;">${pubAllowed ? '✓ IP Public' : '✕ IP Public (Server VPN Only)'}</span>`,
         majorNum === 0 ? '<span class="badge badge-purple" style="font-size:10px;">⚡ Auto Syntax v6/v7</span>' : '',
       ].filter(Boolean).join('');
     }
     let script = version?.script || '';
     const showCredentials = Boolean(script && version.vpn_password);
     const showNas = Boolean(script && version.nas_address);
-    credentials.style.display = showCredentials ? 'grid' : 'none';
-    nasWrap.style.display = showNas ? '' : 'none';
-    const missingCredentials = showCredentials && (!user.value.trim() || !password.value);
-    const address = nas.value.trim();
+    if (credentials) credentials.style.display = showCredentials ? 'grid' : 'none';
+    if (nasWrap) nasWrap.style.display = showNas ? '' : 'none';
+    const missingCredentials = showCredentials && (!user?.value?.trim() || !password?.value);
+    const address = (nas?.value || '').trim();
     const validNas = /^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/.test(address)
       && address.split('.').every(part => Number(part) <= 255 && String(Number(part)) === part);
     const missingNas = showNas && !validNas;
-    notice.textContent = [
-      version?.notice,
-      missingNas ? 'Masukkan IP tunnel yang tercatat pada NAS atau buka script dari data router.' : '',
-      missingCredentials ? 'Isi akun VPN agar script siap ditempel. Password hanya dipakai di pratinjau ini.' : '',
-    ].filter(Boolean).join(' ');
+    if (notice) {
+      notice.textContent = [
+        script ? version?.notice : '',
+        missingNas ? 'Masukkan IP tunnel yang tercatat pada NAS atau buka script dari data router.' : '',
+        missingCredentials ? 'Isi akun VPN agar script siap ditempel. Password hanya dipakai di pratinjau ini.' : '',
+      ].filter(Boolean).join(' ');
+    }
+    if (unavail) {
+      if (!script) {
+        unavail.style.display = 'block';
+        unavail.innerHTML = `<b>⚠ Script Tidak Tersedia untuk Kombinasi Ini</b><div style="margin-top:4px;color:var(--text-secondary);">${esc(version?.notice || 'Pilih kombinasi metode koneksi / versi RouterOS yang kompatibel.')}</div>`;
+        text.style.display = 'none';
+      } else {
+        unavail.style.display = 'none';
+        unavail.innerHTML = '';
+        text.style.display = '';
+      }
+    }
     const disabled = !script || missingCredentials || missingNas;
     copy.disabled = disabled;
     if (dlBtn) dlBtn.disabled = disabled;
@@ -1911,11 +1929,16 @@ async function radius(el, tab = null) {
     `;
   } else {
     const vpnTypeLbl = String(st.vpn_type || 'wireguard').toUpperCase();
+    const srvConnMode = st.connection_mode || 'both';
+    if (srvConnMode === 'vpn') _radiusScriptMode = 'vpn';
+    else if (srvConnMode === 'public_ip') _radiusScriptMode = 'public_ip';
+    const vpnAllowed = srvConnMode !== 'public_ip';
+    const pubAllowed = srvConnMode !== 'vpn';
     tabBody = `
       <div class="toolbar" style="margin-bottom:12px;">
         <div class="toolbar-group">
-          <button type="button" class="btn ${_radiusScriptMode === 'vpn' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchRadiusScriptMode('vpn')">🔒 Mode VPN Tunnel (${esc(vpnTypeLbl)}: ${esc(st.vpn_ip || '10.88.0.1')})</button>
-          <button type="button" class="btn ${_radiusScriptMode === 'public_ip' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchRadiusScriptMode('public_ip')">🌐 Mode IP Public (${esc(st.public_ip || st.server_ip)})</button>
+          <button type="button" class="btn ${_radiusScriptMode === 'vpn' ? 'btn-primary' : 'btn-ghost'} btn-sm" ${vpnAllowed ? `onclick="Views.switchRadiusScriptMode('vpn')"` : `disabled style="opacity:0.45;cursor:not-allowed;" title="Dinonaktifkan: Server disetel ke mode IP Public Only"`}>🔒 Mode VPN Tunnel (${esc(vpnTypeLbl)}: ${esc(st.vpn_ip || '10.88.0.1')})${!vpnAllowed ? ' [Nonaktif]' : ''}</button>
+          <button type="button" class="btn ${_radiusScriptMode === 'public_ip' ? 'btn-primary' : 'btn-ghost'} btn-sm" ${pubAllowed ? `onclick="Views.switchRadiusScriptMode('public_ip')"` : `disabled style="opacity:0.45;cursor:not-allowed;" title="Dinonaktifkan: Server disetel ke mode VPN Only"`}>🌐 Mode IP Public (${esc(st.public_ip || st.server_ip)})${!pubAllowed ? ' [Nonaktif]' : ''}</button>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openRadiusConfigModal()">⚙ Ubah Endpoint Server</button>
       </div>
@@ -2044,7 +2067,7 @@ async function radius(el, tab = null) {
     }
   }
   if (_radiusTab === 'scripts') {
-    bindRouterScriptPicker('mtRadScript', d.mikrotik_scripts?.[_radiusScriptMode], version => { _radiusScriptVersion = version; });
+    bindRouterScriptPicker('mtRadScript', d.mikrotik_scripts?.[_radiusScriptMode], version => { _radiusScriptVersion = version; }, '', { serverConnMode: st.connection_mode || 'both' });
   }
 }
 
@@ -2054,6 +2077,9 @@ function switchRadiusTab(tab) {
 }
 
 function switchRadiusScriptMode(mode) {
+  const srvMode = window._radiusConfigCache?.connection_mode || 'both';
+  if (srvMode === 'vpn' && mode === 'public_ip') return;
+  if (srvMode === 'public_ip' && mode === 'vpn') return;
   _radiusScriptMode = mode === 'public_ip' ? 'public_ip' : 'vpn';
   navigate('radius');
 }
@@ -2158,6 +2184,8 @@ async function openRadiusConfigModal() {
     e.preventDefault();
     try {
       const res = await api('radius_config_save', { method: 'POST', body: Object.fromEntries(new FormData(e.target).entries()) });
+      const savedMode = res?.data?.connection_mode;
+      if (savedMode === 'vpn' || savedMode === 'public_ip') _radiusScriptMode = savedMode;
       closeModal();
       toast(res.message, 'success');
       navigate('radius');

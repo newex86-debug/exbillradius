@@ -269,6 +269,9 @@ final class MikroTikScriptService
         if (!$vpn && ($config['connection_mode'] ?? '') === 'vpn') {
             return $basePayload + $this->unavailable($label, 'Server RADIUS ini hanya menerima koneksi VPN. Pilih jalur VPN yang didukung.');
         }
+        if ($vpn && ($config['connection_mode'] ?? '') === 'public_ip') {
+            return $basePayload + $this->unavailable($label, 'Server RADIUS ini hanya menerima koneksi IP Public. Ubah ke mode Hybrid / VPN di Pengaturan Server jika ingin memakai tunnel.');
+        }
         if ($vpn && $protocol === 'wireguard' && !$meta['wireguard']) {
             return $basePayload + $this->unavailable($label, "WireGuard hanya tersedia di RouterOS v7+. Untuk {$meta['short']}, pilih protokol SSTP, OpenVPN, atau L2TP/IPSec.");
         }
