@@ -1,11 +1,14 @@
 /**
  * VizBill — Keuangan & Profitabilitas Voucher Hotspot
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.59';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.60';
 
-let _vfTab = 'wallets'; // 'wallets' | 'ledger' | 'profiles' | 'resellers' | 'expenses'
+let _vfTab = 'wallets'; // 'wallets' | 'monitoring' | 'ledger' | 'profiles' | 'expenses'
 let _vfWalletFilter = 'all'; // 'all' | 'saldo' | 'piutang'
 let _vfWalletsCache = [];
+let _vfMonRowsCache = [];
+let _vfMonPage = 1;
+let _vfMonPageSize = 10;
 let _vfFilters = {
   period: new Date().toISOString().slice(0, 7),
   date_from: '',
@@ -123,6 +126,37 @@ export async function voucher_finance(el, forcedTab = null) {
   let rwFiltered = rwRows;
   if (_vfWalletFilter === 'saldo') rwFiltered = rwRows.filter(x => Number(x.saldo_tersisa || 0) > 0);
   else if (_vfWalletFilter === 'piutang') rwFiltered = rwRows.filter(x => Number(x.sisa_piutang || 0) > 0.01);
+
+  const fSaldo = rwFiltered.reduce((acc, x) => acc + Math.max(0, Number(x.saldo_tersisa || 0)), 0);
+  const fPiutang = rwFiltered.reduce((acc, x) => acc + Math.max(0, Number(x.sisa_piutang || 0)), 0);
+  const fSetoran = rwFiltered.reduce((acc, x) => acc + Math.max(0, Number(x.total_setoran_modal || 0)), 0);
+
+  const rm = d.reseller_monitoring || {};
+  const rmKpi = rm.kpis || {};
+  const rmPkgCards = rm.by_profile_cards || [];
+  const rmRowsAll = rm.rows || [];
+  _vfMonRowsCache = rmRowsAll;
+  const rmTotalPages = Math.max(1, Math.ceil(rmRowsAll.length / _vfMonPageSize));
+  if (_vfMonPage > rmTotalPages) _vfMonPage = rmTotalPages;
+  if (_vfMonPage < 1) _vfMonPage = 1;
+  const rmStart = (_vfMonPage - 1) * _vfMonPageSize;
+  const rmRowsSlice = rmRowsAll.slice(rmStart, rmStart + _vfMonPageSize);
+
+  const fmtShortMonTs = (dt) => {
+    if (!dt) return '-';
+    const p = String(dt).slice(0, 10).split('-');
+    if (p.length !== 3) return String(dt);
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return `${Number(p[2])} ${m[Math.max(0, Number(p[1]) - 1)] || p[1]}, ${String(dt).slice(11, 16).replace(':', '.')}`;
+  };
+  const monInitials = (name) => {
+    const parts = String(name || 'RS').trim().split(/\s+/).filter(Boolean);
+    return parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : String(name || 'RS').slice(0, 2).toUpperCase();
+  };
+  const monColors = ['#059669', '#0d9488', '#2563eb', '#4f46e5', '#d97706', '#7c3aed'];
+  const monPeriodLbl = (_vfFilters.date_from || _vfFilters.date_to)
+    ? `${_vfFilters.date_from || '...'} s.d. ${_vfFilters.date_to || '...'}`
+    : (_vfFilters.period === 'all' ? 'Semua Periode' : _vfFilters.period);
   if (Array.isArray(d.expense_cats) && d.expense_cats.length) {
     _vfExpenseCatsCache = d.expense_cats;
   }
@@ -149,6 +183,59 @@ export async function voucher_finance(el, forcedTab = null) {
 
   el.innerHTML = `
     <div class="fin-page">
+      ${_vfTab === 'monitoring' ? `
+      <div class="ex-kpi-row ex-kpi-5">
+        <div class="ex-kpi-card" style="--ex-accent:#4f46e5;">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <div class="ex-kpi-lbl">VOUCHER TERJUAL</div>
+              <span class="badge badge-info inv-tag-xs">${Number(rmKpi.sell_through_pct || 0)}%</span>
+            </div>
+            <div class="ex-kpi-val">${Number(rmKpi.qty_sold || 0)} <span style="font-size:12px;font-weight:700;">pcs</span></div>
+            <div class="ex-kpi-sub" style="display:flex;justify-content:space-between;gap:6px;"><span>Gen: ${Number(rmKpi.qty_generated || 0)}</span><span style="color:var(--emerald);font-weight:700;">• ${Number(rmKpi.qty_online || 0)}</span></div>
+          </div>
+        </div>
+        <div class="ex-kpi-card" style="--ex-accent:#10b981;">
+          <div>
+            <div class="ex-kpi-lbl">OMZET TERJUAL</div>
+            <div class="ex-kpi-val" style="color:var(--emerald);">${fmtRp(rmKpi.omzet_terjual || 0)}</div>
+            <div class="ex-kpi-sub">Potensi: ${fmtRp(rmKpi.potensi_omzet || 0)}</div>
+          </div>
+        </div>
+        <div class="ex-kpi-card" style="--ex-accent:#2563eb;">
+          <div>
+            <div class="ex-kpi-lbl">MODAL ISP</div>
+            <div class="ex-kpi-val" style="color:#2563eb;">${fmtRp(rmKpi.modal_isp || 0)}</div>
+            <div class="ex-kpi-sub">Setor: ${fmtRp(rmKpi.setor_isp || 0)}</div>
+          </div>
+        </div>
+        <div class="ex-kpi-card" style="--ex-accent:#d97706;">
+          <div>
+            <div class="ex-kpi-lbl">LABA RESELLER</div>
+            <div class="ex-kpi-val" style="color:#d97706;">${fmtRp(rmKpi.laba_reseller || 0)}</div>
+            <div class="ex-kpi-sub">Aktif: ${Number(rmKpi.active_resellers_sold || 0)}/${Number(rmKpi.total_resellers_count || 0)}</div>
+          </div>
+        </div>
+        <div class="ex-kpi-card" style="--ex-accent:#7c3aed;">
+          <div>
+            <div class="ex-kpi-lbl">SISA STOK</div>
+            <div class="ex-kpi-val" style="color:#7c3aed;">${Number(rmKpi.qty_stock || 0)} <span style="font-size:12px;font-weight:700;">pcs</span></div>
+            <div class="ex-kpi-sub" style="display:flex;justify-content:space-between;gap:6px;"><span>${fmtRp(rmKpi.sisa_stok_value || 0)}</span><span style="color:var(--rose);font-weight:700;">Exp: ${Number(rmKpi.qty_expired || 0)}</span></div>
+          </div>
+        </div>
+      </div>
+
+      ${Number(rmKpi.unpaid_konsinyasi_amt || 0) > 0 ? `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 14px;border-radius:11px;background:#fefce8;border:1px solid #fde68a;margin-bottom:12px;font-size:12px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span>🤝</span>
+          <span style="font-weight:700;color:#92400e;">Konsinyasi Belum Disetor ke ISP:</span>
+          <span class="mono" style="background:#0f172a;color:#fff;padding:2px 9px;border-radius:7px;font-weight:800;">${fmtRp(rmKpi.unpaid_konsinyasi_amt)}</span>
+          <b style="color:#b45309;">(${Number(rmKpi.unpaid_konsinyasi_qty || 0)} voucher terjual)</b>
+        </div>
+        <span class="text-muted" style="font-size:11px;">Klik <b>Terima Setoran</b> pada baris reseller</span>
+      </div>` : ''}
+      ` : `
       <div class="ex-kpi-row ex-kpi-5">
         <div class="ex-kpi-card" style="--ex-accent:#4f46e5;" onclick="Views.switchVoucherFinanceTab('wallets');Views.setFinanceWalletFilter('saldo')">
           <div>
@@ -190,14 +277,15 @@ export async function voucher_finance(el, forcedTab = null) {
           </div>
           <div class="ex-kpi-ico">🏦</div>
         </div>
-      </div>
+      </div>`}
 
       <div class="ex-filter-bar">
         <div class="ex-search-wrap">
           <span class="ex-search-ico">🔍</span>
-          <input id="vfQueryInp" class="input" value="${esc(_vfFilters.q)}" placeholder="Cari nama reseller, kode, nomor WA, email..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyVoucherFinanceFilters();}">
+          <input id="vfQueryInp" class="input" value="${esc(_vfFilters.q)}" placeholder="${_vfTab === 'monitoring' ? 'Cari nama reseller / no WA...' : 'Cari nama reseller, kode, nomor WA, email...'}" onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyVoucherFinanceFilters();}">
         </div>
         ${renderFinFilterToggle('vf', 'vfFilterPanel', 'vfFilterToggleBtn', 'vfQuickResetBtn', activeVfCnt, 'Views.resetVoucherFinanceFilters()')}
+        ${_vfTab === 'monitoring' ? `<button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;font-weight:700;" onclick="Views.applyVoucherFinanceFilters()">Terapkan</button>` : ''}
         <button type="button" class="btn btn-emerald btn-sm" onclick="Views.exportFinanceWalletsCsv()">⬇ CSV</button>
         <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="window.open('${escJs(buildVfUrl('print.php?type=voucher_finance&'))}','_blank','noopener')">🖨 Cetak</button>
         <button type="button" class="btn btn-ghost btn-sm" onclick="Views.switchVoucherFinanceTab('${_vfTab === 'ledger' ? 'wallets' : 'ledger'}')">⇄ ${_vfTab === 'ledger' ? 'Rekap Mitra' : 'Mutasi'}</button>
@@ -205,14 +293,17 @@ export async function voucher_finance(el, forcedTab = null) {
       </div>
 
       <div class="ex-summary-bar">
-        <span class="badge" style="background:#0f172a;color:#fff;">● ${rwRows.length} / ${Number(rwSum.total_mitra || rwRows.length)} Mitra</span>
-        <span>Saldo: <b class="mono" style="color:#4f46e5;">${fmtRp(rwSum.saldo_beredar || 0)}</b></span>
-        <span class="text-muted">|</span>
-        <span>Piutang: <b class="mono" style="color:#d97706;">${fmtRp(rwSum.piutang_kasbon ?? 0)}</b></span>
-        <span class="text-muted">|</span>
-        <span>Setoran/Modal: <b class="mono" style="color:var(--emerald);">${fmtRp(rwSum.setoran_modal_total ?? s.confirmed_cash_in ?? 0)}</b></span>
-        <div style="margin-left:auto;display:flex;gap:4px;">
-          <button type="button" class="btn ${_vfTab === 'wallets' ? 'btn-primary' : 'btn-ghost'} btn-sm inv-btn-xs" onclick="Views.switchVoucherFinanceTab('wallets')">Rincian Mitra</button>
+        ${_vfTab === 'wallets' ? `
+          <span class="badge" style="background:#0f172a;color:#fff;">● ${rwFiltered.length} / ${Number(rwSum.total_mitra || rwRows.length)} Mitra</span>
+          <span>Saldo: <b class="mono" style="color:#4f46e5;">${fmtRp(fSaldo)}</b></span>
+          <span class="text-muted">|</span>
+          <span>Piutang: <b class="mono" style="color:#d97706;">${fmtRp(fPiutang)}</b></span>
+          <span class="text-muted">|</span>
+          <span>Setoran/Modal: <b class="mono" style="color:var(--emerald);">${fmtRp(fSetoran)}</b></span>
+        ` : `<span class="text-muted" style="font-size:11.5px;font-weight:600;">📊 Laporan Keuangan &amp; Monitoring Penjualan Voucher Reseller</span>`}
+        <div style="margin-left:auto;display:flex;gap:4px;flex-wrap:wrap;">
+          <button type="button" class="btn ${_vfTab === 'wallets' ? 'btn-primary' : 'btn-ghost'} btn-sm inv-btn-xs" onclick="Views.switchVoucherFinanceTab('wallets')">Laporan Keuangan</button>
+          <button type="button" class="btn ${_vfTab === 'monitoring' ? 'btn-primary' : 'btn-ghost'} btn-sm inv-btn-xs" onclick="Views.switchVoucherFinanceTab('monitoring')">Monitoring Penjualan</button>
           <button type="button" class="btn ${_vfTab === 'profiles' ? 'btn-primary' : 'btn-ghost'} btn-sm inv-btn-xs" onclick="Views.switchVoucherFinanceTab('profiles')">Profit Profil</button>
           <button type="button" class="btn ${_vfTab === 'ledger' ? 'btn-primary' : 'btn-ghost'} btn-sm inv-btn-xs" onclick="Views.switchVoucherFinanceTab('ledger')">Mutasi Kas</button>
           <button type="button" class="btn ${_vfTab === 'expenses' ? 'btn-primary' : 'btn-ghost'} btn-sm inv-btn-xs" onclick="Views.switchVoucherFinanceTab('expenses')">Beban (${expenses.length})</button>
@@ -281,7 +372,158 @@ export async function voucher_finance(el, forcedTab = null) {
         `).join('')}
       </div>` : ''}
 
-      <div class="card" style="padding:14px 16px;">
+      ${_vfTab === 'monitoring' ? `
+        <div class="card" style="padding:14px 16px;margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <span style="font-size:11px;font-weight:800;letter-spacing:0.04em;color:#64748b;text-transform:uppercase;">RINGKASAN PENJUALAN PER PROFIL PAKET</span>
+            <span class="text-muted" style="font-size:11px;">${rmPkgCards.length} profil aktif</span>
+          </div>
+          ${rmPkgCards.length ? `
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:10px;">
+            ${rmPkgCards.map(p => `
+              <div style="border:1px solid var(--border);border-radius:12px;padding:11px 12px;background:var(--bg-card);">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
+                  <b style="font-size:12.5px;color:var(--text-primary);">${esc(p.name)}</b>
+                  <span class="badge badge-muted mono inv-tag-xs">${esc(p.dur_tag)}</span>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;margin-bottom:8px;">
+                  <div style="background:var(--bg-elevated);border-radius:8px;padding:5px 4px;">
+                    <div style="font-size:9px;color:var(--text-muted);font-weight:700;">GEN</div>
+                    <div class="mono" style="font-size:13px;font-weight:800;">${Number(p.qty_gen || 0)}</div>
+                  </div>
+                  <div style="background:rgba(16,185,129,0.08);border-radius:8px;padding:5px 4px;">
+                    <div style="font-size:9px;color:#059669;font-weight:700;">TERJUAL</div>
+                    <div class="mono" style="font-size:13px;font-weight:800;color:#059669;">${Number(p.qty_sold || 0)}</div>
+                  </div>
+                  <div style="background:rgba(124,58,237,0.08);border-radius:8px;padding:5px 4px;">
+                    <div style="font-size:9px;color:#7c3aed;font-weight:700;">STOK</div>
+                    <div class="mono" style="font-size:13px;font-weight:800;color:#7c3aed;">${Number(p.qty_stock || 0)}</div>
+                  </div>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:2px;">
+                  <span>Omzet: <b class="mono" style="color:var(--emerald);">${fmtRp(p.omzet_terjual || 0)}</b></span>
+                  <span class="text-muted">Modal: <b class="mono">${fmtRp(p.modal_isp || 0)}</b></span>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:11px;">
+                  <span style="color:#2563eb;">Setor ke ISP: <b class="mono">${fmtRp(p.setor_isp || 0)}</b></span>
+                  <span style="color:#d97706;">Laba: <b class="mono">${fmtRp(p.laba_reseller || 0)}</b></span>
+                </div>
+              </div>
+            `).join('')}
+          </div>` : '<div class="text-center text-muted" style="padding:28px;">Belum ada penjualan voucher reseller pada periode/filter ini.</div>'}
+        </div>
+
+        <div class="card" style="padding:14px 16px;">
+          <div class="card-header" style="margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h3 class="card-title" style="margin:0;">Rekap Penjualan Voucher per Reseller</h3>
+              <div class="card-subtitle">Menampilkan ${rmRowsAll.length ? rmStart + 1 : 0}–${Math.min(rmStart + _vfMonPageSize, rmRowsAll.length)} dari ${rmRowsAll.length} reseller • Periode ${esc(monPeriodLbl)}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:12px;">
+              <span class="text-muted">Tampilkan:</span>
+              <select class="input" style="padding:4px 8px;font-size:11.5px;width:auto;" onchange="Views.setVfMonPageSize(this.value)">
+                <option value="10" ${_vfMonPageSize === 10 ? 'selected' : ''}>10 / hal</option>
+                <option value="25" ${_vfMonPageSize === 25 ? 'selected' : ''}>25 / hal</option>
+                <option value="50" ${_vfMonPageSize === 50 ? 'selected' : ''}>50 / hal</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table gcb-table">
+              <thead>
+                <tr>
+                  <th>RESELLER &amp; WILAYAH</th>
+                  <th class="text-right">GENERATE</th>
+                  <th>TERJUAL / ONLINE</th>
+                  <th class="text-right">SISA STOK</th>
+                  <th>RINCIAN PAKET</th>
+                  <th class="text-right">MODAL &amp; SETOR ISP</th>
+                  <th class="text-right">OMZET &amp; LABA</th>
+                  <th class="text-right">AKSI</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rmRowsSlice.length ? rmRowsSlice.map((r, i) => {
+                  const bgCol = monColors[i % monColors.length];
+                  const topPkgs = (r.pkg_breakdown || []).slice(0, 3);
+                  const extraPkgCnt = Math.max(0, (r.pkg_breakdown || []).length - 3);
+                  return `
+                  <tr>
+                    <td>
+                      <div style="display:flex;align-items:center;gap:9px;">
+                        <span style="width:32px;height:32px;border-radius:50%;background:${bgCol};color:#fff;font-weight:800;font-size:12px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${esc(monInitials(r.reseller_name))}</span>
+                        <div>
+                          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                            <b style="font-size:12.5px;">${esc(r.reseller_name)}</b>
+                            <span class="badge badge-muted inv-tag-xs">${esc(r.tier || 'REGULAR')}</span>
+                          </div>
+                          <div class="text-muted mono" style="font-size:10.5px;">${esc(r.area || 'Pusat')} • ${esc(r.phone || '-')}</div>
+                          <div class="text-muted" style="font-size:10.5px;">Saldo Dompet: <b class="mono">${fmtRp(r.wallet_balance || 0)}</b></div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="text-right" style="white-space:nowrap;">
+                      <div class="mono" style="font-weight:800;">${Number(r.qty_gen || 0)} pcs</div>
+                      <div class="text-muted mono" style="font-size:10px;">${esc(fmtShortMonTs(r.last_gen_at))}</div>
+                    </td>
+                    <td style="min-width:115px;">
+                      <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;color:var(--emerald);">
+                        <span class="mono">${Number(r.qty_sold || 0)} pcs</span>
+                        <span class="mono" style="font-size:10.5px;">${Number(r.sell_pct || 0)}%</span>
+                      </div>
+                      <div style="height:5px;background:var(--bg-elevated);border-radius:4px;overflow:hidden;margin:3px 0;">
+                        <div style="width:${Math.min(100, Number(r.sell_pct || 0))}%;height:100%;background:var(--emerald);"></div>
+                      </div>
+                      <div style="display:flex;gap:8px;font-size:10px;">
+                        <span style="color:var(--emerald);font-weight:700;">• ${Number(r.qty_online || 0)} Online</span>
+                        ${Number(r.qty_expired || 0) > 0 ? `<span style="color:var(--rose);">🕒 ${Number(r.qty_expired)} Expired</span>` : ''}
+                      </div>
+                    </td>
+                    <td class="text-right" style="white-space:nowrap;">
+                      <div class="mono" style="font-weight:800;color:#7c3aed;">${Number(r.qty_stock || 0)} pcs</div>
+                      <div class="text-muted mono" style="font-size:10.5px;">${fmtRp(r.stock_value || 0)}</div>
+                    </td>
+                    <td>
+                      <div style="display:flex;gap:4px;flex-wrap:wrap;max-width:210px;">
+                        ${topPkgs.map(pk => `<span class="badge badge-info mono inv-tag-xs">${esc(pk.name)}: ${pk.sold}/${pk.gen}</span>`).join('')}
+                        ${extraPkgCnt > 0 ? `<span class="text-muted" style="font-size:10.5px;">+${extraPkgCnt} paket</span>` : ''}
+                      </div>
+                    </td>
+                    <td class="text-right" style="white-space:nowrap;">
+                      <div class="mono" style="font-weight:800;color:#2563eb;">${fmtRp(r.modal_isp || 0)}</div>
+                      <div class="text-muted mono" style="font-size:10.5px;">Setor ke ISP: ${fmtRp(r.setor_isp || 0)}</div>
+                      ${Number(r.sisa_setor || 0) > 0 ? `<div><span class="badge badge-warning mono inv-tag-xs">🪙 Sisa Setor: ${fmtRp(r.sisa_setor)}</span></div>` : ''}
+                      ${Number(r.paid_partial || 0) > 0 ? `<div style="margin-top:2px;"><span class="badge badge-info mono inv-tag-xs">Sebagian (${fmtRp(r.paid_partial)} masuk)</span></div>` : ''}
+                      ${(Number(r.konsinyasi_lunas_amt || 0) > 0 && Number(r.sisa_setor || 0) <= 0) ? `<div style="margin-top:2px;"><span class="badge badge-success mono inv-tag-xs">✓ Konsinyasi Lunas: ${fmtRp(r.konsinyasi_lunas_amt)}</span></div>` : ''}
+                    </td>
+                    <td class="text-right" style="white-space:nowrap;">
+                      <div class="mono" style="font-weight:800;color:var(--emerald);">${fmtRp(r.omzet_terjual || 0)}</div>
+                      <div class="mono" style="font-size:10.5px;color:#d97706;">Laba: ${fmtRp(r.laba_reseller || 0)}</div>
+                    </td>
+                    <td class="text-right" style="white-space:nowrap;">
+                      <div style="display:inline-flex;gap:4px;">
+                        ${Number(r.sisa_setor || 0) > 0 ? `<button type="button" class="btn btn-emerald btn-sm inv-btn-xs" onclick="App.navigate('reseller_billing')">💰 Terima Setoran</button>` : ''}
+                        <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.openResellerPkgModal(${r.reseller_id || 0}, '${escJs(r.reseller_name)}')">Paket</button>
+                        <button type="button" class="btn btn-primary btn-sm inv-btn-xs" onclick="App.navigate('vouchers')">Voucher</button>
+                      </div>
+                    </td>
+                  </tr>`;
+                }).join('') : '<tr><td colspan="8" class="text-center text-muted" style="padding:36px;">Belum ada aktivitas penjualan reseller pada filter ini.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+          ${rmRowsAll.length > _vfMonPageSize ? `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border);margin-top:8px;font-size:12px;">
+            <div class="text-muted">Hal ${_vfMonPage} / ${rmTotalPages}</div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" ${_vfMonPage <= 1 ? 'disabled' : ''} onclick="Views.goVfMonPage(${_vfMonPage - 1})">← Sebelumnya</button>
+              <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" ${_vfMonPage >= rmTotalPages ? 'disabled' : ''} onclick="Views.goVfMonPage(${_vfMonPage + 1})">Berikutnya →</button>
+            </div>
+          </div>` : ''}
+        </div>
+      ` : ''}
+
+      <div class="card" style="padding:14px 16px;${_vfTab === 'monitoring' ? 'display:none;' : ''}">
         <div class="card-header" style="margin-bottom:10px;flex-wrap:wrap;gap:8px;">
           <div>
             <h3 class="card-title" style="margin:0;">${_vfTab === 'wallets' ? 'Rincian Per Reseller' : 'Buku Besar &amp; Analisis Profitabilitas Voucher'}</h3>
@@ -329,7 +571,10 @@ export async function voucher_finance(el, forcedTab = null) {
                       ${Number(r.saldo_terpakai || 0) > 0 ? `<div class="text-muted mono" style="font-size:10.5px;">Terpakai: ${fmtRp(r.saldo_terpakai)}</div>` : ''}
                     </td>
                     <td class="text-right mono" style="font-weight:700;">${fmtRp(r.total_kasbon || 0)}</td>
-                    <td class="text-right mono" style="font-weight:700;color:${Number(r.sisa_piutang || 0) > 0 ? '#d97706' : 'var(--text-muted)'};">${fmtRp(r.sisa_piutang || 0)}</td>
+                    <td class="text-right">
+                      <div class="mono" style="font-weight:700;color:${Number(r.sisa_piutang || 0) > 0 ? '#e11d48' : 'var(--text-muted)'};">${fmtRp(r.sisa_piutang || 0)}</div>
+                      ${Number(r.sisa_piutang || 0) > 0 ? '<div style="font-size:10px;color:#d97706;font-weight:700;">⚠ Perlu ditagih</div>' : ''}
+                    </td>
                     <td class="text-right">
                       <div class="mono" style="font-weight:800;color:var(--emerald);">${fmtRp(r.total_setoran_modal || 0)}</div>
                       <div class="text-muted" style="font-size:10.5px;">Setoran &amp; Modal Masuk</div>
@@ -573,6 +818,34 @@ function setFinanceWalletFilter(f) {
 }
 
 function exportFinanceWalletsCsv() {
+  if (_vfTab === 'monitoring') {
+    const hdr = ['Kode,Nama Reseller,Tier,Area,No WA,Saldo Dompet,Generate (pcs),Terjual (pcs),Online (pcs),Expired (pcs),Sisa Stok (pcs),Nilai Stok,Modal ISP,Setor ISP,Sisa Setor,Omzet Terjual,Laba Reseller'];
+    const rows = (_vfMonRowsCache || []).map(r => [
+      r.code || '',
+      `"${String(r.reseller_name || '').replace(/"/g, '""')}"`,
+      r.tier || 'REGULAR',
+      `"${String(r.area || '').replace(/"/g, '""')}"`,
+      r.phone || '',
+      r.wallet_balance || 0,
+      r.qty_gen || 0,
+      r.qty_sold || 0,
+      r.qty_online || 0,
+      r.qty_expired || 0,
+      r.qty_stock || 0,
+      r.stock_value || 0,
+      r.modal_isp || 0,
+      r.setor_isp || 0,
+      r.sisa_setor || 0,
+      r.omzet_terjual || 0,
+      r.laba_reseller || 0,
+    ].join(','));
+    const blob = new Blob(['\uFEFF' + hdr.concat(rows).join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `monitoring-penjualan-reseller-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    return;
+  }
   const hdr = ['Kode,Nama Reseller,Area,No WA,Saldo Tersisa,Saldo Terpakai,Total Kasbon,Sisa Piutang,Total Setoran Modal'];
   const rows = (_vfWalletsCache || []).map(r => [
     r.code, `"${String(r.name || '').replace(/"/g, '""')}"`, `"${String(r.area || '').replace(/"/g, '""')}"`,
@@ -585,10 +858,55 @@ function exportFinanceWalletsCsv() {
   a.click();
 }
 
+function setVfMonPageSize(sz) {
+  _vfMonPageSize = Math.max(10, Number(sz || 10));
+  _vfMonPage = 1;
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
+  if (el) voucher_finance(el);
+}
+
+function goVfMonPage(page) {
+  _vfMonPage = Math.max(1, Number(page || 1));
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
+  if (el) voucher_finance(el);
+}
+
+function openResellerPkgModal(resellerId, resellerName) {
+  const row = (_vfMonRowsCache || []).find(x => (resellerId && Number(x.reseller_id) === Number(resellerId)) || String(x.reseller_name) === String(resellerName));
+  if (!row) return;
+  const pkgs = row.pkg_breakdown || [];
+  openModal(`📦 Rincian Paket — ${esc(row.reseller_name)}`, `
+    <div class="table-wrap">
+      <table class="data-table gcb-table">
+        <thead>
+          <tr><th>Profil Paket</th><th class="text-right">Terjual / Gen</th><th class="text-right">Omzet</th><th class="text-right">Modal ISP</th><th class="text-right">Laba Mitra</th></tr>
+        </thead>
+        <tbody>
+          ${pkgs.length ? pkgs.map(p => `
+            <tr>
+              <td><b>${esc(p.name)}</b></td>
+              <td class="text-right mono">${p.sold} / ${p.gen}</td>
+              <td class="text-right mono" style="color:var(--emerald);">${fmtRp(p.omzet)}</td>
+              <td class="text-right mono">${fmtRp(p.modal)}</td>
+              <td class="text-right mono" style="color:#d97706;">${fmtRp(p.laba)}</td>
+            </tr>
+          `).join('') : '<tr><td colspan="5" class="text-center text-muted" style="padding:24px;">Tidak ada data paket.</td></tr>'}
+        </tbody>
+      </table>
+    </div>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+      <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Tutup</button>
+    </div>
+  `, 560);
+}
+
 export const exportsMap = {
   voucher_finance,
   switchVoucherFinanceTab,
   setFinanceWalletFilter,
+  setVfMonPageSize,
+  goVfMonPage,
+  openResellerPkgModal,
   exportFinanceWalletsCsv,
   applyVoucherFinanceFilters,
   resetVoucherFinanceFilters,

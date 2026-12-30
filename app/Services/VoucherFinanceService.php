@@ -803,26 +803,319 @@ class VoucherFinanceService
         $rwSummary['total_pemasukan'] = round(max($summary['confirmed_cash_in'], $sumSetoranModal), 2);
         $rwSummary['kas_bersih'] = round($rwSummary['total_pemasukan'] - $rwSummary['beban_mitra'], 2);
 
+        // 8. Reseller Voucher Sales Monitoring (Paket Profile Cards + Per-Reseller Sales Scorecard)
+        $openAcctRows = $this->db->query('SELECT DISTINCT LOWER(username) AS u FROM radacct WHERE acctstoptime IS NULL');
+        $onlineUserSet = [];
+        foreach ($openAcctRows as $oar) {
+            if (!empty($oar['u'])) {
+                $onlineUserSet[(string) $oar['u']] = true;
+            }
+        }
+        $pkgMetaRows = $this->db->query('SELECT id, name, validity_days, validity_unit, price FROM packages');
+        $pkgMetaMap = [];
+        foreach ($pkgMetaRows as $pmr) {
+            $vUnit = (string) ($pmr['validity_unit'] ?? 'days');
+            $vDays = max(1, (int) ($pmr['validity_days'] ?? 1));
+            $dTag = $vUnit === 'hours' ? ($vDays >= 24 && $vDays % 24 === 0 ? ($vDays / 24) . 'd' : $vDays . 'h') : ($vDays . 'd');
+            $pkgMetaMap[(int) $pmr['id']] = ['name' => (string) $pmr['name'], 'dur_tag' => $dTag];
+        }
+        $partnerMetaById = [];
+        $partnerMetaByName = [];
+        foreach ($allPartners as $pt) {
+            $ptId = (int) $pt['id'];
+            $ptInfo = [
+                'id'      => $ptId,
+                'name'    => (string) $pt['name'],
+                'code'    => (string) ($pt['code'] ?? ''),
+                'area'    => (string) ($pt['area'] ?? ''),
+                'phone'   => (string) ($pt['phone'] ?? ''),
+                'tier'    => strtoupper((string) ($pt['tier'] ?? 'regular')),
+                'balance' => round((float) ($pt['balance'] ?? 0), 2),
+            ];
+            $partnerMetaById[$ptId] = $ptInfo;
+            $partnerMetaByName[strtolower(trim((string) $pt['name']))] = $ptInfo;
+        }
+
+        // Map open & paid reseller_bills per batch and per reseller
+        $batchBillStatusMap = [];
+        $resBillTotalsMap = [];
+        $unpaidKonsinyasiAmt = 0.0;
+        $unpaidKonsinyasiBatches = [];
+        foreach ($resellerBills as $rb) {
+            if ($effPop && (int) ($rb['pop_id'] ?? 1) !== $effPop) {
+                continue;
+            }
+            $totB = round((float) ($rb['total_amount'] ?? 0), 2);
+            $paidB = round((float) ($rb['paid_amount'] ?? 0), 2);
+            $remB = max(0.0, round($totB - $paidB, 2));
+            $bType = (string) ($rb['bill_type'] ?? 'kasbon');
+            $bc = trim((string) ($rb['batch_code'] ?? ''));
+            $isPaidB = ($rb['status'] === 'paid' || $remB <= 0.01);
+            if ($bc !== '') {
+                $batchBillStatusMap[$bc] = ['type' => $bType, 'total' => $totB, 'paid' => $paidB, 'rem' => $remB, 'is_paid' => $isPaidB];
+            }
+            if ($bType === 'konsinyasi' && !$isPaidB) {
+                $unpaidKonsinyasiAmt += $remB;
+                if ($bc !== '') {
+                    $unpaidKonsinyasiBatches[$bc] = true;
+                }
+            }
+            $rNameB = trim((string) ($rb['reseller_name'] ?? ''));
+            $rk = !empty($rb['reseller_id']) ? ('id_' . (int) $rb['reseller_id']) : ('name_' . strtolower($rNameB));
+            if (!isset($resBillTotalsMap[$rk])) {
+                $resBillTotalsMap[$rk] = ['sisa_setor' => 0.0, 'paid_partial' => 0.0, 'konsinyasi_lunas' => 0.0];
+            }
+            if (!$isPaidB) {
+                $resBillTotalsMap[$rk]['sisa_setor'] += $remB;
+                if ($paidB > 0.01) {
+                    $resBillTotalsMap[$rk]['paid_partial'] += $paidB;
+                }
+            } elseif ($bType === 'konsinyasi') {
+                $resBillTotalsMap[$rk]['konsinyasi_lunas'] += $totB;
+            }
+        }
+
+        $monKpis = [
+            'qty_generated'           => 0,
+            'qty_sold'                => 0,
+            'qty_online'              => 0,
+            'qty_stock'               => 0,
+            'qty_expired'             => 0,
+            'sell_through_pct'        => 0.0,
+            'omzet_terjual'           => 0.0,
+            'potensi_omzet'           => 0.0,
+            'modal_isp'               => 0.0,
+            'setor_isp'               => 0.0,
+            'laba_reseller'           => 0.0,
+            'sisa_stok_value'         => 0.0,
+            'active_resellers_sold'   => 0,
+            'total_resellers_count'   => 0,
+            'unpaid_konsinyasi_amt'   => round($unpaidKonsinyasiAmt, 2),
+            'unpaid_konsinyasi_qty'   => 0,
+        ];
+        $monPkgCards = [];
+        $monResRows = [];
+
+        foreach ($allVouchers as $v) {
+            $vPop = (int) ($v['router_pop_id'] ?: ($v['reseller_pop_id'] ?: 1));
+            if ($effPop && $vPop !== $effPop) {
+                continue;
+            }
+            $rName = trim((string) ($v['reseller_name'] ?? ''));
+            $isVirtualPortal = empty($v['reseller_id']) && ($rName === '' || stripos($rName, 'Portal Mandiri') !== false || stripos($rName, 'Retail') !== false || strtolower(trim((string) ($v['sale_channel'] ?? ''))) === 'system_portal' || str_starts_with(strtoupper((string) ($v['batch_code'] ?? '')), 'PORTAL-'));
+            if ($isVirtualPortal) {
+                continue; // Monitoring Penjualan Voucher Reseller focuses on Reseller partner stock & sales
+            }
+            $pm = strtolower(trim((string) ($v['reseller_pay_method'] ?? '')));
+            $isKasbon = ((int) ($v['is_kasbon'] ?? 0) === 1) || in_array($pm, ['kasbon', 'konsinyasi'], true);
+            $ch = match (true) {
+                $pm === 'konsinyasi' => 'konsinyasi',
+                $pm === 'kasbon' || $isKasbon => 'kasbon',
+                $pm === 'saldo' => 'saldo',
+                default => 'tunai',
+            };
+            if ($channelFilter !== 'all' && $ch !== $channelFilter) {
+                continue;
+            }
+            if ($resellerFilter !== 'all' && strcasecmp($rName, $resellerFilter) !== 0) {
+                continue;
+            }
+            if ($packageFilter !== 'all' && (int) ($v['package_id'] ?? 0) !== (int) $packageFilter) {
+                continue;
+            }
+            $effDt = (string) ($v['created_at'] ?? '');
+            if (!$this->matchesDateWindow($effDt, $period, $dateFrom, $dateTo)) {
+                continue;
+            }
+            if ($q !== '') {
+                $ptMetaQ = !empty($v['reseller_id']) ? ($partnerMetaById[(int) $v['reseller_id']] ?? null) : ($partnerMetaByName[strtolower($rName)] ?? null);
+                $hay = strtolower(implode(' ', [$rName, $ptMetaQ['phone'] ?? '', $ptMetaQ['code'] ?? '', $v['code'] ?? '', $v['package_name'] ?? '']));
+                if (!str_contains($hay, $q)) {
+                    continue;
+                }
+            }
+
+            $gross = round((float) ($v['price'] ?? 0), 2);
+            $commPct = (float) ($v['reseller_commission_pct'] ?? 0) > 0 ? min(60.0, (float) $v['reseller_commission_pct']) : 0.0;
+            $comm = round($gross * ($commPct / 100), 2);
+            $netIsp = max(0.0, round($gross - $comm, 2));
+            $rawSt = strtolower((string) ($v['status'] ?? 'unused'));
+            $isSold = in_array($rawSt, ['active', 'used', 'expired'], true);
+            $isExpired = $rawSt === 'expired' || (!empty($v['expires_at']) && (strtotime((string) $v['expires_at']) ?: 0) <= time() && $rawSt !== 'unused');
+            $isOnline = isset($onlineUserSet[strtolower(trim((string) ($v['code'] ?? '')))]) || ($rawSt === 'active' && !$isExpired);
+
+            $bc = trim((string) ($v['batch_code'] ?? ''));
+            $vSetor = 0.0;
+            if (in_array($ch, ['tunai', 'saldo'], true)) {
+                $vSetor = $netIsp;
+            } elseif ($bc !== '' && isset($batchBillStatusMap[$bc])) {
+                $bb = $batchBillStatusMap[$bc];
+                if ($bb['is_paid']) {
+                    $vSetor = $netIsp;
+                } elseif ($bb['total'] > 0 && $bb['paid'] > 0) {
+                    $vSetor = round($netIsp * min(1.0, $bb['paid'] / $bb['total']), 2);
+                }
+            } elseif ((string) ($v['kasbon_status'] ?? '') === 'paid') {
+                $vSetor = $netIsp;
+            }
+            if ($isSold && $ch === 'konsinyasi' && ($bc === '' || isset($unpaidKonsinyasiBatches[$bc])) && (string) ($v['kasbon_status'] ?? '') !== 'paid') {
+                $monKpis['unpaid_konsinyasi_qty']++;
+            }
+
+            $monKpis['qty_generated']++;
+            $monKpis['potensi_omzet'] += $gross;
+            $monKpis['modal_isp'] += $netIsp;
+            $monKpis['setor_isp'] += $vSetor;
+            if ($isSold) {
+                $monKpis['qty_sold']++;
+                $monKpis['omzet_terjual'] += $gross;
+                $monKpis['laba_reseller'] += $comm;
+            } else {
+                $monKpis['qty_stock']++;
+                $monKpis['sisa_stok_value'] += $gross;
+            }
+            if ($isOnline) {
+                $monKpis['qty_online']++;
+            }
+            if ($isExpired) {
+                $monKpis['qty_expired']++;
+            }
+
+            // Package profile card aggregation
+            $pid = (int) ($v['package_id'] ?? 0);
+            $pName = (string) ($v['package_name'] ?: ($v['profile_name'] ?: 'Hotspot'));
+            $pKey = $pid > 0 ? ('p_' . $pid) : ('n_' . strtolower($pName));
+            if (!isset($monPkgCards[$pKey])) {
+                $dTag = $pkgMetaMap[$pid]['dur_tag'] ?? (max(1, (int) ($v['validity_hours'] ?? 24)) . 'h');
+                $monPkgCards[$pKey] = [
+                    'package_id'    => $pid,
+                    'name'          => $pName,
+                    'dur_tag'       => $dTag,
+                    'qty_gen'       => 0,
+                    'qty_sold'      => 0,
+                    'qty_stock'     => 0,
+                    'omzet_terjual' => 0.0,
+                    'modal_isp'     => 0.0,
+                    'setor_isp'     => 0.0,
+                    'laba_reseller' => 0.0,
+                ];
+            }
+            $monPkgCards[$pKey]['qty_gen']++;
+            $monPkgCards[$pKey]['modal_isp'] += $netIsp;
+            $monPkgCards[$pKey]['setor_isp'] += $vSetor;
+            if ($isSold) {
+                $monPkgCards[$pKey]['qty_sold']++;
+                $monPkgCards[$pKey]['omzet_terjual'] += $gross;
+                $monPkgCards[$pKey]['laba_reseller'] += $comm;
+            } else {
+                $monPkgCards[$pKey]['qty_stock']++;
+            }
+
+            // Reseller scorecard row aggregation
+            $rk = !empty($v['reseller_id']) ? ('id_' . (int) $v['reseller_id']) : ('name_' . strtolower($rName));
+            if (!isset($monResRows[$rk])) {
+                $ptM = !empty($v['reseller_id']) ? ($partnerMetaById[(int) $v['reseller_id']] ?? null) : ($partnerMetaByName[strtolower($rName)] ?? null);
+                $rbInfo = $resBillTotalsMap[$rk] ?? ['sisa_setor' => 0.0, 'paid_partial' => 0.0, 'konsinyasi_lunas' => 0.0];
+                $monResRows[$rk] = [
+                    'reseller_id'          => $ptM['id'] ?? ($v['reseller_id'] ? (int) $v['reseller_id'] : null),
+                    'reseller_name'        => $ptM['name'] ?? ($rName ?: 'Reseller'),
+                    'code'                 => $ptM['code'] ?? '',
+                    'tier'                 => $ptM['tier'] ?? 'REGULAR',
+                    'area'                 => $ptM['area'] ?? '',
+                    'phone'                => $ptM['phone'] ?? (string) ($v['reseller_phone'] ?? ''),
+                    'wallet_balance'       => $ptM['balance'] ?? 0.0,
+                    'qty_gen'              => 0,
+                    'last_gen_at'          => '',
+                    'qty_sold'             => 0,
+                    'qty_online'           => 0,
+                    'qty_expired'          => 0,
+                    'qty_stock'            => 0,
+                    'stock_value'          => 0.0,
+                    'modal_isp'            => 0.0,
+                    'setor_isp'            => 0.0,
+                    'omzet_terjual'        => 0.0,
+                    'laba_reseller'        => 0.0,
+                    'sisa_setor'           => round((float) $rbInfo['sisa_setor'], 2),
+                    'paid_partial'         => round((float) $rbInfo['paid_partial'], 2),
+                    'konsinyasi_lunas_amt' => round((float) $rbInfo['konsinyasi_lunas'], 2),
+                    'pkg_map'              => [],
+                ];
+            }
+            $monResRows[$rk]['qty_gen']++;
+            if ($effDt !== '' && ($monResRows[$rk]['last_gen_at'] === '' || $effDt > $monResRows[$rk]['last_gen_at'])) {
+                $monResRows[$rk]['last_gen_at'] = $effDt;
+            }
+            $monResRows[$rk]['modal_isp'] += $netIsp;
+            $monResRows[$rk]['setor_isp'] += $vSetor;
+            if ($isSold) {
+                $monResRows[$rk]['qty_sold']++;
+                $monResRows[$rk]['omzet_terjual'] += $gross;
+                $monResRows[$rk]['laba_reseller'] += $comm;
+            } else {
+                $monResRows[$rk]['qty_stock']++;
+                $monResRows[$rk]['stock_value'] += $gross;
+            }
+            if ($isOnline) {
+                $monResRows[$rk]['qty_online']++;
+            }
+            if ($isExpired) {
+                $monResRows[$rk]['qty_expired']++;
+            }
+            if (!isset($monResRows[$rk]['pkg_map'][$pKey])) {
+                $monResRows[$rk]['pkg_map'][$pKey] = ['name' => $pName, 'sold' => 0, 'gen' => 0, 'omzet' => 0.0, 'modal' => 0.0, 'laba' => 0.0];
+            }
+            $monResRows[$rk]['pkg_map'][$pKey]['gen']++;
+            $monResRows[$rk]['pkg_map'][$pKey]['modal'] += $netIsp;
+            if ($isSold) {
+                $monResRows[$rk]['pkg_map'][$pKey]['sold']++;
+                $monResRows[$rk]['pkg_map'][$pKey]['omzet'] += $gross;
+                $monResRows[$rk]['pkg_map'][$pKey]['laba'] += $comm;
+            }
+        }
+
+        $monKpis['sell_through_pct'] = $monKpis['qty_generated'] > 0 ? round(($monKpis['qty_sold'] / $monKpis['qty_generated']) * 100, 1) : 0.0;
+        $monKpis['total_resellers_count'] = count($monResRows);
+        $monResList = [];
+        foreach ($monResRows as $rr) {
+            if ($rr['qty_sold'] > 0) {
+                $monKpis['active_resellers_sold']++;
+            }
+            $rr['sell_pct'] = $rr['qty_gen'] > 0 ? round(($rr['qty_sold'] / $rr['qty_gen']) * 100, 1) : 0.0;
+            $pkgsOut = array_values($rr['pkg_map']);
+            usort($pkgsOut, static fn (array $a, array $b): int => $b['gen'] <=> $a['gen']);
+            $rr['pkg_breakdown'] = $pkgsOut;
+            unset($rr['pkg_map']);
+            $monResList[] = $rr;
+        }
+        usort($monResList, static fn (array $a, array $b): int => ($b['omzet_terjual'] <=> $a['omzet_terjual']) ?: ($b['qty_gen'] <=> $a['qty_gen']));
+        $monPkgList = array_values($monPkgCards);
+        usort($monPkgList, static fn (array $a, array $b): int => ($b['omzet_terjual'] <=> $a['omzet_terjual']) ?: ($b['qty_gen'] <=> $a['qty_gen']));
+
         return [
-            'period'          => $period,
-            'today'           => $today,
-            'summary'         => $summary,
-            'channels'        => array_values($channelDefs),
-            'by_profile'      => $byProfile,
-            'by_reseller'     => $byReseller,
-            'daily_series'    => $dailySeries,
-            'ledger'          => array_slice($ledger, 0, 200),
-            'open_bills'      => array_values(array_filter($resellerBills, static fn (array $rb): bool => $rb['status'] !== 'paid' && ((float) $rb['total_amount'] - (float) ($rb['paid_amount'] ?? 0)) > 0.01)),
-            'expenses'        => $voucherExpenses,
-            'smart_alerts'    => $smartAlerts,
-            'periods'         => $periods,
-            'resellers'       => $resellerNames,
-            'packages'        => $packagesList,
-            'pops'            => $pops,
-            'expense_cats'    => self::EXPENSE_CATEGORIES,
-            'reseller_wallets'=> [
+            'period'              => $period,
+            'today'               => $today,
+            'summary'             => $summary,
+            'channels'            => array_values($channelDefs),
+            'by_profile'          => $byProfile,
+            'by_reseller'         => $byReseller,
+            'daily_series'        => $dailySeries,
+            'ledger'              => array_slice($ledger, 0, 200),
+            'open_bills'          => array_values(array_filter($resellerBills, static fn (array $rb): bool => $rb['status'] !== 'paid' && ((float) $rb['total_amount'] - (float) ($rb['paid_amount'] ?? 0)) > 0.01)),
+            'expenses'            => $voucherExpenses,
+            'smart_alerts'        => $smartAlerts,
+            'periods'             => $periods,
+            'resellers'           => $resellerNames,
+            'packages'            => $packagesList,
+            'pops'                => $pops,
+            'expense_cats'        => self::EXPENSE_CATEGORIES,
+            'reseller_wallets'    => [
                 'summary' => $rwSummary,
                 'rows'    => $rwRows,
+            ],
+            'reseller_monitoring' => [
+                'kpis'             => $monKpis,
+                'by_profile_cards' => $monPkgList,
+                'rows'             => $monResList,
             ],
         ];
     }
