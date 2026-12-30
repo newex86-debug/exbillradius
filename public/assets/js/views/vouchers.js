@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.52';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.53';
 
 // =========================================================================
 // 8. HOTSPOT & VOUCHER GENERATOR (SMART MIKHMON-CLASS ENGINE)
@@ -11,7 +11,8 @@ let _vcrPage = 1;
 let _vcrPageSize = 25;
 let _voucherResellersCache = [];
 let _vcrFreeSubTab = 'free'; // 'free' | 'ont' | 'expired'
-let _vcrFreeChip = 'all'; // 'all' | 'unused' | 'online' | 'offline' | 'expired'
+let _vcrFreeChip = 'all'; // 'all' | 'unused' | 'in_use' | 'online' | 'offline' | 'expired'
+let _vcrFreeQ = '';
 let _vcrRowsCache = [];
 let _vcrFreeAllCache = [];
 let _vcrFreeOntCache = [];
@@ -727,12 +728,17 @@ function printFilteredVouchers() {
 async function free_vouchers(el) {
   _vcrRouteMode = 'free';
   const params = { free_only: 1 };
-  if (_voucherFilter.q) params.q = _voucherFilter.q;
+  if (_vcrFreeQ) params.q = _vcrFreeQ;
   const res = await api('vouchers', { params });
   const d = res.data || {};
   const allFree = d.items || [];
   const fst = d.free_stats || {};
-  const ontCusts = d.free_hotspot_customers || [];
+  let ontCusts = d.free_hotspot_customers || [];
+  if (_vcrFreeQ) {
+    const fq = _vcrFreeQ.toLowerCase();
+    ontCusts = ontCusts.filter(c => [c.full_name, c.customer_code, c.phone, c.area, c.bonus_hotspot_username, c.package_name]
+      .some(x => String(x || '').toLowerCase().includes(fq)));
+  }
   const profiles = d.profiles || [];
   window._voucherProfilesCache = profiles;
   window._voucherResellerAgentsCache = d.reseller_agents || [];
@@ -741,9 +747,10 @@ async function free_vouchers(el) {
 
   const expRows = allFree.filter(v => v.status === 'expired');
   let listRows = _vcrFreeSubTab === 'expired' ? expRows : allFree;
-  if (_vcrFreeSubTab !== 'ont' && _vcrFreeChip !== 'all') {
+  if (_vcrFreeSubTab === 'free' && _vcrFreeChip !== 'all') {
     listRows = listRows.filter(v => {
       if (_vcrFreeChip === 'unused') return v.status === 'unused';
+      if (_vcrFreeChip === 'in_use') return v.status === 'active' || v.status === 'used';
       if (_vcrFreeChip === 'online') return v.is_live_session || v.status === 'active';
       if (_vcrFreeChip === 'offline') return !v.is_live_session && v.status === 'used';
       if (_vcrFreeChip === 'expired') return v.status === 'expired';
@@ -755,7 +762,7 @@ async function free_vouchers(el) {
   el.innerHTML = `
     <div class="fin-page">
       <div class="ex-kpi-row ex-kpi-5">
-        <div class="ex-kpi-card is-active" style="--ex-accent:#4f46e5;" onclick="Views.switchFreeSubTab('free')">
+        <div class="ex-kpi-card ${_vcrFreeSubTab === 'free' && _vcrFreeChip === 'all' ? 'is-active' : ''}" style="--ex-accent:#4f46e5;" onclick="Views.switchFreeSubTab('free')">
           <div>
             <div class="ex-kpi-lbl">VOUCHER GRATIS</div>
             <div class="ex-kpi-val">${Number(fst.total || allFree.length)}</div>
@@ -763,7 +770,7 @@ async function free_vouchers(el) {
           </div>
           <div class="ex-kpi-ico">🎁</div>
         </div>
-        <div class="ex-kpi-card" style="--ex-accent:#0284c7;" onclick="Views.filterVoucherFreeChip('unused')">
+        <div class="ex-kpi-card ${_vcrFreeSubTab === 'free' && _vcrFreeChip === 'unused' ? 'is-active' : ''}" style="--ex-accent:#0284c7;" onclick="Views.filterVoucherFreeChip('unused')">
           <div>
             <div class="ex-kpi-lbl">TERSEDIA</div>
             <div class="ex-kpi-val" style="color:#0284c7;">${Number(fst.unused_cnt || 0)}</div>
@@ -771,7 +778,7 @@ async function free_vouchers(el) {
           </div>
           <div class="ex-kpi-ico">🕒</div>
         </div>
-        <div class="ex-kpi-card" style="--ex-accent:#10b981;" onclick="Views.filterVoucherFreeChip('online')">
+        <div class="ex-kpi-card ${_vcrFreeSubTab === 'free' && (_vcrFreeChip === 'in_use' || _vcrFreeChip === 'online') ? 'is-active' : ''}" style="--ex-accent:#10b981;" onclick="Views.filterVoucherFreeChip('in_use')">
           <div>
             <div class="ex-kpi-lbl">DIGUNAKAN</div>
             <div class="ex-kpi-val" style="color:var(--emerald);">${Number(fst.used_cnt || 0)}</div>
@@ -779,7 +786,7 @@ async function free_vouchers(el) {
           </div>
           <div class="ex-kpi-ico">👥</div>
         </div>
-        <div class="ex-kpi-card" style="--ex-accent:#e11d48;" onclick="Views.switchFreeSubTab('expired')">
+        <div class="ex-kpi-card ${_vcrFreeSubTab === 'expired' ? 'is-active' : ''}" style="--ex-accent:#e11d48;" onclick="Views.switchFreeSubTab('expired')">
           <div>
             <div class="ex-kpi-lbl">EXPIRED</div>
             <div class="ex-kpi-val" style="color:var(--rose);">${Number(fst.expired_cnt || expRows.length)}</div>
@@ -806,12 +813,14 @@ async function free_vouchers(el) {
       <div class="ex-filter-bar">
         <div class="ex-search-wrap">
           <span class="ex-search-ico">🔍</span>
-          <input id="vcrFreeQ" class="input" placeholder="Cari kode, username, pelanggan ONT, catatan..." value="${esc(_voucherFilter.q)}" onkeydown="if(event.key==='Enter'){_voucherFilter.q=this.value.trim();Views.free_vouchers((document.getElementById('hubSubContent')||document.getElementById('viewContainer')));}">
+          <input id="vcrFreeQ" class="input" placeholder="Cari kode, username, pelanggan ONT, catatan..." value="${esc(_vcrFreeQ)}" onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyFreeVoucherSearch();}">
         </div>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="Views.applyFreeVoucherSearch()">🔍 Cari</button>
+        ${_vcrFreeQ ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetFreeVoucherSearch()">↺ Reset</button>` : ''}
         <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="Views.openVoucherModal(${freePkg ? freePkg.id : 'null'}, 'free')">🎁 + Generate Gratis</button>
       </div>
 
-      ${_vcrFreeSubTab !== 'ont' ? `
+      ${_vcrFreeSubTab === 'free' ? `
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
         ${[['all', 'Semua'], ['unused', 'Tersedia'], ['online', '● Online'], ['offline', '● Offline'], ['expired', 'Expired']].map(([k, lbl]) => `
           <button type="button" class="btn ${_vcrFreeChip === k ? 'btn-primary' : 'btn-ghost'} btn-sm inv-btn-xs" style="border-radius:99px;" onclick="Views.filterVoucherFreeChip('${k}')">${lbl}</button>
@@ -863,12 +872,26 @@ async function free_vouchers(el) {
 
 function switchFreeSubTab(st) {
   _vcrFreeSubTab = st || 'free';
+  _vcrFreeChip = 'all';
   const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (el) free_vouchers(el);
 }
 
 function filterVoucherFreeChip(ch) {
+  _vcrFreeSubTab = 'free';
   _vcrFreeChip = ch || 'all';
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
+  if (el) free_vouchers(el);
+}
+
+function applyFreeVoucherSearch() {
+  _vcrFreeQ = (document.getElementById('vcrFreeQ')?.value || '').trim();
+  const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
+  if (el) free_vouchers(el);
+}
+
+function resetFreeVoucherSearch() {
+  _vcrFreeQ = '';
   const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (el) free_vouchers(el);
 }
@@ -953,7 +976,7 @@ async function deleteVoucher(id, code, status = '') {
     const res = await api('voucher_delete', { method: 'POST', body: { id } });
     toast(res.message || `Voucher ${code} berhasil dihapus.`, 'success');
     const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
-    if (el) vouchers(el);
+    if (el) (_vcrRouteMode === 'free' ? free_vouchers(el) : vouchers(el));
   } catch (err) { toast(err.message, 'error'); }
 }
 
@@ -2419,6 +2442,8 @@ export const exportsMap = {
   switchVoucherChannel,
   switchFreeSubTab,
   filterVoucherFreeChip,
+  applyFreeVoucherSearch,
+  resetFreeVoucherSearch,
   filterVoucherBillAlert,
   toggleSelectAllVouchers,
   toggleVcrActionMenu,

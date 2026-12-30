@@ -1,7 +1,7 @@
 /**
  * VizBill — Voucher Online & Offline Monitor + RADIUS/MikroTik Action Center
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.52';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.53';
 
 let _vmTab = 'online';
 let _vmChannel = 'all'; // 'all' | 'konsinyasi' | 'reseller' | 'office'
@@ -269,6 +269,21 @@ export async function voucher_monitor(el, forcedTab = null, isExpiredRoute = fal
         ${filterPanelHtml}
 
         <div class="card inv-surface-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+            <div id="vmBatchBar" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;padding:5px 9px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border);">
+              <span class="mono" style="font-size:11px;font-weight:700;"><span id="vmSelCnt">0</span> dipilih:</span>
+              <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.printMonitorVouchers()">🖨 Print</button>
+              <button type="button" class="btn btn-danger btn-sm inv-btn-xs" onclick="Views.runVoucherBatch('delete')">🗑 Hapus</button>
+            </div>
+            <div class="text-muted" style="font-size:11.5px;margin-left:auto;">
+              Menampilkan <b>${rowsAll.length ? `${vmStartIdx + 1}–${Math.min(vmStartIdx + _vmPageSize, rowsAll.length)}` : 0}</b> dari <b>${rowsAll.length}</b> voucher${totalItemsAll > rowsAll.length ? ` (total: ${totalItemsAll})` : ''}
+              <select id="vmPageSizeSel" class="input" style="width:auto;padding:3px 7px;font-size:11px;margin-left:6px;" onchange="Views.changeVoucherMonitorPageSize(this.value)">
+                <option value="25" ${_vmPageSize === 25 ? 'selected' : ''}>25 / hal</option>
+                <option value="50" ${_vmPageSize === 50 ? 'selected' : ''}>50 / hal</option>
+                <option value="100" ${_vmPageSize === 100 ? 'selected' : ''}>100 / hal</option>
+              </select>
+            </div>
+          </div>
           <div class="table-wrap">
             <table class="data-table gcb-table">
               <thead>
@@ -319,6 +334,7 @@ export async function voucher_monitor(el, forcedTab = null, isExpiredRoute = fal
                       <td class="mono" style="font-size:11.5px;white-space:nowrap;">${esc(fmtVcrTs(v.used_at || v.session_start_at))}</td>
                       <td>
                         <div class="mono" style="font-size:11.5px;color:var(--rose);font-weight:700;white-space:nowrap;">${esc(fmtVcrTs(v.expires_at || v.last_stop_at))}</div>
+                        ${(!v.expires_at && !v.last_stop_at) ? '<span class="badge badge-danger inv-tag-xs" style="margin-top:2px;">Status Expired</span>' : ''}
                         ${v.terminate_cause ? `<span class="badge badge-danger inv-tag-xs" style="margin-top:2px;">${esc(v.terminate_cause)}</span>` : ''}
                       </td>
                       <td>
@@ -337,6 +353,15 @@ export async function voucher_monitor(el, forcedTab = null, isExpiredRoute = fal
               </tbody>
             </table>
           </div>
+          ${rowsAll.length > 0 ? `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:9px;border-top:1px solid var(--border);margin-top:8px;font-size:11.5px;">
+            <div class="text-muted">Menampilkan <b>${vmStartIdx + 1}–${Math.min(vmStartIdx + _vmPageSize, rowsAll.length)}</b> dari <b>${rowsAll.length}</b> voucher</div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" ${_vmPage <= 1 ? 'disabled' : ''} onclick="Views.goVoucherMonitorPage(${_vmPage - 1})">← Sebelumnya</button>
+              <span class="mono" style="font-size:11px;">Hal ${_vmPage} / ${totalPages}</span>
+              <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" ${_vmPage >= totalPages ? 'disabled' : ''} onclick="Views.goVoucherMonitorPage(${_vmPage + 1})">Berikutnya →</button>
+            </div>
+          </div>` : ''}
         </div>
       </div>
     `;
