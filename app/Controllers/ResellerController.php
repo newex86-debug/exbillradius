@@ -111,7 +111,8 @@ class ResellerController
             $in = Response::input();
             $reqId = (int) ($in['id'] ?? 0);
             $decision = (string) ($in['decision'] ?? 'reject');
-            $res = $this->service->reviewTopupRequest($reqId, $decision, $actor, $popScope);
+            $rejectReason = trim((string) ($in['reject_reason'] ?? ''));
+            $res = $this->service->reviewTopupRequest($reqId, $decision, $actor, $popScope, $rejectReason);
             $msg = $res['status'] === 'approved'
                 ? "Top-up {$res['request_no']} disetujui & saldo mitra langsung bertambah!"
                 : "Pengajuan top-up {$res['request_no']} ditolak.";

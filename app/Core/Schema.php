@@ -3,7 +3,7 @@ namespace App\Core;
 
 class Schema
 {
-    public const SCHEMA_VERSION = '2026_12_30_001_expense_cash_account';
+    public const SCHEMA_VERSION = '2026_12_30_002_reseller_topup_proof';
     /** @var array<string, bool> */
     private static array $initializedDbs = [];
 
@@ -645,6 +645,8 @@ class Schema
                 bank_channel {$str(120)},
                 sender_name {$str(120)},
                 transfer_note {$txt},
+                proof_url {$str(255)},
+                reject_reason {$txt},
                 status {$str(20)} NOT NULL DEFAULT 'pending',
                 reviewed_by {$str(120)},
                 reviewed_at {$dt},
@@ -1150,6 +1152,8 @@ class Schema
         self::ensureColumnExists($db, 'payments', 'discount_amount', $isMysql ? 'DECIMAL(15,2) NOT NULL DEFAULT 0' : 'REAL NOT NULL DEFAULT 0');
         self::ensureColumnExists($db, 'payments', 'discount_reason', $isMysql ? 'VARCHAR(255) NULL' : 'TEXT NULL');
         self::ensureColumnExists($db, 'payment_promises', 'service_action', $isMysql ? "VARCHAR(20) NOT NULL DEFAULT 'on'" : "TEXT NOT NULL DEFAULT 'on'");
+        self::ensureColumnExists($db, 'reseller_topup_requests', 'proof_url', $isMysql ? 'VARCHAR(255) NULL' : 'TEXT NULL');
+        self::ensureColumnExists($db, 'reseller_topup_requests', 'reject_reason', 'TEXT NULL');
         self::ensureColumnExists($db, 'nas', 'connection_type', $isMysql ? "VARCHAR(20) NOT NULL DEFAULT 'public_ip'" : "TEXT NOT NULL DEFAULT 'public_ip'");
         self::ensureColumnExists($db, 'nas', 'vpn_type', $isMysql ? "VARCHAR(30) DEFAULT ''" : "TEXT DEFAULT ''");
         self::ensureColumnExists($db, 'nas', 'vpn_ip', $isMysql ? 'VARCHAR(100) NULL' : 'TEXT NULL');

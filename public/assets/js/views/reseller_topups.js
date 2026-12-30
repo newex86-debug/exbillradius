@@ -1,7 +1,7 @@
 /**
  * VizBill — Riwayat Isi Saldo Mitra (Persetujuan Top-Up Portal, Isi Saldo Deposit & Mutasi Buku Besar)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.42';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.43';
 
 let _rtTab = 'ledger';
 let _rtFilters = { reseller_id: '', tx_type: 'topup_only', date_from: '', date_to: '', q: '' };
@@ -82,13 +82,19 @@ export async function reseller_topups(el, forcedTab = null) {
         <div style="display:flex;flex-direction:column;gap:6px;">
           ${pendingReqs.map(rq => `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border);flex-wrap:wrap;">
-              <div style="font-size:12px;">
-                <span class="mono" style="font-weight:800;color:var(--accent);">${esc(rq.request_no)}</span>
-                • <b>${esc(rq.reseller_name)}</b> (${esc(rq.reseller_code)})
-                • <b class="mono" style="color:var(--emerald);">${fmtRp(rq.amount)}</b>
-                <div class="text-muted" style="font-size:11px;">${esc(rq.bank_channel || 'Transfer Bank')} • Pengirim: ${esc(rq.sender_name || '-')}${rq.transfer_note ? ` • ${esc(rq.transfer_note)}` : ''}</div>
+              <div style="display:flex;align-items:center;gap:10px;font-size:12px;">
+                ${safeTopupProof(rq.proof_url) ? `<img src="${esc(safeTopupProof(rq.proof_url))}" alt="Bukti" style="width:38px;height:38px;object-fit:cover;border-radius:6px;border:1px solid var(--border);cursor:pointer;flex-shrink:0;" onclick="Views.openTopupProofModal(${rq.id})">` : ''}
+                <div>
+                  <span class="mono" style="font-weight:800;color:var(--accent);">${esc(rq.request_no)}</span>
+                  • <b>${esc(rq.reseller_name)}</b> (${esc(rq.reseller_code)})
+                  • <b class="mono" style="color:var(--emerald);">${fmtRp(rq.amount)}</b>
+                  <div class="text-muted" style="font-size:11px;">${esc(rq.bank_channel || 'Transfer Bank')} • Pengirim: ${esc(rq.sender_name || '-')}${rq.transfer_note ? ` • ${esc(rq.transfer_note)}` : ''}</div>
+                </div>
               </div>
-              <div style="display:flex;gap:6px;">
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                ${safeTopupProof(rq.proof_url)
+                  ? `<button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.openTopupProofModal(${rq.id})">📷 Bukti TF</button>`
+                  : `<span class="badge badge-muted inv-tag-xs">⚠ Tanpa Bukti</span>`}
                 <button type="button" class="btn btn-emerald btn-sm inv-btn-xs" onclick="Views.reviewTopupRequestItem(${rq.id}, 'approve', '${escJs(rq.request_no)}')">✓ Setujui Top-Up</button>
                 <button type="button" class="btn btn-danger btn-sm inv-btn-xs" onclick="Views.reviewTopupRequestItem(${rq.id}, 'reject', '${escJs(rq.request_no)}')">✕ Tolak</button>
               </div>
@@ -239,6 +245,7 @@ export async function reseller_topups(el, forcedTab = null) {
                   <th>No Pengajuan &amp; Tanggal</th>
                   <th>Mitra</th>
                   <th>Bank &amp; Pengirim</th>
+                  <th>Bukti Transfer</th>
                   <th class="text-right">Nominal</th>
                   <th>Status</th>
                   <th class="text-right">Aksi</th>
@@ -259,13 +266,18 @@ export async function reseller_topups(el, forcedTab = null) {
                       <div style="font-weight:600;font-size:12px;">${esc(rq.bank_channel || '-')}</div>
                       <div class="text-muted" style="font-size:11px;">Pengirim: ${esc(rq.sender_name || '-')}${rq.transfer_note ? ` • ${esc(rq.transfer_note)}` : ''}</div>
                     </td>
+                    <td>
+                      ${safeTopupProof(rq.proof_url) ? `
+                        <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.openTopupProofModal(${rq.id})">📷 Lihat Bukti</button>
+                      ` : '<span class="badge badge-muted inv-tag-xs">—</span>'}
+                    </td>
                     <td class="text-right mono" style="font-weight:800;color:var(--emerald);">${fmtRp(rq.amount)}</td>
                     <td>
                       ${rq.status === 'pending'
                         ? '<span class="badge badge-warning inv-tag-xs">⏳ MENUNGGU</span>'
                         : (rq.status === 'approved'
                           ? `<span class="badge badge-success inv-tag-xs">✓ DISETUJUI</span><div class="text-muted" style="font-size:10px;">Oleh ${esc(rq.reviewed_by || '-')}</div>`
-                          : `<span class="badge badge-danger inv-tag-xs">✕ DITOLAK</span><div class="text-muted" style="font-size:10px;">Oleh ${esc(rq.reviewed_by || '-')}</div>`)}
+                          : `<span class="badge badge-danger inv-tag-xs">✕ DITOLAK</span><div class="text-muted" style="font-size:10px;">Oleh ${esc(rq.reviewed_by || '-')}${rq.reject_reason ? ` • ${esc(rq.reject_reason)}` : ''}</div>`)}
                     </td>
                     <td class="text-right">
                       ${rq.status === 'pending' ? `
@@ -274,7 +286,7 @@ export async function reseller_topups(el, forcedTab = null) {
                       ` : '<span class="text-muted" style="font-size:11px;">Selesai</span>'}
                     </td>
                   </tr>
-                `).join('') : '<tr><td colspan="6" class="text-center text-muted" style="padding:32px;">Belum ada pengajuan top-up dari portal mitra.</td></tr>'}
+                `).join('') : '<tr><td colspan="7" class="text-center text-muted" style="padding:32px;">Belum ada pengajuan top-up dari portal mitra.</td></tr>'}
               </tbody>
             </table>
           </div>
@@ -466,14 +478,66 @@ function openTopupDirectModal() {
   });
 }
 
-async function reviewTopupRequestItem(id, decision, reqNo) {
-  const msg = decision === 'approve'
-    ? `Setujui top-up ${reqNo}? Saldo mitra akan langsung bertambah & tercatat di Buku Kas Global.`
-    : `Tolak pengajuan top-up ${reqNo}?`;
-  if (!confirm(msg)) return;
+function safeTopupProof(url) {
+  const u = String(url || '').trim();
+  return u.startsWith('uploads/reseller_topup_proofs/') ? u : '';
+}
+
+function openTopupProofModal(reqId) {
+  const rq = (_rtCache.requests || []).find(x => Number(x.id) === Number(reqId));
+  if (!rq) return;
+  const proof = safeTopupProof(rq.proof_url);
+  const newBal = Number(rq.current_balance || 0) + Number(rq.amount || 0);
+  openModal(`📷 Verifikasi Bukti Transfer — ${esc(rq.request_no)}`, `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+      <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12px;">
+        <div class="text-muted" style="font-size:10.5px;">Mitra Pengaju</div>
+        <div style="font-weight:800;">${esc(rq.reseller_name)}</div>
+        <div class="mono text-muted" style="font-size:11px;">${esc(rq.reseller_code)} • Saldo kini: ${fmtRp(rq.current_balance)}</div>
+      </div>
+      <div style="padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);font-size:12px;">
+        <div class="text-muted" style="font-size:10.5px;">Nominal &amp; Estimasi Setelah ACC</div>
+        <div class="mono" style="font-weight:800;font-size:15px;color:var(--emerald);">+${fmtRp(rq.amount)}</div>
+        <div class="mono text-muted" style="font-size:11px;">Saldo menjadi: <b style="color:var(--text-main);">${fmtRp(newBal)}</b></div>
+      </div>
+    </div>
+    <div style="padding:9px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12px;margin-bottom:12px;">
+      <div><b>Channel:</b> ${esc(rq.bank_channel || '-')} • <b>Pengirim:</b> ${esc(rq.sender_name || '-')}</div>
+      ${rq.transfer_note ? `<div class="text-muted" style="margin-top:3px;">Catatan: ${esc(rq.transfer_note)}</div>` : ''}
+      ${rq.reject_reason ? `<div style="color:var(--rose);margin-top:3px;">Alasan Ditolak: ${esc(rq.reject_reason)}</div>` : ''}
+    </div>
+    ${proof ? `
+      <div style="text-align:center;background:#0f172a;padding:10px;border-radius:10px;border:1px solid var(--border);margin-bottom:12px;">
+        <img src="${esc(proof)}" alt="Bukti Transfer ${esc(rq.request_no)}" style="max-height:380px;max-width:100%;border-radius:6px;object-fit:contain;cursor:zoom-in;" onclick="window.open('${escJs(proof)}', '_blank')">
+      </div>
+    ` : '<div class="text-center text-muted" style="padding:24px;border:1px dashed var(--border);border-radius:10px;margin-bottom:12px;">Tidak ada lampiran bukti transfer.</div>'}
+    <div class="modal-footer-bar" style="justify-content:space-between;">
+      <div>${proof ? `<a class="btn btn-ghost btn-sm" href="${esc(proof)}" target="_blank">🔗 Buka Penuh</a>` : ''}</div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Tutup</button>
+        ${rq.status === 'pending' ? `
+          <button type="button" class="btn btn-danger btn-sm" onclick="Views.reviewTopupRequestItem(${rq.id}, 'reject', '${escJs(rq.request_no)}', true)">✕ Tolak</button>
+          <button type="button" class="btn btn-emerald btn-sm" onclick="Views.reviewTopupRequestItem(${rq.id}, 'approve', '${escJs(rq.request_no)}', true)">✓ Setujui Top-Up</button>
+        ` : ''}
+      </div>
+    </div>
+  `, 600);
+}
+
+async function reviewTopupRequestItem(id, decision, reqNo, fromProofModal = false) {
+  let rejectReason = '';
+  if (decision === 'approve') {
+    if (!confirm(`Setujui top-up ${reqNo}? Saldo mitra akan langsung bertambah & tercatat di Buku Kas Global.`)) return;
+  } else {
+    const r = prompt(`Tolak pengajuan top-up ${reqNo}?\nMasukkan alasan penolakan (opsional):`, 'Bukti transfer tidak terbaca / mutasi belum masuk');
+    if (r === null) return;
+    rejectReason = r.trim();
+  }
   try {
-    const res = await api('reseller_topup_review', { method: 'POST', body: { id, decision } });
+    const res = await api('reseller_topup_review', { method: 'POST', body: { id, decision, reject_reason: rejectReason } });
+    if (fromProofModal) closeModal();
     toast(res.message, decision === 'approve' ? 'success' : 'warning');
+    window.App?.refreshNavBadges?.();
     const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
     if (vc) reseller_topups(vc);
   } catch (err) { toast(err.message, 'error'); }
@@ -485,5 +549,6 @@ export const exportsMap = {
   applyTopupFilters,
   resetTopupFilters,
   openTopupDirectModal,
+  openTopupProofModal,
   reviewTopupRequestItem,
 };
