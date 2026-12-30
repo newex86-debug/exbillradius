@@ -1,9 +1,11 @@
 /**
  * VizBill — Hub Master Data Referensi (Wilayah/Area, Tipe ONT/CPE, POP, Paket, Karyawan, Perangkat & Akses)
  */
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, state } from './shared.js?v=11.44';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, state } from './shared.js?v=11.45';
 
-let _mdTab = 'areas';
+let _mdTab = (() => {
+  try { return sessionStorage.getItem('vizbill_md_tab') || 'areas'; } catch (_) { return 'areas'; }
+})();
 let _mdSearch = '';
 let _mdPopFilter = 'all';
 let _mdDataCache = null;
@@ -17,7 +19,10 @@ const VENDOR_BADGE = {
 };
 
 async function master_data(el, forcedTab = null) {
-  if (forcedTab) _mdTab = forcedTab;
+  if (forcedTab) {
+    _mdTab = forcedTab;
+    try { sessionStorage.setItem('vizbill_md_tab', _mdTab); } catch (_) {}
+  }
   const res = await api('master_overview');
   const d = res.data || {};
   _mdDataCache = d;
@@ -448,6 +453,7 @@ async function master_data(el, forcedTab = null) {
 
 function switchMasterTab(tab) {
   _mdTab = tab;
+  try { sessionStorage.setItem('vizbill_md_tab', tab); } catch (_) {}
   const el = document.getElementById('hubSubContent') || document.getElementById('viewContainer');
   if (el) master_data(el);
 }

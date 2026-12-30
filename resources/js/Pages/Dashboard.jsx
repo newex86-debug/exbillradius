@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import LoginScreen from '../Components/LoginScreen';
 
 const defaultFavicon = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%230ea5a4'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Arial' font-size='34' font-weight='800' fill='%23ffffff'>V</text></svg>";
@@ -55,6 +55,43 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
     const initialAvatar = (initialName.trim()[0] || 'A').toUpperCase();
     const initialDbDriver = initialAuth?.db_driver || 'DB';
 
+    useLayoutEffect(() => {
+        try {
+            const hashR = String(window.location.hash || '').replace(/^#\/?/, '').trim();
+            const savedR = hashR || sessionStorage.getItem('vizbill_active_route') || localStorage.getItem('vizbill_active_route') || 'dashboard';
+            const hubMap = {
+                vouchers: 'voucher_hub', voucher_monitor: 'voucher_hub', voucher_sales: 'voucher_hub',
+                reseller_partners: 'mitra_hub', biller_master: 'mitra_hub', reseller_topups: 'mitra_hub',
+                reseller_billing: 'reseller_billing_hub', reseller_settlements: 'reseller_billing_hub', voucher_finance: 'reseller_billing_hub',
+                radius: 'network_hub', routers: 'network_hub', noc: 'network_hub', ftth: 'network_hub', radar_tikor: 'network_hub', remote_ont: 'network_hub',
+                master_data: 'master_hub', packages: 'master_hub', pops: 'master_hub', payroll: 'master_hub', billing_cycle: 'master_hub', gateway: 'master_hub',
+                intelligence: 'system_hub', whatsapp: 'system_hub', settings: 'system_hub', saas_manager: 'system_hub', migration: 'system_hub',
+            };
+            const sbR = hubMap[savedR] || (savedR === 'bookings_activated' ? 'bookings_ready' : savedR);
+            const nav = document.getElementById('sidebarNav');
+            if (nav) {
+                const btns = nav.querySelectorAll('.nav-item[data-route]');
+                let targetBtn = null;
+                btns.forEach(b => {
+                    const hit = b.getAttribute('data-route') === sbR;
+                    b.classList.toggle('active', hit);
+                    if (hit) targetBtn = b;
+                });
+                if (!targetBtn) {
+                    const fb = nav.querySelector('.nav-item[data-route="dashboard"]');
+                    if (fb) { fb.classList.add('active'); targetBtn = fb; }
+                }
+                const grp = targetBtn ? targetBtn.closest('.nav-group') : null;
+                if (grp) { grp.classList.remove('collapsed'); grp.classList.add('has-active'); }
+                const st = Number(sessionStorage.getItem('vizbill_sidebar_scroll') || 0);
+                if (st > 0) nav.scrollTop = st;
+                else if (targetBtn && sbR !== 'dashboard' && typeof targetBtn.scrollIntoView === 'function') {
+                    targetBtn.scrollIntoView({ block: 'center', behavior: 'instant' });
+                }
+            }
+        } catch (_) {}
+    }, []);
+
     useEffect(() => {
         const runtime = new AbortController();
         lifecycle.current = runtime;
@@ -68,9 +105,9 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.44'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.44'),
-                import(/* @vite-ignore */ assets + '/views.js?v=11.44'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.45'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.45'),
+                import(/* @vite-ignore */ assets + '/views.js?v=11.45'),
             ]);
 
             if (!runtime.signal.aborted) {
@@ -117,7 +154,7 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
                 <nav className="sidebar-nav" id="sidebarNav" aria-label="Navigasi utama">
                   {/* Pinned Primary Dashboard */}
-                  <button className="nav-item active" data-route="dashboard" data-search="command center dashboard beranda utama">
+                  <button className="nav-item" data-route="dashboard" data-search="command center dashboard beranda utama">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
                     <span className="nav-text">Command Center</span>
                   </button>
@@ -319,7 +356,7 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
                 {/* ANDROID / MOBILE BOTTOM NAVIGATION */}
                 <nav id="mobileBottomNav" className="mobile-bottom-nav" aria-label="Navigasi Mobile">
-                  <button type="button" className="mbn-item active" data-route="dashboard" onClick={() => window.App.navigate('dashboard')}>
+                  <button type="button" className="mbn-item" data-route="dashboard" onClick={() => window.App.navigate('dashboard')}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
                     <span>Beranda</span>
                   </button>

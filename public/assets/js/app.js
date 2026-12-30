@@ -888,6 +888,41 @@ window.App = (() => {
   }
 
   const ROUTE_STORAGE_KEY = 'vizbill_active_route';
+  const SIDEBAR_SCROLL_KEY = 'vizbill_sidebar_scroll';
+
+  function syncSidebarFocusAndScroll({ restoreSaved = false } = {}) {
+    document.querySelectorAll('.nav-group[data-group]').forEach(grp => {
+      const hasActive = !!grp.querySelector('.nav-item.active');
+      grp.classList.toggle('has-active', hasActive);
+      if (hasActive && grp.classList.contains('collapsed')) {
+        grp.classList.remove('collapsed');
+        const map = loadNavGroupState();
+        map[grp.getAttribute('data-group')] = true;
+        saveNavGroupState(map);
+      }
+    });
+    const nav = document.getElementById('sidebarNav');
+    if (!nav) return;
+    const applyScroll = () => {
+      if (restoreSaved) {
+        try {
+          const savedScroll = Number(sessionStorage.getItem(SIDEBAR_SCROLL_KEY) || 0);
+          if (savedScroll > 0) nav.scrollTop = savedScroll;
+        } catch (_) {}
+      }
+      const activeBtn = nav.querySelector('.nav-item.active');
+      if (activeBtn && nav.clientHeight > 0) {
+        const nRect = nav.getBoundingClientRect();
+        const bRect = activeBtn.getBoundingClientRect();
+        if (bRect.height > 0 && (bRect.top < nRect.top + 8 || bRect.bottom > nRect.bottom - 8)) {
+          nav.scrollTop += (bRect.top - nRect.top) - (nav.clientHeight / 2) + (bRect.height / 2);
+        }
+      }
+      try { sessionStorage.setItem(SIDEBAR_SCROLL_KEY, String(Math.round(nav.scrollTop))); } catch (_) {}
+    };
+    applyScroll();
+    requestAnimationFrame(applyScroll);
+  }
 
   function parseRouteFromHash() {
     const raw = String(window.location.hash || '').replace(/^#\/?/, '').trim();
@@ -938,17 +973,7 @@ window.App = (() => {
       markCurrent(btn, btn.getAttribute('data-route') === sidebarRoute);
     });
     applyBookingSubmenuState();
-    // Auto-expand the group containing the active route & highlight active dot
-    document.querySelectorAll('.nav-group[data-group]').forEach(grp => {
-      const hasActive = !!grp.querySelector('.nav-item.active');
-      grp.classList.toggle('has-active', hasActive);
-      if (hasActive && grp.classList.contains('collapsed')) {
-        grp.classList.remove('collapsed');
-        const map = loadNavGroupState();
-        map[grp.getAttribute('data-group')] = true;
-        saveNavGroupState(map);
-      }
-    });
+    syncSidebarFocusAndScroll({ restoreSaved: false });
     setSidebarOpen(false);
     document.querySelectorAll('#mobileBottomNav .mbn-item[data-route]').forEach(btn => {
       const r = btn.getAttribute('data-route');
@@ -1025,6 +1050,9 @@ window.App = (() => {
       await api('auth_logout', { method: 'POST' });
       try { sessionStorage.removeItem(ROUTE_STORAGE_KEY); } catch (_) {}
       try { localStorage.removeItem(ROUTE_STORAGE_KEY); } catch (_) {}
+      try { sessionStorage.removeItem(SIDEBAR_SCROLL_KEY); } catch (_) {}
+      try { sessionStorage.removeItem('vizbill_hub_tabs'); } catch (_) {}
+      try { sessionStorage.removeItem('vizbill_md_tab'); } catch (_) {}
       if (window.history && typeof window.history.replaceState === 'function') {
         try {
           window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -1058,6 +1086,8 @@ window.App = (() => {
     document.querySelectorAll('.nav-item[data-route]').forEach(btn => {
       markCurrent(btn, btn.getAttribute('data-route') === sidebarRoute);
     });
+    applyBookingSubmenuState();
+    syncSidebarFocusAndScroll({ restoreSaved: true });
     const host = document.getElementById('dashboardMain');
     if (host) showViewLoading(host, `Memuat ${tTitle}…`);
 
@@ -1087,6 +1117,12 @@ window.App = (() => {
     document.querySelectorAll('.nav-item[data-route]').forEach(btn => {
       btn.addEventListener('click', () => navigate(btn.getAttribute('data-route')), { signal });
     });
+    const sidebarNavEl = document.getElementById('sidebarNav');
+    if (sidebarNavEl) {
+      sidebarNavEl.addEventListener('scroll', () => {
+        try { sessionStorage.setItem(SIDEBAR_SCROLL_KEY, String(Math.round(sidebarNavEl.scrollTop))); } catch (_) {}
+      }, { signal, passive: true });
+    }
     applyNavGroupState();
     applyBookingSubmenuState();
 

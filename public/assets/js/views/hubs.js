@@ -1,7 +1,7 @@
 /**
  * VizBill — Unified Tabbed Hub Views (Jaringan & NOC, Master Data, Komunikasi & Sistem)
  */
-import { esc } from './shared.js?v=11.44';
+import { esc } from './shared.js?v=11.45';
 
 const HUB_DEFS = {
   voucher_hub: {
@@ -68,14 +68,26 @@ const HUB_DEFS = {
   },
 };
 
-const _activeHubTab = {
-  voucher_hub: 'vouchers',
-  mitra_hub: 'reseller_partners',
-  reseller_billing_hub: 'reseller_billing',
-  network_hub: 'radius',
-  master_hub: 'master_data',
-  system_hub: 'intelligence',
-};
+const HUB_TAB_STORAGE_KEY = 'vizbill_hub_tabs';
+const _activeHubTab = (() => {
+  const defaults = {
+    voucher_hub: 'vouchers',
+    mitra_hub: 'reseller_partners',
+    reseller_billing_hub: 'reseller_billing',
+    network_hub: 'radius',
+    master_hub: 'master_data',
+    system_hub: 'intelligence',
+  };
+  try {
+    const raw = sessionStorage.getItem(HUB_TAB_STORAGE_KEY);
+    if (raw) return { ...defaults, ...JSON.parse(raw) };
+  } catch (_) {}
+  return defaults;
+})();
+
+function saveHubTabs() {
+  try { sessionStorage.setItem(HUB_TAB_STORAGE_KEY, JSON.stringify(_activeHubTab)); } catch (_) {}
+}
 
 function resolveTabBadge(t) {
   const nb = window.App?.state?.navBadges;
@@ -139,6 +151,7 @@ async function renderHub(el, hubKey, forcedTab = null) {
     ? forcedTab
     : (_activeHubTab[hubKey] || validIds[0]);
   _activeHubTab[hubKey] = tabId;
+  saveHubTabs();
 
   const subEl = renderHubShell(el, hubKey, tabId);
   if (!subEl) return;
@@ -181,6 +194,7 @@ export async function system_hub(el, forcedTab = null) {
 
 function switchHubTab(hubKey, tabId) {
   _activeHubTab[hubKey] = tabId;
+  saveHubTabs();
   if (window.App && typeof window.App.navigate === 'function') {
     window.App.navigate(tabId);
     return;
