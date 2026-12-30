@@ -1448,6 +1448,15 @@ if ($type === 'biller_receipt') {
 
 if ($type === 'vouchers') {
     $batch = trim((string) ($_GET['batch'] ?? ''));
+    $idsRaw = trim((string) ($_GET['ids'] ?? ''));
+    $idList = [];
+    if ($idsRaw !== '') {
+        foreach (explode(',', $idsRaw) as $p) {
+            $iv = (int) trim($p);
+            if ($iv > 0) $idList[] = $iv;
+        }
+        $idList = array_slice(array_values(array_unique($idList)), 0, 500);
+    }
     $rawCols = (int) ($_GET['cols'] ?? 3);
     $cols = in_array($rawCols, [3, 4, 5], true) ? $rawCols : 3;
     $defVtpl = in_array($brand['voucher_template'] ?? 'modern', BrandingService::VOUCHER_TEMPLATES, true) ? $brand['voucher_template'] : 'modern';
@@ -1457,9 +1466,20 @@ if ($type === 'vouchers') {
         $cols = 4;
     }
 
-    $vouchers = $batch !== ''
-        ? $db->query('SELECT v.*, p.name AS pkg_name, p.speed_down_mbps, p.speed_up_mbps FROM vouchers v LEFT JOIN packages p ON p.id = v.package_id WHERE v.batch_code = :b ORDER BY v.id ASC', [':b' => $batch])
-        : $db->query('SELECT v.*, p.name AS pkg_name, p.speed_down_mbps, p.speed_up_mbps FROM vouchers v LEFT JOIN packages p ON p.id = v.package_id ORDER BY v.id DESC LIMIT 24');
+    if (!empty($idList)) {
+        $ph = implode(',', array_fill(0, count($idList), '?'));
+        $vouchers = $db->query("SELECT v.*, p.name AS pkg_name, p.speed_down_mbps, p.speed_up_mbps FROM vouchers v LEFT JOIN packages p ON p.id = v.package_id WHERE v.id IN ({$ph}) ORDER BY v.id DESC", $idList);
+        if ($batch === '' && !empty($vouchers)) {
+            $batch = count($vouchers) . ' Voucher Terpilih';
+        }
+        $vcrScopeQs = 'ids=' . urlencode(implode(',', $idList));
+    } elseif ($batch !== '') {
+        $vouchers = $db->query('SELECT v.*, p.name AS pkg_name, p.speed_down_mbps, p.speed_up_mbps FROM vouchers v LEFT JOIN packages p ON p.id = v.package_id WHERE v.batch_code = :b ORDER BY v.id ASC', [':b' => $batch]);
+        $vcrScopeQs = 'batch=' . urlencode($batch);
+    } else {
+        $vouchers = $db->query('SELECT v.*, p.name AS pkg_name, p.speed_down_mbps, p.speed_up_mbps FROM vouchers v LEFT JOIN packages p ON p.id = v.package_id ORDER BY v.id DESC LIMIT 24');
+        $vcrScopeQs = 'batch=';
+    }
     $totalGross = array_sum(array_map(fn($x) => (float) ($x['price'] ?? 0), $vouchers));
     $resellerLbl = !empty($vouchers[0]['reseller_name']) ? ' • Reseller: ' . $vouchers[0]['reseller_name'] : '';
 
@@ -1576,7 +1596,7 @@ if ($type === 'vouchers') {
           <div class="pill-group">
             <span style="font-size:11px;color:#94a3b8;font-weight:700;">Kolom:</span>
             <?php foreach ([3 => '3 Kolom', 4 => '4 Kolom', 5 => '5 Kolom'] as $cNum => $cLbl): ?>
-              <a class="pill <?= $cols === $cNum ? 'active' : '' ?>" href="print.php?type=vouchers&batch=<?= urlencode($batch) ?>&cols=<?= $cNum ?>&vtpl=<?= $h($vtpl) ?>"><?= $cLbl ?></a>
+              <a class="pill <?= $cols === $cNum ? 'active' : '' ?>" href="print.php?type=vouchers&<?= $vcrScopeQs ?>&cols=<?= $cNum ?>&vtpl=<?= $h($vtpl) ?>"><?= $cLbl ?></a>
             <?php endforeach; ?>
             <button class="btn-print" onclick="window.print()">🖨 Cetak Lembar Voucher</button>
           </div>
@@ -1584,7 +1604,7 @@ if ($type === 'vouchers') {
         <div class="pill-group">
           <span style="font-size:11px;color:#94a3b8;font-weight:800;text-transform:uppercase;">Template Kartu:</span>
           <?php foreach ($vtplList as $tk => $tl): ?>
-            <a class="pill <?= $vtpl === $tk ? 'active' : '' ?>" href="print.php?type=vouchers&batch=<?= urlencode($batch) ?>&cols=<?= $cols ?>&vtpl=<?= $h($tk) ?>"><?= $h($tl) ?></a>
+            <a class="pill <?= $vtpl === $tk ? 'active' : '' ?>" href="print.php?type=vouchers&<?= $vcrScopeQs ?>&cols=<?= $cols ?>&vtpl=<?= $h($tk) ?>"><?= $h($tl) ?></a>
           <?php endforeach; ?>
         </div>
       </div>

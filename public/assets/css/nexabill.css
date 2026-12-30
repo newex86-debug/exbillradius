@@ -5586,6 +5586,7 @@ table.psb-table .psb-addr {
   display: none;
 }
 .ex-act-menu.right { left: auto; right: 0; }
+.ex-act-dropdown.open-up .ex-act-menu { top: auto; bottom: 100%; margin-top: 0; margin-bottom: 4px; }
 .ex-act-dropdown.open .ex-act-menu { display: block; }
 .ex-act-item {
   width: 100%;
