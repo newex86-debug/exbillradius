@@ -70,9 +70,14 @@ if ($ajax !== '') {
                 $myVouchers = in_array($agent['agent_type'], ['both', 'voucher'], true)
                     ? $resellerSvc->getAgentVouchers($rid, ['batch' => $_GET['vbatch'] ?? 'all', 'status' => $_GET['vstatus'] ?? 'all', 'q' => $_GET['vq'] ?? ''])
                     : ['items' => [], 'batches' => [], 'summary' => ['unused' => 0, 'active' => 0, 'used' => 0, 'stock_value' => 0]];
+                $hasCompletedTopup = (bool) $db->queryOne(
+                    "SELECT id FROM reseller_transactions WHERE reseller_id = :id AND tx_type = 'topup' AND status = 'completed' LIMIT 1",
+                    [':id' => $rid]
+                );
                 Response::ok([
                     'agent' => $agent,
                     'stats' => $stats,
+                    'has_completed_topup' => $hasCompletedTopup,
                     'packages' => $hsPkgs,
                     'ledger' => $ledger,
                     'topups' => $topups,
@@ -764,8 +769,15 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
     }
 
     function renderVoucherPos(body, a, pkgs) {
+      const isKonsinyasiOnly = String(a.voucher_payment_scheme || 'flexible') === 'konsinyasi';
       const firstPkg = pkgs[0] || { id: 0, name: 'Hotspot 24 Jam', price: 5000, validity_days: 1, validity_unit: 'days' };
       body.innerHTML = `
+        ${isKonsinyasiOnly ? `
+          <div style="margin-bottom:14px;padding:14px 16px;border-radius:12px;background:rgba(56,189,248,0.1);border:1.5px solid rgba(56,189,248,0.4);">
+            <div style="font-weight:800;color:var(--accent);font-size:14px;">🤝 Skema Wajib Konsinyasi Aktif</div>
+            <div style="font-size:12.5px;margin-top:4px;line-height:1.55;">Akun mitra Anda dikunci pada skema <b>Wajib Konsinyasi (Titip Jual)</b>. Pembelian via Potong Saldo dinonaktifkan — silakan terima kiriman batch stok voucher konsinyasi dari Admin/Kasir dan kelola di tab <b>📦 Stok Voucher Saya</b>.</div>
+          </div>
+        ` : ''}
         ${POS.lastVoucher ? `
           <div style="margin-bottom:14px;padding:12px 16px;border-radius:12px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.4);">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
@@ -910,10 +922,10 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
           <div style="display:flex;justify-content:space-between;"><span>Total Harga Jual (${qty} lbr):</span><b class="mono">${fmtRp(gross)}</b></div>
           <div style="display:flex;justify-content:space-between;"><span>Keuntungan / ${profitLbl}:</span><b class="mono" style="color:var(--gold);">+ ${fmtRp(profit)}</b></div>
           <div style="border-top:1px dashed var(--border);margin:6px 0;"></div>
-          <div style="display:flex;justify-content:space-between;font-size:15px;"><span><b>Modal Potong Saldo:</b></span><b class="mono" style="color:${ok ? 'var(--emerald)' : 'var(--rose)'};">${fmtRp(net)}</b></div>
-          ${!ok ? '<div style="color:var(--rose);font-weight:700;margin-top:6px;">⚠ Saldo tidak cukup! Ajukan Top-up Deposit terlebih dahulu.</div>' : ''}
+          <div style="display:flex;justify-content:space-between;font-size:15px;"><span><b>${isKonsinyasiOnly ? 'Setoran Konsinyasi (Saat Terjual):' : 'Modal Potong Saldo:'}</b></span><b class="mono" style="color:${(ok && !isKonsinyasiOnly) ? 'var(--emerald)' : 'var(--rose)'};">${fmtRp(net)}</b></div>
+          ${isKonsinyasiOnly ? '<div style="color:var(--accent);font-weight:700;margin-top:6px;">🤝 Order mandiri via Potong Saldo dinonaktifkan karena akun berstatus Wajib Konsinyasi.</div>' : (!ok ? '<div style="color:var(--rose);font-weight:700;margin-top:6px;">⚠ Saldo tidak cukup! Ajukan Top-up Deposit terlebih dahulu.</div>' : '')}
         `;
-        elBtn.disabled = !ok;
+        elBtn.disabled = !ok || isKonsinyasiOnly || !pkgs.length;
       };
       form.querySelectorAll('input, select').forEach(el => { el.addEventListener('input', recalc); el.addEventListener('change', recalc); });
       form.querySelectorAll('[data-pvq]').forEach(b => b.addEventListener('click', () => { elQty.value = b.dataset.pvq; recalc(); }));
@@ -1035,11 +1047,19 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
       const pgTopups = POS.state?.pg_topups || [];
       const pgProv = String(POS.state?.pg_provider || 'tripay').toUpperCase();
       const pgMode = String(POS.state?.pg_mode || 'sandbox').toLowerCase();
+      const needFirstMin = Number(a.min_first_topup || 0) > 0 && Number(a.balance || 0) <= 0 && !POS.state?.has_completed_topup;
+      const minTopupAmt = needFirstMin ? Math.max(10000, Math.round(Number(a.min_first_topup))) : 10000;
+      const defaultTopupVal = Math.max(500000, minTopupAmt);
       if (channels.length && !channels.some(c => c.code === POS.pgChannel)) {
         POS.pgChannel = channels[0].code;
       }
 
       body.innerHTML = `
+        ${needFirstMin ? `
+          <div style="margin-bottom:14px;padding:12px 16px;border-radius:12px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.4);font-size:12.5px;">
+            <b style="color:var(--gold);">⚠ Ketentuan Top-Up Pertama:</b> Akun Anda memulai dengan saldo awal Rp 0 — pengisian saldo pertama wajib minimal <b class="mono">${fmtRp(minTopupAmt)}</b>.
+          </div>
+        ` : ''}
         ${POS.activePgTx ? `
           <div style="margin-bottom:16px;padding:16px;border-radius:14px;background:rgba(56,189,248,0.08);border:1.5px solid rgba(56,189,248,0.4);">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
@@ -1083,7 +1103,7 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
                 </div>
                 <div class="form-group">
                   <label class="form-label">Nominal Saldo Deposit Masuk (Rp) *</label>
-                  <input class="input mono" type="number" min="10000" max="100000000" step="10000" name="amount" id="pgAmtInput" value="500000" required>
+                  <input class="input mono" type="number" min="${minTopupAmt}" max="100000000" step="10000" name="amount" id="pgAmtInput" value="${defaultTopupVal}" required>
                 </div>
                 <div class="form-group">
                   <label class="form-label">Pilih Metode Pembayaran (QRIS / Virtual Account / E-Wallet)</label>
@@ -1111,7 +1131,7 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
                 </div>
                 <div class="form-group">
                   <label class="form-label">Nominal Transfer (Rp) *</label>
-                  <input class="input mono" type="number" min="10000" step="10000" name="amount" id="ptAmt" value="500000" required>
+                  <input class="input mono" type="number" min="${minTopupAmt}" step="10000" name="amount" id="ptAmt" value="${defaultTopupVal}" required>
                 </div>
                 <div class="form-group">
                   <label class="form-label">Rekening Tujuan ISP *</label>

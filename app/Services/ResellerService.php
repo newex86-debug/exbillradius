@@ -279,8 +279,8 @@ class ResellerService
         $creditLimit = max(0.0, (float) ($in['credit_limit'] ?? 0));
         $passPlain = trim((string) ($in['password'] ?? ($in['pin'] ?? '')));
 
-        $voucherScheme = (($in['voucher_payment_scheme'] ?? 'flexible') === 'konsinyasi') ? 'konsinyasi' : 'flexible';
-        $rawAllowedPkgs = $in['allowed_package_ids'] ?? null;
+        $voucherScheme = ($agentType !== 'biller' && ($in['voucher_payment_scheme'] ?? 'flexible') === 'konsinyasi') ? 'konsinyasi' : 'flexible';
+        $rawAllowedPkgs = $agentType !== 'biller' ? ($in['allowed_package_ids'] ?? null) : null;
         if (is_string($rawAllowedPkgs)) {
             $decPkgs = json_decode($rawAllowedPkgs, true);
             $rawAllowedPkgs = is_array($decPkgs)
@@ -293,7 +293,7 @@ class ResellerService
         $allowedPkgJson = !empty($allowedPkgArr) ? json_encode($allowedPkgArr) : null;
 
         $isMasterBiller = !empty($in['is_master_biller']) ? 1 : 0;
-        $parentResellerId = !empty($in['parent_reseller_id']) ? (int) $in['parent_reseller_id'] : null;
+        $parentResellerId = ($isMasterBiller === 0 && !empty($in['parent_reseller_id'])) ? (int) $in['parent_reseller_id'] : null;
         if ($id > 0 && $parentResellerId === $id) {
             $parentResellerId = null;
         }

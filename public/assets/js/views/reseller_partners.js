@@ -1,7 +1,7 @@
 /**
  * VizBill — Pendaftaran & Manajemen Mitra (Reseller Voucher, Reseller + Biller, & Loket Biller)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, state, isFinFilterOpen, renderFinFilterToggle } from './shared.js?v=11.55';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, state, isFinFilterOpen, renderFinFilterToggle } from './shared.js?v=11.56';
 
 let _rpTab = 'all';
 let _rpHier = 'all'; // 'all' | 'master' | 'loket'
@@ -293,6 +293,12 @@ async function openPartnerModal(existing = null, presetAgentType = null, onSaved
   if (!state.cache.packages || !state.cache.packages.length) {
     try { const pk = await api('packages'); state.cache.packages = pk.data || []; } catch (_) {}
   }
+  if (!_rpCache.master_billers || !_rpCache.master_billers.length) {
+    try {
+      const rp = await api('reseller_partners', { params: { type: 'all', status: 'all' } });
+      if (rp?.data?.master_billers) _rpCache.master_billers = rp.data.master_billers;
+    } catch (_) {}
+  }
   const pops = state.cache.pops || _rpCache.pops || [];
   const hsPkgs = (state.cache.packages || []).filter(p => Number(p.is_active ?? 1) === 1 && Number(p.is_unlimited_free || 0) === 0 && Number(p.is_free_customer_profile || 0) === 0 && Number(p.price || 0) > 0 && (p.category === 'hotspot' || p.access_type === 'hotspot' || p.category === 'voucher'));
   const e = existing || {};
@@ -374,7 +380,7 @@ async function openPartnerModal(existing = null, presetAgentType = null, onSaved
             </select>
             <input type="hidden" name="area" id="rfAreaHid" value="${esc(e.area || '')}">
           </div>
-          <div class="form-group full" id="rfSponsorWrap" style="margin:0;">
+          <div class="form-group full" id="rfSponsorWrap" style="margin:0;display:${initIsMaster ? 'none' : 'block'};">
             <label class="form-label" style="font-size:11.5px;">Sponsor / Master Biller (Opsional)</label>
             <select class="input" name="parent_reseller_id" id="rfSponsorSel">
               <option value="">Mandiri (Tanpa Sponsor Master)</option>
@@ -453,7 +459,13 @@ async function openPartnerModal(existing = null, presetAgentType = null, onSaved
             <span><b>Bebas Semua Profil:</b> Mitra dapat menjual seluruh paket voucher hotspot aktif tanpa pembatasan.</span>
           </div>
           <div id="rfPkgPickWrap" style="display:${initRestricted ? 'block' : 'none'};padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border-strong);">
-            <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px;">Centang profil voucher yang diizinkan untuk akun mitra ini:</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+              <span id="rfPkgSelCount" style="font-size:11px;font-weight:700;color:#475569;">Centang profil voucher yang diizinkan untuk akun mitra ini:</span>
+              <div style="display:inline-flex;gap:6px;">
+                <button type="button" id="rfPkgAllBtn" class="btn btn-ghost btn-sm inv-btn-xs" style="font-size:10.5px;padding:2px 8px;">✓ Pilih Semua</button>
+                <button type="button" id="rfPkgNoneBtn" class="btn btn-ghost btn-sm inv-btn-xs" style="font-size:10.5px;padding:2px 8px;">Kosongkan</button>
+              </div>
+            </div>
             <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:6px;">
               ${hsPkgs.length ? hsPkgs.map(p => `
                 <label style="display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-card);font-size:11.5px;cursor:pointer;">
@@ -546,7 +558,10 @@ async function openPartnerModal(existing = null, presetAgentType = null, onSaved
   const pickWrap = document.getElementById('rfPkgPickWrap');
   let isPkgRestricted = initRestricted;
 
-  // Sync Role Cards
+  // Sync Role Cards (plus smart Tier recommendation when creating)
+  let tierManuallyEdited = isEdit;
+  const tierSelEl = document.getElementById('rfTier');
+  tierSelEl?.addEventListener('change', () => { tierManuallyEdited = true; });
   document.querySelectorAll('#rfRoleCards .inv-radio-card').forEach(btn => {
     btn.addEventListener('click', () => {
       const isM = btn.dataset.role === 'master';
@@ -561,6 +576,9 @@ async function openPartnerModal(existing = null, presetAgentType = null, onSaved
       });
       if (sponsorWrap) sponsorWrap.style.display = isM ? 'none' : 'block';
       if (isM && sponsorSel) sponsorSel.value = '';
+      if (!tierManuallyEdited && tierSelEl) {
+        tierSelEl.value = isM ? 'gold' : 'silver';
+      }
     });
   });
 
@@ -573,12 +591,14 @@ async function openPartnerModal(existing = null, presetAgentType = null, onSaved
     if (pEl) pEl.value = pw;
   });
 
-  // Sync POP / Area
-  if (popAreaSel && areaHid && !isEdit) {
-    popAreaSel.addEventListener('change', () => {
+  // Sync POP / Area automatically in both Create & Edit modes
+  if (popAreaSel && areaHid) {
+    const syncAreaFromPop = () => {
       const opt = popAreaSel.options[popAreaSel.selectedIndex];
       areaHid.value = opt?.dataset?.area || '';
-    });
+    };
+    popAreaSel.addEventListener('change', syncAreaFromPop);
+    if (!isEdit || !areaHid.value) syncAreaFromPop();
   }
 
   // Sync Initial Balance & Services
@@ -644,13 +664,42 @@ async function openPartnerModal(existing = null, presetAgentType = null, onSaved
     });
   });
 
-  // Restrict Package Toggle
+  // Restrict Package Toggle + live selection counter
+  const syncPkgSelCount = () => {
+    const allChks = Array.from(form.querySelectorAll('.rf-allow-pkg-chk'));
+    const selChks = allChks.filter(c => c.checked);
+    const cntEl = document.getElementById('rfPkgSelCount');
+    if (cntEl) {
+      if (!allChks.length) {
+        cntEl.innerHTML = 'Belum ada paket voucher aktif.';
+        cntEl.style.color = 'var(--text-muted)';
+      } else if (selChks.length === 0) {
+        cntEl.innerHTML = '⚠ Pilih minimal 1 paket agar pembatasan berlaku (0 dipilih)';
+        cntEl.style.color = '#be123c';
+      } else {
+        cntEl.innerHTML = `✓ <b>${selChks.length}</b> dari ${allChks.length} profil diizinkan:`;
+        cntEl.style.color = '#047857';
+      }
+    }
+    if (pickWrap) pickWrap.style.borderColor = (isPkgRestricted && allChks.length > 0 && selChks.length === 0) ? '#ef4444' : 'var(--border-strong)';
+  };
+  form.querySelectorAll('.rf-allow-pkg-chk').forEach(c => c.addEventListener('change', syncPkgSelCount));
+  document.getElementById('rfPkgAllBtn')?.addEventListener('click', () => {
+    form.querySelectorAll('.rf-allow-pkg-chk').forEach(c => { c.checked = true; });
+    syncPkgSelCount();
+  });
+  document.getElementById('rfPkgNoneBtn')?.addEventListener('click', () => {
+    form.querySelectorAll('.rf-allow-pkg-chk').forEach(c => { c.checked = false; });
+    syncPkgSelCount();
+  });
   restrictBtn?.addEventListener('click', () => {
     isPkgRestricted = !isPkgRestricted;
     if (freeNote) freeNote.style.display = isPkgRestricted ? 'none' : 'flex';
     if (pickWrap) pickWrap.style.display = isPkgRestricted ? 'block' : 'none';
     restrictBtn.textContent = isPkgRestricted ? '🔓 Izinkan Semua Paket' : '🔒 Batasi Paket Tertentu';
+    syncPkgSelCount();
   });
+  syncPkgSelCount();
 
   // Collapsible Advanced Fields
   const advBtn = document.getElementById('rfAdvBtn');
@@ -665,9 +714,13 @@ async function openPartnerModal(existing = null, presetAgentType = null, onSaved
     ev.preventDefault();
     const submitBtn = document.getElementById('rfSubmitBtn');
     const body = Object.fromEntries(new FormData(ev.target).entries());
-    if (isPkgRestricted && hidAgentType.value !== 'biller') {
+    if (hidAgentType.value === 'biller') {
+      body.voucher_payment_scheme = 'flexible';
+      body.allowed_package_ids = [];
+    } else if (isPkgRestricted) {
       const picked = Array.from(form.querySelectorAll('.rf-allow-pkg-chk:checked')).map(c => Number(c.value)).filter(n => n > 0);
       if (!picked.length) {
+        if (pickWrap) pickWrap.style.borderColor = '#ef4444';
         toast('Pilih minimal 1 paket voucher atau klik "Izinkan Semua Paket".', 'error');
         return;
       }

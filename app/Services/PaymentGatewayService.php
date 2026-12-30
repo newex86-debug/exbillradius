@@ -159,6 +159,16 @@ class PaymentGatewayService
         if ($amount < 10000 || $amount > 100000000) {
             throw new \InvalidArgumentException('Nominal top-up otomatis harus antara Rp 10.000 hingga Rp 100.000.000.');
         }
+        $minFirst = (float) ($agent['min_first_topup'] ?? 0);
+        if ($minFirst > 0 && (float) ($agent['balance'] ?? 0) <= 0) {
+            $hasTopup = $this->db->queryOne(
+                "SELECT id FROM reseller_transactions WHERE reseller_id = :id AND tx_type = 'topup' AND status = 'completed' LIMIT 1",
+                [':id' => $resellerId]
+            );
+            if (!$hasTopup && $amount + 0.01 < $minFirst) {
+                throw new \InvalidArgumentException('Top-up pertama akun ini wajib minimal Rp ' . number_format($minFirst, 0, ',', '.') . '.');
+            }
+        }
 
         $channel = $this->db->queryOne(
             'SELECT * FROM payment_gateway_channels WHERE code = :c AND is_active = 1',
