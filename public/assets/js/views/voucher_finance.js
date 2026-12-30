@@ -1,7 +1,7 @@
 /**
  * VizBill — Keuangan & Profitabilitas Voucher Hotspot
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.57';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.58';
 
 let _vfTab = 'wallets'; // 'wallets' | 'ledger' | 'profiles' | 'resellers' | 'expenses'
 let _vfWalletFilter = 'all'; // 'all' | 'saldo' | 'piutang'

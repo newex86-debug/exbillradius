@@ -373,6 +373,29 @@ class VoucherMonitorService
 
         $expiredStats['total_revenue'] = round($expiredStats['total_revenue'], 2);
 
+        $hotspotPackages = $this->db->query(
+            "SELECT id, name, code, price, validity_days, validity_unit, session_duration, rate_limit_str, shared_users, mikrotik_profile, reseller_margin, COALESCE(is_unlimited_free, 0) AS is_unlimited_free, COALESCE(is_free_customer_profile, 0) AS is_free_customer_profile
+             FROM packages
+             WHERE is_active = 1 AND category = 'hotspot' AND COALESCE(is_unlimited_free, 0) = 0 AND COALESCE(is_free_customer_profile, 0) = 0
+             ORDER BY price ASC, id ASC"
+        );
+        $resellerAgents = $this->db->query(
+            "SELECT id, code, name, balance, credit_limit, voucher_discount_pct, voucher_payment_scheme, allowed_package_ids
+             FROM resellers
+             WHERE status = 'active' AND agent_type IN ('both', 'voucher')"
+            . ($popScope ? ' AND pop_id = :pid' : '')
+            . ' ORDER BY name ASC',
+            $popScope ? [':pid' => $popScope] : []
+        );
+        foreach ($resellerAgents as &$ra) {
+            $ra['voucher_payment_scheme'] = (($ra['voucher_payment_scheme'] ?? 'flexible') === 'konsinyasi') ? 'konsinyasi' : 'flexible';
+            $decPkgs = is_array($ra['allowed_package_ids'] ?? null)
+                ? $ra['allowed_package_ids']
+                : (json_decode((string) ($ra['allowed_package_ids'] ?? ''), true) ?: []);
+            $ra['allowed_package_ids'] = array_values(array_unique(array_filter(array_map('intval', is_array($decPkgs) ? $decPkgs : []), static fn ($id) => $id > 0)));
+        }
+        unset($ra);
+
         return [
             'now'                 => $now,
             'tab'                 => $tab,
@@ -380,14 +403,16 @@ class VoucherMonitorService
             'summary'             => $channelFilter !== 'all' ? $scopedSummary : $summary,
             'counts'              => $channelFilter !== 'all' ? $scopedCounts : $counts,
             'channel_counts'      => $channelCounts,
-            'expired_stats'  => $expiredStats,
-            'items'          => array_slice($items, 0, 1000),
-            'total_items'    => count($items),
-            'smart_alerts'   => $smartAlerts,
-            'routers'        => $routersList,
-            'batches'        => array_slice($batchesList, 0, 80),
-            'packages'       => $packagesList,
-            'resellers'      => $resellersList,
+            'expired_stats'       => $expiredStats,
+            'items'               => array_slice($items, 0, 1000),
+            'total_items'         => count($items),
+            'smart_alerts'        => $smartAlerts,
+            'routers'             => $routersList,
+            'batches'             => array_slice($batchesList, 0, 80),
+            'packages'            => $packagesList,
+            'resellers'           => $resellersList,
+            'hotspot_packages'    => $hotspotPackages,
+            'reseller_agents'     => $resellerAgents,
         ];
     }
 
@@ -617,6 +642,11 @@ class VoucherMonitorService
     public function extendVoucher(int $voucherId, array $in, array $actor): array
     {
         $v = $this->loadVoucherOrFail($voucherId);
+        $pkgId = (int) ($in['package_id'] ?? 0);
+        if ($pkgId > 0) {
+            return $this->renewVoucherWithPackage($v, $pkgId, $in, $actor);
+        }
+
         $addHours = max(0, (int) ($in['add_hours'] ?? 0));
         $addQuotaMb = max(0, (int) ($in['add_quota_mb'] ?? 0));
         $rateLimit = trim((string) ($in['rate_limit_str'] ?? ''));
@@ -680,6 +710,316 @@ class VoucherMonitorService
         );
 
         return ['id' => $voucherId, 'code' => $v['code'], 'expires_at' => $fresh['expires_at'] ?? null];
+    }
+
+    private function renewVoucherWithPackage(array $v, int $pkgId, array $in, array $actor): array
+    {
+        $voucherId = (int) $v['id'];
+        $pkg = $this->db->queryOne('SELECT * FROM packages WHERE id = :id', [':id' => $pkgId]);
+        if (!$pkg) {
+            throw new \RuntimeException('Profil paket hotspot yang dipilih tidak ditemukan.');
+        }
+
+        $isUnlPkg = !empty($pkg['is_unlimited_free']) || !empty($pkg['is_free_customer_profile']);
+        $valNum = max(1, (int) ($pkg['validity_days'] ?? 1));
+        $defHrs = (($pkg['validity_unit'] ?? 'days') === 'hours') ? $valNum : ($valNum * 24);
+        $sessDur = (string) ($pkg['session_duration'] ?? '');
+        $valSec = $sessDur !== ''
+            ? (RadiusService::parseMikrotikDurationToSeconds($sessDur) ?: ($defHrs * 3600))
+            : ($defHrs * 3600);
+        $valHours = $isUnlPkg ? 0 : max(1, (int) ceil($valSec / 3600));
+
+        $hasCustomPrice = isset($in['custom_price']) && trim((string) $in['custom_price']) !== '';
+        $normalPrice = max(0.0, (float) ($pkg['price'] ?? 0));
+        $effPrice = $isUnlPkg ? 0.0 : ($hasCustomPrice ? max(0.0, round((float) $in['custom_price'], 2)) : $normalPrice);
+
+        $rawPass = trim((string) ($in['new_password'] ?? ''));
+        if ($rawPass !== '' && (strlen($rawPass) < 3 || strlen($rawPass) > 40)) {
+            throw new \InvalidArgumentException('Password baru harus 3–40 karakter atau kosongkan untuk tetap sama.');
+        }
+        $effPass = $rawPass !== '' ? $rawPass : (string) $v['password'];
+        $buyerName = array_key_exists('buyer_name', $in)
+            ? mb_substr(trim((string) $in['buyer_name']), 0, 100)
+            : (string) ($v['buyer_name'] ?? '');
+
+        $resellerId = !empty($in['reseller_id']) ? (int) $in['reseller_id'] : null;
+        $agent = null;
+        $commPct = 0.0;
+        $commAmt = 0.0;
+        $netModal = $effPrice;
+        $payMethod = strtolower(trim((string) ($in['pay_method'] ?? ($resellerId ? 'saldo' : 'kantor_cash'))));
+
+        if ($resellerId) {
+            $agent = $this->db->queryOne('SELECT * FROM resellers WHERE id = :id', [':id' => $resellerId]);
+            if (!$agent || $agent['status'] !== 'active') {
+                throw new \RuntimeException('Mitra Reseller tidak ditemukan atau sedang nonaktif.');
+            }
+            if (!in_array($agent['agent_type'], ['both', 'voucher'], true)) {
+                throw new \RuntimeException("Mitra {$agent['name']} tidak memiliki hak akses voucher.");
+            }
+            $allowedRaw = json_decode((string) ($agent['allowed_package_ids'] ?? ''), true);
+            if (is_array($allowedRaw) && !empty($allowedRaw) && !in_array($pkgId, array_map('intval', $allowedRaw), true)) {
+                throw new \RuntimeException("Mitra {$agent['name']} tidak memiliki hak akses untuk paket '{$pkg['name']}'.");
+            }
+            if (!in_array($payMethod, ['saldo', 'tunai', 'kasbon', 'konsinyasi'], true)) {
+                $payMethod = 'saldo';
+            }
+            if (($agent['voucher_payment_scheme'] ?? 'flexible') === 'konsinyasi' && $payMethod !== 'konsinyasi') {
+                throw new \RuntimeException("Mitra {$agent['name']} menggunakan skema Wajib Konsinyasi.");
+            }
+
+            if ($hasCustomPrice) {
+                $commPct = 0.0;
+                $commAmt = 0.0;
+                $netModal = $effPrice;
+            } else {
+                $pkgMargin = max(0.0, min($effPrice, (float) ($pkg['reseller_margin'] ?? 0)));
+                if ($pkgMargin > 0 && $effPrice > 0) {
+                    $commAmt = round($pkgMargin, 2);
+                    $commPct = round(($commAmt / $effPrice) * 100, 2);
+                } else {
+                    $commPct = max(0.0, min(60.0, (float) ($agent['voucher_discount_pct'] ?? 0)));
+                    $commAmt = round($effPrice * ($commPct / 100), 2);
+                }
+                $netModal = max(0.0, round($effPrice - $commAmt, 2));
+            }
+
+            if ($payMethod === 'saldo' && $netModal > 0) {
+                $avail = round(((float) $agent['balance']) + ((float) $agent['credit_limit']), 2);
+                if ($netModal > $avail + 0.01) {
+                    throw new \RuntimeException('Saldo + limit kasbon mitra tidak cukup (dibutuhkan Rp ' . number_format($netModal, 0, ',', '.') . ', tersedia Rp ' . number_format($avail, 0, ',', '.') . ').');
+                }
+            }
+        } else {
+            if (!in_array($payMethod, ['kantor_cash', 'kantor_transfer', 'kantor_qris', 'kasbon_kantor'], true)) {
+                $payMethod = 'kantor_cash';
+            }
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $rnwBatch = 'RNW-' . date('Ymd-His') . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 3));
+        $actorName = (string) ($actor['full_name'] ?? 'Admin');
+
+        $pdo = $this->db->pdo();
+        $started = !$pdo->inTransaction();
+        if ($started) {
+            $pdo->beginTransaction();
+        }
+        try {
+            // 1. Archive previous completed cashbook-eligible cycle if any so history & cashbook stay 100% accurate
+            $oldPrice = round((float) ($v['price'] ?? 0), 2);
+            $oldPm = strtolower(trim((string) ($v['reseller_pay_method'] ?? '')));
+            $oldIsTunai = $oldPm === 'tunai';
+            $oldIsOffice = empty($v['reseller_name']) || (empty($v['reseller_id']) && (stripos((string) $v['reseller_name'], 'Portal Mandiri') !== false || str_starts_with(strtoupper((string) ($v['batch_code'] ?? '')), 'PORTAL-')));
+            $oldCountedInCashbook = $oldPrice > 0 && empty($v['is_unlimited']) && (
+                ($oldIsOffice && empty($v['is_kasbon']) && in_array((string) ($v['status'] ?? ''), ['active', 'used', 'expired'], true))
+                || (empty($v['reseller_name']) && !empty($v['is_kasbon']) && (string) ($v['kasbon_status'] ?? '') === 'paid')
+                || $oldIsTunai
+            );
+            if ($oldCountedInCashbook) {
+                $oldComm = ($oldIsTunai && (float) ($v['reseller_commission_pct'] ?? 0) > 0) ? min(60.0, (float) $v['reseller_commission_pct']) : 0.0;
+                $oldNet = max(0.0, round($oldPrice * (1 - ($oldComm / 100)), 2));
+                if ($oldNet > 0) {
+                    $accRows = $this->db->query('SELECT id, account_type, is_default FROM cash_accounts WHERE is_active = 1 ORDER BY is_default DESC, id ASC');
+                    $roleAcc = [];
+                    $defAccId = 1;
+                    foreach ($accRows as $ac) {
+                        if (!empty($ac['is_default'])) {
+                            $defAccId = (int) $ac['id'];
+                        }
+                        $aType = (string) ($ac['account_type'] ?? 'cash');
+                        if (!isset($roleAcc[$aType])) {
+                            $roleAcc[$aType] = (int) $ac['id'];
+                        }
+                    }
+                    $oldSc = strtolower(trim((string) ($v['sale_channel'] ?? '')));
+                    $archAccId = match (true) {
+                        $oldSc === 'kantor_qris' || $oldSc === 'system_portal' => $roleAcc['gateway'] ?? ($roleAcc['bank'] ?? $defAccId),
+                        $oldSc === 'kantor_transfer' => $roleAcc['bank'] ?? $defAccId,
+                        default => $roleAcc['cash'] ?? $defAccId,
+                    };
+                    $oldDt = !empty($v['kasbon_paid_at'])
+                        ? (string) $v['kasbon_paid_at']
+                        : ((!empty($v['used_at']) && !$oldIsTunai) ? (string) $v['used_at'] : (string) ($v['created_at'] ?? $now));
+                    $oldPopId = 1;
+                    if (!empty($v['router_id'])) {
+                        $rtPop = $this->db->queryOne('SELECT pop_id FROM routers WHERE id = :rid', [':rid' => (int) $v['router_id']]);
+                        if (!empty($rtPop['pop_id'])) {
+                            $oldPopId = (int) $rtPop['pop_id'];
+                        }
+                    } elseif (!empty($v['reseller_id'])) {
+                        $rsPop = $this->db->queryOne('SELECT pop_id FROM resellers WHERE id = :id', [':id' => (int) $v['reseller_id']]);
+                        if (!empty($rsPop['pop_id'])) {
+                            $oldPopId = (int) $rsPop['pop_id'];
+                        }
+                    }
+                    $entryNo = 'ARC-' . date('YmdHis') . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
+                    $this->db->insert('cashbook_entries', [
+                        'entry_no'       => $entryNo,
+                        'entry_type'     => 'in',
+                        'account_id'     => $archAccId,
+                        'category'       => 'Penjualan Voucher (Siklus Sebelum Perpanjang)',
+                        'title'          => "Siklus Sebelumnya {$v['code']} ({$v['profile_name']})",
+                        'amount'         => $oldNet,
+                        'entry_date'     => substr($oldDt, 0, 10) ?: date('Y-m-d'),
+                        'payment_method' => $oldIsTunai ? 'Tunai Kasir' : ($oldSc === 'kantor_transfer' ? 'Transfer Bank Kantor' : ($oldSc === 'kantor_qris' ? 'QRIS Kantor' : 'Tunai Kasir Kantor')),
+                        'reference_no'   => (string) ($v['batch_code'] ?? $v['code']),
+                        'pop_id'         => $oldPopId,
+                        'notes'          => "Arsip otomatis sebelum perpanjang voucher {$v['code']} oleh {$actorName}",
+                        'status'         => 'posted',
+                        'created_by'     => $actorName,
+                        'created_at'     => $oldDt ?: $now,
+                    ]);
+                }
+            }
+
+            // 2. Timer Reset 0: close active sessions, delete old radacct usage & reset MAC lock
+            $this->closeOpenRadiusSessions((string) $v['code'], 'Admin-Renew', $now);
+            $this->db->execute('DELETE FROM radacct WHERE LOWER(username) = LOWER(:u)', [':u' => $v['code']]);
+            $this->db->execute("DELETE FROM radcheck WHERE username = :u AND attribute = 'Calling-Station-Id'", [':u' => $v['code']]);
+
+            // 3. Update voucher row with new package, ownership, channel & fresh active window
+            $isKasbon = $resellerId
+                ? (in_array($payMethod, ['kasbon', 'konsinyasi'], true) ? 1 : 0)
+                : ($payMethod === 'kasbon_kantor' ? 1 : 0);
+            $kasbonStatus = $resellerId
+                ? (in_array($payMethod, ['kasbon', 'konsinyasi'], true) ? 'unpaid' : ($payMethod === 'tunai' ? 'paid' : 'none'))
+                : ($isKasbon ? 'unpaid' : 'none');
+
+            $this->db->update('vouchers', [
+                'batch_code'              => $rnwBatch,
+                'password'                => $effPass,
+                'package_id'              => (int) $pkg['id'],
+                'profile_name'            => (string) ($pkg['mikrotik_profile'] ?: $pkg['name']),
+                'price'                   => $effPrice,
+                'validity_hours'          => $valHours,
+                'validity_seconds'        => $isUnlPkg ? 0 : $valSec,
+                'session_duration'        => $sessDur,
+                'rate_limit_str'          => (string) ($pkg['rate_limit_str'] ?? $pkg['mikrotik_rate_limit'] ?? ''),
+                'shared_users'            => max(1, min(50, (int) ($pkg['shared_users'] ?? 1))),
+                'quota_mb'                => 0,
+                'is_unlimited'            => $isUnlPkg ? 1 : 0,
+                'used_by_mac'             => null,
+                'buyer_name'              => $buyerName,
+                'reseller_id'             => $resellerId,
+                'reseller_name'           => $agent ? (string) $agent['name'] : '',
+                'reseller_commission_pct' => $agent ? $commPct : 0,
+                'reseller_pay_method'     => $agent ? $payMethod : '',
+                'sale_channel'            => $agent ? ('reseller_' . $payMethod) : $payMethod,
+                'sold_by'                 => $actorName,
+                'is_kasbon'               => $isKasbon,
+                'kasbon_status'           => $kasbonStatus,
+                'kasbon_paid_at'          => (!$agent && !$isKasbon && $effPrice > 0) ? $now : null,
+                'status'                  => 'active',
+                'disabled_reason'         => null,
+                'used_at'                 => $now,
+                'expires_at'              => $isUnlPkg ? null : date('Y-m-d H:i:s', time() + $valSec),
+                'created_at'              => $now,
+            ], 'id = :id', [':id' => $voucherId]);
+
+            // 4. Sync Reseller Wallet / Ledger / Bill if Reseller selected
+            if ($agent && $netModal >= 0) {
+                $balBefore = (float) ($agent['balance'] ?? 0);
+                $balAfter = $payMethod === 'saldo' ? round($balBefore - $netModal, 2) : $balBefore;
+                $commBalAfter = round(((float) ($agent['commission_balance'] ?? 0)) + $commAmt, 2);
+                $this->db->update('resellers', [
+                    'balance'            => $balAfter,
+                    'commission_balance' => $commBalAfter,
+                    'last_tx_at'         => $now,
+                    'updated_at'         => $now,
+                ], 'id = :id', [':id' => $resellerId]);
+
+                $payLblMap = [
+                    'saldo'      => 'Saldo Deposit Mitra',
+                    'tunai'      => 'Tunai Kasir',
+                    'kasbon'     => 'Kasbon Reseller',
+                    'konsinyasi' => 'Konsinyasi Titip Jual',
+                ];
+                $txNo = 'RTX-' . date('YmdHis') . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
+                $this->db->insert('reseller_transactions', [
+                    'tx_no'             => $txNo,
+                    'reseller_id'       => $resellerId,
+                    'pop_id'            => (int) ($agent['pop_id'] ?? 1),
+                    'tx_type'           => 'voucher_purchase',
+                    'direction'         => $payMethod === 'saldo' ? 'debit' : 'credit_note',
+                    'gross_amount'      => $effPrice,
+                    'commission_amount' => $commAmt,
+                    'net_amount'        => $netModal,
+                    'balance_before'    => $balBefore,
+                    'balance_after'     => $balAfter,
+                    'reference_type'    => 'voucher_renew',
+                    'reference_code'    => $rnwBatch,
+                    'payment_method'    => $payLblMap[$payMethod] ?? 'Saldo Deposit Mitra',
+                    'status'            => $isKasbon ? 'unpaid' : 'completed',
+                    'notes'             => "Perpanjang voucher {$v['code']} ({$pkg['name']}, {$payLblMap[$payMethod]})",
+                    'created_by'        => $actorName,
+                    'created_at'        => $now,
+                ]);
+
+                if ($isKasbon && $netModal > 0) {
+                    $ym = date('Ym');
+                    $billNo = 'INV-' . $ym . '-' . random_int(1000, 9999);
+                    while ($this->db->queryOne('SELECT id FROM reseller_bills WHERE bill_no = :n', [':n' => $billNo])) {
+                        $billNo = 'INV-' . $ym . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
+                    }
+                    $this->db->insert('reseller_bills', [
+                        'bill_no'        => $billNo,
+                        'reseller_id'    => $resellerId,
+                        'reseller_name'  => (string) $agent['name'],
+                        'reseller_phone' => (string) ($agent['phone'] ?? ''),
+                        'collector_name' => $actorName,
+                        'area'           => (string) ($agent['area'] ?? ''),
+                        'pop_id'         => (int) ($agent['pop_id'] ?? 1),
+                        'bill_type'      => $payMethod === 'konsinyasi' ? 'konsinyasi' : 'kasbon',
+                        'batch_code'     => $rnwBatch,
+                        'voucher_count'  => 1,
+                        'package_name'   => (string) $pkg['name'],
+                        'total_amount'   => $netModal,
+                        'paid_amount'    => 0,
+                        'order_date'     => substr($now, 0, 10),
+                        'due_date'       => date('Y-m-d', strtotime('+2 days')),
+                        'status'         => 'unpaid',
+                        'notes'          => "Perpanjang voucher {$v['code']} — {$pkg['name']}" . ($buyerName !== '' ? " ({$buyerName})" : ''),
+                        'created_by'     => $actorName,
+                        'created_at'     => $now,
+                        'updated_at'     => $now,
+                    ]);
+                }
+            }
+
+            if ($started) {
+                $pdo->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($started && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        $fresh = $this->loadVoucherOrFail($voucherId);
+        if ($this->radius) {
+            $this->radius->syncVoucher($fresh);
+        }
+
+        $this->auth->audit(
+            (int) ($actor['id'] ?? 0),
+            $actorName,
+            'VOUCHER_RENEW',
+            "Perpanjang voucher {$v['code']} -> paket {$pkg['name']} (Rp " . number_format($effPrice, 0, ',', '.') . ", {$payMethod}, Timer Reset 0)",
+            'voucher',
+            $voucherId
+        );
+
+        return [
+            'id'         => $voucherId,
+            'code'       => (string) $v['code'],
+            'batch_code' => $rnwBatch,
+            'package'    => (string) $pkg['name'],
+            'price'      => $effPrice,
+            'net_amount' => $agent ? $netModal : $effPrice,
+            'expires_at' => $fresh['expires_at'] ?? null,
+        ];
     }
 
     public function deleteVoucher(int $voucherId, array $actor): array

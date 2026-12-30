@@ -1,7 +1,7 @@
 /**
  * VizBill — Voucher Online & Offline Monitor + RADIUS/MikroTik Action Center
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.57';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.58';
 
 let _vmTab = 'online';
 let _vmChannel = 'all'; // 'all' | 'konsinyasi' | 'reseller' | 'office'
@@ -12,6 +12,7 @@ let _vmRowsCache = [];
 let _vmAutoRefresh = true;
 let _vmTimer = null;
 let _vmMode = 'monitor'; // 'monitor' | 'expired'
+let _vmMeta = { hotspot_packages: [], reseller_agents: [] };
 
 function fmtDurationIndo(sec) {
   const s = Math.max(0, Number(sec || 0));
@@ -116,6 +117,7 @@ export async function voucher_monitor(el, forcedTab = null, isExpiredRoute = fal
     },
   });
   const d = res.data || {};
+  _vmMeta = d;
   const s = d.summary || {};
   const cnt = d.counts || {};
   const chCnt = d.channel_counts || {};
@@ -738,59 +740,291 @@ async function resetVoucherMac(id, code) {
   } catch (err) { toast(err.message, 'error'); }
 }
 
-function openExtendVoucherModal(id) {
+async function openExtendVoucherModal(id) {
   const v = _vmRowsCache.find(x => Number(x.id) === Number(id));
   if (!v) return;
-  openModal(`⏱️ Perpanjang & Pengaturan Live — ${esc(v.code)}`, `
-    <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:12px;">
-      Paket: <b>${esc(v.package_name || v.profile_name)}</b> • Durasi: <b>${v.validity_hours} Jam</b> • Kuota: <b>${v.quota_mb > 0 ? v.quota_mb + ' MB' : 'Unlimited'}</b> • Exp: <span class="mono">${esc(v.expires_at || '-')}</span>
+
+  let pkgs = Array.isArray(_vmMeta.hotspot_packages) ? _vmMeta.hotspot_packages : [];
+  let resellers = Array.isArray(_vmMeta.reseller_agents) ? _vmMeta.reseller_agents : [];
+  if (!pkgs.length || !resellers.length) {
+    try {
+      const mRes = await api('vouchers', { params: { tab: 'all', limit: 1 } });
+      if (!pkgs.length && Array.isArray(window.App?.state?.cache?.packages)) {
+        pkgs = window.App.state.cache.packages.filter(p => Number(p.is_active ?? 1) === 1 && Number(p.is_unlimited_free || 0) === 0 && Number(p.is_free_customer_profile || 0) === 0 && (p.category === 'hotspot' || p.category === 'voucher'));
+      }
+      if (!resellers.length && Array.isArray(mRes?.data?.reseller_agents)) {
+        resellers = mRes.data.reseller_agents;
+      }
+    } catch (_) {}
+  }
+  if (!pkgs.length && Array.isArray(window.App?.state?.cache?.packages)) {
+    pkgs = window.App.state.cache.packages.filter(p => p.category === 'hotspot' && Number(p.is_unlimited_free || 0) === 0);
+  }
+
+  const fmtPkgDurTag = (p) => {
+    const unit = String(p.validity_unit || 'days');
+    const n = Math.max(1, Number(p.validity_days || 1));
+    if (unit === 'hours') return n >= 24 && n % 24 === 0 ? `${n / 24}d` : `${n}j`;
+    return `${n}d`;
+  };
+
+  const curPkgId = Number(v.package_id || pkgs[0]?.id || 0);
+  const curResId = Number(v.reseller_id || 0);
+  const initPay = curResId > 0
+    ? (['saldo', 'tunai', 'kasbon', 'konsinyasi'].includes(String(v.reseller_pay_method || '')) ? String(v.reseller_pay_method) : 'saldo')
+    : (['kantor_cash', 'kantor_transfer', 'kantor_qris', 'kasbon_kantor'].includes(String(v.sale_channel || '')) ? String(v.sale_channel) : 'kantor_cash');
+
+  openModal('🔄 Perpanjang Masa Aktif Voucher', `
+    <div style="margin:-8px 0 12px;padding:10px 13px;border-radius:10px;background:linear-gradient(135deg,#059669,#0d9488);color:#fff;font-size:12px;font-weight:500;">
+      Kode login &amp; password tetap sama agar tidak perlu ganti di perangkat.
     </div>
     <form id="vmExtForm">
       <input type="hidden" name="id" value="${v.id}">
-      <div class="form-grid">
-        <div class="form-group">
-          <label class="form-label">Tambah Durasi (Jam)</label>
-          <input id="vmExtHrsInp" type="number" class="input mono" name="add_hours" min="0" value="24">
-          <div style="display:flex;gap:4px;margin-top:5px;">
-            <button type="button" class="btn btn-ghost btn-sm" style="font-size:10px;padding:1px 7px;" onclick="document.getElementById('vmExtHrsInp').value=6">+6j</button>
-            <button type="button" class="btn btn-ghost btn-sm" style="font-size:10px;padding:1px 7px;" onclick="document.getElementById('vmExtHrsInp').value=24">+1 Hari</button>
-            <button type="button" class="btn btn-ghost btn-sm" style="font-size:10px;padding:1px 7px;" onclick="document.getElementById('vmExtHrsInp').value=168">+7 Hari</button>
-          </div>
+
+      <div style="padding:11px 14px;border-radius:12px;background:#ecfdf5;border:1.5px solid #a7f3d0;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:13px;">
+        <div>
+          <div style="font-size:10px;font-weight:800;letter-spacing:0.04em;color:#047857;text-transform:uppercase;">KODE / USERNAME DIPERTAHANKAN</div>
+          <div class="mono" style="font-size:17px;font-weight:900;color:#0f172a;letter-spacing:0.06em;margin-top:2px;">${esc(v.code)}</div>
+          <div style="font-size:11px;color:#475569;margin-top:1px;">Password: <span class="mono" style="font-weight:700;color:#0f172a;">${esc(v.password || v.code)}</span></div>
         </div>
-        <div class="form-group">
-          <label class="form-label">Tambah Kuota (MB, 0 = Tidak)</label>
-          <input type="number" class="input mono" name="add_quota_mb" min="0" value="0">
-        </div>
-        <div class="form-group full">
-          <label class="form-label">Ubah Speed Limit Live via CoA (Opsional)</label>
-          <input class="input mono" name="rate_limit_str" value="${esc(v.rate_limit_str || '')}" placeholder="Contoh: 5M/10M atau kosongkan untuk tetap">
-        </div>
-        <label class="form-group full" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-          <input type="checkbox" name="reset_mac" value="1">
-          <span>🔓 Sekaligus Reset MAC Binding perangkat lama</span>
-        </label>
+        <span style="padding:4px 10px;border-radius:99px;background:#d1fae5;color:#047857;font-size:11px;font-weight:800;white-space:nowrap;">✓ Timer Reset 0</span>
       </div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+
+      <div class="form-group" style="margin-bottom:11px;">
+        <label class="form-label" style="font-size:11px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;">PILIH PROFIL PAKET VOUCHER <span style="color:#ef4444;">*</span></label>
+        <select id="vmRenewPkgSel" class="input" name="package_id" required style="font-weight:700;">
+          ${pkgs.length
+            ? pkgs.map(p => `<option value="${p.id}" data-price="${Number(p.price || 0)}" data-margin="${Number(p.reseller_margin || 0)}" data-name="${esc(p.name)}" data-dur="${esc(fmtPkgDurTag(p))}" ${Number(p.id) === curPkgId ? 'selected' : ''}>${esc(p.name)} (${esc(fmtPkgDurTag(p))}) – ${fmtRp(p.price)}</option>`).join('')
+            : `<option value="${curPkgId}" data-price="${Number(v.price || 0)}" data-margin="0" data-name="${esc(v.package_name || v.profile_name)}" data-dur="${Math.max(1, Number(v.validity_hours || 24))}j" selected>${esc(v.package_name || v.profile_name)} – ${fmtRp(v.price)}</option>`}
+        </select>
+      </div>
+
+      <div class="form-grid" style="gap:10px;margin-bottom:11px;">
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-size:11px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;">PEMILIK / RESELLER</label>
+          <select id="vmRenewResSel" class="input" name="reseller_id">
+            <option value="" data-bal="0" data-lim="0" data-disc="0" data-scheme="flexible" data-pkgs="[]">🏢 Kantor / System</option>
+            ${resellers.map(r => `<option value="${r.id}" data-bal="${Number(r.balance || 0)}" data-lim="${Number(r.credit_limit || 0)}" data-disc="${Number(r.voucher_discount_pct || 0)}" data-scheme="${esc(r.voucher_payment_scheme || 'flexible')}" data-pkgs="${esc(JSON.stringify(r.allowed_package_ids || []))}" ${Number(r.id) === curResId ? 'selected' : ''}>🏪 ${esc(r.name)} (${esc(r.code)}) — ${fmtRp(r.balance)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-size:11px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;">METODE PEMBAYARAN</label>
+          <select id="vmRenewPaySel" class="input" name="pay_method"></select>
+        </div>
+      </div>
+
+      <div style="padding:11px 13px;border-radius:12px;background:#fefce8;border:1.5px solid #fde68a;margin-bottom:11px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+          <span id="vmRenewCustomLbl" style="font-size:10.5px;font-weight:800;color:#92400e;letter-spacing:0.03em;text-transform:uppercase;">🏷 HARGA KHUSUS KANTOR (OPSIONAL)</span>
+          <span id="vmRenewNormalTag" style="font-size:11px;font-weight:700;color:#b45309;">Normal: Rp 0</span>
+        </div>
+        <input id="vmRenewCustomInp" type="number" min="0" step="500" name="custom_price" class="input mono" placeholder="Kosongkan untuk ikut harga paket normal..." style="background:#fff;border-color:#fde68a;">
+        <div style="font-size:10.5px;color:#a16207;margin-top:6px;line-height:1.45;">
+          Isi jika reseller membeli langsung ke kantor dengan harga spesial (misal paket 30 hari khusus reseller Rp 25.000). Jika kosong, otomatis memakai tarif normal paket.
+        </div>
+      </div>
+
+      <div style="padding:11px 14px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:11px;font-size:12px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+          <span class="text-muted">Paket &amp; Durasi Baru:</span>
+          <b id="vmRenewSumPkg" style="color:var(--text-primary);">-</b>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+          <span class="text-muted">Harga Jual Paket:</span>
+          <b id="vmRenewSumPrice" class="mono">Rp 0</b>
+        </div>
+        <div id="vmRenewSumCommRow" style="display:none;justify-content:space-between;margin-bottom:4px;">
+          <span id="vmRenewSumCommLbl" class="text-muted">Komisi / Diskon Mitra:</span>
+          <b id="vmRenewSumCommVal" class="mono" style="color:#d97706;">- Rp 0</b>
+        </div>
+        <div style="display:flex;justify-content:space-between;border-top:1px dashed var(--border);padding-top:6px;margin-top:6px;font-size:13.5px;">
+          <b id="vmRenewSumTotLbl">Total Bayar Tunai:</b>
+          <b id="vmRenewSumTotVal" class="mono" style="color:#059669;font-size:15px;">Rp 0</b>
+        </div>
+        <div id="vmRenewAlert" style="display:none;margin-top:8px;padding:7px 10px;border-radius:8px;font-size:11px;font-weight:700;"></div>
+      </div>
+
+      <div class="form-grid" style="gap:10px;margin-bottom:12px;">
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-size:10.5px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;">UBAH PASSWORD (OPSIONAL)</label>
+          <input class="input mono" name="new_password" placeholder="Kosongkan = tetap sama">
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-size:10.5px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;">NAMA PEMAKAI (OPSIONAL)</label>
+          <input class="input" name="buyer_name" value="${esc(v.buyer_name || '')}" placeholder="Misal: HP Reseller / Budi">
+        </div>
+      </div>
+
+      <div class="modal-footer-bar" style="padding-top:10px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">✓ Simpan &amp; Sync RADIUS</button>
+        <button type="submit" id="vmRenewSubmitBtn" class="btn btn-emerald" style="font-weight:800;padding:8px 18px;">✓ Perpanjang Sekarang</button>
       </div>
     </form>
-  `, 520);
+  `, 540);
+
+  const elPkg = document.getElementById('vmRenewPkgSel');
+  const elRes = document.getElementById('vmRenewResSel');
+  const elPay = document.getElementById('vmRenewPaySel');
+  const elCust = document.getElementById('vmRenewCustomInp');
+  const elCustLbl = document.getElementById('vmRenewCustomLbl');
+  const elNormTag = document.getElementById('vmRenewNormalTag');
+  const elSumPkg = document.getElementById('vmRenewSumPkg');
+  const elSumPrice = document.getElementById('vmRenewSumPrice');
+  const elCommRow = document.getElementById('vmRenewSumCommRow');
+  const elCommLbl = document.getElementById('vmRenewSumCommLbl');
+  const elCommVal = document.getElementById('vmRenewSumCommVal');
+  const elTotLbl = document.getElementById('vmRenewSumTotLbl');
+  const elTotVal = document.getElementById('vmRenewSumTotVal');
+  const elAlert = document.getElementById('vmRenewAlert');
+  const elBtn = document.getElementById('vmRenewSubmitBtn');
+
+  const rebuildPayOptions = (keepVal) => {
+    const hasRes = Boolean(elRes?.value);
+    const rOpt = elRes?.options?.[elRes.selectedIndex];
+    const scheme = String(rOpt?.dataset?.scheme || 'flexible');
+    const opts = hasRes
+      ? [
+          { v: 'saldo', l: '💳 Potong Saldo Mitra' },
+          { v: 'tunai', l: '💵 Tunai Langsung ke Kantor' },
+          { v: 'kasbon', l: '📋 Kasbon Reseller (Tagih Nanti)' },
+          { v: 'konsinyasi', l: '🤝 Konsinyasi Titip Jual' },
+        ]
+      : [
+          { v: 'kantor_cash', l: '💵 Tunai / Cash ke Kantor' },
+          { v: 'kantor_transfer', l: '🏦 Transfer Bank Kantor' },
+          { v: 'kantor_qris', l: '📱 QRIS Kantor' },
+          { v: 'kasbon_kantor', l: '⏳ Kasbon Kantor (Tagih Nanti)' },
+        ];
+    if (elPay) {
+      elPay.innerHTML = opts.map(o => {
+        const lock = hasRes && scheme === 'konsinyasi' && o.v !== 'konsinyasi';
+        return `<option value="${o.v}" ${lock ? 'disabled' : ''}>${o.l}</option>`;
+      }).join('');
+      if (hasRes && scheme === 'konsinyasi') {
+        elPay.value = 'konsinyasi';
+      } else if (opts.some(o => o.v === keepVal)) {
+        elPay.value = keepVal;
+      } else {
+        elPay.value = opts[0].v;
+      }
+    }
+  };
+  rebuildPayOptions(initPay);
+
+  const syncRenewCalc = () => {
+    const pOpt = elPkg?.options?.[elPkg.selectedIndex];
+    const rOpt = elRes?.options?.[elRes.selectedIndex];
+    const hasRes = Boolean(elRes?.value);
+    const pkgId = Number(elPkg?.value || 0);
+    const pName = pOpt?.dataset?.name || '-';
+    const pDur = pOpt?.dataset?.dur || '';
+    const normalPrice = Math.max(0, Number(pOpt?.dataset?.price || 0));
+    const pMarg = Math.max(0, Number(pOpt?.dataset?.margin || 0));
+    const rawCust = String(elCust?.value ?? '').trim();
+    const hasCust = rawCust !== '';
+    const effPrice = hasCust ? Math.max(0, Number(rawCust)) : normalPrice;
+
+    if (elCustLbl) elCustLbl.textContent = hasRes ? '🏷 HARGA KHUSUS RESELLER (OPSIONAL)' : '🏷 HARGA KHUSUS KANTOR (OPSIONAL)';
+    if (elNormTag) elNormTag.textContent = `Normal: ${fmtRp(normalPrice)}`;
+    if (elSumPkg) elSumPkg.textContent = `${pName} (${pDur})`;
+    if (elSumPrice) elSumPrice.textContent = fmtRp(effPrice);
+
+    let commAmt = 0;
+    let commPct = 0;
+    let netTotal = effPrice;
+    if (hasRes && !hasCust && effPrice > 0) {
+      if (pMarg > 0) {
+        commAmt = Math.min(effPrice, pMarg);
+        commPct = Math.round((commAmt / effPrice) * 1000) / 10;
+      } else {
+        commPct = Math.min(60, Math.max(0, Number(rOpt?.dataset?.disc || 0)));
+        commAmt = Math.round(effPrice * (commPct / 100));
+      }
+      netTotal = Math.max(0, effPrice - commAmt);
+    }
+
+    if (elCommRow) {
+      elCommRow.style.display = (hasRes && commAmt > 0) ? 'flex' : 'none';
+      if (elCommLbl) elCommLbl.textContent = `Komisi / Diskon Mitra (${commPct}%):`;
+      if (elCommVal) elCommVal.textContent = `- ${fmtRp(commAmt)}`;
+    }
+
+    const payMethod = elPay?.value || 'kantor_cash';
+    const totLabelMap = {
+      kantor_cash: 'Total Bayar Tunai:',
+      kantor_transfer: 'Total Transfer Kantor:',
+      kantor_qris: 'Total Bayar QRIS:',
+      kasbon_kantor: 'Total Kasbon Kantor:',
+      saldo: 'Total Potong Saldo Mitra:',
+      tunai: 'Total Bayar Tunai:',
+      kasbon: 'Total Tagihan Kasbon:',
+      konsinyasi: 'Total Setoran Konsinyasi:',
+    };
+    if (elTotLbl) elTotLbl.textContent = totLabelMap[payMethod] || 'Total Bayar:';
+
+    const scheme = String(rOpt?.dataset?.scheme || 'flexible');
+    let allowedPkgs = [];
+    try { allowedPkgs = JSON.parse(rOpt?.dataset?.pkgs || '[]') || []; } catch (_) { allowedPkgs = []; }
+    const pkgDenied = hasRes && allowedPkgs.length > 0 && !allowedPkgs.includes(pkgId);
+    const bal = Number(rOpt?.dataset?.bal || 0);
+    const lim = Number(rOpt?.dataset?.lim || 0);
+    const saldoBlocked = hasRes && payMethod === 'saldo' && (bal + lim) < netTotal - 0.01;
+    const blocked = pkgDenied || saldoBlocked;
+
+    if (elTotVal) {
+      elTotVal.textContent = fmtRp(netTotal);
+      elTotVal.style.color = blocked ? '#be123c' : '#059669';
+    }
+    if (elAlert) {
+      if (pkgDenied) {
+        elAlert.style.display = 'block';
+        elAlert.style.background = 'rgba(244,63,94,0.1)';
+        elAlert.style.color = '#be123c';
+        elAlert.innerHTML = `🔒 Mitra ini dibatasi paketnya dan tidak memiliki akses untuk <b>${esc(pName)}</b>.`;
+      } else if (saldoBlocked) {
+        elAlert.style.display = 'block';
+        elAlert.style.background = 'rgba(244,63,94,0.1)';
+        elAlert.style.color = '#be123c';
+        elAlert.innerHTML = `⚠ Saldo + limit mitra (<b>${fmtRp(bal + lim)}</b>) kurang dari modal <b>${fmtRp(netTotal)}</b>. Pilih Tunai / Kasbon / Konsinyasi.`;
+      } else if (hasRes && scheme === 'konsinyasi') {
+        elAlert.style.display = 'block';
+        elAlert.style.background = 'rgba(56,189,248,0.12)';
+        elAlert.style.color = '#0369a1';
+        elAlert.textContent = '🤝 Mitra Wajib Konsinyasi: perpanjangan dicatat ke Penagihan Konsinyasi.';
+      } else {
+        elAlert.style.display = 'none';
+      }
+    }
+    if (elBtn) elBtn.disabled = blocked;
+  };
+
+  elRes?.addEventListener('change', () => {
+    rebuildPayOptions(elPay?.value);
+    syncRenewCalc();
+  });
+  elPkg?.addEventListener('change', syncRenewCalc);
+  elPay?.addEventListener('change', syncRenewCalc);
+  elCust?.addEventListener('input', syncRenewCalc);
+  syncRenewCalc();
+
   document.getElementById('vmExtForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (elBtn) { elBtn.disabled = true; elBtn.textContent = '⏳ Memperpanjang...'; }
     const fd = new FormData(e.target);
     const body = Object.fromEntries(fd.entries());
     body.id = Number(body.id);
-    body.add_hours = Number(body.add_hours || 0);
-    body.add_quota_mb = Number(body.add_quota_mb || 0);
-    body.reset_mac = fd.has('reset_mac') ? 1 : 0;
+    body.package_id = Number(body.package_id || 0);
+    body.reseller_id = body.reseller_id ? Number(body.reseller_id) : null;
     try {
       const res = await api('voucher_extend', { method: 'POST', body });
       closeModal();
       toast(res.message, 'success');
       const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
       if (vc) voucher_monitor(vc, _vmTab, _vmMode === 'expired');
-    } catch (err) { toast(err.message, 'error'); }
+    } catch (err) {
+      toast(err.message, 'error');
+      if (elBtn) { elBtn.disabled = false; elBtn.textContent = '✓ Perpanjang Sekarang'; }
+    }
   });
 }
 
