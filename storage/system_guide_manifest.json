@@ -1,18 +1,49 @@
 {
-    "app_version": "11.65",
+    "app_version": "11.66",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-30 21:52:16",
-    "fingerprint": "4ba97db65aaf",
-    "latest_mtime": "2026-12-30 21:47:59",
-    "service_count": 25,
+    "generated_at": "2026-12-30 22:32:25",
+    "fingerprint": "b4d818bdf31f",
+    "latest_mtime": "2026-12-30 22:28:05",
+    "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v11.63",
-        "biller_ppob": "v11.63",
-        "voucher_saldo": "v11.63"
+        "biller_ppob": "v11.65",
+        "system_core": "v11.65",
+        "customer_billing": "v11.65"
     },
     "commits": [
+        {
+            "hash": "be37594",
+            "version": "v11.66",
+            "date": "2026-12-30 22:32",
+            "title": "v11.66: Complete RouterOS versions (Auto v6/v7, v6.30-6.49.18+, v7.1-7.18+) across Script Engine, Router & NAS",
+            "modules": [
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Controllers/NetworkController.php",
+                "app/Controllers/RadiusController.php",
+                "app/Core/Schema.php",
+                "app/Services/MikroTikScriptService.php",
+                "app/Services/MikroTikService.php",
+                "app/Services/RadiusService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js"
+            ]
+        },
+        {
+            "hash": "fa83ee4",
+            "version": "v11.65",
+            "date": "2026-12-30 21:54",
+            "title": "v11.65: Sync local system_guide_manifest.json",
+            "modules": [
+                "system_core"
+            ],
+            "changed_files": [
+                "storage/system_guide_manifest.json"
+            ]
+        },
         {
             "hash": "4cd41bc",
             "version": "v11.65",
@@ -289,50 +320,6 @@
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js",
                 "assets/js/views/finance.js"
-            ]
-        },
-        {
-            "hash": "24b0475",
-            "version": "v11.52",
-            "date": "2026-12-30 15:36",
-            "title": "v11.52: Comprehensive Monitor Sesi, Penjualan Voucher & Voucher Expired audit fixes",
-            "modules": [
-                "voucher_saldo",
-                "customer_billing",
-                "biller_ppob",
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "app/Controllers/OperationsController.php",
-                "app/Services/VoucherMonitorService.php",
-                "app/Services/VoucherSalesService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js"
-            ]
-        },
-        {
-            "hash": "bd9ee20",
-            "version": "v11.51",
-            "date": "2026-12-30 15:27",
-            "title": "v11.51: Comprehensive voucher page audit fixes (badges, KPI channel sync, live session & usage, open_reseller_bills, multi-ID print)",
-            "modules": [
-                "voucher_saldo",
-                "customer_billing",
-                "biller_ppob",
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "app/Controllers/OperationsController.php",
-                "assets/css/nexabill.css",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js"
             ]
         }
     ]
