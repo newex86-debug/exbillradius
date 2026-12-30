@@ -186,15 +186,16 @@ if ($isHtml && $body !== '') {
         $body
     ) ?? $body;
 
-    // Lightweight JS shim so relative XHR / fetch calls inside ONT UI also stay proxied cleanly
+    // Lightweight JS shim so relative XHR / fetch / form calls inside ONT UI also stay proxied cleanly
     $shim = '<script>(function(){var tok=' . json_encode($token) . ',baseP=' . json_encode($reqPath) . ',ip=' . json_encode($ip) . ';'
         . 'function rw(u){if(!u||typeof u!=="string")return u;if(u.indexOf("ont_proxy.php")!==-1||/^(data:|blob:|javascript:|mailto:|#)/i.test(u))return u;'
         . 'if(/^https?:\/\//i.test(u)){try{var x=new URL(u);if(x.hostname!==ip)return u;u=x.pathname+x.search;}catch(_){return u;}}'
         . 'if(u.charAt(0)!=="/"){var d=baseP.split("?")[0].replace(/\/[^\/]*$/,"");u=(d||"")+"/"+u.replace(/^\.\//,"");}'
         . 'return "ont_proxy.php?token="+encodeURIComponent(tok)+"&p="+encodeURIComponent(u);}'
-        . 'var oOpen=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){arguments[1]=rw(u);return oOpen.apply(this,arguments);};'
+        . 'var oOpen=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){if(arguments.length>1&&typeof arguments[1]==="string")arguments[1]=rw(arguments[1]);return oOpen.apply(this,arguments);};'
         . 'if(window.fetch){var oFetch=window.fetch;window.fetch=function(u,o){if(typeof u==="string")u=rw(u);return oFetch.call(this,u,o);};}'
-        . 'document.addEventListener("submit",function(ev){var f=ev.target;if(!f||String(f.method||"get").toLowerCase()!=="get")return;ev.preventDefault();var act=f.getAttribute("action")||baseP;var qs=new URLSearchParams(new FormData(f)).toString();var url=act;if(act.indexOf("ont_proxy.php")!==-1){try{var pu=new URL(act,window.location.href);url=pu.searchParams.get("p")||"/";}catch(_){url="/";}}window.location.href=rw(url+(qs?(url.indexOf("?")!==-1?"&":"?")+qs:""));},true);'
+        . 'var oSubmit=HTMLFormElement.prototype.submit;HTMLFormElement.prototype.submit=function(){try{var act=this.getAttribute("action")||baseP;if(act.indexOf("ont_proxy.php")===-1){this.setAttribute("action",rw(act));}}catch(_){}return oSubmit.apply(this,arguments);};'
+        . 'document.addEventListener("submit",function(ev){var f=ev.target;if(!f)return;var m=String(f.method||"get").toLowerCase();var act=f.getAttribute("action")||baseP;if(m!=="get"){if(act.indexOf("ont_proxy.php")===-1){f.setAttribute("action",rw(act));}return;}ev.preventDefault();var qs=new URLSearchParams(new FormData(f)).toString();var url=act;if(act.indexOf("ont_proxy.php")!==-1){try{var pu=new URL(act,window.location.href);url=pu.searchParams.get("p")||"/";}catch(_){url="/";}}window.location.href=rw(url+(qs?(url.indexOf("?")!==-1?"&":"?")+qs:""));},true);'
         . '})();</script>';
 
     if (stripos($body, '<head') !== false) {

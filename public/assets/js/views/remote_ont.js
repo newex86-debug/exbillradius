@@ -1,7 +1,7 @@
 /**
  * VizBill — Modul Remote ONT via IP (Simple Online Table + Klik IP + Reverse Proxy + MikroTik Ping & NAT)
  */
-import { api, esc, escJs, statusBadge, opticalBadge, toast, copyCode, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=11.72';
+import { api, esc, escJs, statusBadge, opticalBadge, toast, copyCode, renderExecutiveTiles, getInitials, EXEC_ICONS } from './shared.js?v=11.73';
 
 let _roState = {
   tab: 'online',
@@ -17,6 +17,7 @@ let _roState = {
   proxySession: null,
   matchedCustomer: null,
   cache: null,
+  showPrereq: false,
 };
 
 let _pendingLaunchTarget = null;
@@ -46,10 +47,6 @@ async function remote_ont(el) {
   const d = res.data || {};
   _roState.cache = d;
   const customers = d.customers || [];
-  const routers = d.routers || [];
-  const tunnels = d.active_tunnels || [];
-  const recents = d.recent_sessions || [];
-  const s = d.summary || {};
 
   // Consume external quick-jump target if provided
   let autoProbe = false;
@@ -81,9 +78,24 @@ async function remote_ont(el) {
       }
     }
     autoProbe = Boolean(_roState.ip);
-  } else if (!_roState.matchedCustomer && _roState.customer_id) {
+  } else if (_roState.customer_id) {
     _roState.matchedCustomer = customers.find(c => String(c.id) === String(_roState.customer_id)) || null;
   }
+
+  renderRemoteOntView(el);
+
+  if (autoProbe) {
+    runRemoteOntProbe(true);
+  }
+}
+
+function renderRemoteOntView(el) {
+  const d = _roState.cache || {};
+  const customers = d.customers || [];
+  const routers = d.routers || [];
+  const tunnels = d.active_tunnels || [];
+  const recents = d.recent_sessions || [];
+  const s = d.summary || {};
 
   const onlineCustomers = customers.filter(c => Number(c.is_online) === 1);
   const q = _roState.custFilter.trim().toLowerCase();
@@ -100,12 +112,14 @@ async function remote_ont(el) {
   const pg = _roState.pingResult;
   const px = _roState.proxySession;
 
+  const onlineCount = s.online_count ?? onlineCustomers.length;
+  const onlineWithIp = s.online_with_ip ?? onlineCustomers.filter(c => Boolean(c.resolved_ip)).length;
   const tiles = [
     {
       key: 'online', cls: 'crm-tile-emerald', icon: EXEC_ICONS.pulse,
-      title: 'Pelanggan Online', count: s.online_with_ip || onlineCustomers.length, unit: 'Online',
-      pct: Number(s.total_customers || 0) > 0 ? Math.round((Number(s.online_with_ip || 0) / Number(s.total_customers || 1)) * 100) : 0,
-      pill: 'Klik IP',
+      title: 'Pelanggan Online', count: onlineCount, unit: 'Online',
+      pct: Number(s.total_customers || 0) > 0 ? Math.round((Number(onlineCount) / Number(s.total_customers || 1)) * 100) : 0,
+      pill: `${onlineWithIp} Punya IP`,
       meta: 'Klik langsung IP di tabel untuk buka ONT',
       onclick: "Views.switchRemoteOntTab('online')",
     },
@@ -180,7 +194,7 @@ async function remote_ont(el) {
           <td class="text-right" style="white-space:nowrap;">
             ${ip ? `
               <button type="button" class="btn btn-ghost btn-sm" onclick="Views.quickProbeCustomerOnt('${escJs(ip)}', ${c.id}, ${port}, '${escJs(scheme)}', '${escJs(c.router_id || '')}')" title="Probe &amp; Scan Port">🔍</button>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="Views.quickPingCustomerOnt('${escJs(ip)}', ${c.id}, '${escJs(c.router_id || '')}')" title="Ping dari Router MikroTik">📡</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="Views.quickPingCustomerOnt('${escJs(ip)}', ${c.id}, '${escJs(c.router_id || '')}', ${port}, '${escJs(scheme)}')" title="Ping dari Router MikroTik">📡</button>
               <button type="button" class="btn btn-ghost btn-sm" onclick="Views.quickTunnelCustomerOnt('${escJs(ip)}', ${c.id}, ${port}, '${escJs(scheme)}', '${escJs(c.router_id || '')}')" title="Buat Tunnel DST-NAT MikroTik">🔀 NAT</button>
             ` : `
               <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openRemoteOntByIp('', ${c.id}, ${port}, '${escJs(scheme)}', '${escJs(c.router_id || '')}')">Set IP</button>
@@ -228,7 +242,9 @@ async function remote_ont(el) {
           <thead><tr><th>Target ONT</th><th>Router &amp; Port Publik</th><th>Pelanggan</th><th class="text-right">Aksi</th></tr></thead>
           <tbody>
             ${tunnels.length ? tunnels.map(t => {
-              const tUrl = `${t.scheme || 'http'}://${t.router_host || ''}:${t.tunnel_public_port}/`;
+              const pubHost = (t.router_public_ip && String(t.router_public_ip).trim()) ? t.router_public_ip : (t.router_host || '');
+              const tUrl = `${t.scheme || 'http'}://${pubHost}:${t.tunnel_public_port}/`;
+              const natCli = `/ip firewall nat add chain=dstnat protocol=tcp dst-port=${t.tunnel_public_port} action=dst-nat to-addresses=${t.target_ip} to-ports=${t.target_port} comment="${t.tunnel_rule_comment || ''}"`;
               return `
                 <tr>
                   <td>
@@ -236,12 +252,17 @@ async function remote_ont(el) {
                     <div class="text-muted" style="font-size:11px;">${esc(t.tunnel_rule_comment || '')}</div>
                   </td>
                   <td>
-                    <div><b>${esc(t.router_name || '-')}</b></div>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <b>${esc(t.router_name || '-')}</b>
+                      <span class="badge ${t.router_mode === 'live' ? 'badge-success' : 'badge-indigo'}" style="font-size:9.5px;padding:1px 6px;">${t.router_mode === 'live' ? 'LIVE' : 'SIMULATOR'}</span>
+                      ${t.router_connection_type === 'vpn' ? '<span class="badge badge-info" style="font-size:9.5px;padding:1px 6px;">VPN</span>' : ''}
+                    </div>
                     <div class="mono" style="font-size:11.5px;color:var(--accent);">${esc(tUrl)}</div>
                   </td>
                   <td>${t.full_name ? `<b>${esc(t.full_name)}</b><div class="mono text-muted" style="font-size:11px;">${esc(t.customer_code)}</div>` : '<span class="text-muted">IP Manual</span>'}</td>
                   <td class="text-right" style="white-space:nowrap;">
                     <a class="btn btn-primary btn-sm" href="${esc(tUrl)}" target="_blank" rel="noopener">↗ Buka Tunnel</a>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyRemoteOntCli('${escJs(natCli)}')" title="Salin CLI RouterOS DST-NAT">📋 CLI</button>
                     <button type="button" class="btn btn-danger btn-sm" onclick="Views.closeRemoteOntTunnel(${t.id})">Tutup &amp; Hapus</button>
                   </td>
                 </tr>
@@ -313,8 +334,34 @@ async function remote_ont(el) {
             <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runRemoteOntProbe(true)" title="Probe &amp; Scan Port">🔍 Probe</button>
             <button type="button" class="btn btn-ghost btn-sm" onclick="Views.runRemoteOntPing()" title="Ping dari MikroTik">📡 Ping</button>
             <button type="button" class="btn btn-ghost btn-sm" onclick="Views.createRemoteOntTunnel()" title="Buat Tunnel DST-NAT">🔀 NAT</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.toggleRemoteOntPrereq()" title="Cek Setingan Khusus Router &amp; ONT">⚙️ Syarat</button>
           </div>
         </div>
+        ${_roState.showPrereq ? `
+          <div style="margin-top:10px;padding:12px 14px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12px;line-height:1.6;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <b>⚙️ Prasyarat &amp; Setingan Khusus agar Remote ONT Berjalan Lancar (Live Production)</b>
+              <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;" onclick="Views.toggleRemoteOntPrereq()">Tutup</button>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;color:var(--text-secondary);">
+              <div>
+                <b style="color:var(--text-primary);">1. Pada ONT / Modem Pelanggan</b><br>
+                • Aktifkan <b>Remote WAN Access / HTTP(S) Management</b> (secara default ZTE/Huawei/FiberHome memblokir WebUI dari WAN/PPPoE).<br>
+                • Izinkan source IP server billing / subnet NOC pada ACL ONT jika ada.<br>
+                • Port standar <code>80</code>/<code>443</code> atau port kustom (<code>8080</code>/<code>8443</code>) bisa disimpan via tombol <i>Simpan Port/IP</i>.
+              </div>
+              <div>
+                <b style="color:var(--text-primary);">2. Jaringan Server Proxy ↔ ONT</b><br>
+                • Agar tombol <b>🌐 Buka WebUI (Proxy)</b> &amp; <b>Probe</b> bisa langsung membuka ONT IP privat/PPPoE, server billing harus memiliki <b>route / VPN WireGuard/SSTP</b> menuju pool IP PPPoE di Router MikroTik.
+              </div>
+              <div>
+                <b style="color:var(--text-primary);">3. Router MikroTik (Ping &amp; Tunnel NAT)</b><br>
+                • Aktifkan <code>/ip service set api disabled=no port=8728</code> dengan user berhak <code>read,write,api,test</code> dan Mode Router = <b>LIVE</b>.<br>
+                • Pastikan firewall WAN MikroTik mengizinkan port tunnel (<code>18080–18999/tcp</code>) saat memakai <b>🔀 NAT</b>.
+              </div>
+            </div>
+          </div>
+        ` : ''}
         ${mc ? `
           <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -418,44 +465,61 @@ async function remote_ont(el) {
       </div>
     </div>
   `;
+}
 
-  if (autoProbe) {
-    runRemoteOntProbe(true);
-  }
+function toggleRemoteOntPrereq() {
+  _roState.showPrereq = !_roState.showPrereq;
+  const el = document.getElementById('hubSubContent') || document.getElementById('viewContainer');
+  if (el) renderRemoteOntView(el);
 }
 
 function switchRemoteOntTab(tab) {
   _roState.tab = tab;
   const el = document.getElementById('hubSubContent') || document.getElementById('viewContainer');
-  if (el) remote_ont(el);
+  if (el) renderRemoteOntView(el);
 }
 
 function filterRemoteOntTable(val) {
   _roState.custFilter = String(val || '');
   const el = document.getElementById('hubSubContent') || document.getElementById('viewContainer');
   if (el) {
-    remote_ont(el);
+    renderRemoteOntView(el);
     const inp = document.getElementById('roCustSearch');
-    if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    if (inp && typeof inp.focus === 'function') {
+      inp.focus();
+      if (typeof inp.setSelectionRange === 'function') {
+        const len = String(inp.value || '').length;
+        inp.setSelectionRange(len, len);
+      }
+    }
   }
 }
 
 function filterRemoteOntRouter(val) {
   _roState.routerFilter = String(val || 'all');
   const el = document.getElementById('hubSubContent') || document.getElementById('viewContainer');
-  if (el) remote_ont(el);
+  if (el) renderRemoteOntView(el);
 }
 
 function _applyTargetMeta(ip, customerId, port, scheme, routerId) {
-  _roState.ip = String(ip || '').trim();
-  _roState.customer_id = customerId ? String(customerId) : '';
-  _roState.port = Number(port || 80) || 80;
-  _roState.scheme = scheme || (_roState.port === 443 || _roState.port === 8443 ? 'https' : 'http');
+  const nextIp = String(ip || '').trim();
+  const nextCust = customerId ? String(customerId) : '';
+  const nextPort = Number(port || 80) || 80;
+  const nextScheme = scheme || (nextPort === 443 || nextPort === 8443 ? 'https' : 'http');
+  if (nextIp !== _roState.ip || nextCust !== _roState.customer_id || nextPort !== _roState.port || nextScheme !== _roState.scheme) {
+    _roState.probeResult = null;
+    _roState.pingResult = null;
+    _roState.proxySession = null;
+  }
+  _roState.ip = nextIp;
+  _roState.customer_id = nextCust;
+  _roState.port = nextPort;
+  _roState.scheme = nextScheme;
   _roState.router_id = routerId ? String(routerId) : '';
   const custs = _roState.cache?.customers || [];
   _roState.matchedCustomer = _roState.customer_id
     ? (custs.find(c => String(c.id) === String(_roState.customer_id)) || null)
-    : (custs.find(c => c.resolved_ip === _roState.ip) || null);
+    : (custs.find(c => c.resolved_ip === _roState.ip || c.static_ip === _roState.ip || c.ont_mgmt_ip === _roState.ip) || null);
 }
 
 async function quickRemoteOntByIp(ip, customerId = null, port = 80, scheme = 'http', routerId = '') {
@@ -468,8 +532,8 @@ async function quickProbeCustomerOnt(ip, customerId = null, port = 80, scheme = 
   await runRemoteOntProbe(true);
 }
 
-async function quickPingCustomerOnt(ip, customerId = null, routerId = '') {
-  _applyTargetMeta(ip, customerId, _roState.port, _roState.scheme, routerId);
+async function quickPingCustomerOnt(ip, customerId = null, routerId = '', port = 80, scheme = 'http') {
+  _applyTargetMeta(ip, customerId, port, scheme, routerId);
   await runRemoteOntPing();
 }
 
@@ -487,14 +551,14 @@ function applyRemoteOntPreset(port, scheme) {
   _roState.port = Number(port);
   _roState.scheme = scheme;
   const el = document.getElementById('hubSubContent') || document.getElementById('viewContainer');
-  if (el) remote_ont(el);
+  if (el) renderRemoteOntView(el);
 }
 
 function clearRemoteOntDiag(kind) {
   if (kind === 'probe') _roState.probeResult = null;
   if (kind === 'ping') _roState.pingResult = null;
   const el = document.getElementById('hubSubContent') || document.getElementById('viewContainer');
-  if (el) remote_ont(el);
+  if (el) renderRemoteOntView(el);
 }
 
 async function resolveRemoteOntByTypedIp() {
@@ -503,9 +567,15 @@ async function resolveRemoteOntByTypedIp() {
   try {
     const res = await api('remote_ont_resolve_ip', { params: { ip } });
     const d = res.data || {};
+    _roState.ip = ip;
+    _roState.probeResult = null;
+    _roState.pingResult = null;
+    _roState.proxySession = null;
     if (d.matched && d.customer) {
       _roState.matchedCustomer = d.customer;
       _roState.customer_id = String(d.customer.id);
+      if (d.customer.ont_mgmt_port) _roState.port = Number(d.customer.ont_mgmt_port) || 80;
+      if (d.customer.ont_mgmt_scheme) _roState.scheme = d.customer.ont_mgmt_scheme;
       if (d.customer.router_id) _roState.router_id = String(d.customer.router_id);
       toast(`IP ${ip} teridentifikasi milik ${d.customer.full_name}`, 'success');
     } else {
@@ -514,7 +584,7 @@ async function resolveRemoteOntByTypedIp() {
       toast(`IP ${ip} tidak terikat pada pelanggan aktif (akses IP manual).`, 'info');
     }
     const el = document.getElementById('hubSubContent') || document.getElementById('viewContainer');
-    if (el) remote_ont(el);
+    if (el) renderRemoteOntView(el);
   } catch (err) { toast(err.message, 'error'); }
 }
 
@@ -643,7 +713,7 @@ function reloadRemoteOntFrame() {
 function closeRemoteOntFrame() {
   _roState.proxySession = null;
   const el = document.getElementById('hubSubContent') || document.getElementById('viewContainer');
-  if (el) remote_ont(el);
+  if (el) renderRemoteOntView(el);
 }
 
 function copyRemoteOntCli(cmd) {
@@ -653,6 +723,7 @@ function copyRemoteOntCli(cmd) {
 export const exportsMap = {
   remote_ont,
   openRemoteOntByIp,
+  toggleRemoteOntPrereq,
   switchRemoteOntTab,
   filterRemoteOntTable,
   filterRemoteOntRouter,

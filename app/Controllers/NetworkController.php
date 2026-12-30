@@ -876,25 +876,25 @@ class NetworkController
         }
     }
 
-    public function remoteOntTunnelClose(array $actor): never
+    public function remoteOntTunnelClose(array $actor, ?int $popScope = null): never
     {
         $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc', 'technician']);
         try {
             $in = Response::input();
             $id = (int) ($in['id'] ?? $_GET['id'] ?? 0);
-            $res = $this->remoteOnt->closeNatTunnel($id, $actor);
+            $res = $this->remoteOnt->closeNatTunnel($id, $actor, $popScope);
             Response::ok($res, (string) ($res['message'] ?? 'Tunnel NAT ditutup.'));
         } catch (\Throwable $e) {
             Response::error($e->getMessage(), 400);
         }
     }
 
-    public function remoteOntSaveTarget(array $actor): never
+    public function remoteOntSaveTarget(array $actor, ?int $popScope = null): never
     {
         $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc', 'technician']);
         try {
             $in = Response::input();
-            $res = $this->remoteOnt->saveCustomerTarget($in, $actor);
+            $res = $this->remoteOnt->saveCustomerTarget($in, $actor, $popScope);
             Response::ok($res, (string) ($res['message'] ?? 'Konfigurasi Remote ONT tersimpan.'));
         } catch (\InvalidArgumentException $e) {
             Response::error($e->getMessage(), 400);

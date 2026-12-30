@@ -34,8 +34,8 @@ return static function (Router $router): void {
     $router->authRoute('remote_ont_probe', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->remoteOntProbe($actor, $popScope));
     $router->authRoute('remote_ont_ping', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->remoteOntPing($actor, $popScope));
     $router->authRoute('remote_ont_tunnel_create', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->remoteOntTunnelCreate($actor, $popScope));
-    $router->authRoute('remote_ont_tunnel_close', fn (Container $c, array $actor) => $c->get('netCtrl')->remoteOntTunnelClose($actor));
-    $router->authRoute('remote_ont_save_target', fn (Container $c, array $actor) => $c->get('netCtrl')->remoteOntSaveTarget($actor));
+    $router->authRoute('remote_ont_tunnel_close', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->remoteOntTunnelClose($actor, $popScope));
+    $router->authRoute('remote_ont_save_target', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->remoteOntSaveTarget($actor, $popScope));
     $router->authRoute('remote_ont_proxy_session', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->remoteOntProxySession($actor, $popScope));
 
     // Full FreeRADIUS & NAS Server (Multi-POP Scoped)

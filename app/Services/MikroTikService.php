@@ -1152,7 +1152,17 @@ class MikroTikService
             }
             stream_set_timeout($sock, 4);
             try {
-                $this->talk($sock, ['/login', '=name=' . $router['username'], '=password=' . $router['password']]);
+                $loginResp = $this->talk($sock, ['/login', '=name=' . $router['username'], '=password=' . $router['password']]);
+                $okLogin = false;
+                foreach ($loginResp as $line) {
+                    if (str_starts_with($line, '!done')) {
+                        $okLogin = true;
+                    }
+                }
+                if (!$okLogin) {
+                    @fclose($sock);
+                    return ['ok' => false, 'mode' => 'live', 'cli' => $cli, 'message' => 'Login API RouterOS gagal.'];
+                }
                 $existing = $this->parseRows($this->talk($sock, ['/ip/firewall/nat/print', '?comment=' . $comment]));
                 foreach ($existing as $ex) {
                     if (!empty($ex['.id'])) {
@@ -1191,7 +1201,17 @@ class MikroTikService
             if ($sock) {
                 stream_set_timeout($sock, 3);
                 try {
-                    $this->talk($sock, ['/login', '=name=' . $router['username'], '=password=' . $router['password']]);
+                    $loginResp = $this->talk($sock, ['/login', '=name=' . $router['username'], '=password=' . $router['password']]);
+                    $okLogin = false;
+                    foreach ($loginResp as $line) {
+                        if (str_starts_with($line, '!done')) {
+                            $okLogin = true;
+                        }
+                    }
+                    if (!$okLogin) {
+                        @fclose($sock);
+                        return ['ok' => false, 'mode' => 'live', 'message' => 'Login API RouterOS gagal saat hapus NAT.'];
+                    }
                     $rows = $this->parseRows($this->talk($sock, ['/ip/firewall/nat/print', '?comment=' . $comment]));
                     $removed = 0;
                     foreach ($rows as $row) {

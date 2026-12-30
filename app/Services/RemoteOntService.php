@@ -75,7 +75,7 @@ class RemoteOntService
         $where = ["c.status != 'terminated'"];
         $params = [];
         if ($popScope) {
-            $where[] = 'COALESCE(c.pop_id, r.pop_id, 1) = :pid';
+            $where[] = 'COALESCE(c.pop_id, r.pop_id, 1) = CAST(:pid AS SIGNED)';
             $params[':pid'] = $popScope;
         }
 
@@ -134,33 +134,51 @@ class RemoteOntService
         unset($c);
 
         $routers = $this->db->query(
-            'SELECT id, name, host, api_port, mode, status, pop_id FROM routers'
+            'SELECT id, name, host, public_ip, connection_type, api_port, mode, status, pop_id FROM routers'
             . ($popScope ? ' WHERE pop_id = :pid' : '')
             . ' ORDER BY id ASC',
             $popScope ? [':pid' => $popScope] : []
         );
 
+        $tunnelWhere = ["s.tunnel_status = 'active'"];
+        $tunnelParams = [];
+        if ($popScope) {
+            $tunnelWhere[] = 'COALESCE(c.pop_id, r.pop_id, 1) = CAST(:pid AS SIGNED)';
+            $tunnelParams[':pid'] = $popScope;
+        }
         $activeTunnels = $this->db->query(
-            "SELECT s.*, c.full_name, c.customer_code, r.name AS router_name, r.host AS router_host, r.mode AS router_mode
+            "SELECT s.*, c.full_name, c.customer_code, r.name AS router_name, r.host AS router_host, r.public_ip AS router_public_ip, r.connection_type AS router_connection_type, r.mode AS router_mode
              FROM ont_remote_sessions s
              LEFT JOIN customers c ON c.id = s.customer_id
              LEFT JOIN routers r ON r.id = COALESCE(s.tunnel_router_id, s.router_id)
-             WHERE s.tunnel_status = 'active'
-             ORDER BY s.id DESC"
+             WHERE " . implode(' AND ', $tunnelWhere) . "
+             ORDER BY s.id DESC",
+            $tunnelParams
         );
 
+        $recentWhere = $popScope ? 'WHERE COALESCE(c.pop_id, r.pop_id, 1) = CAST(:pid AS SIGNED)' : '';
         $recentSessions = $this->db->query(
             "SELECT s.*, c.full_name, c.customer_code, r.name AS router_name
              FROM ont_remote_sessions s
              LEFT JOIN customers c ON c.id = s.customer_id
              LEFT JOIN routers r ON r.id = COALESCE(s.tunnel_router_id, s.router_id)
+             {$recentWhere}
              ORDER BY s.id DESC
-             LIMIT 30"
+             LIMIT 30",
+            $popScope ? [':pid' => $popScope] : []
         );
+
+        $onlineCount = 0;
+        foreach ($customers as $c) {
+            if ((int) ($c['is_online'] ?? 0) === 1) {
+                $onlineCount++;
+            }
+        }
 
         return [
             'summary' => [
                 'total_customers' => count($customers),
+                'online_count' => $onlineCount,
                 'online_with_ip' => $onlineWithIp,
                 'static_or_mgmt_count' => $staticCount,
                 'active_tunnels_count' => count($activeTunnels),
@@ -192,7 +210,10 @@ class RemoteOntService
         $scanPorts = !empty($in['scan_ports']);
         $customerId = !empty($in['customer_id']) ? (int) $in['customer_id'] : null;
 
-        $customer = $customerId ? $this->loadCustomer($customerId) : $this->findCustomerByIp($ip, $popScope);
+        $customer = $customerId ? $this->loadCustomer($customerId, $popScope) : $this->findCustomerByIp($ip, $popScope);
+        if ($customerId && !$customer) {
+            throw new \RuntimeException('Data pelanggan tidak ditemukan atau di luar akses POP Anda.');
+        }
         $router = $this->resolveRouter(!empty($in['router_id']) ? (int) $in['router_id'] : (int) ($customer['router_id'] ?? 0), $popScope);
 
         // 1. Direct TCP connect probe from PHP server
@@ -253,8 +274,8 @@ class RemoteOntService
             }
         }
 
-        $routerHost = (string) ($router['host'] ?? 'IP-ROUTER-MIKROTIK');
-        $suggestedPort = $this->pickAvailableTunnelPort();
+        $routerHost = trim((string) ($router['public_ip'] ?? '')) ?: (string) ($router['host'] ?? 'IP-ROUTER-MIKROTIK');
+        $suggestedPort = $this->pickAvailableTunnelPort(!empty($router['id']) ? (int) $router['id'] : null);
         $natCli = "/ip firewall nat add chain=dstnat protocol=tcp dst-port={$suggestedPort} action=dst-nat to-addresses={$ip} to-ports={$port} comment=\"VIZBILL-ONT-{$ip}\"";
 
         $sessionId = $this->db->insert('ont_remote_sessions', [
@@ -314,7 +335,10 @@ class RemoteOntService
     {
         $ip = self::validateTargetIp((string) ($in['ip'] ?? ''));
         $customerId = !empty($in['customer_id']) ? (int) $in['customer_id'] : null;
-        $customer = $customerId ? $this->loadCustomer($customerId) : $this->findCustomerByIp($ip, $popScope);
+        $customer = $customerId ? $this->loadCustomer($customerId, $popScope) : $this->findCustomerByIp($ip, $popScope);
+        if ($customerId && !$customer) {
+            throw new \RuntimeException('Data pelanggan tidak ditemukan atau di luar akses POP Anda.');
+        }
         $router = $this->resolveRouter(!empty($in['router_id']) ? (int) $in['router_id'] : (int) ($customer['router_id'] ?? 0), $popScope);
         if (!$router) {
             throw new \RuntimeException('Router MikroTik belum dipilih atau tidak ditemukan.');
@@ -350,13 +374,16 @@ class RemoteOntService
         $targetPort = self::validatePort((int) ($in['port'] ?? 80));
         $scheme = self::validateScheme((string) ($in['scheme'] ?? ($targetPort === 443 || $targetPort === 8443 ? 'https' : 'http')));
         $customerId = !empty($in['customer_id']) ? (int) $in['customer_id'] : null;
-        $customer = $customerId ? $this->loadCustomer($customerId) : $this->findCustomerByIp($ip, $popScope);
+        $customer = $customerId ? $this->loadCustomer($customerId, $popScope) : $this->findCustomerByIp($ip, $popScope);
+        if ($customerId && !$customer) {
+            throw new \RuntimeException('Data pelanggan tidak ditemukan atau di luar akses POP Anda.');
+        }
         $router = $this->resolveRouter(!empty($in['router_id']) ? (int) $in['router_id'] : (int) ($customer['router_id'] ?? 0), $popScope);
         if (!$router) {
             throw new \RuntimeException('Router MikroTik untuk tunnel NAT tidak ditemukan.');
         }
 
-        $publicPort = !empty($in['public_port']) ? (int) $in['public_port'] : $this->pickAvailableTunnelPort();
+        $publicPort = !empty($in['public_port']) ? (int) $in['public_port'] : $this->pickAvailableTunnelPort((int) $router['id']);
         if ($publicPort < 1024 || $publicPort > 65535) {
             throw new \InvalidArgumentException('Port publik tunnel harus antara 1024 sampai 65535.');
         }
@@ -404,12 +431,15 @@ class RemoteOntService
             $sessionId
         );
 
+        $publicHost = trim((string) ($router['public_ip'] ?? '')) ?: (string) $router['host'];
         return [
             'session_id' => $sessionId,
-            'tunnel_url' => "{$scheme}://{$router['host']}:{$publicPort}/",
+            'tunnel_url' => "{$scheme}://{$publicHost}:{$publicPort}/",
             'public_port' => $publicPort,
             'router_name' => $router['name'],
             'router_host' => $router['host'],
+            'router_public_ip' => $router['public_ip'] ?? '',
+            'connection_type' => $router['connection_type'] ?? 'public_ip',
             'mode' => $natRes['mode'] ?? 'simulator',
             'comment' => $comment,
             'cli' => $natRes['cli'] ?? '',
@@ -417,16 +447,23 @@ class RemoteOntService
         ];
     }
 
-    public function closeNatTunnel(int $sessionId, array $actor): array
+    public function closeNatTunnel(int $sessionId, array $actor, ?int $popScope = null): array
     {
         $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc', 'technician']);
-        $row = $this->db->queryOne('SELECT * FROM ont_remote_sessions WHERE id = :id', [':id' => $sessionId]);
-        if (!$row) {
-            throw new \RuntimeException('Data sesi tunnel ONT tidak ditemukan.');
+        $row = $this->db->queryOne(
+            "SELECT s.*, COALESCE(c.pop_id, r.pop_id, 1) AS effective_pop_id
+             FROM ont_remote_sessions s
+             LEFT JOIN customers c ON c.id = s.customer_id
+             LEFT JOIN routers r ON r.id = COALESCE(s.tunnel_router_id, s.router_id)
+             WHERE s.id = :id",
+            [':id' => $sessionId]
+        );
+        if (!$row || ($popScope && (int) ($row['effective_pop_id'] ?? 1) !== $popScope)) {
+            throw new \RuntimeException('Data sesi tunnel ONT tidak ditemukan atau di luar akses POP Anda.');
         }
 
         $rid = (int) ($row['tunnel_router_id'] ?: $row['router_id'] ?: 0);
-        $router = $rid > 0 ? $this->db->queryOne('SELECT * FROM routers WHERE id = :id', [':id' => $rid]) : null;
+        $router = $rid > 0 ? $this->resolveRouter($rid, $popScope) : null;
         $rmRes = ['ok' => true, 'message' => 'Tunnel ditutup.'];
         if ($router && !empty($row['tunnel_rule_comment'])) {
             $rmRes = $this->mikrotik->removeOntNatTunnel($router, (string) $row['tunnel_rule_comment']);
@@ -449,16 +486,16 @@ class RemoteOntService
         return ['session_id' => $sessionId, 'message' => $rmRes['message'] ?? 'Tunnel ditutup & dibersihkan.'];
     }
 
-    public function saveCustomerTarget(array $in, array $actor): array
+    public function saveCustomerTarget(array $in, array $actor, ?int $popScope = null): array
     {
         $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc', 'technician']);
         $customerId = (int) ($in['customer_id'] ?? 0);
         if ($customerId <= 0) {
             throw new \InvalidArgumentException('Pelanggan wajib dipilih untuk menyimpan target IP/Port ONT.');
         }
-        $cust = $this->loadCustomer($customerId);
+        $cust = $this->loadCustomer($customerId, $popScope);
         if (!$cust) {
-            throw new \RuntimeException('Data pelanggan tidak ditemukan.');
+            throw new \RuntimeException('Data pelanggan tidak ditemukan atau di luar akses POP Anda.');
         }
 
         $rawIp = trim((string) ($in['ont_mgmt_ip'] ?? ''));
@@ -497,7 +534,10 @@ class RemoteOntService
         $port = self::validatePort((int) ($in['port'] ?? 80));
         $scheme = self::validateScheme((string) ($in['scheme'] ?? ($port === 443 || $port === 8443 ? 'https' : 'http')));
         $customerId = !empty($in['customer_id']) ? (int) $in['customer_id'] : null;
-        $customer = $customerId ? $this->loadCustomer($customerId) : $this->findCustomerByIp($ip, $popScope);
+        $customer = $customerId ? $this->loadCustomer($customerId, $popScope) : $this->findCustomerByIp($ip, $popScope);
+        if ($customerId && !$customer) {
+            throw new \RuntimeException('Data pelanggan tidak ditemukan atau di luar akses POP Anda.');
+        }
 
         if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
             @session_start();
@@ -694,20 +734,20 @@ class RemoteOntService
         return ['ok' => true, 'status' => $status, 'headers' => $respHeaders, 'body' => (string) $body, 'error' => ''];
     }
 
-    private function loadCustomer(int $id): ?array
+    private function loadCustomer(int $id, ?int $popScope = null): ?array
     {
         $c = $this->db->queryOne(
             "SELECT c.id, c.customer_code, c.full_name, c.phone, c.service_type, c.pppoe_username,
                     c.static_ip, c.ont_mgmt_ip, c.ont_mgmt_port, c.ont_mgmt_scheme,
                     c.ont_name, c.ont_serial, c.mac_address, c.rx_power_dbm, c.status, c.is_online,
-                    c.router_id, p.name AS package_name, r.name AS router_name, r.host AS router_host, r.mode AS router_mode,
+                    c.router_id, c.pop_id, p.name AS package_name, r.name AS router_name, r.host AS router_host, r.mode AS router_mode,
                     o.code AS odp_code, c.odp_port
              FROM customers c
              LEFT JOIN packages p ON p.id = c.package_id
              LEFT JOIN routers r ON r.id = c.router_id
              LEFT JOIN odp_nodes o ON o.id = c.odp_id
-             WHERE c.id = :id",
-            [':id' => $id]
+             WHERE c.id = :id" . ($popScope ? ' AND COALESCE(c.pop_id, r.pop_id, 1) = CAST(:pid AS SIGNED)' : ''),
+            array_merge([':id' => $id], $popScope ? [':pid' => $popScope] : [])
         );
         if (!$c) {
             return null;
@@ -754,7 +794,10 @@ class RemoteOntService
     private function resolveRouter(int $routerId, ?int $popScope = null): ?array
     {
         if ($routerId > 0) {
-            $r = $this->db->queryOne('SELECT * FROM routers WHERE id = :id', [':id' => $routerId]);
+            $r = $this->db->queryOne(
+                'SELECT * FROM routers WHERE id = :id' . ($popScope ? ' AND pop_id = :pid' : ''),
+                array_merge([':id' => $routerId], $popScope ? [':pid' => $popScope] : [])
+            );
             if ($r) {
                 return $r;
             }
@@ -765,9 +808,15 @@ class RemoteOntService
         );
     }
 
-    private function pickAvailableTunnelPort(): int
+    private function pickAvailableTunnelPort(?int $routerId = null): int
     {
-        $used = $this->db->query("SELECT tunnel_public_port FROM ont_remote_sessions WHERE tunnel_status = 'active' AND tunnel_public_port IS NOT NULL");
+        $sql = "SELECT tunnel_public_port FROM ont_remote_sessions WHERE tunnel_status = 'active' AND tunnel_public_port IS NOT NULL";
+        $params = [];
+        if ($routerId !== null && $routerId > 0) {
+            $sql .= ' AND tunnel_router_id = :rid';
+            $params[':rid'] = $routerId;
+        }
+        $used = $this->db->query($sql, $params);
         $usedSet = [];
         foreach ($used as $u) {
             $usedSet[(int) $u['tunnel_public_port']] = true;
