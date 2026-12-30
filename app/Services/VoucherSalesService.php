@@ -575,13 +575,21 @@ class VoucherSalesService
             $hotspotPackages = $this->db->query('SELECT id, name, code, price, mikrotik_profile, session_duration, validity_days, validity_unit, reseller_margin, rate_limit_str, shared_users, is_unlimited_free FROM packages WHERE is_active = 1 AND COALESCE(is_unlimited_free, 0) = 0 AND price > 0 ORDER BY price ASC LIMIT 25');
         }
         $resellerCatalog = $this->db->query(
-            "SELECT id, code, name, owner_name, phone, area, pop_id, agent_type, balance, credit_limit, voucher_discount_pct, status
+            "SELECT id, code, name, owner_name, phone, area, pop_id, agent_type, balance, credit_limit, voucher_discount_pct, voucher_payment_scheme, allowed_package_ids, status
              FROM resellers
              WHERE status = 'active' AND agent_type IN ('both', 'voucher')"
             . ($popScope ? ' AND pop_id = :pid' : '')
             . ' ORDER BY name ASC',
             $popScope ? [':pid' => $popScope] : []
         );
+        foreach ($resellerCatalog as &$rcRow) {
+            $rcRow['voucher_payment_scheme'] = (($rcRow['voucher_payment_scheme'] ?? 'flexible') === 'konsinyasi') ? 'konsinyasi' : 'flexible';
+            $decPkgs = is_array($rcRow['allowed_package_ids'] ?? null)
+                ? $rcRow['allowed_package_ids']
+                : (json_decode((string) ($rcRow['allowed_package_ids'] ?? ''), true) ?: []);
+            $rcRow['allowed_package_ids'] = array_values(array_unique(array_filter(array_map('intval', is_array($decPkgs) ? $decPkgs : []), static fn ($id) => $id > 0)));
+        }
+        unset($rcRow);
         $routers = $this->db->query(
             'SELECT id, name, host, pop_id FROM routers' . ($popScope ? ' WHERE pop_id = :pid' : '') . ' ORDER BY id ASC',
             $popScope ? [':pid' => $popScope] : []
@@ -885,6 +893,13 @@ class VoucherSalesService
         $payMethod = strtolower(trim((string) ($in['pay_method'] ?? 'saldo')));
         if (!in_array($payMethod, ['saldo', 'tunai', 'kasbon', 'konsinyasi'], true)) {
             throw new \RuntimeException("Metode bayar reseller harus 'saldo', 'tunai', 'kasbon', atau 'konsinyasi'.");
+        }
+        if (($ag['voucher_payment_scheme'] ?? 'flexible') === 'konsinyasi' && $payMethod !== 'konsinyasi') {
+            throw new \RuntimeException("Mitra {$ag['name']} menggunakan skema Wajib Konsinyasi — metode bayar harus Konsinyasi.");
+        }
+        $agAllowed = json_decode((string) ($ag['allowed_package_ids'] ?? ''), true);
+        if (is_array($agAllowed) && !empty($agAllowed) && !in_array((int) $pkg['id'], array_map('intval', $agAllowed), true)) {
+            throw new \RuntimeException("Mitra {$ag['name']} tidak memiliki hak akses untuk profil paket '{$pkg['name']}'.");
         }
 
         $unitPrice = isset($in['price']) && $in['price'] !== '' ? max(0.0, (float) $in['price']) : (float) ($pkg['price'] ?? 0);

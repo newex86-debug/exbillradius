@@ -30,6 +30,19 @@ class ResellerService
         $row['voucher_discount_pct'] = (float) ($row['voucher_discount_pct'] ?? 0);
         $row['biller_fee_value'] = (float) ($row['biller_fee_value'] ?? 0);
         $row['biller_admin_charge'] = (float) ($row['biller_admin_charge'] ?? 0);
+        $row['voucher_payment_scheme'] = (($row['voucher_payment_scheme'] ?? 'flexible') === 'konsinyasi') ? 'konsinyasi' : 'flexible';
+        $row['min_first_topup'] = (float) ($row['min_first_topup'] ?? 0);
+        $rawAllowed = $row['allowed_package_ids'] ?? null;
+        if (is_string($rawAllowed) && trim($rawAllowed) !== '') {
+            $dec = json_decode($rawAllowed, true);
+            $row['allowed_package_ids'] = is_array($dec)
+                ? array_values(array_unique(array_filter(array_map('intval', $dec), static fn (int $x): bool => $x > 0)))
+                : [];
+        } elseif (is_array($rawAllowed)) {
+            $row['allowed_package_ids'] = array_values(array_unique(array_filter(array_map('intval', $rawAllowed), static fn (int $x): bool => $x > 0)));
+        } else {
+            $row['allowed_package_ids'] = [];
+        }
         return $row;
     }
 
@@ -222,11 +235,28 @@ class ResellerService
     public function saveReseller(array $in, array $actor, ?int $popScope = null): array
     {
         $id = (int) ($in['id'] ?? 0);
-        $name = mb_substr(trim((string) ($in['name'] ?? '')), 0, 140);
         $owner = mb_substr(trim((string) ($in['owner_name'] ?? '')), 0, 120);
+        $rawOutlet = mb_substr(trim((string) ($in['name'] ?? '')), 0, 140);
+        $name = $rawOutlet !== '' ? $rawOutlet : $owner;
+        if ($owner === '' && $rawOutlet !== '') {
+            $owner = $rawOutlet;
+        }
         $phone = preg_replace('/[^0-9+]/', '', trim((string) ($in['phone'] ?? '')));
-        if ($name === '' || $owner === '' || $phone === '') {
-            throw new \InvalidArgumentException('Nama Outlet/Mitra, Nama Pemilik, dan Nomor HP/WhatsApp wajib diisi.');
+        $email = mb_substr(trim((string) ($in['email'] ?? '')), 0, 120);
+        if ($owner === '' || ($email === '' && $phone === '')) {
+            throw new \InvalidArgumentException('Nama Lengkap / Pemilik dan Email Login atau No. WhatsApp wajib diisi.');
+        }
+        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new \InvalidArgumentException('Format Email Login tidak valid.');
+        }
+        if ($email !== '') {
+            $dupEm = $this->db->queryOne(
+                'SELECT id FROM resellers WHERE LOWER(email) = LOWER(:em) AND id != :id',
+                [':em' => $email, ':id' => $id]
+            );
+            if ($dupEm) {
+                throw new \InvalidArgumentException("Email '{$email}' sudah terdaftar pada akun mitra lain.");
+            }
         }
 
         $popId = !empty($in['pop_id']) ? (int) $in['pop_id'] : ($popScope ?: 1);
@@ -247,36 +277,59 @@ class ResellerService
         }
         $adminCharge = max(0.0, (float) ($in['biller_admin_charge'] ?? 2500));
         $creditLimit = max(0.0, (float) ($in['credit_limit'] ?? 0));
-        $pinPlain = trim((string) ($in['pin'] ?? ''));
+        $passPlain = trim((string) ($in['password'] ?? ($in['pin'] ?? '')));
+
+        $voucherScheme = (($in['voucher_payment_scheme'] ?? 'flexible') === 'konsinyasi') ? 'konsinyasi' : 'flexible';
+        $rawAllowedPkgs = $in['allowed_package_ids'] ?? null;
+        if (is_string($rawAllowedPkgs)) {
+            $decPkgs = json_decode($rawAllowedPkgs, true);
+            $rawAllowedPkgs = is_array($decPkgs)
+                ? $decPkgs
+                : array_filter(array_map('trim', explode(',', $rawAllowedPkgs)));
+        }
+        $allowedPkgArr = is_array($rawAllowedPkgs)
+            ? array_values(array_unique(array_filter(array_map('intval', $rawAllowedPkgs), static fn (int $x): bool => $x > 0)))
+            : [];
+        $allowedPkgJson = !empty($allowedPkgArr) ? json_encode($allowedPkgArr) : null;
 
         $isMasterBiller = !empty($in['is_master_biller']) ? 1 : 0;
         $parentResellerId = !empty($in['parent_reseller_id']) ? (int) $in['parent_reseller_id'] : null;
         if ($id > 0 && $parentResellerId === $id) {
             $parentResellerId = null;
         }
+        $deferBal = !empty($in['defer_initial_balance']);
+        $initialBalance = $deferBal ? 0.0 : max(0.0, (float) ($in['initial_balance'] ?? 0));
+        $minFirstTopup = ($id === 0 && $initialBalance <= 0)
+            ? max(0.0, (float) ($in['min_first_topup'] ?? 0))
+            : ($id > 0 && isset($in['min_first_topup']) ? max(0.0, (float) $in['min_first_topup']) : null);
 
         $now = date('Y-m-d H:i:s');
         $data = [
-            'name' => $name,
-            'owner_name' => $owner,
-            'phone' => $phone,
-            'email' => mb_substr(trim((string) ($in['email'] ?? '')), 0, 120),
-            'address' => trim((string) ($in['address'] ?? '')),
-            'area' => mb_substr(trim((string) ($in['area'] ?? '')), 0, 100),
-            'pop_id' => $popId,
-            'agent_type' => $agentType,
-            'tier' => $tier,
-            'is_master_biller' => $isMasterBiller,
-            'parent_reseller_id' => $parentResellerId,
-            'credit_limit' => $creditLimit,
-            'voucher_discount_pct' => $vDisc,
-            'biller_fee_type' => $feeType,
-            'biller_fee_value' => $feeVal,
-            'biller_admin_charge' => $adminCharge,
-            'bank_info' => mb_substr(trim((string) ($in['bank_info'] ?? '')), 0, 200),
-            'notes' => trim((string) ($in['notes'] ?? '')),
-            'updated_at' => $now,
+            'name'                   => $name,
+            'owner_name'             => $owner,
+            'phone'                  => $phone,
+            'email'                  => $email,
+            'address'                => trim((string) ($in['address'] ?? '')),
+            'area'                   => mb_substr(trim((string) ($in['area'] ?? '')), 0, 100),
+            'pop_id'                 => $popId,
+            'agent_type'             => $agentType,
+            'tier'                   => $tier,
+            'is_master_biller'       => $isMasterBiller,
+            'parent_reseller_id'     => $parentResellerId,
+            'credit_limit'           => $creditLimit,
+            'voucher_discount_pct'   => $vDisc,
+            'biller_fee_type'        => $feeType,
+            'biller_fee_value'       => $feeVal,
+            'biller_admin_charge'    => $adminCharge,
+            'voucher_payment_scheme' => $voucherScheme,
+            'allowed_package_ids'    => $allowedPkgJson,
+            'bank_info'              => mb_substr(trim((string) ($in['bank_info'] ?? '')), 0, 200),
+            'notes'                  => trim((string) ($in['notes'] ?? '')),
+            'updated_at'             => $now,
         ];
+        if ($minFirstTopup !== null) {
+            $data['min_first_topup'] = $minFirstTopup;
+        }
 
         if ($id > 0) {
             $existing = $this->db->queryOne('SELECT * FROM resellers WHERE id = :id', [':id' => $id]);
@@ -286,11 +339,11 @@ class ResellerService
             if ($popScope && !empty($existing['pop_id']) && (int) $existing['pop_id'] !== $popScope) {
                 throw new \RuntimeException('Mitra berada di luar wilayah POP akses Anda.');
             }
-            if ($pinPlain !== '') {
-                if (!preg_match('/^\d{4,8}$/', $pinPlain)) {
-                    throw new \InvalidArgumentException('PIN login portal mitra harus 4–8 digit angka.');
+            if ($passPlain !== '') {
+                if (strlen($passPlain) < 4 || strlen($passPlain) > 60) {
+                    throw new \InvalidArgumentException('Password / PIN login portal mitra minimal 4 karakter.');
                 }
-                $data['pin_hash'] = password_hash($pinPlain, PASSWORD_BCRYPT);
+                $data['pin_hash'] = password_hash($passPlain, PASSWORD_BCRYPT);
             }
             $this->db->update('resellers', $data, 'id = :id', [':id' => $id]);
             $this->auth->audit((int) $actor['id'], $actor['full_name'], 'RESELLER_UPDATE', "Memperbarui mitra {$existing['code']} ({$name})", 'reseller', $id);
@@ -312,12 +365,11 @@ class ResellerService
             throw new \InvalidArgumentException("Kode mitra '{$code}' sudah digunakan. Gunakan kode lain.");
         }
 
-        $pinToSet = $pinPlain !== '' ? $pinPlain : '123456';
-        if (!preg_match('/^\d{4,8}$/', $pinToSet)) {
-            throw new \InvalidArgumentException('PIN login portal mitra harus 4–8 digit angka.');
+        $pinToSet = $passPlain !== '' ? $passPlain : 'reseller123';
+        if (strlen($pinToSet) < 4 || strlen($pinToSet) > 60) {
+            throw new \InvalidArgumentException('Password / PIN login portal mitra minimal 4 karakter.');
         }
 
-        $initialBalance = max(0.0, (float) ($in['initial_balance'] ?? 0));
         $data['code'] = $code;
         $data['status'] = 'active';
         $data['balance'] = $initialBalance;
@@ -538,6 +590,16 @@ class ResellerService
         if ($amount < 10000) {
             throw new \InvalidArgumentException('Minimal pengajuan top-up deposit adalah Rp 10.000.');
         }
+        $minFirst = (float) ($r['min_first_topup'] ?? 0);
+        if ($minFirst > 0 && (float) ($r['balance'] ?? 0) <= 0) {
+            $hasTopup = $this->db->queryOne(
+                "SELECT id FROM reseller_transactions WHERE reseller_id = :id AND tx_type = 'topup' AND status = 'completed' LIMIT 1",
+                [':id' => $resellerId]
+            );
+            if (!$hasTopup && $amount + 0.01 < $minFirst) {
+                throw new \InvalidArgumentException('Top-up pertama akun ini wajib minimal Rp ' . number_format($minFirst, 0, ',', '.') . '.');
+            }
+        }
         $savedProof = $this->saveTopupProofImage($resellerId, $uploadedProof, $proofDataUri);
         $proofUrl = $savedProof['rel_path'];
 
@@ -677,6 +739,20 @@ class ResellerService
         }
         if (!$allowOverride && (!empty($pkg['is_unlimited_free']) || !empty($pkg['is_free_customer_profile']) || (float) ($pkg['price'] ?? 0) <= 0)) {
             throw new \RuntimeException('Profil voucher gratis/internal tidak tersedia untuk pembelian akun reseller.');
+        }
+        $allowedRaw = json_decode((string) ($agent['allowed_package_ids'] ?? ''), true);
+        if (is_array($allowedRaw) && !empty($allowedRaw)) {
+            $allowedIds = array_map('intval', $allowedRaw);
+            if (!in_array((int) $pkg['id'], $allowedIds, true)) {
+                throw new \RuntimeException("Profil paket '{$pkg['name']}' belum diaktifkan untuk akun mitra {$agent['name']}.");
+            }
+        }
+        $payMethodReq = strtolower(trim((string) ($in['pay_method'] ?? 'saldo')));
+        if (($agent['voucher_payment_scheme'] ?? 'flexible') === 'konsinyasi' && $payMethodReq !== 'konsinyasi') {
+            throw new \RuntimeException("Mitra {$agent['name']} menggunakan skema Wajib Konsinyasi. Pembelian via Potong Saldo dinonaktifkan — penerbitan stok wajib melalui metode Konsinyasi.");
+        }
+        if ($payMethodReq === 'konsinyasi') {
+            throw new \RuntimeException('Stok Wajib Konsinyasi diterbitkan oleh Admin melalui menu Data Voucher / Order Reseller (bukan potong saldo dompet Portal).');
         }
 
         $routerId = !empty($in['router_id']) ? (int) $in['router_id'] : null;

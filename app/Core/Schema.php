@@ -3,7 +3,7 @@ namespace App\Core;
 
 class Schema
 {
-    public const SCHEMA_VERSION = '2026_12_30_004_router_vpn_columns';
+    public const SCHEMA_VERSION = '2026_12_30_005_reseller_partner_onboarding';
     /** @var array<string, bool> */
     private static array $initializedDbs = [];
 
@@ -1158,6 +1158,9 @@ class Schema
         self::ensureColumnExists($db, 'reseller_topup_requests', 'reject_reason', 'TEXT NULL');
         self::ensureColumnExists($db, 'resellers', 'parent_reseller_id', 'INTEGER NULL');
         self::ensureColumnExists($db, 'resellers', 'is_master_biller', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0');
+        self::ensureColumnExists($db, 'resellers', 'voucher_payment_scheme', $isMysql ? "VARCHAR(25) NOT NULL DEFAULT 'flexible'" : "TEXT NOT NULL DEFAULT 'flexible'");
+        self::ensureColumnExists($db, 'resellers', 'allowed_package_ids', 'TEXT NULL');
+        self::ensureColumnExists($db, 'resellers', 'min_first_topup', $isMysql ? 'DECIMAL(15,2) NOT NULL DEFAULT 0' : 'REAL NOT NULL DEFAULT 0');
         self::ensureColumnExists($db, 'nas', 'connection_type', $isMysql ? "VARCHAR(20) NOT NULL DEFAULT 'public_ip'" : "TEXT NOT NULL DEFAULT 'public_ip'");
         self::ensureColumnExists($db, 'nas', 'vpn_type', $isMysql ? "VARCHAR(30) DEFAULT ''" : "TEXT DEFAULT ''");
         self::ensureColumnExists($db, 'nas', 'vpn_ip', $isMysql ? 'VARCHAR(100) NULL' : 'TEXT NULL');

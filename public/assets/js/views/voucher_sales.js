@@ -1,7 +1,7 @@
 /**
  * VizBill — Penjualan Voucher (Reseller & Kantor / System POS Center)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.54';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.55';
 
 let _vsTab = 'all';
 let _vsFilters = {
@@ -684,7 +684,12 @@ function openResellerOrderPosModal() {
         <div class="form-group full">
           <label class="form-label">Pilih Mitra Reseller *</label>
           <select id="vsResAgentSel" class="input" name="reseller_id" required onchange="Views.syncResellerPosCalc()">
-            ${resellers.length ? resellers.map(r => `<option value="${r.id}" data-bal="${r.balance}" data-cred="${r.credit_limit}" data-disc="${r.voucher_discount_pct}">${esc(r.name)} (${esc(r.code)}) — Saldo: ${fmtRp(r.balance)}</option>`).join('') : '<option value="">Belum ada Reseller aktif</option>'}
+            ${resellers.length ? resellers.map(r => {
+              let rPkgs = [];
+              if (Array.isArray(r.allowed_package_ids)) rPkgs = r.allowed_package_ids;
+              else if (typeof r.allowed_package_ids === 'string' && r.allowed_package_ids.trim()) { try { rPkgs = JSON.parse(r.allowed_package_ids) || []; } catch (_) { rPkgs = []; } }
+              return `<option value="${r.id}" data-bal="${r.balance}" data-cred="${r.credit_limit}" data-disc="${r.voucher_discount_pct}" data-scheme="${esc(r.voucher_payment_scheme || 'flexible')}" data-pkgs="${esc(JSON.stringify(rPkgs))}">${esc(r.name)} (${esc(r.code)}) — Saldo: ${fmtRp(r.balance)}</option>`;
+            }).join('') : '<option value="">Belum ada Reseller aktif</option>'}
           </select>
         </div>
         <div class="form-group">
@@ -734,7 +739,7 @@ function openResellerOrderPosModal() {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-emerald">✓ Terbitkan Batch Reseller</button>
+        <button id="vsResSubmitBtn" type="submit" class="btn btn-emerald">✓ Terbitkan Batch Reseller</button>
       </div>
     </form>
   `, 580);
@@ -781,17 +786,44 @@ function syncResellerPosCalc() {
   if (elN) elN.textContent = fmtRp(net);
 
   const balInfo = document.getElementById('vsResBalInfo');
-  const method = document.getElementById('vsResMethodSel')?.value || 'saldo';
+  const methodSel = document.getElementById('vsResMethodSel');
+  const dueWrap = document.getElementById('vsResDueWrap');
+  const submitBtn = document.getElementById('vsResSubmitBtn');
+  const scheme = String(agOpt?.dataset?.scheme || 'flexible');
+  let allowedPkgs = [];
+  try { allowedPkgs = JSON.parse(agOpt?.dataset?.pkgs || '[]') || []; } catch (_) { allowedPkgs = []; }
+  const pkgDenied = Boolean(agOpt?.value) && allowedPkgs.length > 0 && !allowedPkgs.includes(Number(pkOpt?.value || 0));
+
+  if (methodSel) {
+    Array.from(methodSel.options).forEach(opt => {
+      opt.disabled = Boolean(agOpt?.value) && scheme === 'konsinyasi' && opt.value !== 'konsinyasi';
+    });
+    if (agOpt?.value && scheme === 'konsinyasi' && methodSel.value !== 'konsinyasi') {
+      methodSel.value = 'konsinyasi';
+    }
+  }
+  const method = methodSel?.value || 'saldo';
+  if (dueWrap) dueWrap.style.display = (method === 'kasbon' || method === 'konsinyasi') ? 'block' : 'none';
+
+  const avail = Number(agOpt?.dataset?.bal || 0) + Number(agOpt?.dataset?.cred || 0);
+  const saldoBlocked = Boolean(method === 'saldo' && agOpt?.value && net > avail + 0.01);
+  if (submitBtn) submitBtn.disabled = Boolean(pkgDenied || saldoBlocked);
+
   if (balInfo) {
-    const avail = Number(agOpt?.dataset?.bal || 0) + Number(agOpt?.dataset?.cred || 0);
-    if (method === 'saldo' && agOpt?.value && net > avail + 0.01) {
+    if (pkgDenied) {
+      balInfo.style.display = 'block';
+      balInfo.style.color = 'var(--rose)';
+      balInfo.textContent = '🔒 Mitra ini dibatasi paketnya dan tidak diizinkan mengambil paket hotspot yang dipilih.';
+    } else if (saldoBlocked) {
       balInfo.style.display = 'block';
       balInfo.style.color = 'var(--rose)';
       balInfo.textContent = `⚠ Saldo + limit mitra (${fmtRp(avail)}) kurang ${fmtRp(net - avail)}. Ubah metode ke Tunai, Kasbon, atau Konsinyasi.`;
     } else if (method === 'konsinyasi') {
       balInfo.style.display = 'block';
       balInfo.style.color = 'var(--text-secondary)';
-      balInfo.textContent = '🤝 Titip Jual: Stok yang tidak laku dapat diretur kapan saja melalui Hotspot & Voucher Generator → Retur Sisa.';
+      balInfo.textContent = scheme === 'konsinyasi'
+        ? '🤝 Mitra Wajib Konsinyasi: Metode pembayaran dikunci ke Konsinyasi Titip Jual.'
+        : '🤝 Titip Jual: Stok yang tidak laku dapat diretur kapan saja melalui Hotspot & Voucher Generator → Retur Sisa.';
     } else {
       balInfo.style.display = 'none';
       balInfo.textContent = '';

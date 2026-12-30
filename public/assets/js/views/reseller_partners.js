@@ -1,7 +1,7 @@
 /**
  * VizBill — Pendaftaran & Manajemen Mitra (Reseller Voucher, Reseller + Biller, & Loket Biller)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, state, isFinFilterOpen, renderFinFilterToggle } from './shared.js?v=11.54';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, state, isFinFilterOpen, renderFinFilterToggle } from './shared.js?v=11.55';
 
 let _rpTab = 'all';
 let _rpHier = 'all'; // 'all' | 'master' | 'loket'
@@ -75,7 +75,7 @@ export async function reseller_partners(el, forcedTab = null) {
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openPartnerModal(null, 'voucher')">+ Buat Akun Reseller Baru</button>
+          <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openPartnerModal(null, 'both')">+ Buat Akun Reseller Baru</button>
           <button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyPartnerRegLink()">🔗 Link Daftar Mandiri</button>
         </div>
       </div>
@@ -185,6 +185,7 @@ export async function reseller_partners(el, forcedTab = null) {
                   : (a.agent_type === 'biller' ? '<span class="badge badge-info inv-tag-xs">🧾 LOKET BILLER</span>'
                     : (a.agent_type === 'both' ? '<span class="badge badge-purple inv-tag-xs">🏪 RESELLER + BILLER</span>'
                       : '<span class="badge badge-success inv-tag-xs">🎫 RESELLER VOUCHER</span>'));
+                const allowCnt = Array.isArray(a.allowed_package_ids) ? a.allowed_package_ids.length : 0;
                 return `
                 <tr>
                   <td>
@@ -194,9 +195,12 @@ export async function reseller_partners(el, forcedTab = null) {
                         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                           <b style="font-size:13px;">${esc(a.name)}</b>
                           ${tierLbl}
+                          ${a.voucher_payment_scheme === 'konsinyasi' ? '<span class="badge badge-warning inv-tag-xs">🤝 Wajib Konsinyasi</span>' : ''}
+                          ${allowCnt > 0 ? `<span class="badge badge-info inv-tag-xs">🔒 ${allowCnt} Paket</span>` : ''}
                         </div>
                         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px;font-size:11px;">
                           <span class="badge badge-info inv-tag-xs">${esc(a.owner_name || a.code)}</span>
+                          ${a.email ? `<span class="mono text-muted">${esc(a.email)}</span>` : ''}
                           <span class="mono text-muted">${esc(a.phone || '-')}</span>
                           ${waNum ? `<a href="https://wa.me/${waNum}" target="_blank" style="color:var(--emerald);font-weight:700;text-decoration:none;font-size:10.5px;">🟢 WA</a>` : ''}
                           ${a.area ? `<span class="text-muted">• 📍 ${esc(a.area)}</span>` : ''}
@@ -286,161 +290,397 @@ async function openPartnerModal(existing = null, presetAgentType = null, onSaved
   if (!state.cache.pops || !state.cache.pops.length) {
     try { const pp = await api('pops'); state.cache.pops = pp.data || []; } catch (_) {}
   }
+  if (!state.cache.packages || !state.cache.packages.length) {
+    try { const pk = await api('packages'); state.cache.packages = pk.data || []; } catch (_) {}
+  }
   const pops = state.cache.pops || _rpCache.pops || [];
+  const hsPkgs = (state.cache.packages || []).filter(p => Number(p.is_active ?? 1) === 1 && Number(p.is_unlimited_free || 0) === 0 && Number(p.is_free_customer_profile || 0) === 0 && Number(p.price || 0) > 0 && (p.category === 'hotspot' || p.access_type === 'hotspot' || p.category === 'voucher'));
   const e = existing || {};
   const isEdit = !!e.id;
-  const initType = e.agent_type || presetAgentType || 'voucher';
-  const typeTitle = initType === 'voucher' ? 'Reseller Voucher' : (initType === 'biller' ? 'Loket Biller' : 'Reseller + Biller');
+  const initType = e.agent_type || presetAgentType || 'both';
+  const initBillerOn = initType === 'both' || initType === 'biller';
+  const initVoucherOn = initType === 'both' || initType === 'voucher';
+  const initIsMaster = Number(e.is_master_biller || 0) === 1;
+  const initScheme = e.voucher_payment_scheme === 'konsinyasi' ? 'konsinyasi' : 'flexible';
+  const initAllowedIds = Array.isArray(e.allowed_package_ids) ? e.allowed_package_ids.map(Number).filter(n => n > 0) : [];
+  const initRestricted = initAllowedIds.length > 0;
+  const initOwner = e.owner_name || '';
+  const initOutlet = e.name && e.name !== initOwner ? e.name : (isEdit ? (e.name || '') : '');
+  const initDefer = isEdit ? false : false;
+  const initRecMin = (initBillerOn && initVoucherOn) ? 300000 : (initBillerOn ? 200000 : 100000);
 
-  openModal(isEdit ? `✎ Edit Mitra — ${esc(e.code)}` : `🏪 Pendaftaran Mitra ${typeTitle}`, `
+  openModal(isEdit ? `🏪 Edit Akun Mitra — ${esc(e.code)}` : '🏪 Buat Akun Reseller Baru', `
+    <div class="text-muted" style="font-size:12px;margin:-8px 0 12px;">Daftarkan akun login mitra loket pembayaran / reseller voucher secara instan</div>
     <form id="partnerRegForm">
       ${isEdit ? `<input type="hidden" name="id" value="${e.id}">` : ''}
+      <input type="hidden" id="rfIsMasterHid" name="is_master_biller" value="${initIsMaster ? '1' : '0'}">
+      <input type="hidden" id="rfAgentTypeHid" name="agent_type" value="${esc(initType)}">
+      <input type="hidden" id="rfVcrSchemeHid" name="voucher_payment_scheme" value="${esc(initScheme)}">
 
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;border-radius:10px;background:rgba(30,75,122,0.06);border:1px solid rgba(30,75,122,0.2);margin-bottom:12px;">
-        <span style="font-size:11px;font-weight:800;color:var(--accent);">✦ PRESET TIER:</span>
-        <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" data-rtier="bronze">🥉 Bronze (10% • Fee 2rb)</button>
-        <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" data-rtier="silver">🥈 Silver (12% • Fee 2.5rb)</button>
-        <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" data-rtier="gold">🏆 Gold (15% • Fee 2.5rb • Limit 500rb)</button>
-        <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" data-rtier="platinum">💎 Platinum (18% • Fee 3rb • Limit 1jt)</button>
+      <!-- PILIH TIPE KEMITRAAN -->
+      <div style="margin-bottom:14px;">
+        <label class="form-label" style="font-size:11px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;">PILIH TIPE KEMITRAAN <span style="color:#ef4444;">*</span></label>
+        <div class="inv-radio-grid-2" id="rfRoleCards" style="gap:10px;">
+          <button type="button" class="inv-radio-card ${!initIsMaster ? 'active' : ''}" data-role="reseller" style="padding:10px 13px;justify-content:flex-start;gap:11px;${!initIsMaster ? 'border-color:#10b981;background:rgba(16,185,129,0.06);box-shadow:0 0 0 1.5px rgba(16,185,129,0.2);' : ''}">
+            <span style="width:32px;height:32px;border-radius:9px;background:rgba(16,185,129,0.14);display:inline-flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">🏪</span>
+            <div>
+              <div style="font-size:13px;font-weight:800;color:var(--text-primary);">Mitra Reseller</div>
+              <div class="text-muted" style="font-size:11px;">Voucher Hotspot &amp; Loket</div>
+            </div>
+          </button>
+          <button type="button" class="inv-radio-card ${initIsMaster ? 'active' : ''}" data-role="master" style="padding:10px 13px;justify-content:flex-start;gap:11px;${initIsMaster ? 'border-color:#f59e0b;background:rgba(245,158,11,0.08);box-shadow:0 0 0 1.5px rgba(245,158,11,0.25);' : ''}">
+            <span style="width:32px;height:32px;border-radius:9px;background:rgba(245,158,11,0.15);display:inline-flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">👑</span>
+            <div>
+              <div style="font-size:13px;font-weight:800;color:var(--text-primary);">Master Biller</div>
+              <div class="text-muted" style="font-size:11px;">Distributor &amp; Downline</div>
+            </div>
+          </button>
+        </div>
       </div>
 
-      <div class="form-grid">
-        <div class="form-group full">
-          <label class="form-label">Jenis Kemitraan *</label>
-          <select class="input" name="agent_type" id="rfAgentType">
-            <option value="voucher" ${initType === 'voucher' ? 'selected' : ''}>🎫 Reseller Voucher (Khusus Penjualan Voucher Hotspot)</option>
-            <option value="both" ${initType === 'both' ? 'selected' : ''}>🏪 Reseller + Biller (Penjualan Voucher &amp; Loket Pembayaran Tagihan)</option>
-            <option value="biller" ${initType === 'biller' ? 'selected' : ''}>🧾 Loket Biller (Khusus Pembayaran Tagihan Pelanggan ISP)</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Nama Outlet / Mitra *</label>
-          <input class="input" name="name" value="${esc(e.name || '')}" placeholder="Contoh: Warung Kopi Barokah" required>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Nama Pemilik / Penanggung Jawab *</label>
-          <input class="input" name="owner_name" value="${esc(e.owner_name || '')}" placeholder="Nama lengkap pemilik" required>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Nomor HP / WhatsApp *</label>
-          <input class="input mono" name="phone" value="${esc(e.phone || '')}" placeholder="0812..." required>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Kode Mitra ${isEdit ? '(Tetap)' : '(Otomatis jika kosong)'}</label>
-          <input class="input mono" name="code" value="${esc(e.code || '')}" placeholder="AGN-JKT-009" ${isEdit ? 'readonly' : ''}>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Tier Kemitraan</label>
-          <select class="input" name="tier" id="rfTier">
-            <option value="bronze" ${e.tier === 'bronze' ? 'selected' : ''}>🥉 Bronze</option>
-            <option value="silver" ${(e.tier || 'silver') === 'silver' ? 'selected' : ''}>🥈 Silver</option>
-            <option value="gold" ${e.tier === 'gold' ? 'selected' : ''}>🏆 Gold</option>
-            <option value="platinum" ${e.tier === 'platinum' ? 'selected' : ''}>💎 Platinum</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label">POP / Cabang Induk</label>
-          <select class="input" name="pop_id">
-            ${pops.length ? pops.map(p => `<option value="${p.id}" ${Number(e.pop_id || 0) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.name)}</option>`).join('') : '<option value="1">POP Pusat</option>'}
-          </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Area / Cluster</label>
-          <input class="input" name="area" value="${esc(e.area || '')}" placeholder="Contoh: Kemang / Dago">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Limit Kasbon / Piutang (Rp)</label>
-          <input class="input mono" type="number" step="50000" min="0" name="credit_limit" id="rfCredit" value="${Math.round(Number(e.credit_limit || 0))}">
-        </div>
-
-        <div class="form-group" id="rfVoucherWrap">
-          <label class="form-label">Diskon / Komisi Voucher (%)</label>
-          <input class="input mono" type="number" step="0.5" min="0" max="60" name="voucher_discount_pct" id="rfVDisc" value="${e.voucher_discount_pct ?? 15}">
-        </div>
-        <div class="form-group" id="rfBillerFeeWrap">
-          <label class="form-label">Skema Fee Biller &amp; Nilai</label>
-          <div style="display:grid;grid-template-columns:110px 1fr;gap:6px;">
-            <select class="input" name="biller_fee_type" id="rfFeeType">
-              <option value="flat" ${(e.biller_fee_type || 'flat') === 'flat' ? 'selected' : ''}>Flat (Rp)</option>
-              <option value="percent" ${e.biller_fee_type === 'percent' ? 'selected' : ''}>Persen (%)</option>
+      <!-- DATA LOGIN & KONTAK MITRA -->
+      <div style="border-top:1px solid var(--border);padding-top:12px;margin-bottom:14px;">
+        <div style="font-size:11px;font-weight:800;letter-spacing:0.05em;color:#64748b;text-transform:uppercase;margin-bottom:10px;">DATA LOGIN &amp; KONTAK MITRA</div>
+        <div class="form-grid" style="gap:10px;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-size:11.5px;">Nama Lengkap / Pemilik <span style="color:#ef4444;">*</span></label>
+            <input class="input" name="owner_name" id="rfOwnerInp" value="${esc(initOwner)}" placeholder="Contoh: Budi Santoso" required>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-size:11.5px;">Nama Konter / Outlet (Opsional)</label>
+            <input class="input" name="name" id="rfOutletInp" value="${esc(initOutlet)}" placeholder="Tampil di cetakan voucher">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-size:11.5px;">Email Login <span style="color:#ef4444;">*</span></label>
+            <input class="input" type="email" name="email" id="rfEmailInp" value="${esc(e.email || '')}" placeholder="reseller@contoh.com" ${!isEdit ? 'required' : ''}>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-size:11.5px;">No. WhatsApp / HP</label>
+            <input class="input mono" name="phone" id="rfPhoneInp" value="${esc(e.phone || '')}" placeholder="08xxxxxxxxxx">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+              <label class="form-label" style="margin:0;font-size:11.5px;">Password Login <span style="color:#ef4444;">${isEdit ? '' : '*'}</span></label>
+              <button type="button" id="rfRandPassBtn" class="btn btn-ghost btn-sm inv-btn-xs" style="padding:1px 6px;font-size:11px;color:#059669;">🎲 Acak</button>
+            </div>
+            <input class="input mono" name="password" id="rfPassInp" value="${isEdit ? '' : 'reseller123'}" placeholder="${isEdit ? 'Kosongkan jika tetap' : 'Min. 4 karakter'}" ${isEdit ? '' : 'required'}>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-size:11.5px;">Wilayah / Area Usaha</label>
+            <select class="input" id="rfPopAreaSel" name="pop_id">
+              ${pops.length
+                ? pops.map((p, idx) => `<option value="${p.id}" data-area="${idx === 0 ? '' : esc(p.name)}" ${(Number(e.pop_id || pops[0]?.id) === Number(p.id)) ? 'selected' : ''}>${idx === 0 ? 'Semua Wilayah (Pusat)' : `${esc(p.name)} (${esc(p.code)})`}</option>`).join('')
+                : '<option value="1" data-area="">Semua Wilayah (Pusat)</option>'}
             </select>
-            <input class="input mono" type="number" step="0.5" min="0" name="biller_fee_value" id="rfFeeVal" value="${e.biller_fee_value ?? 2500}">
+            <input type="hidden" name="area" id="rfAreaHid" value="${esc(e.area || '')}">
+          </div>
+          <div class="form-group full" id="rfSponsorWrap" style="margin:0;">
+            <label class="form-label" style="font-size:11.5px;">Sponsor / Master Biller (Opsional)</label>
+            <select class="input" name="parent_reseller_id" id="rfSponsorSel">
+              <option value="">Mandiri (Tanpa Sponsor Master)</option>
+              ${(_rpCache.master_billers || []).filter(mb => Number(mb.id) !== Number(e.id || 0)).map(mb => `<option value="${mb.id}" ${Number(e.parent_reseller_id || 0) === Number(mb.id) ? 'selected' : ''}>👑 ${esc(mb.name)} (${esc(mb.code)})</option>`).join('')}
+            </select>
           </div>
         </div>
-        <div class="form-group" id="rfBillerAdminWrap">
-          <label class="form-label">Biaya Admin Loket di Struk (Rp)</label>
-          <input class="input mono" type="number" step="500" min="0" name="biller_admin_charge" id="rfAdminCharge" value="${Math.round(Number(e.biller_admin_charge ?? 2500))}">
-        </div>
+      </div>
 
-        ${!isEdit ? `
-          <div class="form-group">
-            <label class="form-label">Saldo Deposit Awal (Rp)</label>
-            <input class="input mono" type="number" step="50000" min="0" name="initial_balance" value="0">
-          </div>
-        ` : ''}
-        <div class="form-group">
-          <label class="form-label">${isEdit ? 'Reset PIN Portal (Kosong = Tetap)' : 'PIN Portal Mitra (4–8 Digit)'}</label>
-          <input class="input mono" name="pin" maxlength="8" placeholder="${isEdit ? 'Kosongkan jika tetap' : 'Default: 123456'}">
+      ${!isEdit ? `
+      <!-- SALDO MODAL AWAL -->
+      <div style="border-top:1px solid var(--border);padding-top:12px;margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
+          <label class="form-label" style="margin:0;font-size:11px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;">SALDO MODAL AWAL (RP)</label>
+          <span id="rfRecBalText" class="text-muted" style="font-size:11.5px;">Min rekomendasi (Biller + Reseller): <b>${fmtRp(initRecMin)}</b></span>
         </div>
-        <div class="form-group">
-          <label class="form-label">Rekening Bank Mitra</label>
-          <input class="input" name="bank_info" value="${esc(e.bank_info || '')}" placeholder="BCA 1234567890 a.n ...">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Sponsor / Master Biller Induk</label>
-          <select class="input" name="parent_reseller_id">
-            <option value="">Mandiri (Tanpa Sponsor)</option>
-            ${(_rpCache.master_billers || []).filter(mb => Number(mb.id) !== Number(e.id || 0)).map(mb => `<option value="${mb.id}" ${Number(e.parent_reseller_id || 0) === Number(mb.id) ? 'selected' : ''}>👑 ${esc(mb.name)} (${esc(mb.code)})</option>`).join('')}
-          </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Tingkatan Kemitraan</label>
-          <label style="display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg-elevated);cursor:pointer;font-size:12px;">
-            <input type="checkbox" name="is_master_biller" value="1" ${Number(e.is_master_biller || 0) === 1 ? 'checked' : ''}>
-            <span>👑 Jadikan Distributor <b>Master Biller</b></span>
+        <input class="input mono" type="number" min="0" step="10000" name="initial_balance" id="rfInitBalInp" value="${initRecMin}" style="font-weight:700;">
+        <div id="rfBalReadout" style="font-size:11.5px;color:#475569;margin-top:5px;">Nominal terbaca: <b style="color:#059669;">${fmtRp(initRecMin)}</b>. Saldo ini langsung tersedia di dompet reseller.</div>
+        <label style="display:inline-flex;align-items:center;gap:8px;margin-top:8px;font-size:11.5px;color:#475569;cursor:pointer;">
+          <input type="checkbox" id="rfDeferBalChk" name="defer_initial_balance" value="1" ${initDefer ? 'checked' : ''}>
+          <span id="rfDeferBalLbl">Isi saldo menyusul nanti (mulai Rp 0; top-up pertama tetap wajib min. ${fmtRp(initRecMin)})</span>
+        </label>
+        <input type="hidden" name="min_first_topup" id="rfMinTopupHid" value="${initRecMin}">
+      </div>` : `
+      <div style="border-top:1px solid var(--border);padding-top:10px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;">
+        <span class="text-muted" style="font-size:11.5px;">Saldo Dompet Saat Ini: <b class="mono" style="color:#059669;">${fmtRp(e.balance || 0)}</b></span>
+        <span class="mono text-muted" style="font-size:11px;">Kode: ${esc(e.code)}</span>
+      </div>`}
+
+      <!-- LAYANAN KEMITRAAN YANG DIAKTIFKAN -->
+      <div style="border-top:1px solid var(--border);padding-top:12px;margin-bottom:14px;">
+        <label class="form-label" style="font-size:11px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;margin-bottom:8px;">LAYANAN KEMITRAAN YANG DIAKTIFKAN</label>
+        <div class="inv-radio-grid-2" style="gap:10px;">
+          <label id="rfSvcBillerCard" style="border:1.5px solid ${initBillerOn ? '#10b981' : 'var(--border-strong)'};background:${initBillerOn ? 'rgba(16,185,129,0.06)' : 'var(--bg-elevated)'};border-radius:11px;padding:10px 12px;display:flex;align-items:center;gap:10px;cursor:pointer;">
+            <input type="checkbox" id="rfSvcBillerChk" ${initBillerOn ? 'checked' : ''} style="accent-color:#10b981;width:16px;height:16px;">
+            <div>
+              <div style="font-size:12.5px;font-weight:800;color:var(--text-primary);">💳 Bayar Tagihan Internet</div>
+              <div class="text-muted" style="font-size:11px;">Loket bayar bulanan warga</div>
+            </div>
+          </label>
+          <label id="rfSvcVoucherCard" style="border:1.5px solid ${initVoucherOn ? '#4f46e5' : 'var(--border-strong)'};background:${initVoucherOn ? 'rgba(79,70,229,0.06)' : 'var(--bg-elevated)'};border-radius:11px;padding:10px 12px;display:flex;align-items:center;gap:10px;cursor:pointer;">
+            <input type="checkbox" id="rfSvcVoucherChk" ${initVoucherOn ? 'checked' : ''} style="accent-color:#4f46e5;width:16px;height:16px;">
+            <div>
+              <div style="font-size:12.5px;font-weight:800;color:var(--text-primary);">🎫 Jual Voucher Hotspot</div>
+              <div class="text-muted" style="font-size:11px;">Cetak &amp; generate voucher</div>
+            </div>
           </label>
         </div>
-        <div class="form-group full">
-          <label class="form-label">Alamat Outlet &amp; Catatan</label>
-          <input class="input" name="address" value="${esc(e.address || '')}" placeholder="Alamat lengkap outlet / loket mitra">
+      </div>
+
+      <!-- VOUCHER CONFIG WRAPPER (Shown when Jual Voucher Hotspot checked) -->
+      <div id="rfVoucherConfigWrap" style="display:${initVoucherOn ? 'block' : 'none'};">
+        <!-- SKEMA PEMBAYARAN VOUCHER -->
+        <div style="margin-bottom:14px;">
+          <label class="form-label" style="font-size:11px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;margin-bottom:7px;">SKEMA PEMBAYARAN VOUCHER</label>
+          <div class="inv-radio-grid-2" id="rfVcrSchemeCards" style="gap:8px;">
+            <button type="button" class="inv-radio-card ${initScheme !== 'konsinyasi' ? 'active' : ''}" data-val="flexible" style="padding:9px 12px;justify-content:flex-start;gap:8px;">
+              <span class="vcr-radio-dot"></span>
+              <span style="font-size:12px;font-weight:700;">💳 Fleksibel (Saldo / Kasbon)</span>
+            </button>
+            <button type="button" class="inv-radio-card ${initScheme === 'konsinyasi' ? 'active' : ''}" data-val="konsinyasi" style="padding:9px 12px;justify-content:flex-start;gap:8px;">
+              <span class="vcr-radio-dot"></span>
+              <span style="font-size:12px;font-weight:700;">🤝 Wajib Konsinyasi</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- HAK AKSES PAKET VOUCHER -->
+        <div style="margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;gap:8px;">
+            <label class="form-label" style="margin:0;font-size:11px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;">HAK AKSES PAKET VOUCHER</label>
+            <button type="button" id="rfPkgRestrictBtn" class="btn btn-ghost btn-sm inv-btn-xs" style="color:#4f46e5;font-weight:700;font-size:11px;">${initRestricted ? '🔓 Izinkan Semua Paket' : '🔒 Batasi Paket Tertentu'}</button>
+          </div>
+          <div id="rfPkgFreeNote" style="display:${initRestricted ? 'none' : 'flex'};align-items:flex-start;gap:8px;padding:10px 12px;border-radius:10px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.28);font-size:11.5px;color:#0369a1;line-height:1.45;">
+            <span>🌐</span>
+            <span><b>Bebas Semua Profil:</b> Mitra dapat menjual seluruh paket voucher hotspot aktif tanpa pembatasan.</span>
+          </div>
+          <div id="rfPkgPickWrap" style="display:${initRestricted ? 'block' : 'none'};padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border-strong);">
+            <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px;">Centang profil voucher yang diizinkan untuk akun mitra ini:</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:6px;">
+              ${hsPkgs.length ? hsPkgs.map(p => `
+                <label style="display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-card);font-size:11.5px;cursor:pointer;">
+                  <input type="checkbox" class="rf-allow-pkg-chk" value="${p.id}" ${(initAllowedIds.length === 0 || initAllowedIds.includes(Number(p.id))) ? 'checked' : ''}>
+                  <span style="font-weight:700;">${esc(p.name)}</span>
+                  <span class="mono text-muted" style="font-size:10px;margin-left:auto;">${fmtRp(p.price)}</span>
+                </label>
+              `).join('') : '<div class="text-muted" style="font-size:11px;">Belum ada paket voucher aktif.</div>'}
+            </div>
+          </div>
         </div>
       </div>
 
-      <div class="modal-footer-bar">
+      <!-- COMPACT ADVANCED TOGGLE (Preserves Tier, Komisi %, Fee Loket, Limit Kasbon, Rekening) -->
+      <div style="margin-bottom:12px;">
+        <button type="button" id="rfAdvBtn" class="btn btn-ghost btn-sm inv-btn-xs" style="padding:2px 9px;font-size:11px;border:1px solid var(--border);">⚙ Pengaturan Komisi, Tier, Fee Biller &amp; Limit ▾</button>
+        <div id="rfAdvBox" style="display:none;margin-top:8px;padding:11px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border-strong);">
+          <div class="form-grid" style="gap:9px;">
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-size:11px;">Tier Kemitraan</label>
+              <select class="input" name="tier" id="rfTier">
+                <option value="bronze" ${e.tier === 'bronze' ? 'selected' : ''}>🥉 Bronze</option>
+                <option value="silver" ${(e.tier || 'silver') === 'silver' ? 'selected' : ''}>🥈 Silver</option>
+                <option value="gold" ${e.tier === 'gold' ? 'selected' : ''}>🏆 Gold</option>
+                <option value="platinum" ${e.tier === 'platinum' ? 'selected' : ''}>💎 Platinum</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-size:11px;">Komisi / Diskon Voucher (%)</label>
+              <input class="input mono" type="number" step="0.5" min="0" max="60" name="voucher_discount_pct" id="rfVDisc" value="${e.voucher_discount_pct ?? 15}">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-size:11px;">Limit Kasbon / Piutang (Rp)</label>
+              <input class="input mono" type="number" step="50000" min="0" name="credit_limit" id="rfCredit" value="${Math.round(Number(e.credit_limit || 0))}">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-size:11px;">Biaya Admin Loket Biller (Rp)</label>
+              <input class="input mono" type="number" step="500" min="0" name="biller_admin_charge" id="rfAdminCharge" value="${Math.round(Number(e.biller_admin_charge ?? 2500))}">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-size:11px;">Fee Biller</label>
+              <div style="display:grid;grid-template-columns:95px 1fr;gap:6px;">
+                <select class="input" name="biller_fee_type" id="rfFeeType">
+                  <option value="flat" ${(e.biller_fee_type || 'flat') === 'flat' ? 'selected' : ''}>Flat (Rp)</option>
+                  <option value="percent" ${e.biller_fee_type === 'percent' ? 'selected' : ''}>Persen (%)</option>
+                </select>
+                <input class="input mono" type="number" step="0.5" min="0" name="biller_fee_value" id="rfFeeVal" value="${e.biller_fee_value ?? 2500}">
+              </div>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-size:11px;">Kode Mitra ${isEdit ? '(Tetap)' : '(Auto)'}</label>
+              <input class="input mono" name="code" value="${esc(e.code || '')}" placeholder="Otomatis" ${isEdit ? 'readonly' : ''}>
+            </div>
+            <div class="form-group full" style="margin:0;">
+              <label class="form-label" style="font-size:11px;">Rekening Bank / Alamat Outlet</label>
+              <input class="input" name="bank_info" value="${esc(e.bank_info || '')}" placeholder="BCA 1234567890 a.n ...">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer-bar" style="padding-top:12px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">${isEdit ? '💾 Simpan Perubahan' : '✓ Daftarkan Mitra'}</button>
+        <button type="submit" id="rfSubmitBtn" class="btn btn-sm" style="background:#0f172a;color:#fff;padding:8px 18px;font-weight:700;">✓ ${isEdit ? 'Simpan Perubahan' : 'Buat & Aktifkan Akun'}</button>
       </div>
     </form>
-  `, 700);
+  `, 620);
 
   const form = document.getElementById('partnerRegForm');
-  const selType = document.getElementById('rfAgentType');
-  const vWrap = document.getElementById('rfVoucherWrap');
-  const bFeeWrap = document.getElementById('rfBillerFeeWrap');
-  const bAdmWrap = document.getElementById('rfBillerAdminWrap');
-  const syncTypeFields = () => {
-    const t = selType?.value || 'both';
-    if (vWrap) vWrap.style.display = t === 'biller' ? 'none' : '';
-    if (bFeeWrap) bFeeWrap.style.display = t === 'voucher' ? 'none' : '';
-    if (bAdmWrap) bAdmWrap.style.display = t === 'voucher' ? 'none' : '';
-  };
-  selType?.addEventListener('change', syncTypeFields);
-  syncTypeFields();
+  const hidMaster = document.getElementById('rfIsMasterHid');
+  const hidAgentType = document.getElementById('rfAgentTypeHid');
+  const hidScheme = document.getElementById('rfVcrSchemeHid');
+  const sponsorWrap = document.getElementById('rfSponsorWrap');
+  const sponsorSel = document.getElementById('rfSponsorSel');
+  const chkBiller = document.getElementById('rfSvcBillerChk');
+  const chkVoucher = document.getElementById('rfSvcVoucherChk');
+  const cardBiller = document.getElementById('rfSvcBillerCard');
+  const cardVoucher = document.getElementById('rfSvcVoucherCard');
+  const vcrConfigWrap = document.getElementById('rfVoucherConfigWrap');
+  const initBalInp = document.getElementById('rfInitBalInp');
+  const deferChk = document.getElementById('rfDeferBalChk');
+  const recBalText = document.getElementById('rfRecBalText');
+  const balReadout = document.getElementById('rfBalReadout');
+  const deferLbl = document.getElementById('rfDeferBalLbl');
+  const minTopHid = document.getElementById('rfMinTopupHid');
+  const popAreaSel = document.getElementById('rfPopAreaSel');
+  const areaHid = document.getElementById('rfAreaHid');
+  const restrictBtn = document.getElementById('rfPkgRestrictBtn');
+  const freeNote = document.getElementById('rfPkgFreeNote');
+  const pickWrap = document.getElementById('rfPkgPickWrap');
+  let isPkgRestricted = initRestricted;
 
-  form.querySelectorAll('[data-rtier]').forEach(btn => btn.addEventListener('click', () => {
-    const t = btn.dataset.rtier;
-    document.getElementById('rfTier').value = t;
-    if (t === 'bronze') { document.getElementById('rfVDisc').value = 10; document.getElementById('rfFeeVal').value = 2000; document.getElementById('rfCredit').value = 0; }
-    else if (t === 'silver') { document.getElementById('rfVDisc').value = 12; document.getElementById('rfFeeVal').value = 2500; document.getElementById('rfCredit').value = 250000; }
-    else if (t === 'gold') { document.getElementById('rfVDisc').value = 15; document.getElementById('rfFeeVal').value = 2500; document.getElementById('rfCredit').value = 500000; }
-    else if (t === 'platinum') { document.getElementById('rfVDisc').value = 18; document.getElementById('rfFeeVal').value = 3000; document.getElementById('rfCredit').value = 1000000; }
-  }));
+  // Sync Role Cards
+  document.querySelectorAll('#rfRoleCards .inv-radio-card').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const isM = btn.dataset.role === 'master';
+      hidMaster.value = isM ? '1' : '0';
+      document.querySelectorAll('#rfRoleCards .inv-radio-card').forEach(b => {
+        const m = b.dataset.role === 'master';
+        const on = (m === isM);
+        b.classList.toggle('active', on);
+        b.style.borderColor = on ? (m ? '#f59e0b' : '#10b981') : 'var(--border-strong)';
+        b.style.background = on ? (m ? 'rgba(245,158,11,0.08)' : 'rgba(16,185,129,0.06)') : 'var(--bg-elevated)';
+        b.style.boxShadow = on ? (m ? '0 0 0 1.5px rgba(245,158,11,0.25)' : '0 0 0 1.5px rgba(16,185,129,0.2)') : 'none';
+      });
+      if (sponsorWrap) sponsorWrap.style.display = isM ? 'none' : 'block';
+      if (isM && sponsorSel) sponsorSel.value = '';
+    });
+  });
+
+  // Randomize password helper
+  document.getElementById('rfRandPassBtn')?.addEventListener('click', () => {
+    const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+    let pw = 'mitra';
+    for (let i = 0; i < 4; i++) pw += chars[Math.floor(Math.random() * chars.length)];
+    const pEl = document.getElementById('rfPassInp');
+    if (pEl) pEl.value = pw;
+  });
+
+  // Sync POP / Area
+  if (popAreaSel && areaHid && !isEdit) {
+    popAreaSel.addEventListener('change', () => {
+      const opt = popAreaSel.options[popAreaSel.selectedIndex];
+      areaHid.value = opt?.dataset?.area || '';
+    });
+  }
+
+  // Sync Initial Balance & Services
+  let prevAutoRec = initRecMin;
+  const syncServiceAndBal = (source = '') => {
+    let bOn = Boolean(chkBiller?.checked);
+    let vOn = Boolean(chkVoucher?.checked);
+    if (!bOn && !vOn) {
+      if (source === 'biller' && chkVoucher) { chkVoucher.checked = true; vOn = true; }
+      else if (chkBiller) { chkBiller.checked = true; bOn = true; }
+    }
+    const atype = (bOn && vOn) ? 'both' : (bOn ? 'biller' : 'voucher');
+    if (hidAgentType) hidAgentType.value = atype;
+    if (cardBiller) {
+      cardBiller.style.borderColor = bOn ? '#10b981' : 'var(--border-strong)';
+      cardBiller.style.background = bOn ? 'rgba(16,185,129,0.06)' : 'var(--bg-elevated)';
+    }
+    if (cardVoucher) {
+      cardVoucher.style.borderColor = vOn ? '#4f46e5' : 'var(--border-strong)';
+      cardVoucher.style.background = vOn ? 'rgba(79,70,229,0.06)' : 'var(--bg-elevated)';
+    }
+    if (vcrConfigWrap) vcrConfigWrap.style.display = vOn ? 'block' : 'none';
+
+    const recAmt = (bOn && vOn) ? 300000 : (bOn ? 200000 : 100000);
+    const recLbl = (bOn && vOn) ? 'Biller + Reseller' : (bOn ? 'Loket Biller' : 'Reseller Voucher');
+    if (recBalText) recBalText.innerHTML = `Min rekomendasi (${recLbl}): <b>${fmtRp(recAmt)}</b>`;
+    if (deferLbl) deferLbl.textContent = `Isi saldo menyusul nanti (mulai Rp 0; top-up pertama tetap wajib min. ${fmtRp(recAmt)})`;
+    if (minTopHid) minTopHid.value = String(recAmt);
+
+    if (initBalInp) {
+      if (deferChk?.checked) {
+        initBalInp.value = 0;
+        initBalInp.readOnly = true;
+        initBalInp.style.opacity = '0.6';
+      } else {
+        if (initBalInp.readOnly || Number(initBalInp.value) === prevAutoRec) {
+          initBalInp.value = recAmt;
+        }
+        initBalInp.readOnly = false;
+        initBalInp.style.opacity = '1';
+      }
+      prevAutoRec = recAmt;
+      const numVal = Math.max(0, Number(initBalInp.value || 0));
+      if (balReadout) {
+        balReadout.innerHTML = numVal > 0
+          ? `Nominal terbaca: <b style="color:#059669;">${fmtRp(numVal)}</b>. Saldo ini langsung tersedia di dompet reseller.`
+          : `Saldo awal diset <b style="color:#b45309;">Rp 0</b> (menyusul; top-up pertama min. <b>${fmtRp(recAmt)}</b>).`;
+      }
+    }
+  };
+  chkBiller?.addEventListener('change', () => syncServiceAndBal('biller'));
+  chkVoucher?.addEventListener('change', () => syncServiceAndBal('voucher'));
+  deferChk?.addEventListener('change', () => syncServiceAndBal('defer'));
+  initBalInp?.addEventListener('input', () => syncServiceAndBal('input'));
+  syncServiceAndBal();
+
+  // Voucher Payment Scheme Radio Cards
+  document.querySelectorAll('#rfVcrSchemeCards .inv-radio-card').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const val = btn.dataset.val || 'flexible';
+      hidScheme.value = val;
+      document.querySelectorAll('#rfVcrSchemeCards .inv-radio-card').forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  // Restrict Package Toggle
+  restrictBtn?.addEventListener('click', () => {
+    isPkgRestricted = !isPkgRestricted;
+    if (freeNote) freeNote.style.display = isPkgRestricted ? 'none' : 'flex';
+    if (pickWrap) pickWrap.style.display = isPkgRestricted ? 'block' : 'none';
+    restrictBtn.textContent = isPkgRestricted ? '🔓 Izinkan Semua Paket' : '🔒 Batasi Paket Tertentu';
+  });
+
+  // Collapsible Advanced Fields
+  const advBtn = document.getElementById('rfAdvBtn');
+  const advBox = document.getElementById('rfAdvBox');
+  advBtn?.addEventListener('click', () => {
+    const open = advBox.style.display === 'none';
+    advBox.style.display = open ? 'block' : 'none';
+    advBtn.textContent = open ? '⚙ Sembunyikan Pengaturan Lanjutan ▴' : '⚙ Pengaturan Komisi, Tier, Fee Biller & Limit ▾';
+  });
 
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
+    const submitBtn = document.getElementById('rfSubmitBtn');
+    const body = Object.fromEntries(new FormData(ev.target).entries());
+    if (isPkgRestricted && hidAgentType.value !== 'biller') {
+      const picked = Array.from(form.querySelectorAll('.rf-allow-pkg-chk:checked')).map(c => Number(c.value)).filter(n => n > 0);
+      if (!picked.length) {
+        toast('Pilih minimal 1 paket voucher atau klik "Izinkan Semua Paket".', 'error');
+        return;
+      }
+      body.allowed_package_ids = picked;
+    } else {
+      body.allowed_package_ids = [];
+    }
+    if (deferChk?.checked) body.initial_balance = 0;
+
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '⏳ Menyimpan...'; }
     try {
-      const res = await api('reseller_save', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) });
+      const res = await api('reseller_save', { method: 'POST', body });
+      window._voucherResellerAgentsCache = null;
       closeModal();
       toast(res.message, 'success');
       if (typeof onSaved === 'function') {
@@ -449,7 +689,10 @@ async function openPartnerModal(existing = null, presetAgentType = null, onSaved
         const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
         if (vc && typeof Views[state.route] === 'function') Views[state.route](vc);
       }
-    } catch (err) { toast(err.message, 'error'); }
+    } catch (err) {
+      toast(err.message, 'error');
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = isEdit ? '✓ Simpan Perubahan' : '✓ Buat & Aktifkan Akun'; }
+    }
   });
 }
 

@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.54';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.55';
 
 // =========================================================================
 // 8. HOTSPOT & VOUCHER GENERATOR (SMART MIKHMON-CLASS ENGINE)
@@ -1439,8 +1439,8 @@ async function openVoucherModal(preselectPkgId = null, modeOrTariff = null) {
 
   const resellerSelectOptions = `
     <option value="">-- System (Tanpa Reseller) --</option>
-    ${resellerAgents.map(a => `<option value="agent:${a.id}" data-id="${a.id}" data-name="${esc(a.name)}" data-disc="${Number(a.voucher_discount_pct || 0)}" data-balance="${Number(a.balance || 0)}" data-limit="${Number(a.credit_limit || 0)}">${esc(a.name)} (Saldo: ${fmtRp(a.balance || 0)})</option>`).join('')}
-    ${(_voucherResellersCache || []).filter(n => !resellerAgents.some(a => a.name === n)).map(n => `<option value="name:${esc(n)}" data-id="" data-name="${esc(n)}" data-disc="0" data-balance="0" data-limit="0">${esc(n)}</option>`).join('')}
+    ${resellerAgents.map(a => `<option value="agent:${a.id}" data-id="${a.id}" data-name="${esc(a.name)}" data-disc="${Number(a.voucher_discount_pct || 0)}" data-balance="${Number(a.balance || 0)}" data-limit="${Number(a.credit_limit || 0)}" data-scheme="${esc(a.voucher_payment_scheme || 'flexible')}" data-pkgs="${esc(JSON.stringify(a.allowed_package_ids || []))}">${esc(a.name)} (Saldo: ${fmtRp(a.balance || 0)})${a.voucher_payment_scheme === 'konsinyasi' ? ' • Konsinyasi' : ''}</option>`).join('')}
+    ${(_voucherResellersCache || []).filter(n => !resellerAgents.some(a => a.name === n)).map(n => `<option value="name:${esc(n)}" data-id="" data-name="${esc(n)}" data-disc="0" data-balance="0" data-limit="0" data-scheme="flexible" data-pkgs="[]">${esc(n)}</option>`).join('')}
   `;
 
   openModal('🎫 Generator Voucher Hotspot', `
@@ -1900,13 +1900,29 @@ async function openVoucherModal(preselectPkgId = null, modeOrTariff = null) {
         const rBal = Number(rOpt?.dataset?.balance || 0);
         const rLim = Number(rOpt?.dataset?.limit || 0);
         const rDisc = Number(rOpt?.dataset?.disc || 0);
+        const rScheme = rOpt?.dataset?.scheme || 'flexible';
+        let rAllowedPkgs = [];
+        try { rAllowedPkgs = JSON.parse(rOpt?.dataset?.pkgs || '[]'); } catch (_) {}
+        if (!Array.isArray(rAllowedPkgs)) rAllowedPkgs = [];
+        const singlePkgDenied = rAllowedPkgs.length > 0 && !rAllowedPkgs.includes(Number(pkg.id));
+        document.querySelectorAll('#vsResellerPayCards .inv-radio-card').forEach(b => {
+          b.disabled = (rScheme === 'konsinyasi' && b.dataset.val !== 'konsinyasi');
+        });
+        if (rScheme === 'konsinyasi' && vsResellerPayHid.value !== 'konsinyasi') {
+          setActiveCardVal('vsResellerPayCards', vsResellerPayHid, 'konsinyasi');
+        }
         const pkgMarg = Number(pkg.reseller_margin || 0);
         const effCommPct = pkgMarg > 0 && price > 0 ? Math.min(60, Math.round((Math.min(price, pkgMarg) / price) * 10000) / 100) : Math.min(60, Math.max(0, rDisc));
         const discAmt = Math.round(price * (effCommPct / 100));
         const modal = Math.max(0, price - discAmt);
         const payMode = vsResellerPayHid.value || 'saldo';
         vsResellerPayNote.style.display = 'block';
-        if (payMode === 'saldo') {
+        if (singlePkgDenied) {
+          singleSaldoBlocked = true;
+          vsResellerPayNote.style.background = 'rgba(244,63,94,0.1)';
+          vsResellerPayNote.style.color = '#be123c';
+          vsResellerPayNote.innerHTML = `🔒 Mitra ini dibatasi paketnya dan tidak memiliki akses profil <b>${esc(pkg.name)}</b>.`;
+        } else if (payMode === 'saldo') {
           if (!rId) {
             singleSaldoBlocked = true;
             vsResellerPayNote.style.background = 'rgba(245,158,11,0.12)';
@@ -2195,6 +2211,25 @@ async function openVoucherModal(preselectPkgId = null, modeOrTariff = null) {
       elBatchOfficePayWrap.style.display = (!isFreeMode && price > 0 && !hasBatchReseller) ? 'block' : 'none';
     }
 
+    const bOptFin = elResellerSel ? elResellerSel.options[elResellerSel.selectedIndex] : null;
+    const bResBal = Number(bOptFin?.dataset?.balance || 0);
+    const bResLim = Number(bOptFin?.dataset?.limit || 0);
+    const bResId = bOptFin?.dataset?.id || '';
+    const bResScheme = String(bOptFin?.dataset?.scheme || 'flexible');
+    let bAllowedPkgs = [];
+    try { bAllowedPkgs = JSON.parse(bOptFin?.dataset?.pkgs || '[]') || []; } catch (_) { bAllowedPkgs = []; }
+    const bPkgDenied = hasBatchReseller && bAllowedPkgs.length > 0 && !bAllowedPkgs.includes(Number(pkg.id || 0));
+
+    document.querySelectorAll('#vcrBatchResellerPayCards .inv-radio-card').forEach(card => {
+      const lockOther = hasBatchReseller && bResScheme === 'konsinyasi' && card.dataset.val !== 'konsinyasi';
+      card.disabled = lockOther;
+      card.style.opacity = lockOther ? '0.45' : '1';
+      card.title = lockOther ? 'Mitra ini dikunci ke skema Wajib Konsinyasi' : '';
+    });
+    if (hasBatchReseller && bResScheme === 'konsinyasi' && elBatchResellerPayHid && elBatchResellerPayHid.value !== 'konsinyasi') {
+      setActiveCardVal('vcrBatchResellerPayCards', elBatchResellerPayHid, 'konsinyasi');
+    }
+
     const resPayMethod = hasBatchReseller ? (elBatchResellerPayHid?.value || 'saldo') : '';
     if (elBatchDueDateWrap) {
       elBatchDueDateWrap.style.display = (!isFreeMode && hasBatchReseller && (resPayMethod === 'kasbon' || resPayMethod === 'konsinyasi')) ? 'block' : 'none';
@@ -2245,11 +2280,8 @@ async function openVoucherModal(preselectPkgId = null, modeOrTariff = null) {
     const gross = Math.round(qty * price);
     const comm = Math.round(gross * (commPct / 100));
     const net = gross - comm;
-    const bOptFin = elResellerSel ? elResellerSel.options[elResellerSel.selectedIndex] : null;
-    const bResBal = Number(bOptFin?.dataset?.balance || 0);
-    const bResLim = Number(bOptFin?.dataset?.limit || 0);
-    const bResId = bOptFin?.dataset?.id || '';
     const batchSaldoShort = !isFreeMode && price > 0 && hasBatchReseller && resPayMethod === 'saldo' && (!bResId || (bResBal + bResLim) < net);
+    const batchBlocked = batchSaldoShort || bPkgDenied;
 
     if (elSummaryLine) {
       elSummaryLine.innerHTML = isFreeMode
@@ -2260,7 +2292,11 @@ async function openVoucherModal(preselectPkgId = null, modeOrTariff = null) {
     if (elBatchResellerPayNote) {
       if (!isFreeMode && price > 0 && hasBatchReseller) {
         elBatchResellerPayNote.style.display = 'block';
-        if (resPayMethod === 'saldo') {
+        if (bPkgDenied) {
+          elBatchResellerPayNote.style.background = 'rgba(244,63,94,0.1)';
+          elBatchResellerPayNote.style.color = '#be123c';
+          elBatchResellerPayNote.innerHTML = `🔒 Mitra ini dibatasi paketnya dan tidak memiliki akses profil <b>${esc(pkg.name || '-')}</b>.`;
+        } else if (resPayMethod === 'saldo') {
           if (!bResId) {
             elBatchResellerPayNote.style.background = 'rgba(245,158,11,0.12)';
             elBatchResellerPayNote.style.color = '#b45309';
@@ -2317,7 +2353,7 @@ async function openVoucherModal(preselectPkgId = null, modeOrTariff = null) {
 
     const batchSubmitBtn = document.getElementById('vcrSubmitBtn');
     if (batchSubmitBtn) {
-      batchSubmitBtn.disabled = Boolean(batchSaldoShort);
+      batchSubmitBtn.disabled = Boolean(batchBlocked);
       batchSubmitBtn.textContent = isFreeMode ? `Generate ${qty} Voucher Gratis` : `Generate ${qty} Voucher`;
     }
   };

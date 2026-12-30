@@ -2,7 +2,7 @@
 /**
  * VizBill — Portal Mandiri Mitra Reseller Voucher & Loket Biller (Smart POS)
  */
-require_once __DIR__ . '/../app/Core/Bootstrap.php';
+require_once __DIR__ . '/app/Core/Bootstrap.php';
 
 use App\Core\Auth;
 use App\Core\Database;
@@ -57,6 +57,10 @@ if ($ajax !== '') {
                 $hsPkgs = $db->query("SELECT * FROM packages WHERE is_active = 1 AND category = 'hotspot' AND COALESCE(is_unlimited_free, 0) = 0 AND COALESCE(is_free_customer_profile, 0) = 0 AND price > 0 ORDER BY price ASC");
                 if (empty($hsPkgs)) {
                     $hsPkgs = $db->query('SELECT * FROM packages WHERE is_active = 1 ORDER BY price ASC LIMIT 12');
+                }
+                if (!empty($agent['allowed_package_ids']) && is_array($agent['allowed_package_ids'])) {
+                    $allowedSet = array_flip(array_map('intval', $agent['allowed_package_ids']));
+                    $hsPkgs = array_values(array_filter($hsPkgs, static fn (array $p): bool => isset($allowedSet[(int) $p['id']])));
                 }
                 $ledger = $resellerSvc->getLedger(null, ['reseller_id' => $rid, 'limit' => 100]);
                 $topups = $db->query('SELECT * FROM reseller_topup_requests WHERE reseller_id = :id ORDER BY id DESC LIMIT 20', [':id' => $rid]);
@@ -225,11 +229,11 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
 
       <form id="posLoginForm">
         <div class="form-group">
-          <label class="form-label">Kode Mitra atau Nomor HP</label>
-          <input class="input mono" id="posIdInput" name="identifier" placeholder="Contoh: AGN-JKT-001 atau 0812..." required autocomplete="username">
+          <label class="form-label">Email, Kode Mitra, atau No. HP</label>
+          <input class="input mono" id="posIdInput" name="identifier" placeholder="reseller@contoh.com / AGN-JKT-001" required autocomplete="username">
         </div>
         <div class="form-group">
-          <label class="form-label">PIN Keamanan (4–8 Digit)</label>
+          <label class="form-label">Password / PIN Login Portal</label>
           <input class="input mono" id="posPinInput" type="password" name="pin" placeholder="••••••" required autocomplete="current-password">
         </div>
         <div id="posLoginErr" style="color:var(--rose);font-size:12.5px;margin-bottom:10px;display:none;"></div>

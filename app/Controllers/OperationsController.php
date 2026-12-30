@@ -342,13 +342,19 @@ class OperationsController
         }
 
         $resellerAgents = $this->db->query(
-            "SELECT id, code, name, voucher_discount_pct, balance, credit_limit, status
+            "SELECT id, code, name, voucher_discount_pct, balance, credit_limit, status, voucher_payment_scheme, allowed_package_ids
              FROM resellers
              WHERE agent_type IN ('both', 'voucher') AND status = 'active'"
              . ($popId ? ' AND pop_id = :pid' : '')
              . ' ORDER BY name ASC',
             $popArg
         );
+        foreach ($resellerAgents as &$ra) {
+            $decAllow = json_decode((string) ($ra['allowed_package_ids'] ?? ''), true);
+            $ra['allowed_package_ids'] = is_array($decAllow) ? array_values(array_map('intval', $decAllow)) : [];
+            $ra['voucher_payment_scheme'] = (($ra['voucher_payment_scheme'] ?? 'flexible') === 'konsinyasi') ? 'konsinyasi' : 'flexible';
+        }
+        unset($ra);
 
         $openResellerBills = $this->db->query(
             "SELECT rb.*, r.area AS reseller_area, r.phone AS reseller_phone
@@ -472,6 +478,15 @@ class OperationsController
             if ($resellerName !== '') {
                 if (!in_array($rawResPayMethod, ['saldo', 'tunai', 'kasbon', 'konsinyasi'], true)) {
                     Response::error("Metode pembayaran reseller harus 'saldo', 'tunai', 'kasbon', atau 'konsinyasi'.", 400);
+                }
+                if ($resellerRow) {
+                    if (($resellerRow['voucher_payment_scheme'] ?? 'flexible') === 'konsinyasi' && $rawResPayMethod !== 'konsinyasi') {
+                        Response::error("Mitra '{$resellerRow['name']}' menggunakan skema Wajib Konsinyasi — metode pembayaran harus Konsinyasi.", 400);
+                    }
+                    $allowDec = json_decode((string) ($resellerRow['allowed_package_ids'] ?? ''), true);
+                    if (is_array($allowDec) && !empty($allowDec) && !in_array((int) $pkg['id'], array_map('intval', $allowDec), true)) {
+                        Response::error("Mitra '{$resellerRow['name']}' tidak memiliki hak akses profil paket '{$pkg['name']}'.", 403);
+                    }
                 }
                 $resellerPayMethod = $rawResPayMethod;
                 $isKasbon = in_array($resellerPayMethod, ['kasbon', 'konsinyasi'], true) ? 1 : 0;
