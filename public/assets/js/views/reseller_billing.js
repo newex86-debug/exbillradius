@@ -1,7 +1,7 @@
 /**
  * VizBill — Penagihan Reseller Voucher (Kasbon, Konsinyasi, Janji Bayar & Penerimaan Setoran)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.45';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.46';
 
 let _rbTab = 'unpaid';
 let _rbFilters = { area: 'all', due_from: '', due_to: '', q: '' };
@@ -310,7 +310,7 @@ async function reseller_billing(el, forcedTab = null) {
                           ${!isPaid ? `<button type="button" class="btn btn-primary btn-sm" onclick="Views.openReceiveResellerPayModal(${r.id})">💰 Terima Uang</button>` : ''}
                           ${!isPaid ? `<button type="button" class="btn btn-ghost btn-sm" style="color:#d97706;border-color:rgba(245,158,11,0.38);" onclick="Views.openResellerPromiseModal(${r.id})">📅 Janji Bayar</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.openResellerBillDetailModal(${r.id})">👁 Detail</button>`}
                           <a class="btn btn-ghost btn-sm" style="color:var(--emerald);border-color:rgba(16,185,129,0.35);" href="print.php?type=reseller_bill&id=${r.id}" target="_blank">🖨 Print</a>
-                          ${(!isPaid && Number(r.paid_amount || 0) <= 0.01) ? `<button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteResellerBill(${r.id}, '${escJs(r.bill_no)}')">🗑 Hapus</button>` : ''}
+                          ${(!isPaid && Number(r.paid_amount || 0) <= 0.01 && Number(r.pending_amount || 0) <= 0.01) ? `<button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteResellerBill(${r.id}, '${escJs(r.bill_no)}')">🗑 Hapus</button>` : ''}
                         </div>
                       </td>
                     </tr>
@@ -428,9 +428,14 @@ function openReceiveResellerPayModal(billId) {
   const pend = Number(b.pending_amount || 0);
   const claimable = b.claimable_remaining !== undefined ? Number(b.claimable_remaining) : Math.max(0, rem - pend);
   if (claimable <= 0.01) {
-    toast(`Tagihan ${b.bill_no} sudah memiliki setoran Rp ${fmtRp(pend)} menunggu validasi di menu Pelunasan Reseller.`, 'warning');
+    toast(`Tagihan ${b.bill_no} sudah memiliki setoran ${fmtRp(pend)} menunggu validasi di menu Pelunasan Reseller.`, 'warning');
     return;
   }
+  const defAmt = Math.round(claimable * 100) / 100;
+  const halfAmt = Math.round(claimable * 0.5);
+  const quarterAmt = Math.round(claimable * 0.25);
+  const loggedPic = window.App?.state?.user?.full_name || 'Admin';
+
   openModal(`💰 Terima Uang — ${esc(b.bill_no)}`, `
     <div style="padding:11px 13px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:14px;">
       <div style="font-weight:800;font-size:14px;">${esc(b.reseller_name)}</div>
@@ -439,13 +444,17 @@ function openReceiveResellerPayModal(billId) {
     <form id="rbPayForm">
       <input type="hidden" name="bill_id" value="${b.id}">
       <div class="form-grid">
-        <div class="form-group">
-          <label class="form-label">Nominal Diterima (Rp) *</label>
-          <input id="rbPayAmt" type="number" name="amount" class="input mono" min="1" max="${Math.ceil(claimable)}" step="1" value="${Math.round(claimable)}" required>
-          <div style="display:flex;gap:5px;margin-top:6px;">
-            <button type="button" class="btn btn-ghost btn-sm" style="font-size:10.5px;padding:2px 8px;" onclick="document.getElementById('rbPayAmt').value=${Math.round(claimable)}">Penuh (${fmtRp(claimable)})</button>
-            ${claimable >= 2000 ? `<button type="button" class="btn btn-ghost btn-sm" style="font-size:10.5px;padding:2px 8px;" onclick="document.getElementById('rbPayAmt').value=${Math.round(claimable / 2)}">50% Sebagian</button>` : ''}
+        <div class="form-group full">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;flex-wrap:wrap;gap:6px;">
+            <label class="form-label" style="margin:0;">Nominal Diterima (Rp) *</label>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" data-rbamt="${defAmt}">✓ Penuh (${fmtRp(claimable)})</button>
+              ${claimable >= 2000 ? `<button type="button" class="btn btn-ghost btn-sm inv-btn-xs" data-rbamt="${halfAmt}">50% Sebagian</button>` : ''}
+              ${claimable >= 4000 ? `<button type="button" class="btn btn-ghost btn-sm inv-btn-xs" data-rbamt="${quarterAmt}">25% Cicilan</button>` : ''}
+              <button type="button" id="rbCustomPartialBtn" class="btn btn-ghost btn-sm inv-btn-xs" style="color:#b45309;border-color:rgba(217,119,6,0.35);">✏️ Isi Sebagian</button>
+            </div>
           </div>
+          <input id="rbPayAmt" type="number" name="amount" class="input mono" min="1" max="${claimable}" step="any" value="${defAmt}" placeholder="Masukkan nominal penuh atau bayar sebagian..." required>
         </div>
         <div class="form-group">
           <label class="form-label">Metode Pembayaran *</label>
@@ -457,38 +466,120 @@ function openReceiveResellerPayModal(billId) {
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label">Nama Penagih / Penerima</label>
-          <input name="collector_name" class="input" value="${esc(b.collector_name || window.App?.state?.user?.full_name || 'Admin')}">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Alur Validasi Kas</label>
-          <select name="validation_mode" class="input">
-            <option value="pending" selected>⏳ Kirim ke Pelunasan Reseller (Menunggu Validasi)</option>
-            <option value="validated">✓ Langsung Validasi &amp; Masuk Buku Kas Umum</option>
-          </select>
+          <label class="form-label">Nama Penagih / Penerima <span class="text-muted" style="font-size:10px;font-weight:600;">🔒 Sesuai Akun</span></label>
+          <input name="collector_name" class="input" value="${esc(loggedPic)}" readonly style="background:var(--bg-elevated);color:var(--text-secondary);cursor:not-allowed;" title="Terkunci sesuai akun login">
         </div>
         <div class="form-group full">
           <label class="form-label">Catatan Setoran</label>
-          <input name="notes" class="input" placeholder="Misal: Setor tunai ke kasir / titip penagih lapangan">
+          <input id="rbPayNotes" name="notes" class="input" placeholder="Misal: Setor tunai ke kasir / bayar sebagian">
+        </div>
+        <div id="rbPayPreview" class="form-group full" style="padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.24);margin-bottom:0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span id="rbPayPreviewBadge" style="font-size:12px;font-weight:700;color:var(--emerald);">✓ LUNAS PENUH</span>
+            <span id="rbPayPreviewRem" class="mono" style="font-size:12.5px;font-weight:800;white-space:nowrap;">Sisa Tagihan: Rp 0</span>
+          </div>
+          <div class="text-muted" style="font-size:11px;margin-top:4px;">⏳ Setoran otomatis masuk ke menu <b>Pelunasan Reseller</b> untuk divalidasi sebelum masuk Buku Kas Global.</div>
         </div>
       </div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+      <div class="modal-footer-bar">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">✓ Simpan Penerimaan</button>
+        <button id="rbPaySubmitBtn" type="submit" class="btn btn-primary">✓ Simpan Penerimaan</button>
       </div>
     </form>
-  `, 540);
-  document.getElementById('rbPayForm')?.addEventListener('submit', async (e) => {
+  `, 560);
+
+  const form = document.getElementById('rbPayForm');
+  const amtEl = document.getElementById('rbPayAmt');
+  const notesEl = document.getElementById('rbPayNotes');
+  const prevBox = document.getElementById('rbPayPreview');
+  const prevBadge = document.getElementById('rbPayPreviewBadge');
+  const prevRem = document.getElementById('rbPayPreviewRem');
+  const submitBtn = document.getElementById('rbPaySubmitBtn');
+
+  const syncPayPreview = () => {
+    const val = Math.max(0, Number(amtEl?.value || 0));
+    const afterRem = Math.max(0, Math.round((claimable - val) * 100) / 100);
+    const isOver = val > claimable + 0.01;
+    const isFull = !isOver && val > 0 && afterRem <= 0.01;
+    if (prevBox && prevBadge && prevRem) {
+      if (isOver) {
+        prevBox.style.background = 'rgba(244,63,94,0.08)';
+        prevBox.style.borderColor = 'rgba(244,63,94,0.3)';
+        prevBadge.style.color = 'var(--rose)';
+        prevBadge.textContent = '⚠ Melebihi batas yang dapat disetor';
+        prevRem.textContent = `Maks: ${fmtRp(claimable)}`;
+      } else if (val <= 0) {
+        prevBox.style.background = 'rgba(245,158,11,0.08)';
+        prevBox.style.borderColor = 'rgba(245,158,11,0.3)';
+        prevBadge.style.color = '#b45309';
+        prevBadge.textContent = '⏳ Masukkan nominal setor';
+        prevRem.textContent = `Sisa: ${fmtRp(claimable)}`;
+      } else if (isFull) {
+        prevBox.style.background = 'rgba(16,185,129,0.08)';
+        prevBox.style.borderColor = 'rgba(16,185,129,0.24)';
+        prevBadge.style.color = 'var(--emerald)';
+        prevBadge.textContent = '✓ Akan LUNAS PENUH setelah divalidasi';
+        prevRem.textContent = 'Sisa Tagihan: Rp 0';
+      } else {
+        prevBox.style.background = 'rgba(217,119,6,0.08)';
+        prevBox.style.borderColor = 'rgba(217,119,6,0.28)';
+        prevBadge.style.color = '#b45309';
+        prevBadge.textContent = '⏳ BAYAR SEBAGIAN (Cicilan)';
+        prevRem.textContent = `Sisa Setelah Ini: ${fmtRp(afterRem)}`;
+      }
+    }
+    if (notesEl) {
+      notesEl.placeholder = (!isFull && val > 0 && !isOver)
+        ? `Misal: Bayar sebagian ${fmtRp(val)} via penagih`
+        : 'Misal: Setor tunai ke kasir / pelunasan';
+    }
+    if (submitBtn) {
+      submitBtn.textContent = (!isFull && val > 0 && !isOver)
+        ? '✓ Simpan Bayar Sebagian'
+        : '✓ Simpan Penerimaan';
+    }
+  };
+
+  form?.querySelectorAll('[data-rbamt]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (amtEl) {
+        amtEl.value = btn.dataset.rbamt;
+        syncPayPreview();
+      }
+    });
+  });
+  document.getElementById('rbCustomPartialBtn')?.addEventListener('click', () => {
+    if (amtEl) {
+      amtEl.value = '';
+      amtEl.focus();
+      syncPayPreview();
+    }
+  });
+  amtEl?.addEventListener('input', syncPayPreview);
+  syncPayPreview();
+
+  form?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const body = Object.fromEntries(new FormData(e.target).entries());
     body.bill_id = Number(body.bill_id);
     body.amount = Number(body.amount);
+    if (!Number.isFinite(body.amount) || body.amount <= 0) {
+      toast('Nominal diterima harus lebih besar dari Rp 0.', 'error');
+      amtEl?.focus();
+      return;
+    }
+    if (body.amount > claimable + 0.01) {
+      toast(`Nominal (${fmtRp(body.amount)}) melebihi sisa dapat disetor (${fmtRp(claimable)}).`, 'error');
+      amtEl?.focus();
+      return;
+    }
+    body.validation_mode = 'pending';
     try {
       const res = await api('reseller_bill_receive', { method: 'POST', body });
       closeModal();
       toast(res.message, 'success');
       window.App?.refreshNavBadges?.();
-      navigate(body.validation_mode === 'pending' ? 'reseller_settlements' : 'reseller_billing');
+      navigate('reseller_settlements');
     } catch (err) { toast(err.message, 'error'); }
   });
 }
@@ -952,7 +1043,8 @@ function openSubmitResellerSettlementModal() {
     return;
   }
   const first = _rsOpenBillsCache[0];
-  const defRem = Math.round(Number(first.claimable_remaining ?? first.remaining_amount ?? 0));
+  const defRem = Math.round(Number(first.claimable_remaining ?? first.remaining_amount ?? 0) * 100) / 100;
+  const loggedPic = window.App?.state?.user?.full_name || 'Admin';
   openModal('💳 Input Setoran Reseller (Kasbon & Konsinyasi)', `
     <form id="rsSubmitForm">
       <div class="form-grid">
@@ -962,40 +1054,39 @@ function openSubmitResellerSettlementModal() {
             ${_rsOpenBillsCache.map(b => {
               const cr = Number(b.claimable_remaining ?? b.remaining_amount ?? 0);
               const btText = b.bill_type === 'konsinyasi' ? 'Konsinyasi' : (b.bill_type === 'topup_credit' ? 'Isi Saldo Kasbon' : 'Kasbon');
-              return `<option value="${b.id}" data-rem="${cr}" data-collector="${esc(b.collector_name || '')}" data-hasres="${b.reseller_id ? '1' : '0'}">${esc(b.reseller_name)} — ${esc(b.bill_no)} (${btText} • Sisa ${fmtRp(cr)})</option>`;
+              return `<option value="${b.id}" data-rem="${cr}" data-hasres="${b.reseller_id ? '1' : '0'}">${esc(b.reseller_name)} — ${esc(b.bill_no)} (${btText} • Sisa ${fmtRp(cr)})</option>`;
             }).join('')}
           </select>
         </div>
-        <div class="form-group">
-          <label class="form-label">Nominal Setoran (Rp) *</label>
-          <input id="rsSubmitAmt" type="number" name="amount" class="input mono" min="1" max="${Math.ceil(defRem)}" step="1" value="${defRem}" required>
+        <div class="form-group full">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;flex-wrap:wrap;gap:6px;">
+            <label class="form-label" style="margin:0;">Nominal Setoran (Rp) *</label>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button type="button" id="rsPresetFullBtn" class="btn btn-ghost btn-sm inv-btn-xs">✓ Penuh</button>
+              <button type="button" id="rsPresetHalfBtn" class="btn btn-ghost btn-sm inv-btn-xs">50% Sebagian</button>
+            </div>
+          </div>
+          <input id="rsSubmitAmt" type="number" name="amount" class="input mono" min="1" max="${defRem}" step="any" value="${defRem}" required>
         </div>
         <div class="form-group">
           <label class="form-label">Metode Pembayaran *</label>
-          <select name="payment_method" class="input">
+          <select id="rsSubmitMethodSel" name="payment_method" class="input">
             <option value="Cash">💵 Cash / Tunai</option>
             <option value="Transfer Bank">🏦 Transfer Bank</option>
             <option value="QRIS">📱 QRIS</option>
-            <option value="Saldo Deposit">💳 Potong Saldo Deposit</option>
+            <option value="Saldo Deposit" ${first.reseller_id ? '' : 'disabled'}>💳 Potong Saldo Deposit</option>
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label">Petugas Penagih / Penerima</label>
-          <input id="rsSubmitCol" name="collector_name" class="input" value="${esc(first.collector_name || window.App?.state?.user?.full_name || 'Admin')}">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Status Validasi</label>
-          <select name="validation_mode" class="input">
-            <option value="pending" selected>⏳ Menunggu Validasi (Antrean Kas)</option>
-            <option value="validated">✓ Langsung Validasi &amp; Masuk Kas</option>
-          </select>
+          <label class="form-label">Petugas Penagih / Penerima <span class="text-muted" style="font-size:10px;font-weight:600;">🔒 Sesuai Akun</span></label>
+          <input id="rsSubmitCol" name="collector_name" class="input" value="${esc(loggedPic)}" readonly style="background:var(--bg-elevated);color:var(--text-secondary);cursor:not-allowed;" title="Terkunci sesuai akun login">
         </div>
         <div class="form-group full">
           <label class="form-label">Catatan Setoran</label>
-          <input name="notes" class="input" placeholder="Misal: Setor tunai kasbon voucher / konsinyasi">
+          <input name="notes" class="input" placeholder="Misal: Setor tunai atau bayar sebagian kasbon / konsinyasi">
         </div>
       </div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+      <div class="modal-footer-bar">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
         <button type="submit" class="btn btn-primary">✓ Simpan Setoran</button>
       </div>
@@ -1004,25 +1095,41 @@ function openSubmitResellerSettlementModal() {
 
   const bSel = document.getElementById('rsSubmitBillSel');
   const aInp = document.getElementById('rsSubmitAmt');
-  const cInp = document.getElementById('rsSubmitCol');
-  bSel?.addEventListener('change', () => {
-    const opt = bSel.options[bSel.selectedIndex];
-    const r = Math.round(Number(opt?.dataset?.rem || 0));
-    if (aInp) { aInp.value = r; aInp.max = Math.ceil(r); }
-    if (cInp && opt?.dataset?.collector) cInp.value = opt.dataset.collector;
-  });
+  const mSel = document.getElementById('rsSubmitMethodSel');
+  const getCurRem = () => Number(bSel?.options?.[bSel.selectedIndex]?.dataset?.rem || 0);
+  const syncRsBill = () => {
+    const opt = bSel?.options?.[bSel.selectedIndex];
+    const r = Math.round(Number(opt?.dataset?.rem || 0) * 100) / 100;
+    if (aInp) { aInp.value = r; aInp.max = r; }
+    const depOpt = mSel?.querySelector('option[value="Saldo Deposit"]');
+    if (depOpt) {
+      const hasRes = opt?.dataset?.hasres === '1';
+      depOpt.disabled = !hasRes;
+      if (!hasRes && mSel.value === 'Saldo Deposit') mSel.value = 'Cash';
+    }
+  };
+  bSel?.addEventListener('change', syncRsBill);
+  document.getElementById('rsPresetFullBtn')?.addEventListener('click', () => { if (aInp) aInp.value = Math.round(getCurRem() * 100) / 100; });
+  document.getElementById('rsPresetHalfBtn')?.addEventListener('click', () => { if (aInp) aInp.value = Math.max(1, Math.round(getCurRem() * 0.5)); });
 
   document.getElementById('rsSubmitForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const body = Object.fromEntries(new FormData(e.target).entries());
     body.bill_id = Number(body.bill_id);
     body.amount = Number(body.amount);
+    const maxR = getCurRem();
+    if (!Number.isFinite(body.amount) || body.amount <= 0 || body.amount > maxR + 0.01) {
+      toast(`Nominal setoran harus antara Rp 1 s/d ${fmtRp(maxR)}.`, 'error');
+      return;
+    }
+    body.validation_mode = 'pending';
     try {
       const res = await api('reseller_bill_receive', { method: 'POST', body });
       closeModal();
       toast(res.message, 'success');
+      window.App?.refreshNavBadges?.();
       const el = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
-      if (el) reseller_settlements(el, body.validation_mode === 'validated' ? 'validated' : 'pending');
+      if (el) reseller_settlements(el, 'pending');
     } catch (err) { toast(err.message, 'error'); }
   });
 }

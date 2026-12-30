@@ -47,12 +47,9 @@ class ResellerBillingController
             $id = (int) ($in['bill_id'] ?? ($in['id'] ?? 0));
             $amount = (float) ($in['amount'] ?? 0);
             $method = (string) ($in['payment_method'] ?? 'Tunai');
-            $collector = (string) ($in['collector_name'] ?? ($actor['full_name'] ?? 'Admin'));
+            $collector = trim((string) ($actor['full_name'] ?? 'Admin')) ?: 'Admin';
             $notes = (string) ($in['notes'] ?? '');
-            $valMode = in_array((string) ($in['validation_mode'] ?? 'validated'), ['pending', 'validated'], true)
-                ? (string) ($in['validation_mode'] ?? 'validated')
-                : 'validated';
-            $res = $this->service->receivePayment($id, $amount, $method, $collector, $notes, $actor, $valMode);
+            $res = $this->service->receivePayment($id, $amount, $method, $collector, $notes, $actor, 'pending');
             if (($res['validation_status'] ?? 'validated') === 'pending') {
                 Response::ok(
                     $res,
