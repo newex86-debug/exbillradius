@@ -836,22 +836,16 @@ window.App = (() => {
       'networkSubmenuWrap',
       'vizbill_network_submenu_open',
       NETWORK_SUBMENU_ROUTES.includes(String(state.route || '')),
-      () => (window.Views && typeof window.Views.getActiveHubTab === 'function' && window.Views.getActiveHubTab('network_hub')) || 'radius'
+      () => state.lastNetworkRoute || 'radius'
     );
   }
 
   function resolveSidebarRoute(route) {
     if (route === 'bookings_activated') return 'bookings_ready';
-    if (route === 'network_hub') {
-      const remembered = (window.Views && typeof window.Views.getActiveHubTab === 'function')
-        ? window.Views.getActiveHubTab('network_hub')
-        : '';
-      return remembered || 'radius';
-    }
+    if (route === 'network_hub') return state.lastNetworkRoute || 'radius';
+    if (route === 'routers') return 'radius';
+    if (['radius', 'noc', 'ftth', 'radar_tikor', 'remote_ont'].includes(route)) return route;
     const hubMapping = ROUTE_TO_HUB[route] || null;
-    if (hubMapping && hubMapping[0] === 'network_hub') {
-      return route === 'routers' ? 'radius' : route;
-    }
     return hubMapping ? hubMapping[0] : route;
   }
 
@@ -915,10 +909,6 @@ window.App = (() => {
     voucher_finance:      ['reseller_billing_hub', 'voucher_finance'],
     radius:       ['network_hub', 'radius'],
     routers:      ['network_hub', 'radius'],
-    noc:          ['network_hub', 'noc'],
-    ftth:         ['network_hub', 'ftth'],
-    radar_tikor:  ['network_hub', 'radar_tikor'],
-    remote_ont:   ['network_hub', 'remote_ont'],
     master_data:   ['master_hub',  'master_data'],
     packages:      ['master_hub',  'packages'],
     pops:          ['master_hub',  'pops'],
@@ -1017,8 +1007,11 @@ window.App = (() => {
     if (route === 'bookings') {
       route = state.lastBookingRoute || 'bookings_all';
     }
+    if (route === 'network_hub') {
+      route = state.lastNetworkRoute || 'radius';
+    }
     const hubMapping = ROUTE_TO_HUB[route] || null;
-    const isDirectHub = ['voucher_hub', 'mitra_hub', 'reseller_billing_hub', 'network_hub', 'master_hub', 'system_hub'].includes(route);
+    const isDirectHub = ['voucher_hub', 'mitra_hub', 'reseller_billing_hub', 'master_hub', 'system_hub'].includes(route);
     let effectiveRoute = route;
     if (isDirectHub && window.Views && typeof window.Views.getActiveHubTab === 'function') {
       const remembered = window.Views.getActiveHubTab(route);
@@ -1030,6 +1023,8 @@ window.App = (() => {
     state.route = effectiveRoute;
     if (effectiveRoute.startsWith('bookings_')) {
       state.lastBookingRoute = effectiveRoute;
+    } else if (['radius', 'noc', 'ftth', 'radar_tikor', 'remote_ont'].includes(sidebarRoute)) {
+      state.lastNetworkRoute = sidebarRoute;
     }
     persistRoute(effectiveRoute);
     document.querySelectorAll('.nav-item[data-route]').forEach(btn => {

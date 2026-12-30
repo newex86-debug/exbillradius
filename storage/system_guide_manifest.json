@@ -1,18 +1,50 @@
 {
-    "app_version": "11.66",
+    "app_version": "11.67",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-30 22:32:25",
-    "fingerprint": "b4d818bdf31f",
-    "latest_mtime": "2026-12-30 22:28:05",
+    "generated_at": "2026-12-30 22:48:01",
+    "fingerprint": "e3f1ef141b1c",
+    "latest_mtime": "2026-12-30 22:47:20",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "biller_ppob": "v11.65",
-        "system_core": "v11.65",
-        "customer_billing": "v11.65"
+        "customer_billing": "v11.67",
+        "biller_ppob": "v11.66",
+        "system_core": "v11.66"
     },
     "commits": [
+        {
+            "hash": "e152700",
+            "version": "v11.67",
+            "date": "2026-12-30 22:47",
+            "title": "v11.67: Remove arrowed network hub tabs while preserving Jaringan & NOC sidebar submenu",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "assets/js/app.js",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
+        {
+            "hash": "4acff70",
+            "version": "v11.66",
+            "date": "2026-12-30 22:41",
+            "title": "v11.66: Sync local system_guide_manifest.json",
+            "modules": [
+                "system_core"
+            ],
+            "changed_files": [
+                "storage/system_guide_manifest.json"
+            ]
+        },
         {
             "hash": "be37594",
             "version": "v11.66",
@@ -277,49 +309,6 @@
                 "assets/js/views/biller_master.js",
                 "assets/js/views/bookings.js",
                 "assets/js/views/customer_billing.js"
-            ]
-        },
-        {
-            "hash": "de36584",
-            "version": "v11.54",
-            "date": "2026-12-30 15:58",
-            "title": "v11.54: Remove Tambah dari Booking button and unused booking_candidates handlers",
-            "modules": [
-                "voucher_saldo",
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Services/ResellerService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "3e615f0",
-            "version": "v11.53",
-            "date": "2026-12-30 15:43",
-            "title": "v11.53: Fix Data Voucher Gratis search scope/subtab/delete & Voucher Expired batch bar/pagination",
-            "modules": [
-                "voucher_saldo",
-                "customer_billing",
-                "biller_ppob",
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js",
-                "assets/js/views/finance.js"
             ]
         }
     ]

@@ -1,7 +1,7 @@
 /**
  * VizBill — Unified Tabbed Hub Views (Jaringan & NOC, Master Data, Komunikasi & Sistem)
  */
-import { esc } from './shared.js?v=11.66';
+import { esc } from './shared.js?v=11.67';
 
 const HUB_DEFS = {
   voucher_hub: {
@@ -34,14 +34,10 @@ const HUB_DEFS = {
     ],
   },
   network_hub: {
-    title: 'Jaringan, RADIUS & NOC',
-    subtitle: 'FreeRADIUS 3.x, NAS & Data Router MikroTik, Live Monitor NOC, Peta FTTH (OLT/ODP) & Remote ONT via IP',
+    title: 'RADIUS, NAS & Router',
+    subtitle: 'FreeRADIUS 3.x, NAS Clients, Data Router MikroTik, Accounting & Script Generator',
     tabs: [
       { id: 'radius',      label: 'RADIUS, NAS & Router',   icon: '🛡️', badge: 'AAA' },
-      { id: 'noc',         label: 'MikroTik & Live NOC',    icon: '📡' },
-      { id: 'ftth',        label: 'Data Jaringan ODP',      icon: '🗺️' },
-      { id: 'radar_tikor', label: 'Radar Tikor & Terdekat', icon: '🎯', badge: 'GPS' },
-      { id: 'remote_ont',  label: 'Remote ONT (IP)',        icon: '🌐', badge: 'IP' },
     ],
   },
   master_hub: {
@@ -111,7 +107,7 @@ function renderHubShell(el, hubKey, activeTab) {
   if (!def) return null;
 
   const existingBar = el.querySelector(`.hub-shell[data-hub="${hubKey}"]`);
-  const barHtml = `
+  const barHtml = def.tabs.length > 1 ? `
     <div id="hubTabBar" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:14px;background:var(--bg-surface);border:1px solid var(--border);margin-bottom:14px;box-shadow:var(--shadow-sm,0 1px 3px rgba(0,0,0,0.04));">
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
         ${def.tabs.map(t => {
@@ -129,7 +125,7 @@ function renderHubShell(el, hubKey, activeTab) {
         <span class="badge badge-muted" style="font-size:10px;">${def.tabs.length} Tab Terpadu</span>
       </div>
     </div>
-  `;
+  ` : '';
 
   if (existingBar) {
     const oldBar = existingBar.querySelector('#hubTabBar');

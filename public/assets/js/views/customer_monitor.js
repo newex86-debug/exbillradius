@@ -1,7 +1,7 @@
 /**
  * VizBill — Pelanggan Online & Offline Monitor (PPPoE, Hotspot/Member & Bonus Hotspot)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderMicroCards, getInitials, EXEC_ICONS } from './shared.js?v=11.66';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderMicroCards, getInitials, EXEC_ICONS } from './shared.js?v=11.67';
 
 let _cmTab = 'online';
 let _cmMode = 'all';
@@ -276,7 +276,7 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span class="text-muted mono" style="font-size:11px;"><b>${rows.length}</b> / ${Number(d.total_items || 0)} data • ${esc(String(d.now || '').slice(11, 19))}</span>
             <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" onclick="App.navigate('customers')">👥 CRM</button>
-            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" onclick="App.navigate('network_hub')">🛡️ NOC</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:11px;" onclick="App.navigate('noc')">🛡️ NOC</button>
           </div>
         </div>
 
