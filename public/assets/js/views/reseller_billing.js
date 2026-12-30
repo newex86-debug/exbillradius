@@ -1,7 +1,7 @@
 /**
  * VizBill — Penagihan Reseller Voucher (Kasbon, Konsinyasi, Janji Bayar & Penerimaan Setoran)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.41';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.42';
 
 let _rbTab = 'unpaid';
 let _rbFilters = { area: 'all', due_from: '', due_to: '', q: '' };
@@ -271,6 +271,7 @@ async function reseller_billing(el, forcedTab = null) {
                         <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
                           ${statusPill}
                           ${r.bill_type === 'konsinyasi' ? '<span class="badge badge-info" style="font-size:10px;">🤝 Konsinyasi</span>' : ''}
+                          ${r.bill_type === 'topup_credit' ? '<span class="badge badge-purple" style="font-size:10px;">💳 Isi Saldo Kasbon</span>' : ''}
                         </div>
                       </td>
                       <td>
@@ -414,6 +415,7 @@ function openCreateResellerBillModal() {
       const res = await api('reseller_bill_create', { method: 'POST', body });
       closeModal();
       toast(res.message, 'success');
+      window.App?.refreshNavBadges?.();
       navigate('reseller_billing');
     } catch (err) { toast(err.message, 'error'); }
   });
@@ -485,6 +487,7 @@ function openReceiveResellerPayModal(billId) {
       const res = await api('reseller_bill_receive', { method: 'POST', body });
       closeModal();
       toast(res.message, 'success');
+      window.App?.refreshNavBadges?.();
       navigate(body.validation_mode === 'pending' ? 'reseller_settlements' : 'reseller_billing');
     } catch (err) { toast(err.message, 'error'); }
   });
@@ -529,10 +532,13 @@ async function openResellerBillDetailModal(billId) {
     const res = await api('reseller_bill_detail', { params: { id: billId } });
     const b = res.data;
     const pays = b.payments || [];
+    const billTypeLabel = b.bill_type === 'topup_credit'
+      ? '💳 Isi Saldo Kasbon'
+      : (b.bill_type === 'konsinyasi' ? '🤝 Konsinyasi' : '⏳ Kasbon Voucher');
     openModal(`🧾 Detail Tagihan ${esc(b.bill_no)}`, `
       <div style="padding:12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:12.5px;">
         <div><b>${esc(b.reseller_name)}</b> (${esc(b.reseller_phone || '-')})</div>
-        <div class="text-muted">Tipe: <b>${esc(String(b.bill_type).toUpperCase())}</b> • Penagih: <b>${esc(b.collector_name || '-')}</b> • Batch: <span class="mono">${esc(b.batch_code || '-')}</span></div>
+        <div class="text-muted">Tipe: <b>${billTypeLabel}</b> • Penagih: <b>${esc(b.collector_name || '-')}</b>${b.due_date ? ` • Tempo: <b>${esc(fmtIdDate(b.due_date))}</b>` : ''}${b.batch_code ? ` • Batch: <span class="mono">${esc(b.batch_code)}</span>` : ''}</div>
         <div style="margin-top:6px;">Total: <b class="mono">${fmtRp(b.total_amount)}</b> • Terbayar: <b class="mono" style="color:var(--emerald);">${fmtRp(b.paid_amount)}</b> • Sisa: <b class="mono" style="color:var(--accent);">${fmtRp(Math.max(0, Number(b.total_amount) - Number(b.paid_amount)))}</b></div>
       </div>
       <div style="font-weight:700;font-size:12px;margin-bottom:6px;">Riwayat Penerimaan Uang (${pays.length})</div>
@@ -553,10 +559,15 @@ async function openResellerBillDetailModal(billId) {
 }
 
 async function deleteResellerBill(id, billNo) {
-  if (!confirm(`Hapus tagihan ${billNo}?\n\nCatatan: jika terkait batch voucher kasbon yang belum terpakai, voucher tersebut juga akan dihapus.`)) return;
+  const bill = _rbRowsCache.find(x => Number(x.id) === Number(id));
+  const extraHint = bill?.bill_type === 'topup_credit'
+    ? 'Catatan: tagihan Isi Saldo Kasbon yang dihapus juga akan menarik balik saldo deposit mitra (jika saldo belum terpakai).'
+    : 'Catatan: jika terkait batch voucher kasbon yang belum terpakai, voucher tersebut juga akan dihapus.';
+  if (!confirm(`Hapus tagihan ${billNo}?\n\n${extraHint}`)) return;
   try {
     const res = await api('reseller_bill_delete', { method: 'POST', body: { id } });
     toast(res.message, 'warning');
+    window.App?.refreshNavBadges?.();
     navigate('reseller_billing');
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -756,6 +767,9 @@ async function reseller_settlements(el, forcedTab = null) {
                 const isPend = r.validation_status === 'pending';
                 const isCanc = r.validation_status === 'cancelled';
                 const isKons = r.bill_type === 'konsinyasi';
+                const isTopupKasbon = r.bill_type === 'topup_credit';
+                const btBadgeCls = isKons ? 'badge-warning' : (isTopupKasbon ? 'badge-purple' : 'badge-info');
+                const btBadgeLbl = isKons ? '🤝 Konsinyasi' : (isTopupKasbon ? '💳 Isi Saldo Kasbon' : '⏳ Kasbon');
                 const initials = String(r.effective_collector || 'A').trim().charAt(0).toUpperCase();
                 const waPhone = (r.effective_phone || '').replace(/\D+/g, '').replace(/^0/, '62');
                 const waMsg = `Halo ${r.reseller_name}, setoran ${r.payment_no} untuk ${r.bill_no} sebesar ${fmtRp(r.amount)} ${isPend ? 'sedang diverifikasi admin' : 'telah divalidasi masuk kas'}. Terima kasih.`;
@@ -773,7 +787,7 @@ async function reseller_settlements(el, forcedTab = null) {
                     <td>
                       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                         <b style="font-size:13.5px;cursor:pointer;" onclick="Views.openResellerBillDetailModal(${r.bill_id})">${esc(r.reseller_name)}</b>
-                        <span class="badge ${isKons ? 'badge-warning' : 'badge-info'}" style="font-size:10px;padding:1.5px 7px;">${isKons ? '🤝 Konsinyasi' : '💳 Kasbon'}</span>
+                        <span class="badge ${btBadgeCls}" style="font-size:10px;padding:1.5px 7px;">${btBadgeLbl}</span>
                       </div>
                       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;font-size:11.5px;">
                         <span class="mono" style="color:var(--primary,#4f46e5);font-weight:700;">${esc(r.reseller_code || r.bill_no)}</span>
@@ -947,7 +961,8 @@ function openSubmitResellerSettlementModal() {
           <select id="rsSubmitBillSel" name="bill_id" class="input" required>
             ${_rsOpenBillsCache.map(b => {
               const cr = Number(b.claimable_remaining ?? b.remaining_amount ?? 0);
-              return `<option value="${b.id}" data-rem="${cr}" data-collector="${esc(b.collector_name || '')}" data-hasres="${b.reseller_id ? '1' : '0'}">${esc(b.reseller_name)} — ${esc(b.bill_no)} (${b.bill_type === 'konsinyasi' ? 'Konsinyasi' : 'Kasbon'} • Sisa ${fmtRp(cr)})</option>`;
+              const btText = b.bill_type === 'konsinyasi' ? 'Konsinyasi' : (b.bill_type === 'topup_credit' ? 'Isi Saldo Kasbon' : 'Kasbon');
+              return `<option value="${b.id}" data-rem="${cr}" data-collector="${esc(b.collector_name || '')}" data-hasres="${b.reseller_id ? '1' : '0'}">${esc(b.reseller_name)} — ${esc(b.bill_no)} (${btText} • Sisa ${fmtRp(cr)})</option>`;
             }).join('')}
           </select>
         </div>

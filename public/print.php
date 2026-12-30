@@ -140,7 +140,7 @@ if ($type === 'reseller_bill') {
     <div class="top">
       <div><?= $renderPrintBrandBlock(false, false) ?></div>
       <div style="text-align:right;">
-        <div style="font-size:18px;font-weight:800;">TAGIHAN KASBON RESELLER</div>
+        <div style="font-size:18px;font-weight:800;"><?= ($rb['bill_type'] ?? '') === 'topup_credit' ? 'TAGIHAN ISI SALDO KASBON' : (($rb['bill_type'] ?? '') === 'konsinyasi' ? 'TAGIHAN KONSINYASI RESELLER' : 'TAGIHAN KASBON RESELLER') ?></div>
         <div style="font-family:'JetBrains Mono',Consolas,monospace;font-weight:700;color:<?= $h($invAccent) ?>;"><?= $h($rb['bill_no']) ?></div>
         <div style="margin-top:6px;"><span class="badge <?= $isPaid ? 'badge-paid' : 'badge-unpaid' ?>"><?= $isPaid ? '✓ LUNAS' : ($rb['status'] === 'partial' ? 'BAYAR SEBAGIAN' : 'BELUM LUNAS') ?></span></div>
       </div>
@@ -900,7 +900,8 @@ if ($type === 'reseller_billing') {
           <td style="font-family:'JetBrains Mono',Consolas,monospace;font-weight:700;"><?= $h($r['bill_no']) ?></td>
           <td><b><?= $h($r['reseller_name']) ?></b><div style="color:#475569;font-size:11px;"><?= $h($r['effective_phone'] ?: '-') ?></div></td>
           <td><?= $h($r['effective_area'] ?: '-') ?><div style="color:#475569;font-size:11px;">PIC: <?= $h($r['collector_name'] ?: '-') ?></div></td>
-          <td><?= $h(strtoupper((string) $r['bill_type'])) ?><?= !empty($r['batch_code']) ? '<div style="font-size:10.5px;font-family:\'JetBrains Mono\',Consolas,monospace;">' . $h($r['batch_code']) . '</div>' : '' ?></td>
+          <?php $btLbl = match ((string) ($r['bill_type'] ?? 'kasbon')) { 'topup_credit' => 'ISI SALDO KASBON', 'konsinyasi' => 'KONSINYASI', default => 'KASBON VOUCHER' }; ?>
+          <td><?= $h($btLbl) ?><?= !empty($r['batch_code']) ? '<div style="font-size:10.5px;font-family:\'JetBrains Mono\',Consolas,monospace;">' . $h($r['batch_code']) . '</div>' : '' ?></td>
           <td><?= $h($r['order_date']) ?> → <b><?= $h($r['due_date']) ?></b></td>
           <td class="right" style="font-family:'JetBrains Mono',Consolas,monospace;"><?= $rp($r['total_amount']) ?></td>
           <td class="right" style="font-family:'JetBrains Mono',Consolas,monospace;font-weight:700;color:#1d4ed8;"><?= $rp($r['remaining_amount']) ?></td>

@@ -1441,9 +1441,11 @@ class ResellerService
         }
 
         $ledger = $this->db->query(
-            "SELECT t.*, r.code AS reseller_code, r.name AS reseller_name, r.agent_type, r.owner_name
+            "SELECT t.*, r.code AS reseller_code, r.name AS reseller_name, r.agent_type, r.owner_name,
+                    rb.due_date AS bill_due_date, rb.status AS bill_status, rb.paid_amount AS bill_paid_amount
              FROM reseller_transactions t
              JOIN resellers r ON r.id = t.reseller_id
+             LEFT JOIN reseller_bills rb ON rb.id = t.reference_id AND t.reference_type = 'reseller_bill'
              WHERE " . implode(' AND ', $where) . "
              ORDER BY t.id DESC
              LIMIT 300",
@@ -1469,7 +1471,7 @@ class ResellerService
         ) ?: [];
 
         $resellers = $this->db->query(
-            "SELECT id, code, name, owner_name, phone, agent_type, balance, credit_limit, status
+            "SELECT id, code, name, owner_name, phone, area, agent_type, balance, credit_limit, status
              FROM resellers
              WHERE 1=1{$popWhere}
              ORDER BY status ASC, name ASC",

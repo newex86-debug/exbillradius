@@ -73,13 +73,18 @@ class ResellerController
                     throw new \RuntimeException('Pilih Mitra Reseller / Biller yang valid.');
                 }
                 $dueDate = trim((string) ($in['due_date'] ?? date('Y-m-d', strtotime('+2 days'))));
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dueDate)) {
+                    $dueDate = date('Y-m-d', strtotime('+2 days'));
+                }
                 $collector = trim((string) ($in['collector_name'] ?? ($actor['full_name'] ?? 'Admin')));
+                $area = trim((string) ($in['area'] ?? ''));
                 $billRes = $this->billingService->createBill([
                     'reseller_id'    => $rid,
                     'bill_type'      => 'topup_credit',
                     'total_amount'   => $amount,
                     'due_date'       => $dueDate,
                     'collector_name' => $collector,
+                    'area'           => $area,
                     'package_name'   => 'Isi Saldo Kasbon Mitra',
                     'notes'          => $notes,
                 ], $actor, $popScope);
