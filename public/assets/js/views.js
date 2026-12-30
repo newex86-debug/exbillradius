@@ -2,9 +2,9 @@
  * VizBill — Modular ES View Loader & Lazy Registry Bridge
  * Splits the 11 domain modules cleanly into assets/js/views/*.js with on-demand browser caching.
  */
-import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.46';
+import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.47';
 
-const VERSION = '11.46';
+const VERSION = '11.47';
 const VIEWS_BASE = new URL('./views/', import.meta.url).href;
 const METHOD_TO_MODULE = {
     "dashboard": "dashboard.js",
@@ -225,6 +225,11 @@ const METHOD_TO_MODULE = {
     "closeRemoteOntFrame": "remote_ont.js",
     "copyRemoteOntCli": "remote_ont.js",
     "vouchers": "vouchers.js",
+    "free_vouchers": "vouchers.js",
+    "switchVoucherChannel": "vouchers.js",
+    "switchFreeSubTab": "vouchers.js",
+    "filterVoucherFreeChip": "vouchers.js",
+    "filterVoucherBillAlert": "vouchers.js",
     "openVoucherModal": "vouchers.js",
     "openVoucherProfileModal": "vouchers.js",
     "openVoucherProfileModalById": "vouchers.js",
@@ -240,6 +245,9 @@ const METHOD_TO_MODULE = {
     "markVoucherSold": "vouchers.js",
     "deleteVoucher": "vouchers.js",
     "deleteVoucherBatch": "vouchers.js",
+    "toggleSelectAllVouchers": "vouchers.js",
+    "updateVoucherSelection": "vouchers.js",
+    "printFilteredVouchers": "vouchers.js",
     "finance": "global_cashbook.js",
     "whatsapp": "finance.js",
     "gateway": "finance.js",
@@ -311,6 +319,10 @@ const METHOD_TO_MODULE = {
     "openResellerModalById": "master_data.js",
     "reseller_partners": "reseller_partners.js",
     "switchPartnerTab": "reseller_partners.js",
+    "setPartnerHierarchyTab": "reseller_partners.js",
+    "copyPartnerRegLink": "reseller_partners.js",
+    "openPartnerFromBookingModal": "reseller_partners.js",
+    "pickBookingForReseller": "reseller_partners.js",
     "applyPartnerFilters": "reseller_partners.js",
     "resetPartnerFilters": "reseller_partners.js",
     "openPartnerModal": "reseller_partners.js",
@@ -339,6 +351,7 @@ const METHOD_TO_MODULE = {
     "openTopupDirectModal": "reseller_topups.js",
     "openTopupProofModal": "reseller_topups.js",
     "reviewTopupRequestItem": "reseller_topups.js",
+    "deleteTopupTxItem": "reseller_topups.js",
     "reseller_billing": "reseller_billing.js",
     "switchResellerBillingTab": "reseller_billing.js",
     "applyResellerBillingFilters": "reseller_billing.js",
@@ -350,7 +363,12 @@ const METHOD_TO_MODULE = {
     "deleteResellerBill": "reseller_billing.js",
     "reseller_settlements": "reseller_billing.js",
     "voucher_finance": "voucher_finance.js",
+    "setFinanceWalletFilter": "voucher_finance.js",
+    "exportFinanceWalletsCsv": "voucher_finance.js",
     "voucher_monitor": "voucher_monitor.js",
+    "voucher_expired": "voucher_monitor.js",
+    "switchVoucherMonitorChannel": "voucher_monitor.js",
+    "exportVoucherMonitorCsv": "voucher_monitor.js",
     "switchVoucherMonitorTab": "voucher_monitor.js",
     "applyVoucherMonitorFilters": "voucher_monitor.js",
     "resetVoucherMonitorFilters": "voucher_monitor.js",

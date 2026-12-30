@@ -193,10 +193,12 @@ class VoucherSalesService
             'reseller_gross'       => 0.0,
             'reseller_commission'  => 0.0,
             'reseller_net'         => 0.0,
-            'reseller_cash_in'     => 0.0,
-            'reseller_unpaid_debt' => 0.0,
-            'today_gross'          => 0.0,
-            'today_count'          => 0,
+            'reseller_cash_in'        => 0.0,
+            'reseller_unpaid_debt'    => 0.0,
+            'konsinyasi_unpaid_amt'   => 0.0,
+            'konsinyasi_unpaid_qty'   => 0,
+            'today_gross'             => 0.0,
+            'today_count'             => 0,
         ];
 
         $officeItems = [];
@@ -422,19 +424,40 @@ class VoucherSalesService
                 }
             }
 
-            // Aggregate Package Scorecard for sold/distributed vouchers
+            // Aggregate Package Scorecard across generated & sold vouchers
+            $pfKey = (string) ($v['package_id'] ?? ($v['profile_name'] ?: 'pkg'));
+            if (!isset($pkgScorecard[$pfKey])) {
+                $vh = (int) ($v['validity_hours'] ?? 0);
+                $durLbl = $vh >= 24 && ($vh % 24 === 0) ? ((int) ($vh / 24) . 'd') : ($vh > 0 ? ($vh . 'h') : ((string) ($v['session_duration'] ?? '')));
+                $pkgScorecard[$pfKey] = [
+                    'package_id'       => (int) ($v['package_id'] ?? 0),
+                    'package_name'     => (string) ($v['package_name'] ?: ($v['profile_name'] ?: 'Paket Hotspot')),
+                    'duration_label'   => $durLbl,
+                    'qty_generated'    => 0,
+                    'qty_sold'         => 0,
+                    'qty_stock'        => 0,
+                    'office_qty'       => 0,
+                    'reseller_qty'     => 0,
+                    'gross_total'      => 0.0,
+                    'omzet_terjual'    => 0.0,
+                    'modal_isp'        => 0.0,
+                    'setor_isp'        => 0.0,
+                    'laba_reseller'    => 0.0,
+                    'commission_total' => 0.0,
+                    'net_total'        => 0.0,
+                ];
+            }
+            $pkgScorecard[$pfKey]['qty_generated']++;
+            if ($isActivated) {
+                $pkgScorecard[$pfKey]['qty_sold']++;
+                $pkgScorecard[$pfKey]['omzet_terjual'] += $gross;
+                $pkgScorecard[$pfKey]['setor_isp'] += $netIsp;
+                $pkgScorecard[$pfKey]['laba_reseller'] += $comm;
+            } elseif ($rawSt === 'unused') {
+                $pkgScorecard[$pfKey]['qty_stock']++;
+            }
+            $pkgScorecard[$pfKey]['modal_isp'] += $netIsp;
             if (($grp === 'office' && $isSoldOffice) || $grp === 'reseller') {
-                $pfKey = (string) ($v['package_id'] ?? ($v['profile_name'] ?: 'pkg'));
-                if (!isset($pkgScorecard[$pfKey])) {
-                    $pkgScorecard[$pfKey] = [
-                        'package_name'     => (string) ($v['package_name'] ?: ($v['profile_name'] ?: 'Paket Hotspot')),
-                        'office_qty'       => 0,
-                        'reseller_qty'     => 0,
-                        'gross_total'      => 0.0,
-                        'commission_total' => 0.0,
-                        'net_total'        => 0.0,
-                    ];
-                }
                 if ($grp === 'office') {
                     $pkgScorecard[$pfKey]['office_qty']++;
                 } else {
@@ -483,6 +506,10 @@ class VoucherSalesService
             $summary['reseller_batches']++;
             $summary['reseller_cash_in'] += $paidAmt;
             $summary['reseller_unpaid_debt'] += $debtAmt;
+            if ($rb['channel_key'] === 'reseller_konsinyasi' && !$isPaidBatch && $debtAmt > 0.01) {
+                $summary['konsinyasi_unpaid_amt'] += $debtAmt;
+                $summary['konsinyasi_unpaid_qty'] += (int) ($rb['qty_sold'] ?? 0);
+            }
             $summary['total_cash_in'] += $paidAmt;
             $summary['total_unpaid'] += $debtAmt;
 

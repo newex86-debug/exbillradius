@@ -32,6 +32,7 @@ class VoucherMonitorService
         $batchFilter = trim((string) ($filters['batch'] ?? 'all'));
         $pkgFilter = trim((string) ($filters['package_id'] ?? 'all'));
         $resellerFilter = trim((string) ($filters['reseller'] ?? 'all'));
+        $channelFilter = strtolower(trim((string) ($filters['channel'] ?? 'all')));
         $q = strtolower(trim((string) ($filters['q'] ?? '')));
 
         $where = ['1=1'];
@@ -45,7 +46,7 @@ class VoucherMonitorService
             "SELECT v.*,
                     p.name AS package_name, p.speed_down_mbps, p.speed_up_mbps, p.rate_limit_str AS pkg_rate_limit,
                     r.name AS router_name, r.host AS router_host, r.pop_id AS router_pop_id,
-                    res.pop_id AS reseller_pop_id, pop.code AS pop_code
+                    res.pop_id AS reseller_pop_id, res.area AS reseller_area, pop.code AS pop_code
              FROM vouchers v
              LEFT JOIN packages p ON p.id = v.package_id
              LEFT JOIN routers r ON r.id = v.router_id
@@ -105,6 +106,20 @@ class VoucherMonitorService
             'disabled' => 0,
             'unused'   => 0,
             'all'      => 0,
+        ];
+        $channelCounts = [
+            'all'        => 0,
+            'konsinyasi' => 0,
+            'reseller'   => 0,
+            'office'     => 0,
+        ];
+        $expiredStats = [
+            'total_expired'          => 0,
+            'total_duration_seconds' => 0,
+            'total_rx_bytes'         => 0,
+            'total_tx_bytes'         => 0,
+            'total_bytes'            => 0,
+            'total_revenue'          => 0.0,
         ];
         $summary = [
             'online_count'           => 0,
@@ -230,11 +245,39 @@ class VoucherMonitorService
                 continue;
             }
 
+            $pm = strtolower(trim((string) ($v['reseller_pay_method'] ?? '')));
+            $resNameTrim = trim((string) ($v['reseller_name'] ?? ''));
+            $isVirtualPortal = empty($v['reseller_id']) && ($resNameTrim === '' || stripos($resNameTrim, 'Portal Mandiri') !== false || stripos($resNameTrim, 'Retail') !== false);
+            if ($pm === 'konsinyasi') {
+                $channelGroup = 'konsinyasi';
+            } elseif (!$isVirtualPortal && $resNameTrim !== '') {
+                $channelGroup = 'reseller';
+            } else {
+                $channelGroup = 'office';
+            }
+
+            $channelCounts['all']++;
+            $channelCounts[$channelGroup]++;
+            if ($channelFilter !== 'all' && $channelGroup !== $channelFilter) {
+                continue;
+            }
+
+            $sessSecs = $acct ? (int) $acct['total_sess_secs'] : 0;
+            if ($liveState === 'expired') {
+                $expiredStats['total_expired']++;
+                $expiredStats['total_duration_seconds'] += $sessSecs;
+                $expiredStats['total_rx_bytes'] += $rxBytes;
+                $expiredStats['total_tx_bytes'] += $txBytes;
+                $expiredStats['total_bytes'] += ($rxBytes + $txBytes);
+                $expiredStats['total_revenue'] += (float) ($v['price'] ?? 0);
+            }
+
             $remSeconds = $isUnlimited ? null : ($expTs > 0 ? max(0, $expTs - $nowTs) : (max(1, (int) ($v['validity_hours'] ?? 24)) * 3600));
             $quotaMb = (int) ($v['quota_mb'] ?? 0);
             $usedBytes = $rxBytes + $txBytes;
             $quotaUsedPct = $quotaMb > 0 ? min(100, round(($usedBytes / ($quotaMb * 1048576)) * 100, 1)) : 0.0;
 
+            $v['channel_group'] = $channelGroup;
             $v['live_state'] = $liveState;
             $v['is_live_session'] = $hasLiveAcct;
             $v['open_sessions'] = $acct ? (int) $acct['open_sessions'] : 0;
@@ -245,6 +288,7 @@ class VoucherMonitorService
             $v['rx_bytes'] = $rxBytes;
             $v['tx_bytes'] = $txBytes;
             $v['used_bytes'] = $usedBytes;
+            $v['sess_seconds'] = $sessSecs;
             $v['quota_used_pct'] = $quotaUsedPct;
             $v['session_start_at'] = (string) ($openAcct['acctstarttime'] ?? ($lastAcct['acctstarttime'] ?? ($v['used_at'] ?? '')));
             $v['last_stop_at'] = (string) ($lastAcct['acctstoptime'] ?? ($v['last_seen_at'] ?? ''));
@@ -306,18 +350,22 @@ class VoucherMonitorService
         $resellersList = array_keys($resellerSet);
         sort($resellersList);
 
+        $expiredStats['total_revenue'] = round($expiredStats['total_revenue'], 2);
+
         return [
-            'now'         => $now,
-            'tab'         => $tab,
-            'summary'     => $summary,
-            'counts'      => $counts,
-            'items'       => array_slice($items, 0, 1000),
-            'total_items' => count($items),
-            'smart_alerts'=> $smartAlerts,
-            'routers'     => $routersList,
-            'batches'     => array_slice($batchesList, 0, 80),
-            'packages'    => $packagesList,
-            'resellers'   => $resellersList,
+            'now'            => $now,
+            'tab'            => $tab,
+            'summary'        => $summary,
+            'counts'         => $counts,
+            'channel_counts' => $channelCounts,
+            'expired_stats'  => $expiredStats,
+            'items'          => array_slice($items, 0, 1000),
+            'total_items'    => count($items),
+            'smart_alerts'   => $smartAlerts,
+            'routers'        => $routersList,
+            'batches'        => array_slice($batchesList, 0, 80),
+            'packages'       => $packagesList,
+            'resellers'      => $resellersList,
         ];
     }
 

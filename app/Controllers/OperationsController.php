@@ -52,6 +52,9 @@ class OperationsController
         $batch = trim((string) ($_GET['batch'] ?? ''));
         $status = trim((string) ($_GET['status'] ?? ''));
         $reseller = trim((string) ($_GET['reseller'] ?? ''));
+        $channel = strtolower(trim((string) ($_GET['channel'] ?? 'all')));
+        $packageId = trim((string) ($_GET['package_id'] ?? 'all'));
+        $freeOnly = !empty($_GET['free_only']);
         $q = trim((string) ($_GET['q'] ?? ''));
 
         $where = ['1=1'];
@@ -64,6 +67,13 @@ class OperationsController
             $where[] = 'v.batch_code = :batch';
             $params[':batch'] = $batch;
         }
+        if ($packageId !== '' && $packageId !== 'all') {
+            $where[] = 'v.package_id = :pkgid';
+            $params[':pkgid'] = (int) $packageId;
+        }
+        if ($freeOnly) {
+            $where[] = '(v.price <= 0 OR COALESCE(v.is_unlimited, 0) = 1)';
+        }
         if ($status !== '' && $status !== 'all') {
             $where[] = 'v.status = :st';
             $params[':st'] = $status;
@@ -71,6 +81,13 @@ class OperationsController
         if ($reseller !== '' && $reseller !== 'all') {
             $where[] = 'v.reseller_name = :res';
             $params[':res'] = $reseller;
+        }
+        if ($channel === 'konsinyasi') {
+            $where[] = "LOWER(COALESCE(v.reseller_pay_method, '')) = 'konsinyasi'";
+        } elseif ($channel === 'reseller') {
+            $where[] = "(LOWER(COALESCE(v.reseller_pay_method, '')) != 'konsinyasi' AND (v.reseller_id IS NOT NULL OR (COALESCE(v.reseller_name, '') != '' AND LOWER(v.reseller_name) NOT LIKE '%portal mandiri%')))";
+        } elseif ($channel === 'office') {
+            $where[] = "(v.reseller_id IS NULL AND (COALESCE(v.reseller_name, '') = '' OR LOWER(v.reseller_name) LIKE '%portal mandiri%') AND LOWER(COALESCE(v.reseller_pay_method, '')) != 'konsinyasi')";
         }
         if ($q !== '') {
             $where[] = '(v.code LIKE :q OR v.batch_code LIKE :q2 OR v.reseller_name LIKE :q3 OR v.comment LIKE :q4)';
@@ -82,14 +99,31 @@ class OperationsController
         }
 
         $rows = $this->db->query(
-            "SELECT v.*, p.name AS package_name, p.speed_down_mbps, p.speed_up_mbps, r.name AS router_name
+            "SELECT v.*, p.name AS package_name, p.speed_down_mbps, p.speed_up_mbps, r.name AS router_name, res.area AS reseller_area
              FROM vouchers v
              LEFT JOIN packages p ON p.id = v.package_id
              LEFT JOIN routers r ON r.id = v.router_id
+             LEFT JOIN resellers res ON res.id = v.reseller_id
              WHERE " . implode(' AND ', $where) . "
              ORDER BY v.id DESC LIMIT 2000",
             $params
         );
+        // Attach live session flag & normalized channel_group
+        $openAcctSet = [];
+        foreach ($this->db->query('SELECT LOWER(username) AS u FROM radacct WHERE acctstoptime IS NULL') as $oa) {
+            if (!empty($oa['u'])) {
+                $openAcctSet[$oa['u']] = true;
+            }
+        }
+        foreach ($rows as &$vr) {
+            $uKey = strtolower(trim((string) ($vr['code'] ?? '')));
+            $vr['is_live_session'] = isset($openAcctSet[$uKey]);
+            $pm = strtolower(trim((string) ($vr['reseller_pay_method'] ?? '')));
+            $rn = trim((string) ($vr['reseller_name'] ?? ''));
+            $isPortal = empty($vr['reseller_id']) && ($rn === '' || stripos($rn, 'Portal Mandiri') !== false);
+            $vr['channel_group'] = $pm === 'konsinyasi' ? 'konsinyasi' : (!$isPortal && $rn !== '' ? 'reseller' : 'office');
+        }
+        unset($vr);
         $cntRow = $this->db->queryOne(
             "SELECT COUNT(*) AS cnt
              FROM vouchers v
@@ -108,13 +142,52 @@ class OperationsController
                     SUM(CASE WHEN v.status = 'used' THEN 1 ELSE 0 END) AS used_only_cnt,
                     SUM(CASE WHEN v.status = 'expired' THEN 1 ELSE 0 END) AS expired_cnt,
                     SUM(CASE WHEN v.status IN ('used', 'expired') THEN 1 ELSE 0 END) AS used_cnt,
+                    SUM(CASE WHEN v.status IN ('active', 'used') THEN 1 ELSE 0 END) AS in_use_cnt,
                     SUM(CASE WHEN v.status IN ('blocked', 'disabled') THEN 1 ELSE 0 END) AS blocked_cnt,
+                    SUM(CASE WHEN LOWER(COALESCE(v.reseller_pay_method, '')) = 'konsinyasi' THEN 1 ELSE 0 END) AS ch_konsinyasi_cnt,
+                    SUM(CASE WHEN LOWER(COALESCE(v.reseller_pay_method, '')) != 'konsinyasi' AND (v.reseller_id IS NOT NULL OR (COALESCE(v.reseller_name, '') != '' AND LOWER(v.reseller_name) NOT LIKE '%portal mandiri%')) THEN 1 ELSE 0 END) AS ch_reseller_cnt,
+                    SUM(CASE WHEN v.reseller_id IS NULL AND (COALESCE(v.reseller_name, '') = '' OR LOWER(v.reseller_name) LIKE '%portal mandiri%') AND LOWER(COALESCE(v.reseller_pay_method, '')) != 'konsinyasi' THEN 1 ELSE 0 END) AS ch_office_cnt,
                     COALESCE(SUM(CASE WHEN v.status IN ('active', 'used', 'expired') THEN v.price ELSE 0 END), 0) AS sold_revenue,
                     COALESCE(SUM(CASE WHEN v.status = 'unused' THEN v.price ELSE 0 END), 0) AS potential_revenue,
                     COALESCE(SUM(CASE WHEN v.status IN ('active', 'used', 'expired') THEN (v.price * COALESCE(v.reseller_commission_pct, 0) / 100.0) ELSE 0 END), 0) AS commission_total
              FROM vouchers v LEFT JOIN routers r ON r.id = v.router_id{$popWhere}",
             $popArg
         );
+
+        $freeStats = $this->db->queryOne(
+            "SELECT COUNT(*) AS total,
+                    SUM(CASE WHEN v.status = 'unused' THEN 1 ELSE 0 END) AS unused_cnt,
+                    SUM(CASE WHEN v.status IN ('active', 'used') THEN 1 ELSE 0 END) AS used_cnt,
+                    SUM(CASE WHEN v.status = 'expired' THEN 1 ELSE 0 END) AS expired_cnt
+             FROM vouchers v LEFT JOIN routers r ON r.id = v.router_id
+             WHERE (v.price <= 0 OR COALESCE(v.is_unlimited, 0) = 1)" . ($popId ? ' AND (r.pop_id = :pid OR v.router_id IS NULL)' : ''),
+            $popArg
+        ) ?: [];
+        $freeHotspotCustomers = $this->db->query(
+            "SELECT c.id, c.customer_code, c.full_name, c.phone, c.area, c.status,
+                    c.bonus_hotspot_username, c.bonus_hotspot_password, c.bonus_hotspot_package_id,
+                    p.name AS package_name, p.mikrotik_profile
+             FROM customers c
+             LEFT JOIN packages p ON p.id = c.bonus_hotspot_package_id
+             WHERE COALESCE(c.bonus_hotspot_enabled, 0) = 1 AND COALESCE(c.bonus_hotspot_username, '') != ''"
+             . ($popId ? ' AND c.pop_id = :pid' : '')
+             . ' ORDER BY c.id DESC LIMIT 200',
+            $popArg
+        );
+        foreach ($freeHotspotCustomers as &$fhc) {
+            $uKey = strtolower(trim((string) ($fhc['bonus_hotspot_username'] ?? '')));
+            $fhc['is_online'] = isset($openAcctSet[$uKey]);
+        }
+        unset($fhc);
+
+        $resellerBillAlerts = $this->db->queryOne(
+            "SELECT SUM(CASE WHEN bill_type = 'kasbon' AND status != 'paid' AND status != 'void' THEN 1 ELSE 0 END) AS kasbon_cnt,
+                    COALESCE(SUM(CASE WHEN bill_type = 'kasbon' AND status != 'paid' AND status != 'void' THEN (total_amount - COALESCE(paid_amount, 0)) ELSE 0 END), 0) AS kasbon_amt,
+                    SUM(CASE WHEN bill_type = 'konsinyasi' AND status != 'paid' AND status != 'void' THEN 1 ELSE 0 END) AS konsinyasi_cnt,
+                    COALESCE(SUM(CASE WHEN bill_type = 'konsinyasi' AND status != 'paid' AND status != 'void' THEN (total_amount - COALESCE(paid_amount, 0)) ELSE 0 END), 0) AS konsinyasi_amt
+             FROM reseller_bills WHERE 1=1" . ($popId ? ' AND pop_id = :pid' : ''),
+            $popArg
+        ) ?: [];
 
         $batches = $this->db->query(
             "SELECT v.batch_code,
@@ -221,14 +294,24 @@ class OperationsController
         );
 
         Response::ok([
-            'items'           => $rows,
-            'total_matching'  => $totalMatching,
-            'stats'           => $stats,
-            'batches'         => $batches,
-            'resellers'       => $resellers,
-            'reseller_agents' => $resellerAgents,
-            'profiles'        => $profiles,
-            'kasbon_batches'  => $kasbonBatches,
+            'items'                  => $rows,
+            'total_matching'         => $totalMatching,
+            'stats'                  => $stats,
+            'channel_counts'         => [
+                'all'        => (int) ($stats['total'] ?? 0),
+                'konsinyasi' => (int) ($stats['ch_konsinyasi_cnt'] ?? 0),
+                'reseller'   => (int) ($stats['ch_reseller_cnt'] ?? 0),
+                'office'     => (int) ($stats['ch_office_cnt'] ?? 0),
+            ],
+            'live_sessions_count'    => count($openAcctSet),
+            'bill_alerts'            => $resellerBillAlerts,
+            'free_stats'             => $freeStats,
+            'free_hotspot_customers' => $freeHotspotCustomers,
+            'batches'                => $batches,
+            'resellers'              => $resellers,
+            'reseller_agents'        => $resellerAgents,
+            'profiles'               => $profiles,
+            'kasbon_batches'         => $kasbonBatches,
         ]);
     }
 
@@ -1787,6 +1870,7 @@ class OperationsController
     {
         $data = $this->voucherMonitor->getMonitorData($popScope, [
             'tab'        => $_GET['tab'] ?? 'online',
+            'channel'    => $_GET['channel'] ?? 'all',
             'router_id'  => $_GET['router_id'] ?? 'all',
             'batch'      => $_GET['batch'] ?? 'all',
             'package_id' => $_GET['package_id'] ?? 'all',

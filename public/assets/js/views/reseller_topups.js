@@ -1,30 +1,18 @@
 /**
  * VizBill — Riwayat Isi Saldo Mitra (Persetujuan Top-Up Portal, Isi Saldo Deposit & Mutasi Buku Besar)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.46';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle } from './shared.js?v=11.47';
 
 let _rtTab = 'ledger';
-let _rtFilters = { reseller_id: '', tx_type: 'topup_only', date_from: '', date_to: '', q: '' };
+let _rtFilters = { reseller_id: '', tx_type: 'all', date_from: '', date_to: '', q: '' };
 let _rtCache = { kpis: {}, pending_requests: [], requests: [], ledger: [], resellers: [] };
 
-function txTypeBadge(txType, r = null) {
-  if (r && txType === 'topup' && r.reference_type === 'reseller_bill') {
-    const paid = r.status === 'completed';
-    return `<span class="badge badge-warning inv-tag-xs">⏳ Isi Saldo Kasbon</span>`
-      + (paid
-        ? `<span class="badge badge-success inv-tag-xs" style="margin-left:4px;">✓ Kasbon Lunas</span>`
-        : `<span class="badge badge-warning inv-tag-xs" style="margin-left:4px;">⏳ Kasbon Belum Lunas</span><button type="button" class="btn btn-ghost btn-sm inv-btn-xs" style="padding:1px 6px;font-size:10px;margin-left:4px;" onclick="App.navigate('reseller_billing')">Penagihan →</button>`);
-  }
-  const m = {
-    topup:            ['💳 Top-Up Saldo', 'badge-success'],
-    settlement:       ['💵 Setoran / Lunas', 'badge-info'],
-    adjustment:       ['⚖ Penyesuaian', 'badge-warning'],
-    voucher_purchase: ['🎫 Order Voucher', 'badge-purple'],
-    bill_payment:     ['🧾 Bayar Tagihan', 'badge-muted'],
-  };
-  const [lbl, cls] = m[txType] || [String(txType || '-').toUpperCase(), 'badge-muted'];
-  const extra = txType === 'topup' ? '<span class="badge badge-success inv-tag-xs" style="margin-left:4px;">✓ Masuk Kas</span>' : '';
-  return `<span class="badge ${cls} inv-tag-xs">${lbl}</span>${extra}`;
+function fmtRtDate(dt) {
+  if (!dt) return '-';
+  const d = String(dt).slice(0, 10).split('-');
+  if (d.length !== 3) return dt;
+  const m = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  return `${Number(d[2])} ${m[Math.max(0, Number(d[1]) - 1)] || d[1]} ${d[0]}`;
 }
 
 export async function reseller_topups(el, forcedTab = null) {
@@ -54,9 +42,8 @@ export async function reseller_topups(el, forcedTab = null) {
   }
 
   const activeFilterCnt = [
-    _rtFilters.q,
     Boolean(_rtFilters.reseller_id),
-    _rtFilters.tx_type !== 'topup_only',
+    _rtFilters.tx_type !== 'all',
     Boolean(_rtFilters.date_from),
     Boolean(_rtFilters.date_to),
   ].filter(Boolean).length;
@@ -70,6 +57,9 @@ export async function reseller_topups(el, forcedTab = null) {
     date_to: _rtFilters.date_to,
     q: _rtFilters.q,
   }).toString();
+
+  const saldoMasuk = Number(k.total_saldo_masuk || k.total_topup_in || 0);
+  const saldoTerpakai = Number(k.total_saldo_terpakai || 0);
 
   el.innerHTML = `
     <div class="fin-page">
@@ -103,136 +93,161 @@ export async function reseller_topups(el, forcedTab = null) {
         </div>
       </div>` : ''}
 
-      <div class="fin-cmd-bar">
-        <div class="fin-cmd-top">
-          <div class="fin-tab-pills">
-            <button type="button" class="fin-tab-pill ${_rtTab === 'ledger' ? 'active' : ''}" onclick="Views.switchTopupTab('ledger')">
-              <span>Riwayat Isi &amp; Mutasi Saldo</span><span class="fin-tab-cnt">${ledger.length}</span>
-            </button>
-            <button type="button" class="fin-tab-pill ${_rtTab === 'requests' ? 'active' : ''}" onclick="Views.switchTopupTab('requests')">
-              <span>Pengajuan Top-Up Portal</span><span class="fin-tab-cnt">${requests.length}</span>
-            </button>
-          </div>
-          <div class="fin-cmd-actions">
-            ${_rtTab === 'ledger' ? renderFinFilterToggle('rt', 'rtFilterPanel', 'rtFilterToggleBtn', 'rtQuickResetBtn', activeFilterCnt, 'Views.resetTopupFilters()') : ''}
-            <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openTopupDirectModal()">💳 + Isi Saldo Mitra</button>
-            <a class="btn btn-ghost btn-sm" href="api.php?${csvParams}" target="_blank">⬇ CSV</a>
+      <div class="ex-banner-top">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="width:38px;height:38px;border-radius:10px;background:#0f172a;color:#38bdf8;display:inline-flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">💳</div>
+          <div>
+            <b style="font-size:14px;">Riwayat Saldo &amp; Keuangan Reseller</b>
+            <div class="text-muted" style="font-size:11.5px;">Mutasi dompet reseller, pembelian voucher, loket biller, dan kasbon</div>
           </div>
         </div>
-
-        ${_rtTab === 'ledger' ? `
-        <div id="rtFilterPanel" class="fin-filter-panel ${filterOpen ? '' : 'is-hidden'}">
-          <div class="fin-filter-grid">
-            <div>
-              <label class="fin-filter-lbl">Cari No TX / Mitra / Catatan</label>
-              <input id="rtQueryInp" class="input" placeholder="🔍 MTX/..., TOP/..., nama mitra..." value="${esc(_rtFilters.q)}" onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyTopupFilters();}">
-            </div>
-            <div>
-              <label class="fin-filter-lbl">Mitra Reseller / Biller</label>
-              <select id="rtResSel" class="input" onchange="Views.applyTopupFilters()">
-                <option value="">Semua Mitra</option>
-                ${resellers.map(r => `<option value="${r.id}" ${String(_rtFilters.reseller_id) === String(r.id) ? 'selected' : ''}>${esc(r.name)} (${esc(r.code)})</option>`).join('')}
-              </select>
-            </div>
-            <div>
-              <label class="fin-filter-lbl">Jenis Riwayat</label>
-              <select id="rtTypeSel" class="input" onchange="Views.applyTopupFilters()">
-                <option value="topup_only" ${_rtFilters.tx_type === 'topup_only' ? 'selected' : ''}>Isi Saldo, Koreksi &amp; Pelunasan</option>
-                <option value="topup" ${_rtFilters.tx_type === 'topup' ? 'selected' : ''}>Hanya Top-Up Deposit</option>
-                <option value="adjustment" ${_rtFilters.tx_type === 'adjustment' ? 'selected' : ''}>Hanya Penyesuaian Saldo</option>
-                <option value="settlement" ${_rtFilters.tx_type === 'settlement' ? 'selected' : ''}>Pelunasan Kasbon / Konsinyasi</option>
-                <option value="all" ${_rtFilters.tx_type === 'all' ? 'selected' : ''}>Semua Mutasi (Termasuk Debit Order)</option>
-              </select>
-            </div>
-            <div>
-              <label class="fin-filter-lbl">Dari Tanggal</label>
-              <input id="rtFromInp" type="date" class="input" value="${esc(_rtFilters.date_from)}" onchange="Views.applyTopupFilters()">
-            </div>
-            <div>
-              <label class="fin-filter-lbl">Sampai Tanggal</label>
-              <input id="rtToInp" type="date" class="input" value="${esc(_rtFilters.date_to)}" onchange="Views.applyTopupFilters()">
-            </div>
-          </div>
-          <div style="display:flex;justify-content:flex-end;gap:6px;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyTopupFilters()">Terapkan</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetTopupFilters()">↺ Reset</button>
-          </div>
-        </div>` : ''}
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <a class="btn btn-ghost btn-sm" href="api.php?${csvParams}" target="_blank">⬇ CSV</a>
+          <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="Views.openTopupDirectModal()">+ Isi Saldo Manual</button>
+        </div>
       </div>
 
-      ${renderFinKpis([
-        {
-          key: 'ledger', tone: 'fin-tone-emerald',
-          title: 'Total Isi Saldo Masuk', value: fmtRp(k.total_topup_in || 0),
-          pill: `${Number(k.topup_count || 0)}x top-up`, valStyle: 'color:var(--emerald);',
-          meta: Number(k.kasbon_unpaid_count || 0) > 0
-            ? `Piutang Top-Up Kasbon: ${fmtRp(k.kasbon_unpaid_amount || 0)} (${Number(k.kasbon_unpaid_count || 0)} tagihan)`
-            : 'Tercatat otomatis di Keuangan & Buku Kas Global',
-          onclick: "Views.switchTopupTab('ledger')",
-        },
-        {
-          key: 'requests', tone: 'fin-tone-amber',
-          title: 'Menunggu Persetujuan', value: fmtRp(k.pending_amount || 0),
-          pill: `${Number(k.pending_count || 0)} pengajuan`,
-          meta: 'Konfirmasi transfer top-up dari Portal Mitra',
-          onclick: "Views.switchTopupTab('requests')",
-        },
-        {
-          key: 'balance', tone: 'fin-tone-slate',
-          title: 'Saldo Deposit Aktif', value: fmtRp(k.total_deposit_balance || 0),
-          pill: 'Total Saldo',
-          meta: `Limit Kasbon Mitra: ${fmtRp(k.total_credit_limit || 0)}`,
-          onclick: "App.navigate('reseller_partners')",
-        },
-        {
-          key: 'adj', tone: 'fin-tone-violet',
-          title: 'Penyesuaian &amp; Setoran', value: String(Number(k.adj_count || 0)),
-          pill: 'Mutasi Lain',
-          meta: 'Koreksi kredit/debit &amp; pelunasan kasbon',
-        },
-      ], _rtTab, 4)}
+      <div class="ex-kpi-row ex-kpi-4">
+        <div class="ex-kpi-card ex-kpi-dark" onclick="App.navigate('reseller_partners')">
+          <div>
+            <div class="ex-kpi-lbl">TOTAL SALDO BEREDAR</div>
+            <div class="ex-kpi-val">${fmtRp(k.total_deposit_balance || 0)}</div>
+            <div class="ex-kpi-sub">Aktif di ${Number(k.active_balance_agents || 0)} reseller</div>
+          </div>
+          <div class="ex-kpi-ico">💼</div>
+        </div>
+        <div class="ex-kpi-card" style="--ex-accent:#10b981;" onclick="Views.switchTopupTab('ledger')">
+          <div>
+            <div class="ex-kpi-lbl">TOTAL SALDO MASUK</div>
+            <div class="ex-kpi-val" style="color:var(--emerald);">+ ${fmtRp(saldoMasuk)}</div>
+            <div class="ex-kpi-sub">${Number(k.kasbon_unpaid_count || 0) > 0 ? `Piutang Kasbon: ${fmtRp(k.kasbon_unpaid_amount || 0)}` : 'Kasbon, Tunai & Gateway'}</div>
+          </div>
+          <div class="ex-kpi-ico">↑</div>
+        </div>
+        <div class="ex-kpi-card" style="--ex-accent:#f43f5e;" onclick="Views.switchTopupTab('ledger')">
+          <div>
+            <div class="ex-kpi-lbl">SALDO TERPAKAI</div>
+            <div class="ex-kpi-val" style="color:var(--rose);">- ${fmtRp(saldoTerpakai)}</div>
+            <div class="ex-kpi-sub">Voucher &amp; Tagihan Loket</div>
+          </div>
+          <div class="ex-kpi-ico">↓</div>
+        </div>
+        <div class="ex-kpi-card ${_rtTab === 'requests' ? 'is-active' : ''}" style="--ex-accent:#f59e0b;" onclick="Views.switchTopupTab('requests')">
+          <div>
+            <div class="ex-kpi-lbl">PERMINTAAN PENDING</div>
+            <div class="ex-kpi-val" style="color:#d97706;">${Number(k.pending_count || 0)} <span style="font-size:12px;font-weight:700;">Pengajuan</span></div>
+            <div class="ex-kpi-sub">Selesai (${requests.length} riwayat)</div>
+          </div>
+          <div class="ex-kpi-ico">🕒</div>
+        </div>
+      </div>
 
-      <div class="card" style="padding:14px 16px;">
+      <div class="ex-ch-tabs">
+        <button type="button" class="ex-ch-pill ${_rtTab === 'ledger' ? 'is-active' : ''}" onclick="Views.switchTopupTab('ledger')">
+          <span>💳 Mutasi Saldo (Kredit &amp; Debit)</span><span class="ex-ch-cnt">${ledger.length}</span>
+        </button>
+        <button type="button" class="ex-ch-pill ${_rtTab === 'requests' ? 'is-active' : ''}" onclick="Views.switchTopupTab('requests')">
+          <span>🧾 Permintaan &amp; Top Up Saldo</span><span class="ex-ch-cnt">${requests.length}</span>
+        </button>
+      </div>
+
+      ${_rtTab === 'ledger' ? `
+      <div class="ex-filter-bar">
+        <div class="ex-search-wrap">
+          <span class="ex-search-ico">🔍</span>
+          <input id="rtQueryInp" class="input" placeholder="Cari keterangan, kode ref, nama..." value="${esc(_rtFilters.q)}" onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyTopupFilters();}">
+        </div>
+        ${renderFinFilterToggle('rt', 'rtFilterPanel', 'rtFilterToggleBtn', 'rtQuickResetBtn', activeFilterCnt, 'Views.resetTopupFilters()')}
+      </div>
+      <div id="rtFilterPanel" class="fin-filter-panel ${filterOpen ? '' : 'is-hidden'}" style="margin-bottom:12px;">
+        <div class="fin-filter-grid">
+          <div>
+            <label class="fin-filter-lbl">Mitra Reseller / Biller</label>
+            <select id="rtResSel" class="input" onchange="Views.applyTopupFilters()">
+              <option value="">Semua Mitra</option>
+              ${resellers.map(r => `<option value="${r.id}" ${String(_rtFilters.reseller_id) === String(r.id) ? 'selected' : ''}>${esc(r.name)} (${esc(r.code)})</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="fin-filter-lbl">Jenis Mutasi</label>
+            <select id="rtTypeSel" class="input" onchange="Views.applyTopupFilters()">
+              <option value="all" ${_rtFilters.tx_type === 'all' ? 'selected' : ''}>Semua Mutasi (Kredit &amp; Debit)</option>
+              <option value="topup_only" ${_rtFilters.tx_type === 'topup_only' ? 'selected' : ''}>Isi Saldo, Koreksi &amp; Pelunasan</option>
+              <option value="topup" ${_rtFilters.tx_type === 'topup' ? 'selected' : ''}>Hanya Top-Up Deposit</option>
+              <option value="adjustment" ${_rtFilters.tx_type === 'adjustment' ? 'selected' : ''}>Hanya Penyesuaian Saldo</option>
+              <option value="settlement" ${_rtFilters.tx_type === 'settlement' ? 'selected' : ''}>Pelunasan Kasbon / Konsinyasi</option>
+            </select>
+          </div>
+          <div>
+            <label class="fin-filter-lbl">Dari Tanggal</label>
+            <input id="rtFromInp" type="date" class="input mono" value="${esc(_rtFilters.date_from)}" onchange="Views.applyTopupFilters()">
+          </div>
+          <div>
+            <label class="fin-filter-lbl">Sampai Tanggal</label>
+            <input id="rtToInp" type="date" class="input mono" value="${esc(_rtFilters.date_to)}" onchange="Views.applyTopupFilters()">
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:6px;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyTopupFilters()">Terapkan</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetTopupFilters()">↺ Reset</button>
+        </div>
+      </div>` : ''}
+
+      <div class="card" style="padding:12px 14px;">
         ${_rtTab === 'ledger' ? `
           <div class="table-wrap">
             <table class="data-table gcb-table">
               <thead>
                 <tr>
-                  <th>No TX &amp; Tanggal</th>
-                  <th>Mitra Reseller / Biller</th>
-                  <th>Jenis &amp; Referensi</th>
-                  <th>Metode &amp; Petugas</th>
-                  <th class="text-right">Nominal Mutasi</th>
-                  <th class="text-right">Saldo Sebelum → Sesudah</th>
+                  <th>WAKTU &amp; TANGGAL</th>
+                  <th>RESELLER</th>
+                  <th>TIPE</th>
+                  <th>NOMINAL</th>
+                  <th>KETERANGAN &amp; REFERENSI</th>
+                  <th class="text-right">AKSI</th>
                 </tr>
               </thead>
               <tbody>
                 ${ledger.length ? ledger.map(r => {
                   const isDebit = r.direction === 'debit';
+                  const waPhone = String(r.reseller_phone || '').replace(/\D+/g, '').replace(/^0/, '62');
+                  const canDelete = !['voucher_purchase', 'bill_payment', 'bill_settlement', 'kasbon_repay'].includes(String(r.tx_type || '')) && r.reference_type !== 'reseller_bill_payment';
                   return `
                     <tr>
-                      <td>
-                        <div class="mono" style="font-weight:700;color:var(--accent);">${esc(r.tx_no)}</div>
-                        <div class="text-muted mono" style="font-size:10.5px;">${esc(String(r.created_at || '').slice(0, 16))}</div>
+                      <td style="white-space:nowrap;">
+                        <div style="font-weight:700;font-size:12.5px;">${esc(fmtRtDate(r.created_at))}</div>
+                        <div class="text-muted mono" style="font-size:10.5px;">${esc(String(r.created_at || '').slice(11, 16).replace(':', '.'))} WIB</div>
                       </td>
                       <td>
-                        <div style="font-weight:700;">${esc(r.reseller_name)}</div>
-                        <div class="text-muted mono" style="font-size:10.5px;">${esc(r.reseller_code)}</div>
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                          <b style="font-size:12.5px;">${esc(r.reseller_name)}</b>
+                          ${r.reseller_area ? `<span class="badge badge-info inv-tag-xs">${esc(r.reseller_area)}</span>` : ''}
+                        </div>
+                        <div class="mono text-muted" style="font-size:10.5px;display:flex;align-items:center;gap:6px;">
+                          <span>${esc(r.reseller_phone || r.reseller_code)}</span>
+                          ${waPhone ? `<a href="https://wa.me/${waPhone}" target="_blank" style="color:var(--emerald);font-weight:700;text-decoration:none;">🟢 WA</a>` : ''}
+                        </div>
                       </td>
                       <td>
-                        <div>${txTypeBadge(r.tx_type, r)} ${r.reference_code ? `<span class="mono text-muted" style="font-size:10.5px;margin-left:4px;">${esc(r.reference_code)}</span>` : ''}${r.bill_due_date ? `<span class="mono text-muted" style="font-size:10.5px;margin-left:6px;">• Tempo: ${esc(r.bill_due_date)}</span>` : ''}</div>
-                        ${r.notes ? `<div class="text-muted" style="font-size:11px;margin-top:2px;">${esc(r.notes)}</div>` : ''}
+                        <span class="badge ${isDebit ? 'badge-danger' : 'badge-success'} inv-tag-xs">${isDebit ? '− - DEBIT (Keluar)' : '+ KREDIT (Masuk)'}</span>
                       </td>
+                      <td class="mono" style="font-weight:800;white-space:nowrap;color:${isDebit ? 'var(--rose)' : 'var(--emerald)'};">${isDebit ? '-' : '+'} ${fmtRp(r.net_amount)}</td>
                       <td>
-                        <div style="font-weight:600;font-size:12px;">${esc(r.payment_method || '-')}</div>
-                        <div class="text-muted" style="font-size:10.5px;">Oleh: ${esc(r.created_by || 'System')}</div>
+                        <div style="font-size:12px;font-weight:600;">${esc(r.notes || r.tx_type || '-')}</div>
+                        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:3px;">
+                          ${r.reference_code ? `<span class="badge badge-muted mono inv-tag-xs">Ref: ${esc(r.reference_code)}</span>` : `<span class="badge badge-muted mono inv-tag-xs">${esc(r.tx_no)}</span>`}
+                          ${r.tx_type === 'topup' && r.reference_type === 'reseller_bill' ? `<span class="badge ${r.status === 'completed' ? 'badge-success' : 'badge-warning'} inv-tag-xs">${r.status === 'completed' ? '✓ Kasbon Lunas' : '⏳ Kasbon'}</span>` : ''}
+                          ${r.bill_due_date ? `<span class="badge badge-muted inv-tag-xs">Tempo: ${esc(r.bill_due_date)}</span>` : ''}
+                        </div>
                       </td>
-                      <td class="text-right mono" style="font-weight:800;color:${isDebit ? 'var(--rose)' : 'var(--emerald)'};">${isDebit ? '-' : '+'}${fmtRp(r.net_amount)}</td>
-                      <td class="text-right mono" style="font-size:11.5px;">
-                        <span class="text-muted">${fmtRp(r.balance_before)}</span> → <b style="color:var(--text-primary);">${fmtRp(r.balance_after)}</b>
+                      <td class="text-right" style="white-space:nowrap;">
+                        <div style="display:inline-flex;gap:4px;">
+                          <button type="button" class="btn btn-emerald btn-sm inv-btn-xs" onclick="Views.openTopupDirectModal(${r.reseller_id}, 'topup')">+ Isi Saldo</button>
+                          <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.openTopupDirectModal(${r.reseller_id}, 'adjustment_credit')">✎ Koreksi</button>
+                          ${canDelete ? `<button type="button" class="btn btn-danger btn-sm inv-btn-xs" onclick="Views.deleteTopupTxItem(${r.id}, '${escJs(r.tx_no)}')">🗑 Hapus</button>` : ''}
+                        </div>
                       </td>
-                    </tr>
-                  `;
+                    </tr>`;
                 }).join('') : '<tr><td colspan="6" class="text-center text-muted" style="padding:32px;">Belum ada riwayat isi saldo pada filter ini.</td></tr>'}
               </tbody>
             </table>
@@ -315,12 +330,23 @@ function applyTopupFilters() {
 }
 
 function resetTopupFilters() {
-  _rtFilters = { reseller_id: '', tx_type: 'topup_only', date_from: '', date_to: '', q: '' };
+  _rtFilters = { reseller_id: '', tx_type: 'all', date_from: '', date_to: '', q: '' };
   const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) reseller_topups(vc);
 }
 
-function openTopupDirectModal() {
+async function deleteTopupTxItem(txId, txNo) {
+  if (!confirm(`Hapus & kembalikan mutasi saldo ${txNo}?\n\nSaldo mitra akan dikembalikan sesuai mutasi sebelumnya (dan tagihan kasbon terkait dibatalkan jika belum ada setoran).`)) return;
+  try {
+    const res = await api('reseller_tx_delete', { method: 'POST', params: { id: txId }, body: { id: txId } });
+    toast(res.message, 'warning');
+    window.App?.refreshNavBadges?.();
+    const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
+    if (vc) reseller_topups(vc);
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+function openTopupDirectModal(preselectResellerId = null, preselectTxType = 'topup') {
   const list = (_rtCache.resellers || []).filter(r => r.status === 'active');
   if (!list.length) {
     toast('Belum ada Mitra Reseller / Biller aktif. Daftarkan mitra terlebih dahulu.', 'warning');
@@ -334,17 +360,17 @@ function openTopupDirectModal() {
         <div class="form-group full">
           <label class="form-label">Pilih Mitra Reseller / Biller *</label>
           <select id="rtAgentSel" class="input" name="reseller_id" required>
-            ${list.map(r => `<option value="${r.id}" data-bal="${r.balance}" data-area="${esc(r.area || '')}">${esc(r.name)} (${esc(r.code)}) — Saldo: ${fmtRp(r.balance)}</option>`).join('')}
+            ${list.map(r => `<option value="${r.id}" data-bal="${r.balance}" data-area="${esc(r.area || '')}" ${Number(preselectResellerId || 0) === Number(r.id) ? 'selected' : ''}>${esc(r.name)} (${esc(r.code)}) — Saldo: ${fmtRp(r.balance)}</option>`).join('')}
           </select>
         </div>
         <div class="form-group full">
           <label class="form-label">Jenis Mutasi *</label>
           <select id="rtMutType" class="input" name="tx_type">
-            <option value="topup">💳 Top-Up Deposit Tunai / Transfer (+ Masuk Buku Kas Global)</option>
-            <option value="topup_kasbon">⏳ Isi Saldo Kasbon / Tempo (Masuk Penagihan Reseller)</option>
-            <option value="settlement">💵 Koreksi Setoran Saldo (+ Kredit)</option>
-            <option value="adjustment_credit">⚖ Koreksi Tambah Saldo (+ Kredit)</option>
-            <option value="adjustment_debit">⚖ Koreksi Potong Saldo (- Debit)</option>
+            <option value="topup" ${preselectTxType === 'topup' ? 'selected' : ''}>💳 Top-Up Deposit Tunai / Transfer (+ Masuk Buku Kas Global)</option>
+            <option value="topup_kasbon" ${preselectTxType === 'topup_kasbon' ? 'selected' : ''}>⏳ Isi Saldo Kasbon / Tempo (Masuk Penagihan Reseller)</option>
+            <option value="settlement" ${preselectTxType === 'settlement' ? 'selected' : ''}>💵 Koreksi Setoran Saldo (+ Kredit)</option>
+            <option value="adjustment_credit" ${preselectTxType === 'adjustment_credit' ? 'selected' : ''}>⚖ Koreksi Tambah Saldo (+ Kredit)</option>
+            <option value="adjustment_debit" ${preselectTxType === 'adjustment_debit' ? 'selected' : ''}>⚖ Koreksi Potong Saldo (- Debit)</option>
           </select>
         </div>
         <div class="form-group" id="rtPayMethodWrap">
@@ -556,4 +582,5 @@ export const exportsMap = {
   openTopupDirectModal,
   openTopupProofModal,
   reviewTopupRequestItem,
+  deleteTopupTxItem,
 };

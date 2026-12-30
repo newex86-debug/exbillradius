@@ -69,20 +69,28 @@ class ResellerService
 
         $agentsRaw = $this->db->query(
             "SELECT r.*, p.code AS pop_code, p.name AS pop_name,
+                    pr.code AS parent_code, pr.name AS parent_name,
+                    COALESCE((SELECT COUNT(*) FROM resellers ch WHERE ch.parent_reseller_id = r.id), 0) AS downline_count,
                     COALESCE((SELECT COUNT(*) FROM reseller_transactions t WHERE t.reseller_id = r.id AND t.tx_type = 'voucher_purchase' AND t.status = 'completed'), 0) AS voucher_orders,
                     COALESCE((SELECT SUM(t.gross_amount) FROM reseller_transactions t WHERE t.reseller_id = r.id AND t.tx_type = 'voucher_purchase' AND t.status = 'completed'), 0) AS voucher_volume,
                     COALESCE((SELECT COUNT(*) FROM reseller_transactions t WHERE t.reseller_id = r.id AND t.tx_type = 'bill_payment' AND t.status = 'completed'), 0) AS bill_count,
                     COALESCE((SELECT SUM(t.gross_amount) FROM reseller_transactions t WHERE t.reseller_id = r.id AND t.tx_type = 'bill_payment' AND t.status = 'completed'), 0) AS bill_volume
              FROM resellers r
              LEFT JOIN pops p ON p.id = r.pop_id
+             LEFT JOIN resellers pr ON pr.id = r.parent_reseller_id
              WHERE " . implode(' AND ', $where) . "
-             ORDER BY r.status ASC, r.balance DESC, r.id DESC",
+             ORDER BY COALESCE(r.is_master_biller, 0) DESC, r.status ASC, r.balance DESC, r.id DESC",
             $params
         );
 
         $agents = [];
         foreach ($agentsRaw as $row) {
             $a = $this->sanitizeAgent($row);
+            $a['is_master_biller'] = !empty($row['is_master_biller']) ? 1 : 0;
+            $a['parent_reseller_id'] = !empty($row['parent_reseller_id']) ? (int) $row['parent_reseller_id'] : null;
+            $a['parent_code'] = (string) ($row['parent_code'] ?? '');
+            $a['parent_name'] = (string) ($row['parent_name'] ?? '');
+            $a['downline_count'] = (int) ($row['downline_count'] ?? 0);
             $a['voucher_orders'] = (int) ($row['voucher_orders'] ?? 0);
             $a['voucher_volume'] = (float) ($row['voucher_volume'] ?? 0);
             $a['bill_count'] = (int) ($row['bill_count'] ?? 0);
@@ -241,6 +249,12 @@ class ResellerService
         $creditLimit = max(0.0, (float) ($in['credit_limit'] ?? 0));
         $pinPlain = trim((string) ($in['pin'] ?? ''));
 
+        $isMasterBiller = !empty($in['is_master_biller']) ? 1 : 0;
+        $parentResellerId = !empty($in['parent_reseller_id']) ? (int) $in['parent_reseller_id'] : null;
+        if ($id > 0 && $parentResellerId === $id) {
+            $parentResellerId = null;
+        }
+
         $now = date('Y-m-d H:i:s');
         $data = [
             'name' => $name,
@@ -252,6 +266,8 @@ class ResellerService
             'pop_id' => $popId,
             'agent_type' => $agentType,
             'tier' => $tier,
+            'is_master_biller' => $isMasterBiller,
+            'parent_reseller_id' => $parentResellerId,
             'credit_limit' => $creditLimit,
             'voucher_discount_pct' => $vDisc,
             'biller_fee_type' => $feeType,
@@ -1284,33 +1300,53 @@ class ResellerService
         $allStats = $this->db->queryOne(
             "SELECT COUNT(*) AS total_agents,
                     SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_agents,
+                    SUM(CASE WHEN status != 'active' THEN 1 ELSE 0 END) AS inactive_agents,
                     SUM(CASE WHEN agent_type = 'voucher' THEN 1 ELSE 0 END) AS voucher_only,
                     SUM(CASE WHEN agent_type = 'both' THEN 1 ELSE 0 END) AS both_agents,
                     SUM(CASE WHEN agent_type = 'biller' THEN 1 ELSE 0 END) AS biller_only,
+                    SUM(CASE WHEN COALESCE(is_master_biller, 0) = 1 THEN 1 ELSE 0 END) AS master_biller_count,
+                    SUM(CASE WHEN COALESCE(is_master_biller, 0) = 0 THEN 1 ELSE 0 END) AS loket_biasa_count,
                     COALESCE(SUM(CASE WHEN balance > 0 THEN balance ELSE 0 END), 0) AS total_deposit,
                     COALESCE(SUM(credit_limit), 0) AS total_credit_limit,
                     COALESCE(SUM(commission_balance), 0) AS total_commission
              FROM resellers{$popWhere}",
             $popArg
         ) ?: [];
+        $masterBillers = $this->db->query(
+            "SELECT id, code, name, area FROM resellers WHERE COALESCE(is_master_biller, 0) = 1"
+            . ($popScope ? ' AND pop_id = :pid' : '')
+            . ' ORDER BY name ASC',
+            $popArg
+        );
+        $bookingCandidates = $this->db->query(
+            "SELECT id, customer_code, full_name, phone, address, area, odp_id, status
+             FROM customers
+             WHERE status IN ('booking','scheduled','installation','pending_activation')
+             ORDER BY id DESC LIMIT 40"
+        );
         $pops = $this->db->query(
             'SELECT id, code, name, city FROM pops' . ($popScope ? ' WHERE id = :pid' : '') . ' ORDER BY id ASC',
             $popArg
         );
         return [
             'kpis' => [
-                'total_agents'       => (int) ($allStats['total_agents'] ?? 0),
-                'active_agents'      => (int) ($allStats['active_agents'] ?? 0),
-                'voucher_only'       => (int) ($allStats['voucher_only'] ?? 0),
-                'both_agents'        => (int) ($allStats['both_agents'] ?? 0),
-                'biller_only'        => (int) ($allStats['biller_only'] ?? 0),
-                'total_deposit'      => (float) ($allStats['total_deposit'] ?? 0),
-                'total_credit_limit' => (float) ($allStats['total_credit_limit'] ?? 0),
-                'total_commission'   => (float) ($allStats['total_commission'] ?? 0),
-                'pending_topups'     => (int) ($dash['kpis']['pending_topups'] ?? 0),
+                'total_agents'        => (int) ($allStats['total_agents'] ?? 0),
+                'active_agents'       => (int) ($allStats['active_agents'] ?? 0),
+                'inactive_agents'     => (int) ($allStats['inactive_agents'] ?? 0),
+                'voucher_only'        => (int) ($allStats['voucher_only'] ?? 0),
+                'both_agents'         => (int) ($allStats['both_agents'] ?? 0),
+                'biller_only'         => (int) ($allStats['biller_only'] ?? 0),
+                'master_biller_count' => (int) ($allStats['master_biller_count'] ?? 0),
+                'loket_biasa_count'   => (int) ($allStats['loket_biasa_count'] ?? 0),
+                'total_deposit'       => (float) ($allStats['total_deposit'] ?? 0),
+                'total_credit_limit'  => (float) ($allStats['total_credit_limit'] ?? 0),
+                'total_commission'    => (float) ($allStats['total_commission'] ?? 0),
+                'pending_topups'      => (int) ($dash['kpis']['pending_topups'] ?? 0),
             ],
-            'agents' => $dash['agents'],
-            'pops'   => $pops,
+            'agents'             => $dash['agents'],
+            'master_billers'     => $masterBillers,
+            'booking_candidates' => $bookingCandidates,
+            'pops'               => $pops,
         ];
     }
 
@@ -1538,6 +1574,7 @@ class ResellerService
 
         $ledger = $this->db->query(
             "SELECT t.*, r.code AS reseller_code, r.name AS reseller_name, r.agent_type, r.owner_name,
+                    r.phone AS reseller_phone, r.area AS reseller_area,
                     rb.due_date AS bill_due_date, rb.status AS bill_status, rb.paid_amount AS bill_paid_amount
              FROM reseller_transactions t
              JOIN resellers r ON r.id = t.reseller_id
@@ -1551,6 +1588,7 @@ class ResellerService
         $popWhere = $popScope ? ' AND pop_id = :pid' : '';
         $balAgg = $this->db->queryOne(
             "SELECT COALESCE(SUM(CASE WHEN balance > 0 THEN balance ELSE 0 END), 0) AS total_deposit,
+                    SUM(CASE WHEN balance > 0 THEN 1 ELSE 0 END) AS active_balance_agents,
                     COALESCE(SUM(credit_limit), 0) AS total_credit_limit
              FROM resellers WHERE 1=1{$popWhere}",
             $popArg
@@ -1558,6 +1596,8 @@ class ResellerService
         $txAgg = $this->db->queryOne(
             "SELECT COALESCE(SUM(CASE WHEN tx_type = 'topup' AND COALESCE(reference_type, '') NOT IN ('reseller_bill', 'reseller_bill_payment') THEN net_amount ELSE 0 END), 0) AS topup_in,
                     SUM(CASE WHEN tx_type = 'topup' AND COALESCE(reference_type, '') NOT IN ('reseller_bill', 'reseller_bill_payment') THEN 1 ELSE 0 END) AS topup_cnt,
+                    COALESCE(SUM(CASE WHEN direction = 'credit' AND tx_type IN ('topup', 'adjustment') THEN ABS(net_amount) ELSE 0 END), 0) AS total_saldo_masuk,
+                    COALESCE(SUM(CASE WHEN direction = 'debit' THEN ABS(net_amount) ELSE 0 END), 0) AS total_saldo_terpakai,
                     COALESCE(SUM(CASE WHEN tx_type = 'topup' AND reference_type = 'reseller_bill' AND status = 'unpaid' THEN net_amount ELSE 0 END), 0) AS kasbon_unpaid_amt,
                     SUM(CASE WHEN tx_type = 'topup' AND reference_type = 'reseller_bill' AND status = 'unpaid' THEN 1 ELSE 0 END) AS kasbon_unpaid_cnt,
                     SUM(CASE WHEN tx_type IN ('adjustment', 'settlement') THEN 1 ELSE 0 END) AS adj_cnt
@@ -1580,12 +1620,15 @@ class ResellerService
         return [
             'kpis' => [
                 'total_topup_in'        => round((float) ($txAgg['topup_in'] ?? 0), 2),
+                'total_saldo_masuk'     => round((float) ($txAgg['total_saldo_masuk'] ?? 0), 2),
+                'total_saldo_terpakai'  => round((float) ($txAgg['total_saldo_terpakai'] ?? 0), 2),
                 'topup_count'           => (int) ($txAgg['topup_cnt'] ?? 0),
                 'kasbon_unpaid_amount'  => round((float) ($txAgg['kasbon_unpaid_amt'] ?? 0), 2),
                 'kasbon_unpaid_count'   => (int) ($txAgg['kasbon_unpaid_cnt'] ?? 0),
                 'pending_count'         => count($pendingReqs),
                 'pending_amount'        => round($pendingAmt, 2),
                 'total_deposit_balance' => round((float) ($balAgg['total_deposit'] ?? 0), 2),
+                'active_balance_agents' => (int) ($balAgg['active_balance_agents'] ?? 0),
                 'total_credit_limit'    => round((float) ($balAgg['total_credit_limit'] ?? 0), 2),
                 'adj_count'             => (int) ($txAgg['adj_cnt'] ?? 0),
             ],
@@ -1594,6 +1637,91 @@ class ResellerService
             'ledger'           => $ledger,
             'resellers'        => $resellers,
         ];
+    }
+
+    public function deleteManualTx(int $id, array $actor, ?int $popScope = null): array
+    {
+        $tx = $this->db->queryOne(
+            'SELECT t.*, r.name AS reseller_name, r.balance AS reseller_balance, r.pop_id AS r_pop_id FROM reseller_transactions t JOIN resellers r ON r.id = t.reseller_id WHERE t.id = :id',
+            [':id' => $id]
+        );
+        if (!$tx) {
+            throw new \RuntimeException('Transaksi mutasi saldo tidak ditemukan.');
+        }
+        if ($popScope && !empty($tx['r_pop_id']) && (int) $tx['r_pop_id'] !== $popScope) {
+            throw new \RuntimeException('Transaksi berada di luar wilayah POP Anda.');
+        }
+        $txType = (string) ($tx['tx_type'] ?? '');
+        $refType = (string) ($tx['reference_type'] ?? '');
+        if (in_array($txType, ['voucher_purchase', 'bill_payment', 'bill_settlement', 'kasbon_repay'], true) || $refType === 'reseller_bill_payment') {
+            throw new \RuntimeException('Mutasi pembelian voucher / transaksi loket / pelunasan tidak bisa dihapus langsung. Gunakan Void/Batalkan di menu asal (Setoran/Voucher).');
+        }
+
+        $pdo = $this->db->pdo();
+        $pdo->beginTransaction();
+        try {
+            $linkedBill = null;
+            if ($refType === 'reseller_bill' && !empty($tx['reference_id'])) {
+                $linkedBill = $this->db->queryOne('SELECT * FROM reseller_bills WHERE id = :bid', [':bid' => (int) $tx['reference_id']]);
+                if ($linkedBill && (float) ($linkedBill['paid_amount'] ?? 0) > 0.01) {
+                    throw new \RuntimeException('Top-up Kasbon ini sudah memiliki setoran masuk. Batalkan setoran di menu Pelunasan Reseller terlebih dahulu.');
+                }
+            }
+
+            $netAmt = abs((float) ($tx['net_amount'] ?? 0));
+            $curBal = (float) ($tx['reseller_balance'] ?? 0);
+            $dir = strtolower((string) ($tx['direction'] ?? 'credit'));
+            $newBal = $dir === 'debit'
+                ? round($curBal + $netAmt, 2)
+                : round($curBal - $netAmt, 2);
+
+            $this->db->update('resellers', [
+                'balance'    => $newBal,
+                'updated_at' => date('Y-m-d H:i:s'),
+            ], 'id = :id', [':id' => (int) $tx['reseller_id']]);
+
+            if ($linkedBill) {
+                $this->db->update('reseller_bills', [
+                    'status'     => 'void',
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ], 'id = :bid', [':bid' => (int) $linkedBill['id']]);
+            }
+
+            // Reverse cashbook entry if directly posted for this tx_no
+            if (!empty($tx['tx_no'])) {
+                try {
+                    $this->db->query(
+                        'DELETE FROM cashbook_entries WHERE reference_no = :ref',
+                        [':ref' => (string) $tx['tx_no']]
+                    );
+                } catch (\Throwable) {
+                    // Ignore if table or reference differs
+                }
+            }
+
+            $this->db->query('DELETE FROM reseller_transactions WHERE id = :id', [':id' => $id]);
+            $pdo->commit();
+
+            $this->auth->audit(
+                (int) ($actor['id'] ?? 0),
+                $actor['full_name'] ?? 'Admin',
+                'RESELLER_TX_DELETE',
+                "Menghapus & membalik mutasi {$tx['tx_no']} milik {$tx['reseller_name']} (Rp " . number_format($netAmt, 0, ',', '.') . ')',
+                'reseller_tx',
+                $id
+            );
+
+            return [
+                'deleted_id'  => $id,
+                'new_balance' => $newBal,
+                'message'     => "Mutasi {$tx['tx_no']} dihapus & saldo {$tx['reseller_name']} dikembalikan ke Rp " . number_format($newBal, 0, ',', '.'),
+            ];
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     public function exportTopupHistoryCsv(?int $popScope = null, array $filters = []): string

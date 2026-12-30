@@ -1,28 +1,29 @@
 /**
  * VizBill — Pendaftaran & Manajemen Mitra (Reseller Voucher, Reseller + Biller, & Loket Biller)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.46';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, state, isFinFilterOpen, renderFinFilterToggle } from './shared.js?v=11.47';
 
 let _rpTab = 'all';
+let _rpHier = 'all'; // 'all' | 'master' | 'loket'
 let _rpFilters = { tier: 'all', status: 'all', q: '' };
-let _rpCache = { kpis: {}, agents: [], pops: [] };
+let _rpCache = { kpis: {}, agents: [], master_billers: [], booking_candidates: [], pops: [] };
 
-function agentTypeBadge(type) {
-  if (type === 'voucher') return '<span class="badge badge-info inv-tag-xs">🎫 Reseller Voucher</span>';
-  if (type === 'biller') return '<span class="badge badge-warning inv-tag-xs">🧾 Loket Biller</span>';
-  return '<span class="badge badge-purple inv-tag-xs">🏪 Reseller + Biller</span>';
+function fmtShortDate(dt) {
+  if (!dt) return '';
+  return String(dt).slice(0, 10);
 }
 
-function tierBadge(tier) {
-  const t = String(tier || 'silver').toLowerCase();
-  const map = {
-    bronze:   ['🥉 Bronze', 'badge-muted'],
-    silver:   ['🥈 Silver', 'badge-info'],
-    gold:     ['🏆 Gold', 'badge-warning'],
-    platinum: ['💎 Platinum', 'badge-purple'],
-  };
-  const [lbl, cls] = map[t] || [t.toUpperCase(), 'badge-muted'];
-  return `<span class="badge ${cls} inv-tag-xs">${lbl}</span>`;
+function partnerInitials(name) {
+  const parts = String(name || 'M').trim().split(/\s+/);
+  return parts[0] ? parts[0].charAt(0).toUpperCase() : 'M';
+}
+
+function avatarColor(name) {
+  const palette = ['#2563eb', '#059669', '#7c3aed', '#0284c7', '#4f46e5', '#0d9488'];
+  let sum = 0;
+  const s = String(name || '');
+  for (let i = 0; i < s.length; i++) sum += s.charCodeAt(i);
+  return palette[sum % palette.length];
 }
 
 export async function reseller_partners(el, forcedTab = null) {
@@ -38,7 +39,12 @@ export async function reseller_partners(el, forcedTab = null) {
   const d = res.data || {};
   _rpCache = d;
   const k = d.kpis || {};
-  const agents = d.agents || [];
+  let agents = d.agents || [];
+  if (_rpHier === 'master') {
+    agents = agents.filter(a => Number(a.is_master_biller || 0) === 1);
+  } else if (_rpHier === 'loket') {
+    agents = agents.filter(a => Number(a.is_master_biller || 0) !== 1);
+  }
 
   const sbTopup = document.getElementById('badgeTopupPending');
   if (sbTopup) {
@@ -47,152 +53,250 @@ export async function reseller_partners(el, forcedTab = null) {
     sbTopup.style.display = pCnt > 0 ? 'inline-flex' : 'none';
   }
 
-  const activeFilterCnt = [_rpFilters.q, _rpFilters.tier !== 'all', _rpFilters.status !== 'all'].filter(Boolean).length;
+  const activeFilterCnt = [_rpTab !== 'all', _rpFilters.tier !== 'all', _rpFilters.status !== 'all'].filter(Boolean).length;
   const filterOpen = isFinFilterOpen('rp');
+  const activeCnt = Number(k.active_agents || 0);
+  const inactCnt = Number(k.inactive_agents || 0);
+  const mbCnt = Number(k.master_biller_count || 0);
+  const loketCnt = Number(k.loket_biasa_count ?? Math.max(0, Number(k.total_agents || 0) - mbCnt));
 
   el.innerHTML = `
     <div class="fin-page">
-      <div class="fin-cmd-bar">
-        <div class="fin-cmd-top">
-          <div class="fin-tab-pills">
-            <button type="button" class="fin-tab-pill ${_rpTab === 'all' ? 'active' : ''}" onclick="Views.switchPartnerTab('all')">
-              <span>Semua Mitra</span><span class="fin-tab-cnt">${Number(k.total_agents || 0)}</span>
-            </button>
-            <button type="button" class="fin-tab-pill ${_rpTab === 'voucher' ? 'active' : ''}" onclick="Views.switchPartnerTab('voucher')">
-              <span>Reseller Voucher</span><span class="fin-tab-cnt">${Number(k.voucher_only || 0)}</span>
-            </button>
-            <button type="button" class="fin-tab-pill ${_rpTab === 'both' ? 'active' : ''}" onclick="Views.switchPartnerTab('both')">
-              <span>Reseller + Biller</span><span class="fin-tab-cnt">${Number(k.both_agents || 0)}</span>
-            </button>
-            <button type="button" class="fin-tab-pill ${_rpTab === 'biller' ? 'active' : ''}" onclick="Views.switchPartnerTab('biller')">
-              <span>Biller</span><span class="fin-tab-cnt">${Number(k.biller_only || 0)}</span>
-            </button>
-          </div>
-          <div class="fin-cmd-actions">
-            ${renderFinFilterToggle('rp', 'rpFilterPanel', 'rpFilterToggleBtn', 'rpQuickResetBtn', activeFilterCnt, 'Views.resetPartnerFilters()')}
-            <button type="button" class="btn btn-primary btn-sm" onclick="Views.openPartnerModal(null, 'voucher')">+ Reseller Voucher</button>
-            <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openPartnerModal(null, 'both')">+ Reseller + Biller</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openPartnerModal(null, 'biller')">+ Biller</button>
+      <div class="ex-banner-top">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="width:40px;height:40px;border-radius:11px;background:#0f172a;color:#fbbf24;display:inline-flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">👑</div>
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <b style="font-size:14px;">Ekosistem Multi-Tier Reseller</b>
+              <span class="badge badge-success inv-tag-xs">${activeCnt} Aktif</span>
+              ${inactCnt > 0 ? `<span class="badge badge-danger inv-tag-xs">${inactCnt} Nonaktif</span>` : ''}
+            </div>
+            <div class="text-muted" style="font-size:11.5px;margin-top:2px;">Dompet saldo, distributor Master Biller, jaringan loket binaan &amp; akses portal.</div>
           </div>
         </div>
-
-        <div id="rpFilterPanel" class="fin-filter-panel ${filterOpen ? '' : 'is-hidden'}">
-          <div class="fin-filter-grid">
-            <div>
-              <label class="fin-filter-lbl">Cari Mitra / Kode / Pemilik / HP</label>
-              <input id="rpQueryInp" class="input" placeholder="🔍 Nama outlet, AGN-..., 0812..." value="${esc(_rpFilters.q)}" onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyPartnerFilters();}">
-            </div>
-            <div>
-              <label class="fin-filter-lbl">Tier Kemitraan</label>
-              <select id="rpTierSel" class="input" onchange="Views.applyPartnerFilters()">
-                <option value="all" ${_rpFilters.tier === 'all' ? 'selected' : ''}>Semua Tier</option>
-                <option value="bronze" ${_rpFilters.tier === 'bronze' ? 'selected' : ''}>🥉 Bronze</option>
-                <option value="silver" ${_rpFilters.tier === 'silver' ? 'selected' : ''}>🥈 Silver</option>
-                <option value="gold" ${_rpFilters.tier === 'gold' ? 'selected' : ''}>🏆 Gold</option>
-                <option value="platinum" ${_rpFilters.tier === 'platinum' ? 'selected' : ''}>💎 Platinum</option>
-              </select>
-            </div>
-            <div>
-              <label class="fin-filter-lbl">Status Akun</label>
-              <select id="rpStatusSel" class="input" onchange="Views.applyPartnerFilters()">
-                <option value="all" ${_rpFilters.status === 'all' ? 'selected' : ''}>Semua Status</option>
-                <option value="active" ${_rpFilters.status === 'active' ? 'selected' : ''}>✓ Aktif</option>
-                <option value="suspended" ${_rpFilters.status === 'suspended' ? 'selected' : ''}>⛔ Suspended</option>
-              </select>
-            </div>
-          </div>
-          <div style="display:flex;justify-content:flex-end;gap:6px;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyPartnerFilters()">Terapkan</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetPartnerFilters()">↺ Reset</button>
-          </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openPartnerModal(null, 'voucher')">+ Buat Akun Reseller Baru</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyPartnerRegLink()">🔗 Link Daftar Mandiri</button>
+          <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="Views.openPartnerFromBookingModal()">➕ Tambah dari Booking</button>
         </div>
       </div>
 
-      ${renderFinKpis([
-        {
-          key: 'all', tone: 'fin-tone-slate',
-          title: 'Total Mitra Terdaftar', value: String(Number(k.total_agents || 0)),
-          pill: `${Number(k.active_agents || 0)} aktif`,
-          meta: `${Number(k.voucher_only || 0)} Voucher • ${Number(k.both_agents || 0)} Rsl+Biller • ${Number(k.biller_only || 0)} Biller`,
-          onclick: "Views.switchPartnerTab('all')",
-        },
-        {
-          key: 'voucher', tone: 'fin-tone-emerald',
-          title: 'Agen Penjual Voucher', value: String(Number(k.voucher_only || 0) + Number(k.both_agents || 0)),
-          pill: 'Hotspot POS', valStyle: 'color:var(--emerald);',
-          meta: `${Number(k.voucher_only || 0)} khusus Voucher • ${Number(k.both_agents || 0)} gabungan`,
-          onclick: "Views.switchPartnerTab('voucher')",
-        },
-        {
-          key: 'biller', tone: 'fin-tone-amber',
-          title: 'Loket Biller Tagihan', value: String(Number(k.biller_only || 0) + Number(k.both_agents || 0)),
-          pill: 'Loket PPOB',
-          meta: `${Number(k.biller_only || 0)} khusus Biller • Kelola tarif di Master Biller`,
-          onclick: "App.navigate('biller_master')",
-        },
-        {
-          key: 'topup', tone: 'fin-tone-violet',
-          title: 'Total Saldo Deposit Mitra', value: fmtRp(k.total_deposit || 0),
-          pill: 'Deposit Aktif',
-          meta: `Limit Kasbon: ${fmtRp(k.total_credit_limit || 0)} • Pending Top-Up: ${Number(k.pending_topups || 0)}`,
-          onclick: "App.navigate('reseller_topups')",
-        },
-      ], _rpTab, 4)}
+      <div class="ex-kpi-row ex-kpi-4">
+        <div class="ex-kpi-card ${_rpHier === 'all' ? 'is-active' : ''}" style="--ex-accent:#6366f1;" onclick="Views.setPartnerHierarchyTab('all')">
+          <div>
+            <div class="ex-kpi-lbl">TOTAL MITRA</div>
+            <div class="ex-kpi-val">${Number(k.total_agents || 0)}</div>
+            <div class="ex-kpi-sub"><span style="color:var(--emerald);font-weight:700;">${activeCnt} Aktif</span> • <span style="color:var(--rose);">${inactCnt} Nonaktif</span></div>
+          </div>
+          <div class="ex-kpi-ico">🏪</div>
+        </div>
+        <div class="ex-kpi-card ${_rpHier === 'master' ? 'is-active' : ''}" style="--ex-accent:#d97706;" onclick="Views.setPartnerHierarchyTab('master')">
+          <div>
+            <div class="ex-kpi-lbl">MASTER BILLER</div>
+            <div class="ex-kpi-val" style="color:#d97706;">${mbCnt}</div>
+            <div class="ex-kpi-sub">Distributor modal binaan</div>
+          </div>
+          <div class="ex-kpi-ico">👑</div>
+        </div>
+        <div class="ex-kpi-card ${_rpHier === 'loket' ? 'is-active' : ''}" style="--ex-accent:#7c3aed;" onclick="Views.setPartnerHierarchyTab('loket')">
+          <div>
+            <div class="ex-kpi-lbl">MITRA LOKET BIASA</div>
+            <div class="ex-kpi-val" style="color:#7c3aed;">${loketCnt}</div>
+            <div class="ex-kpi-sub">Loket voucher &amp; tagihan</div>
+          </div>
+          <div class="ex-kpi-ico">💳</div>
+        </div>
+        <div class="ex-kpi-card ex-kpi-dark" onclick="App.navigate('reseller_topups')">
+          <div>
+            <div class="ex-kpi-lbl">TOTAL SALDO BEREDAR</div>
+            <div class="ex-kpi-val">${fmtRp(k.total_deposit || 0)}</div>
+            <div class="ex-kpi-sub" style="color:#34d399;">Saldo aktif di dompet mitra</div>
+          </div>
+          <div class="ex-kpi-ico">💰</div>
+        </div>
+      </div>
 
-      <div class="card" style="padding:14px 16px;">
+      <div class="ex-filter-bar">
+        <div class="ex-card-tabs">
+          <button type="button" class="ex-card-tab-btn ${_rpHier === 'all' ? 'is-active' : ''}" onclick="Views.setPartnerHierarchyTab('all')">Semua Mitra <span class="ex-ch-cnt">${Number(k.total_agents || 0)}</span></button>
+          <button type="button" class="ex-card-tab-btn ${_rpHier === 'master' ? 'is-active' : ''}" onclick="Views.setPartnerHierarchyTab('master')">👑 Master Biller <span class="ex-ch-cnt">${mbCnt}</span></button>
+          <button type="button" class="ex-card-tab-btn ${_rpHier === 'loket' ? 'is-active' : ''}" onclick="Views.setPartnerHierarchyTab('loket')">🏪 Loket Biasa <span class="ex-ch-cnt">${loketCnt}</span></button>
+        </div>
+        <div class="ex-search-wrap">
+          <span class="ex-search-ico">🔍</span>
+          <input id="rpQueryInp" class="input" placeholder="Cari nama, konter/outlet, WA, kode..." value="${esc(_rpFilters.q)}" onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyPartnerFilters();}">
+        </div>
+        ${renderFinFilterToggle('rp', 'rpFilterPanel', 'rpFilterToggleBtn', 'rpQuickResetBtn', activeFilterCnt, 'Views.resetPartnerFilters()')}
+      </div>
+
+      <div id="rpFilterPanel" class="fin-filter-panel ${filterOpen ? '' : 'is-hidden'}" style="margin-bottom:12px;">
+        <div class="fin-filter-grid">
+          <div>
+            <label class="fin-filter-lbl">Jenis Kemitraan</label>
+            <select id="rpTypeSel" class="input" onchange="Views.switchPartnerTab(this.value)">
+              <option value="all" ${_rpTab === 'all' ? 'selected' : ''}>Semua Jenis</option>
+              <option value="voucher" ${_rpTab === 'voucher' ? 'selected' : ''}>Reseller Voucher</option>
+              <option value="both" ${_rpTab === 'both' ? 'selected' : ''}>Reseller + Biller</option>
+              <option value="biller" ${_rpTab === 'biller' ? 'selected' : ''}>Loket Biller</option>
+            </select>
+          </div>
+          <div>
+            <label class="fin-filter-lbl">Tier Kemitraan</label>
+            <select id="rpTierSel" class="input" onchange="Views.applyPartnerFilters()">
+              <option value="all" ${_rpFilters.tier === 'all' ? 'selected' : ''}>Semua Tier</option>
+              <option value="bronze" ${_rpFilters.tier === 'bronze' ? 'selected' : ''}>Bronze</option>
+              <option value="silver" ${_rpFilters.tier === 'silver' ? 'selected' : ''}>Silver</option>
+              <option value="gold" ${_rpFilters.tier === 'gold' ? 'selected' : ''}>Gold</option>
+              <option value="platinum" ${_rpFilters.tier === 'platinum' ? 'selected' : ''}>Platinum</option>
+            </select>
+          </div>
+          <div>
+            <label class="fin-filter-lbl">Status Akun</label>
+            <select id="rpStatusSel" class="input" onchange="Views.applyPartnerFilters()">
+              <option value="all" ${_rpFilters.status === 'all' ? 'selected' : ''}>Semua Status</option>
+              <option value="active" ${_rpFilters.status === 'active' ? 'selected' : ''}>✓ Aktif</option>
+              <option value="suspended" ${_rpFilters.status === 'suspended' ? 'selected' : ''}>⛔ Suspended</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:6px;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyPartnerFilters()">Terapkan</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetPartnerFilters()">↺ Reset</button>
+        </div>
+      </div>
+
+      <div class="card" style="padding:12px 14px;">
         <div class="table-wrap">
           <table class="data-table gcb-table">
             <thead>
               <tr>
-                <th>Kode &amp; Mitra</th>
-                <th>Tipe &amp; Tier</th>
-                <th>Pemilik, Area &amp; POP</th>
-                <th>Saldo &amp; Limit</th>
-                <th>Skema Komisi / Fee</th>
-                <th>Status</th>
-                <th class="text-right">Aksi</th>
+                <th>MITRA &amp; TINGKATAN</th>
+                <th>SPONSOR / MASTER</th>
+                <th>LOKET BINAAN</th>
+                <th>SALDO DOMPET</th>
+                <th>STATUS</th>
+                <th class="text-right">AKSI</th>
               </tr>
             </thead>
             <tbody>
-              ${agents.length ? agents.map(a => `
+              ${agents.length ? agents.map(a => {
+                const waNum = String(a.phone || '').replace(/\D+/g, '').replace(/^0/, '62');
+                const tierLbl = Number(a.is_master_biller || 0) === 1
+                  ? '<span class="badge badge-warning inv-tag-xs">👑 MASTER BILLER</span>'
+                  : (a.agent_type === 'biller' ? '<span class="badge badge-info inv-tag-xs">🧾 LOKET BILLER</span>'
+                    : (a.agent_type === 'both' ? '<span class="badge badge-purple inv-tag-xs">🏪 RESELLER + BILLER</span>'
+                      : '<span class="badge badge-success inv-tag-xs">🎫 RESELLER VOUCHER</span>'));
+                return `
                 <tr>
                   <td>
-                    <div class="mono" style="font-weight:800;color:var(--accent);">${esc(a.code)}</div>
-                    <div style="font-weight:700;font-size:12.5px;">${esc(a.name)}</div>
-                  </td>
-                  <td>
-                    <div style="display:flex;gap:4px;flex-wrap:wrap;">${agentTypeBadge(a.agent_type)} ${tierBadge(a.tier)}</div>
-                  </td>
-                  <td>
-                    <div style="font-weight:600;font-size:12px;">${esc(a.owner_name)}</div>
-                    <div class="text-muted mono" style="font-size:10.5px;">📱 ${esc(a.phone)} • ${esc(a.area || '-')} (${esc(a.pop_code || 'PUSAT')})</div>
-                  </td>
-                  <td>
-                    <div class="mono" style="font-weight:800;color:${a.balance < 0 ? 'var(--rose)' : 'var(--emerald)'};">${fmtRp(a.balance)}</div>
-                    <div class="text-muted mono" style="font-size:10.5px;">Limit: ${fmtRp(a.credit_limit)}</div>
-                  </td>
-                  <td style="font-size:11.5px;">
-                    ${a.agent_type !== 'biller' ? `<div>🎫 Diskon Vcr: <b class="mono">${a.voucher_discount_pct}%</b></div>` : ''}
-                    ${a.agent_type !== 'voucher' ? `<div class="text-muted">🧾 Fee Biller: <b class="mono">${a.biller_fee_type === 'percent' ? `${a.biller_fee_value}%` : fmtRp(a.biller_fee_value)}</b> • Adm ${fmtRp(a.biller_admin_charge)}</div>` : ''}
-                  </td>
-                  <td>
-                    <span class="badge ${a.status === 'active' ? 'badge-success' : 'badge-danger'} inv-tag-xs">${a.status === 'active' ? '✓ AKTIF' : '⛔ SUSPEND'}</span>
-                  </td>
-                  <td class="text-right" style="white-space:nowrap;">
-                    <div style="display:inline-flex;gap:4px;flex-wrap:nowrap;">
-                      <button type="button" class="btn btn-emerald btn-sm inv-btn-xs" onclick="Views.openPartnerTopupModalById(${a.id})" title="Isi Saldo / Penyesuaian">💳 Isi Saldo</button>
-                      <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.openPartnerModalById(${a.id})" title="Edit Profil Mitra">✎ Edit</button>
-                      <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" style="color:${a.status === 'active' ? 'var(--rose)' : 'var(--emerald)'};" onclick="Views.togglePartnerStatus(${a.id}, '${escJs(a.name)}', '${escJs(a.status)}')" title="${a.status === 'active' ? 'Suspend Mitra' : 'Aktifkan Kembali'}">${a.status === 'active' ? '⏸' : '▶'}</button>
+                    <div style="display:flex;align-items:center;gap:10px;">
+                      <span style="width:32px;height:32px;border-radius:50%;background:${avatarColor(a.name)};color:#fff;font-weight:800;font-size:13px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${esc(partnerInitials(a.name))}</span>
+                      <div>
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                          <b style="font-size:13px;">${esc(a.name)}</b>
+                          ${tierLbl}
+                        </div>
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px;font-size:11px;">
+                          <span class="badge badge-info inv-tag-xs">${esc(a.owner_name || a.code)}</span>
+                          <span class="mono text-muted">${esc(a.phone || '-')}</span>
+                          ${waNum ? `<a href="https://wa.me/${waNum}" target="_blank" style="color:var(--emerald);font-weight:700;text-decoration:none;font-size:10.5px;">🟢 WA</a>` : ''}
+                          ${a.area ? `<span class="text-muted">• 📍 ${esc(a.area)}</span>` : ''}
+                        </div>
+                      </div>
                     </div>
                   </td>
-                </tr>
-              `).join('') : '<tr><td colspan="7" class="text-center text-muted" style="padding:32px;">Belum ada mitra pada kategori &amp; filter ini. Klik tombol pendaftaran di atas.</td></tr>'}
+                  <td>
+                    ${a.parent_name
+                      ? `<span class="badge badge-warning inv-tag-xs">👑 ${esc(a.parent_name)}</span>`
+                      : '<span class="text-muted" style="font-style:italic;font-size:11.5px;">Mandiri (Tanpa Sponsor)</span>'}
+                  </td>
+                  <td class="mono" style="font-size:12px;">
+                    ${Number(a.downline_count || 0) > 0 ? `<span class="badge badge-purple inv-tag-xs">${a.downline_count} Loket</span>` : '<span class="text-muted">-</span>'}
+                  </td>
+                  <td>
+                    <div class="mono" style="font-weight:800;font-size:13px;color:${a.balance < 0 ? 'var(--rose)' : 'var(--text-primary)'};">${fmtRp(a.balance)}</div>
+                    <div style="font-size:10.5px;color:${a.balance > 0 ? 'var(--emerald)' : 'var(--text-muted)'};">
+                      ${a.balance > 0 ? '• Saldo Aktif' : (Number(a.credit_limit || 0) > 0 ? `Limit: ${fmtRp(a.credit_limit)}` : '• Saldo Kosong')}
+                    </div>
+                  </td>
+                  <td>
+                    <span class="badge ${a.status === 'active' ? 'badge-success' : 'badge-danger'} inv-tag-xs">${a.status === 'active' ? 'Aktif' : 'Nonaktif'}</span>
+                  </td>
+                  <td class="text-right" style="white-space:nowrap;">
+                    <div style="display:inline-flex;gap:5px;align-items:center;">
+                      <button type="button" class="btn btn-emerald btn-sm inv-btn-xs" onclick="Views.openPartnerTopupModalById(${a.id})">💲 Isi Saldo</button>
+                      <div class="ex-act-dropdown">
+                        <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="this.closest('.ex-act-dropdown').classList.toggle('open')">Aksi ∨</button>
+                        <div class="ex-act-menu right">
+                          <button type="button" class="ex-act-item" onclick="this.closest('.ex-act-dropdown').classList.remove('open');Views.openPartnerModalById(${a.id})">✎ Edit Profil &amp; Sponsor</button>
+                          ${a.agent_type !== 'voucher' ? `<button type="button" class="ex-act-item" onclick="this.closest('.ex-act-dropdown').classList.remove('open');App.navigate('biller_master')">🧾 Kelola Fee Biller</button>` : ''}
+                          <button type="button" class="ex-act-item danger" onclick="this.closest('.ex-act-dropdown').classList.remove('open');Views.togglePartnerStatus(${a.id}, '${escJs(a.name)}', '${escJs(a.status)}')">${a.status === 'active' ? '⏸ Nonaktifkan' : '▶ Aktifkan Kembali'}</button>
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                </tr>`;
+              }).join('') : '<tr><td colspan="6" class="text-center text-muted" style="padding:32px;">Belum ada mitra pada filter ini.</td></tr>'}
             </tbody>
           </table>
         </div>
       </div>
     </div>
   `;
+}
+
+function setPartnerHierarchyTab(hier) {
+  _rpHier = hier || 'all';
+  const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
+  if (vc) reseller_partners(vc);
+}
+
+function copyPartnerRegLink() {
+  const link = `${window.location.origin}${window.location.pathname.replace(/\/[^/]*$/, '/')}reseller.php?register=1`;
+  navigator.clipboard?.writeText(link).then(
+    () => toast('Link portal pendaftaran reseller disalin: ' + link, 'success'),
+    () => prompt('Salin link pendaftaran reseller:', link)
+  );
+}
+
+function openPartnerFromBookingModal() {
+  const list = _rpCache.booking_candidates || [];
+  if (!list.length) {
+    toast('Saat ini belum ada antrean Booking / Pemasangan Baru yang bisa dikonversi.', 'info');
+    return;
+  }
+  openModal('➕ Tambah Reseller dari Antrean Booking', `
+    <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Pilih data pelanggan / booking untuk langsung dijadikan akun Reseller / Mitra Biller:</div>
+    <div class="table-wrap">
+      <table class="data-table gcb-table">
+        <thead><tr><th>Nama &amp; Kode</th><th>No HP / Area</th><th>Status</th><th class="text-right">Aksi</th></tr></thead>
+        <tbody>
+          ${list.map(c => `
+            <tr>
+              <td><b>${esc(c.full_name)}</b><div class="mono text-muted" style="font-size:10.5px;">${esc(c.customer_code || '')}</div></td>
+              <td><div class="mono">${esc(c.phone || '-')}</div><div class="text-muted" style="font-size:10.5px;">${esc(c.area || c.address || '-')}</div></td>
+              <td><span class="badge badge-info inv-tag-xs">${esc(c.status)}</span></td>
+              <td class="text-right"><button type="button" class="btn btn-primary btn-sm inv-btn-xs" onclick="Views.pickBookingForReseller(${c.id})">Pilih →</button></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `, 620);
+}
+
+function pickBookingForReseller(custId) {
+  const c = (_rpCache.booking_candidates || []).find(x => Number(x.id) === Number(custId));
+  closeModal();
+  if (!c) return;
+  openPartnerModal({
+    name: c.full_name,
+    owner_name: c.full_name,
+    phone: c.phone,
+    area: c.area,
+    address: c.address,
+    agent_type: 'voucher',
+  }, 'voucher');
 }
 
 function switchPartnerTab(tab) {
@@ -212,6 +316,8 @@ function applyPartnerFilters() {
 }
 
 function resetPartnerFilters() {
+  _rpTab = 'all';
+  _rpHier = 'all';
   _rpFilters = { tier: 'all', status: 'all', q: '' };
   const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
   if (vc) reseller_partners(vc);
@@ -321,6 +427,20 @@ async function openPartnerModal(existing = null, presetAgentType = null, onSaved
         <div class="form-group">
           <label class="form-label">Rekening Bank Mitra</label>
           <input class="input" name="bank_info" value="${esc(e.bank_info || '')}" placeholder="BCA 1234567890 a.n ...">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Sponsor / Master Biller Induk</label>
+          <select class="input" name="parent_reseller_id">
+            <option value="">Mandiri (Tanpa Sponsor)</option>
+            ${(_rpCache.master_billers || []).filter(mb => Number(mb.id) !== Number(e.id || 0)).map(mb => `<option value="${mb.id}" ${Number(e.parent_reseller_id || 0) === Number(mb.id) ? 'selected' : ''}>👑 ${esc(mb.name)} (${esc(mb.code)})</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tingkatan Kemitraan</label>
+          <label style="display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg-elevated);cursor:pointer;font-size:12px;">
+            <input type="checkbox" name="is_master_biller" value="1" ${Number(e.is_master_biller || 0) === 1 ? 'checked' : ''}>
+            <span>👑 Jadikan Distributor <b>Master Biller</b></span>
+          </label>
         </div>
         <div class="form-group full">
           <label class="form-label">Alamat Outlet &amp; Catatan</label>
@@ -553,6 +673,10 @@ async function togglePartnerStatus(id, name, currentStatus) {
 export const exportsMap = {
   reseller_partners,
   switchPartnerTab,
+  setPartnerHierarchyTab,
+  copyPartnerRegLink,
+  openPartnerFromBookingModal,
+  pickBookingForReseller,
   applyPartnerFilters,
   resetPartnerFilters,
   openPartnerModal,

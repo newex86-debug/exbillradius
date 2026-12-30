@@ -69,6 +69,7 @@ return static function (Router $router): void {
     $router->authRoute('reseller_topups', fn (Container $c, array $actor, ?int $popScope) => $c->get('resCtrl')->topupHistory($popScope));
     $router->authRoute('reseller_topup', fn (Container $c, array $actor, ?int $popScope) => $c->get('resCtrl')->topup($actor, $popScope));
     $router->authRoute('reseller_topup_review', fn (Container $c, array $actor, ?int $popScope) => $c->get('resCtrl')->reviewTopup($actor, $popScope));
+    $router->authRoute('reseller_tx_delete', fn (Container $c, array $actor, ?int $popScope) => $c->get('resCtrl')->deleteTx(Router::idParam(), $actor, $popScope));
     $router->authRoute('reseller_topups_csv', fn (Container $c, array $actor, ?int $popScope) => $c->get('resCtrl')->exportTopupsCsv($popScope));
 
     // Penagihan & Pelunasan Reseller Voucher (Kasbon & Konsinyasi Collector Hub + Validasi Kas)

@@ -702,6 +702,107 @@ class VoucherFinanceService
             $popScope ? [':pid' => $popScope] : []
         );
 
+        // 7. Per-Reseller Wallet, Debt & Capital Summary (for Laporan Keuangan Reseller)
+        $rwPopJoin = $effPop ? ' AND r.pop_id = :rpid' : '';
+        $rwPopArg = $effPop ? [':rpid' => $effPop] : [];
+        $allPartners = $this->db->query(
+            "SELECT r.id, r.code, r.name, r.owner_name, r.phone, r.email, r.area, r.agent_type,
+                    COALESCE(r.is_master_biller, 0) AS is_master_biller, r.balance, r.credit_limit, r.status
+             FROM resellers r
+             WHERE 1=1{$rwPopJoin}
+             ORDER BY r.balance DESC, r.id DESC",
+            $rwPopArg
+        );
+        $txAggRows = $this->db->query(
+            "SELECT t.reseller_id,
+                    COALESCE(SUM(CASE WHEN t.direction = 'debit' AND t.status = 'completed' THEN ABS(t.net_amount) ELSE 0 END), 0) AS saldo_terpakai,
+                    COALESCE(SUM(CASE WHEN t.tx_type IN ('topup', 'bill_settlement', 'kasbon_repay') AND t.status = 'completed' AND COALESCE(t.reference_type, '') != 'reseller_bill' THEN ABS(t.net_amount) ELSE 0 END), 0) AS setoran_modal,
+                    COUNT(*) AS tx_cnt
+             FROM reseller_transactions t
+             " . ($effPop ? 'WHERE t.pop_id = :tpid' : '') . "
+             GROUP BY t.reseller_id",
+            $effPop ? [':tpid' => $effPop] : []
+        );
+        $txByRes = [];
+        foreach ($txAggRows as $tr) {
+            $txByRes[(int) $tr['reseller_id']] = $tr;
+        }
+        $billByRes = [];
+        $totalOpenKasbon = 0.0;
+        foreach ($resellerBills as $rb) {
+            $rem = max(0.0, round((float) $rb['total_amount'] - (float) ($rb['paid_amount'] ?? 0), 2));
+            if ($rb['status'] !== 'paid' && $rem > 0.01) {
+                $totalOpenKasbon += $rem;
+            }
+            $rid = (int) ($rb['reseller_id'] ?? 0);
+            if ($rid > 0) {
+                if (!isset($billByRes[$rid])) {
+                    $billByRes[$rid] = ['total_kasbon' => 0.0, 'sisa_piutang' => 0.0];
+                }
+                $billByRes[$rid]['total_kasbon'] += (float) $rb['total_amount'];
+                if ($rb['status'] !== 'paid' && $rem > 0.01) {
+                    $billByRes[$rid]['sisa_piutang'] += $rem;
+                }
+            }
+        }
+        $rwSummary = [
+            'saldo_beredar'       => 0.0,
+            'piutang_kasbon'      => round($totalOpenKasbon, 2),
+            'total_pemasukan'     => round($summary['confirmed_cash_in'], 2),
+            'beban_mitra'         => round($summary['voucher_expense'], 2),
+            'kas_bersih'          => 0.0,
+            'total_mitra'         => count($allPartners),
+            'active_mitra'        => 0,
+            'with_balance_count'  => 0,
+            'with_debt_count'     => 0,
+            'setoran_modal_total' => 0.0,
+        ];
+        $rwRows = [];
+        $sumSetoranModal = 0.0;
+        foreach ($allPartners as $pt) {
+            $rid = (int) $pt['id'];
+            $bal = round((float) ($pt['balance'] ?? 0), 2);
+            $txInfo = $txByRes[$rid] ?? ['saldo_terpakai' => 0, 'setoran_modal' => 0, 'tx_cnt' => 0];
+            $bInfo = $billByRes[$rid] ?? ['total_kasbon' => 0, 'sisa_piutang' => 0];
+            $terpakai = round((float) $txInfo['saldo_terpakai'], 2);
+            $totKasbon = round((float) $bInfo['total_kasbon'], 2);
+            $sisaPiutang = round((float) $bInfo['sisa_piutang'], 2);
+            $setoranModal = round((float) $txInfo['setoran_modal'], 2);
+            if ($bal > 0) {
+                $rwSummary['saldo_beredar'] += $bal;
+                $rwSummary['with_balance_count']++;
+            }
+            if ($sisaPiutang > 0.01) {
+                $rwSummary['with_debt_count']++;
+            }
+            if (($pt['status'] ?? 'active') === 'active') {
+                $rwSummary['active_mitra']++;
+            }
+            $sumSetoranModal += $setoranModal;
+            $rwRows[] = [
+                'id'                  => $rid,
+                'code'                => (string) ($pt['code'] ?? ''),
+                'name'                => (string) ($pt['name'] ?? ''),
+                'owner_name'          => (string) ($pt['owner_name'] ?? ''),
+                'phone'               => (string) ($pt['phone'] ?? ''),
+                'email'               => (string) ($pt['email'] ?? ''),
+                'area'                => (string) ($pt['area'] ?? ''),
+                'agent_type'          => (string) ($pt['agent_type'] ?? 'voucher'),
+                'is_master_biller'    => !empty($pt['is_master_biller']) ? 1 : 0,
+                'status'              => (string) ($pt['status'] ?? 'active'),
+                'saldo_tersisa'       => $bal,
+                'saldo_terpakai'      => $terpakai,
+                'total_kasbon'        => $totKasbon,
+                'sisa_piutang'        => $sisaPiutang,
+                'total_setoran_modal' => $setoranModal,
+                'tx_count'            => (int) ($txInfo['tx_cnt'] ?? 0),
+            ];
+        }
+        $rwSummary['saldo_beredar'] = round($rwSummary['saldo_beredar'], 2);
+        $rwSummary['setoran_modal_total'] = round($sumSetoranModal, 2);
+        $rwSummary['total_pemasukan'] = round(max($summary['confirmed_cash_in'], $sumSetoranModal), 2);
+        $rwSummary['kas_bersih'] = round($rwSummary['total_pemasukan'] - $rwSummary['beban_mitra'], 2);
+
         return [
             'period'          => $period,
             'today'           => $today,
@@ -719,6 +820,10 @@ class VoucherFinanceService
             'packages'        => $packagesList,
             'pops'            => $pops,
             'expense_cats'    => self::EXPENSE_CATEGORIES,
+            'reseller_wallets'=> [
+                'summary' => $rwSummary,
+                'rows'    => $rwRows,
+            ],
         ];
     }
 

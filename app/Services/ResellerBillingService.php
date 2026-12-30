@@ -190,11 +190,27 @@ class ResellerBillingService
             'pending_settlements' => 0,
         ];
         $summary = [
-            'unpaid_total'              => 0.0,
-            'overdue_total'             => 0.0,
-            'konsinyasi_total'          => 0.0,
-            'collected_today'           => 0.0,
-            'pending_settlements_total' => 0.0,
+            'unpaid_total'               => 0.0,
+            'today_total'                => 0.0,
+            'upcoming_total'             => 0.0,
+            'tomorrow_due_count'         => 0,
+            'tomorrow_due_total'         => 0.0,
+            'due_today_total'            => 0.0,
+            'overdue_total'              => 0.0,
+            'paid_total'                 => 0.0,
+            'konsinyasi_total'           => 0.0,
+            'collected_today'            => 0.0,
+            'pending_settlements_total'  => 0.0,
+            'pending_kasbon_count'       => 0,
+            'pending_konsinyasi_count'   => 0,
+            'validated_today_amount'     => 0.0,
+            'validated_today_count'      => 0,
+            'validated_month_amount'     => 0.0,
+            'validated_month_count'      => 0,
+            'validated_total_amount'     => 0.0,
+            'validated_total_count'      => 0,
+            'validated_kasbon_count'     => 0,
+            'validated_konsinyasi_count' => 0,
         ];
 
         $baseFiltered = [];
@@ -268,12 +284,19 @@ class ResellerBillingService
                 $summary['unpaid_total'] += $remaining;
                 if ($r['is_order_today']) {
                     $counts['today']++;
+                    $summary['today_total'] += $remaining;
                 }
                 if ($r['is_upcoming']) {
                     $counts['upcoming']++;
+                    $summary['upcoming_total'] += $remaining;
+                    if ($daysDiff === 1) {
+                        $summary['tomorrow_due_count']++;
+                        $summary['tomorrow_due_total'] += $remaining;
+                    }
                 }
                 if ($r['is_due_today']) {
                     $counts['due_today']++;
+                    $summary['due_today_total'] += $remaining;
                 }
                 if ($r['is_overdue']) {
                     $counts['overdue']++;
@@ -287,6 +310,7 @@ class ResellerBillingService
                 }
             } else {
                 $counts['paid']++;
+                $summary['paid_total'] += $total;
             }
             if (($r['bill_type'] ?? '') === 'konsinyasi') {
                 $counts['konsinyasi']++;
@@ -307,13 +331,37 @@ class ResellerBillingService
              ORDER BY p.id DESC LIMIT 120",
             $popId ? [':pid' => $popId] : []
         );
+        $curMonth = substr($today, 0, 7);
         foreach ($payRows as $pr) {
             $vSt = (string) ($pr['validation_status'] ?? 'validated');
+            $amt = (float) ($pr['amount'] ?? 0);
+            $isKons = ($pr['bill_type'] ?? '') === 'konsinyasi';
             if ($vSt === 'pending') {
                 $counts['pending_settlements']++;
-                $summary['pending_settlements_total'] += (float) $pr['amount'];
-            } elseif ($vSt === 'validated' && substr((string) ($pr['validated_at'] ?? $pr['paid_at'] ?? ''), 0, 10) === $today) {
-                $summary['collected_today'] += (float) $pr['amount'];
+                $summary['pending_settlements_total'] += $amt;
+                if ($isKons) {
+                    $summary['pending_konsinyasi_count']++;
+                } else {
+                    $summary['pending_kasbon_count']++;
+                }
+            } elseif ($vSt === 'validated') {
+                $vDate = substr((string) ($pr['validated_at'] ?? $pr['paid_at'] ?? ''), 0, 10);
+                $summary['validated_total_amount'] += $amt;
+                $summary['validated_total_count']++;
+                if ($isKons) {
+                    $summary['validated_konsinyasi_count']++;
+                } else {
+                    $summary['validated_kasbon_count']++;
+                }
+                if (substr($vDate, 0, 7) === $curMonth) {
+                    $summary['validated_month_amount'] += $amt;
+                    $summary['validated_month_count']++;
+                }
+                if ($vDate === $today) {
+                    $summary['collected_today'] += $amt;
+                    $summary['validated_today_amount'] += $amt;
+                    $summary['validated_today_count']++;
+                }
             }
         }
         $txRows = $this->db->query(

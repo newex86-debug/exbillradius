@@ -1,16 +1,18 @@
 /**
  * VizBill — Unified Tabbed Hub Views (Jaringan & NOC, Master Data, Komunikasi & Sistem)
  */
-import { esc } from './shared.js?v=11.46';
+import { esc } from './shared.js?v=11.47';
 
 const HUB_DEFS = {
   voucher_hub: {
     title: 'Hotspot & Voucher Terpadu',
-    subtitle: 'Generator Batch Voucher, Monitor Online/Offline Real-Time, & Penjualan POS Kantor/Reseller',
+    subtitle: 'Data Voucher, Monitor Sesi Real-Time, Penjualan Reseller POS, Voucher Expired & Voucher Gratis ONT',
     tabs: [
-      { id: 'vouchers',        label: 'Generator & Stok Voucher', icon: '🎫', badge: 'STOK' },
-      { id: 'voucher_monitor', label: 'Monitor Online / Offline', icon: '📡', badgeKey: 'voucher_online', badgeSuffix: ' ON' },
-      { id: 'voucher_sales',   label: 'Penjualan Voucher POS',    icon: '🛍️', badge: 'POS' },
+      { id: 'vouchers',        label: 'Data Voucher',          icon: '🎫', badge: 'STOK' },
+      { id: 'voucher_monitor', label: 'Monitor Sesi Voucher',  icon: '📡', badgeKey: 'voucher_online', badgeSuffix: ' ON' },
+      { id: 'voucher_sales',   label: 'Penjualan Voucher',     icon: '🛍️', badge: 'POS' },
+      { id: 'voucher_expired', label: 'Voucher Expired',       icon: '⏱️' },
+      { id: 'free_vouchers',   label: 'Data Voucher Gratis',   icon: '🎁' },
     ],
   },
   mitra_hub: {

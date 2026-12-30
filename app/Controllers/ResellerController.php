@@ -217,6 +217,16 @@ class ResellerController
         ]));
     }
 
+    public function deleteTx(int $id, array $actor, ?int $popScope = null): never
+    {
+        try {
+            $res = $this->service->deleteManualTx($id, $actor, $popScope);
+            Response::ok($res, $res['message'] ?? 'Mutasi saldo berhasil dihapus & dikoreksi.');
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
     public function exportTopupsCsv(?int $popScope = null): never
     {
         $csv = $this->service->exportTopupHistoryCsv($popScope, $_GET);

@@ -1,7 +1,7 @@
 /**
  * VizBill — Penjualan Voucher (Reseller & Kantor / System POS Center)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.46';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.47';
 
 let _vsTab = 'all';
 let _vsFilters = {
@@ -189,117 +189,183 @@ export async function voucher_sales(el, forcedTab = null) {
   }).toString();
 
   const activeVsCnt = [
-    Boolean(_vsFilters.q),
     _vsFilters.channel !== 'all',
     _vsFilters.reseller_id !== 'all',
     _vsFilters.status !== 'all',
   ].filter(Boolean).length;
   const vsFilterOpen = isFinFilterOpen('vs');
 
+  const totalGenPkg = pkgScore.reduce((a, p) => a + Number(p.qty_generated || 0), 0);
+  const totalSoldPkg = pkgScore.reduce((a, p) => a + Number(p.qty_sold || 0), 0);
+  const totalStockPkg = pkgScore.reduce((a, p) => a + Number(p.qty_stock || 0), 0);
+  const sellPct = totalGenPkg > 0 ? ((totalSoldPkg / totalGenPkg) * 100).toFixed(1) : '0.0';
+  const konsUnpaidAmt = Number(s.konsinyasi_unpaid_amt || 0);
+  const konsUnpaidQty = Number(s.konsinyasi_unpaid_qty || 0);
+
   el.innerHTML = `
     <div class="fin-page">
-      <!-- Unified Command & Collapsible Filter Bar -->
-      <div class="fin-cmd-bar">
-        <div class="fin-cmd-top">
-          <div class="segmented-tabs">
-            <button type="button" class="segmented-tab ${_vsTab === 'all' ? 'active' : ''}" onclick="Views.switchVoucherSalesTab('all')">Semua &amp; Analitik</button>
-            <button type="button" class="segmented-tab ${_vsTab === 'office' ? 'active' : ''}" onclick="Views.switchVoucherSalesTab('office')">Kantor / System (${officeItems.length})</button>
-            <button type="button" class="segmented-tab ${_vsTab === 'reseller' ? 'active' : ''}" onclick="Views.switchVoucherSalesTab('reseller')">Penjualan Reseller (${resellerBatches.length})</button>
+      <div class="ex-kpi-row ex-kpi-5">
+        <div class="ex-kpi-card is-active" style="--ex-accent:#4f46e5;" onclick="Views.switchVoucherSalesTab('all')">
+          <div>
+            <div class="ex-kpi-lbl">VOUCHER TERJUAL</div>
+            <div class="ex-kpi-val">${Number(totalSoldPkg || s.total_qty_sold || 0)} <span style="font-size:11px;font-weight:700;" class="text-muted">pcs</span></div>
+            <div class="ex-kpi-sub">Gen: ${totalGenPkg} • Laku ${sellPct}%</div>
           </div>
-          <div class="fin-cmd-actions">
-            ${renderFinFilterToggle('vs', 'vsFilterPanel', 'vsFilterToggleBtn', 'vsQuickResetBtn', activeVsCnt, 'Views.resetVoucherSalesFilters()')}
-            <button type="button" class="btn btn-primary btn-sm" onclick="Views.openOfficeVoucherPosModal()">🏢 + Jual Kantor</button>
-            <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openResellerOrderPosModal()">🏪 + Order Reseller</button>
-            <a class="btn btn-ghost btn-sm" href="api.php?${csvParams}" target="_blank">⬇ CSV</a>
-          </div>
+          <span class="badge badge-info inv-tag-xs">${sellPct}%</span>
         </div>
-
-        <div id="vsFilterPanel" class="fin-filter-panel ${vsFilterOpen ? '' : 'is-hidden'}">
-          <div class="fin-filter-grid">
-            <div>
-              <label class="fin-filter-lbl">Cari Kode / Batch / Pembeli</label>
-              <input id="vsQueryInp" class="input" value="${esc(_vsFilters.q)}" placeholder="🔍 Kode, batch, reseller, pembeli..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyVoucherSalesFilters();}">
-            </div>
-            <div>
-              <label class="fin-filter-lbl">Periode Bulan</label>
-              <select id="vsPeriodSel" class="input" onchange="Views.applyVoucherSalesFilters()">
-                <option value="all" ${_vsFilters.period === 'all' ? 'selected' : ''}>Semua Periode</option>
-                ${periods.map(p => `<option value="${esc(p)}" ${_vsFilters.period === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
-              </select>
-            </div>
-            <div>
-              <label class="fin-filter-lbl">Channel Penjualan</label>
-              <select id="vsChannelSel" class="input" onchange="Views.applyVoucherSalesFilters()">
-                <option value="all">Semua Channel</option>
-                <optgroup label="Kantor &amp; System">
-                  <option value="kantor_cash" ${_vsFilters.channel === 'kantor_cash' ? 'selected' : ''}>Kantor • Kasir Tunai</option>
-                  <option value="kantor_transfer" ${_vsFilters.channel === 'kantor_transfer' ? 'selected' : ''}>Kantor • Transfer Bank</option>
-                  <option value="kantor_qris" ${_vsFilters.channel === 'kantor_qris' ? 'selected' : ''}>Kantor • QRIS</option>
-                  <option value="system_portal" ${_vsFilters.channel === 'system_portal' ? 'selected' : ''}>System / Portal Hotspot</option>
-                  <option value="kasbon_kantor" ${_vsFilters.channel === 'kasbon_kantor' ? 'selected' : ''}>Kantor • Kasbon Internal</option>
-                </optgroup>
-                <optgroup label="Reseller / Mitra">
-                  <option value="reseller_saldo" ${_vsFilters.channel === 'reseller_saldo' ? 'selected' : ''}>Reseller • Saldo Deposit</option>
-                  <option value="reseller_tunai" ${_vsFilters.channel === 'reseller_tunai' ? 'selected' : ''}>Reseller • Tunai Kasir</option>
-                  <option value="reseller_kasbon" ${_vsFilters.channel === 'reseller_kasbon' ? 'selected' : ''}>Reseller • Kasbon</option>
-                  <option value="reseller_konsinyasi" ${_vsFilters.channel === 'reseller_konsinyasi' ? 'selected' : ''}>Reseller • Konsinyasi</option>
-                </optgroup>
-              </select>
-            </div>
-            <div>
-              <label class="fin-filter-lbl">Mitra Reseller</label>
-              <select id="vsResSel" class="input" onchange="Views.applyVoucherSalesFilters()">
-                <option value="all">Semua Mitra</option>
-                ${resellers.map(r => `<option value="${r.id}" ${String(_vsFilters.reseller_id) === String(r.id) ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}
-              </select>
-            </div>
-            <div>
-              <label class="fin-filter-lbl">Status Penjualan</label>
-              <select id="vsStatusSel" class="input" onchange="Views.applyVoucherSalesFilters()">
-                <option value="all" ${_vsFilters.status === 'all' ? 'selected' : ''}>Semua Status</option>
-                <option value="sold" ${_vsFilters.status === 'sold' ? 'selected' : ''}>Sudah Terjual / Aktif</option>
-                <option value="unpaid" ${_vsFilters.status === 'unpaid' ? 'selected' : ''}>Belum Lunas / Kasbon</option>
-                <option value="unused" ${_vsFilters.status === 'unused' ? 'selected' : ''}>Ada Sisa Stok (Unused)</option>
-              </select>
-            </div>
+        <div class="ex-kpi-card" style="--ex-accent:#10b981;" onclick="Views.switchVoucherSalesTab('office')">
+          <div>
+            <div class="ex-kpi-lbl">OMZET TERJUAL</div>
+            <div class="ex-kpi-val" style="color:var(--emerald);">${fmtRp(s.total_gross || 0)}</div>
+            <div class="ex-kpi-sub">Potensi: ${fmtRp(Number(s.total_gross || 0) + Number(s.office_stock_value || 0))}</div>
           </div>
-          <div style="display:flex;justify-content:flex-end;gap:6px;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyVoucherSalesFilters()">Terapkan</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetVoucherSalesFilters()" title="Reset Filter">↺ Reset</button>
+          <div class="ex-kpi-ico">📈</div>
+        </div>
+        <div class="ex-kpi-card" style="--ex-accent:#0284c7;" onclick="Views.switchVoucherSalesTab('reseller')">
+          <div>
+            <div class="ex-kpi-lbl">MODAL ISP</div>
+            <div class="ex-kpi-val" style="color:#0284c7;">${fmtRp(s.total_net_isp || 0)}</div>
+            <div class="ex-kpi-sub">Setor: ${fmtRp(s.total_cash_in || 0)}</div>
           </div>
+          <div class="ex-kpi-ico">🏛️</div>
+        </div>
+        <div class="ex-kpi-card" style="--ex-accent:#d97706;">
+          <div>
+            <div class="ex-kpi-lbl">LABA RESELLER</div>
+            <div class="ex-kpi-val" style="color:#d97706;">${fmtRp(s.total_commission || 0)}</div>
+            <div class="ex-kpi-sub">Aktif: ${resellers.length} mitra</div>
+          </div>
+          <div class="ex-kpi-ico">💰</div>
+        </div>
+        <div class="ex-kpi-card" style="--ex-accent:#7c3aed;">
+          <div>
+            <div class="ex-kpi-lbl">SISA STOK</div>
+            <div class="ex-kpi-val" style="color:#7c3aed;">${totalStockPkg || Number(s.office_stock_ready || 0)} <span style="font-size:11px;font-weight:700;" class="text-muted">pcs</span></div>
+            <div class="ex-kpi-sub">Ready jual • Kasbon: ${fmtRp(s.total_unpaid || 0)}</div>
+          </div>
+          <div class="ex-kpi-ico">📦</div>
         </div>
       </div>
 
-      <!-- Compact 4 Executive KPIs -->
-      ${renderFinKpis([
-        {
-          key: 'all', tone: 'fin-tone-slate',
-          title: 'Total Omzet Penjualan', value: fmtRp(s.total_gross || 0),
-          pill: `${Number(s.total_qty_sold || 0)} vch`,
-          meta: `Hari ini: ${fmtRp(s.today_gross || 0)}`,
-          onclick: "Views.switchVoucherSalesTab('all')",
-        },
-        {
-          key: 'office', tone: 'fin-tone-emerald',
-          title: 'Kantor & System', value: fmtRp(s.office_gross || 0),
-          pill: `${Number(s.office_qty_sold || 0)} lbr`, valStyle: 'color:var(--emerald);',
-          meta: `Stok kantor ready: ${Number(s.office_stock_ready || 0)} lbr`,
-          onclick: "Views.switchVoucherSalesTab('office')",
-        },
-        {
-          key: 'reseller', tone: 'fin-tone-violet',
-          title: 'Reseller / Mitra', value: fmtRp(s.reseller_gross || 0),
-          pill: `${Number(s.reseller_batches || 0)} batch`,
-          meta: `${Number(s.reseller_qty_total || 0)} lbr • Fee: ${fmtRp(s.reseller_commission || 0)}`,
-          onclick: "Views.switchVoucherSalesTab('reseller')",
-        },
-        {
-          key: 'cash', tone: 'fin-tone-amber',
-          title: 'Kas Masuk & Piutang', value: fmtRp(s.total_cash_in || 0),
-          pill: 'Tervalidasi',
-          meta: `Piutang Kasbon: ${fmtRp(s.total_unpaid || 0)}`,
-        },
-      ], _vsTab, 4)}
+      ${konsUnpaidAmt > 0 ? `
+      <div class="ex-alert-box" style="margin-bottom:12px;border-color:rgba(217,119,6,0.35);background:rgba(245,158,11,0.06);">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span>🤝</span>
+          <b>Konsinyasi Belum Disetor ke ISP:</b>
+          <span class="badge" style="background:#0f172a;color:#fff;">${fmtRp(konsUnpaidAmt)}</span>
+          <span class="mono" style="color:#b45309;font-weight:700;">(${konsUnpaidQty} voucher terjual)</span>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="App.navigate('reseller_billing')">Klik <b>Penagihan / Terima Setoran</b> →</button>
+      </div>` : ''}
+
+      <div class="ex-filter-bar">
+        <div class="ex-search-wrap">
+          <span class="ex-search-ico">🔍</span>
+          <input id="vsQueryInp" class="input" value="${esc(_vsFilters.q)}" placeholder="Cari nama reseller / batch / pembeli / no WA..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.applyVoucherSalesFilters();}">
+        </div>
+        ${renderFinFilterToggle('vs', 'vsFilterPanel', 'vsFilterToggleBtn', 'vsQuickResetBtn', activeVsCnt, 'Views.resetVoucherSalesFilters()')}
+        <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="Views.applyVoucherSalesFilters()">Terapkan</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="Views.openOfficeVoucherPosModal()">🏢 + Jual Kantor</button>
+        <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openResellerOrderPosModal()">🏪 + Order Reseller</button>
+        <a class="btn btn-ghost btn-sm" href="api.php?${csvParams}" target="_blank">⬇ CSV</a>
+      </div>
+
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+        <button type="button" class="btn ${_vsTab === 'all' ? 'btn-primary' : 'btn-ghost'} btn-sm inv-btn-xs" onclick="Views.switchVoucherSalesTab('all')">Ringkasan &amp; Profil (${pkgScore.length})</button>
+        <button type="button" class="btn ${_vsTab === 'office' ? 'btn-primary' : 'btn-ghost'} btn-sm inv-btn-xs" onclick="Views.switchVoucherSalesTab('office')">Kantor / System (${officeItems.length})</button>
+        <button type="button" class="btn ${_vsTab === 'reseller' ? 'btn-primary' : 'btn-ghost'} btn-sm inv-btn-xs" onclick="Views.switchVoucherSalesTab('reseller')">Penjualan Reseller (${resellerBatches.length})</button>
+      </div>
+
+      <div id="vsFilterPanel" class="fin-filter-panel ${vsFilterOpen ? '' : 'is-hidden'}" style="margin-bottom:12px;">
+        <div class="fin-filter-grid">
+          <div>
+            <label class="fin-filter-lbl">Periode Bulan</label>
+            <select id="vsPeriodSel" class="input" onchange="Views.applyVoucherSalesFilters()">
+              <option value="all" ${_vsFilters.period === 'all' ? 'selected' : ''}>Semua Periode</option>
+              ${periods.map(p => `<option value="${esc(p)}" ${_vsFilters.period === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="fin-filter-lbl">Channel Penjualan</label>
+            <select id="vsChannelSel" class="input" onchange="Views.applyVoucherSalesFilters()">
+              <option value="all">Semua Channel</option>
+              <optgroup label="Kantor &amp; System">
+                <option value="kantor_cash" ${_vsFilters.channel === 'kantor_cash' ? 'selected' : ''}>Kantor • Kasir Tunai</option>
+                <option value="kantor_transfer" ${_vsFilters.channel === 'kantor_transfer' ? 'selected' : ''}>Kantor • Transfer Bank</option>
+                <option value="kantor_qris" ${_vsFilters.channel === 'kantor_qris' ? 'selected' : ''}>Kantor • QRIS</option>
+                <option value="system_portal" ${_vsFilters.channel === 'system_portal' ? 'selected' : ''}>System / Portal Hotspot</option>
+                <option value="kasbon_kantor" ${_vsFilters.channel === 'kasbon_kantor' ? 'selected' : ''}>Kantor • Kasbon Internal</option>
+              </optgroup>
+              <optgroup label="Reseller / Mitra">
+                <option value="reseller_saldo" ${_vsFilters.channel === 'reseller_saldo' ? 'selected' : ''}>Reseller • Saldo Deposit</option>
+                <option value="reseller_tunai" ${_vsFilters.channel === 'reseller_tunai' ? 'selected' : ''}>Reseller • Tunai Kasir</option>
+                <option value="reseller_kasbon" ${_vsFilters.channel === 'reseller_kasbon' ? 'selected' : ''}>Reseller • Kasbon</option>
+                <option value="reseller_konsinyasi" ${_vsFilters.channel === 'reseller_konsinyasi' ? 'selected' : ''}>Reseller • Konsinyasi</option>
+              </optgroup>
+            </select>
+          </div>
+          <div>
+            <label class="fin-filter-lbl">Mitra Reseller</label>
+            <select id="vsResSel" class="input" onchange="Views.applyVoucherSalesFilters()">
+              <option value="all">Semua Mitra</option>
+              ${resellers.map(r => `<option value="${r.id}" ${String(_vsFilters.reseller_id) === String(r.id) ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="fin-filter-lbl">Status Penjualan</label>
+            <select id="vsStatusSel" class="input" onchange="Views.applyVoucherSalesFilters()">
+              <option value="all" ${_vsFilters.status === 'all' ? 'selected' : ''}>Semua Status</option>
+              <option value="sold" ${_vsFilters.status === 'sold' ? 'selected' : ''}>Sudah Terjual / Aktif</option>
+              <option value="unpaid" ${_vsFilters.status === 'unpaid' ? 'selected' : ''}>Belum Lunas / Kasbon</option>
+              <option value="unused" ${_vsFilters.status === 'unused' ? 'selected' : ''}>Ada Sisa Stok (Unused)</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:6px;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyVoucherSalesFilters()">Terapkan</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.resetVoucherSalesFilters()">↺ Reset</button>
+        </div>
+      </div>
+
+      ${_vsTab === 'all' ? `
+      <div class="card" style="padding:14px 16px;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
+          <span class="ex-kpi-lbl" style="font-size:11px;">RINGKASAN PENJUALAN PER PROFIL PAKET</span>
+          <span class="text-muted" style="font-size:11px;">${pkgScore.length} profil aktif</span>
+        </div>
+        <div class="ex-pkg-grid">
+          ${pkgScore.length ? pkgScore.map(pk => `
+            <div class="ex-pkg-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <b style="font-size:12.5px;">${esc(pk.package_name)}</b>
+                ${pk.duration_label ? `<span class="badge badge-muted mono inv-tag-xs">${esc(pk.duration_label)}</span>` : ''}
+              </div>
+              <div class="ex-pkg-metrics">
+                <div class="ex-pkg-metric-cell" style="background:var(--bg-elevated);color:var(--text-primary);">
+                  <div class="text-muted" style="font-size:9px;">GEN</div>
+                  <div class="mono" style="font-size:12px;">${Number(pk.qty_generated || 0)}</div>
+                </div>
+                <div class="ex-pkg-metric-cell" style="background:rgba(16,185,129,0.1);color:#047857;">
+                  <div style="font-size:9px;">TERJUAL</div>
+                  <div class="mono" style="font-size:12px;">${Number(pk.qty_sold || 0)}</div>
+                </div>
+                <div class="ex-pkg-metric-cell" style="background:rgba(139,92,246,0.1);color:#6d28d9;">
+                  <div style="font-size:9px;">STOK</div>
+                  <div class="mono" style="font-size:12px;">${Number(pk.qty_stock || 0)}</div>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-top:4px;">
+                <span>Omzet: <b class="mono" style="color:var(--emerald);">${fmtRp(pk.omzet_terjual ?? pk.gross_total)}</b></span>
+                <span class="text-muted">Modal: <b class="mono">${fmtRp(pk.modal_isp ?? pk.net_total)}</b></span>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-top:2px;">
+                <span style="color:#4f46e5;">Setor ke ISP: <b class="mono">${fmtRp(pk.setor_isp ?? pk.net_total)}</b></span>
+                <span style="color:#d97706;">Laba: <b class="mono">${fmtRp(pk.laba_reseller ?? pk.commission_total)}</b></span>
+              </div>
+            </div>
+          `).join('') : '<div class="text-muted" style="grid-column:1/-1;text-align:center;padding:24px;">Belum ada penjualan voucher pada filter ini.</div>'}
+        </div>
+      </div>` : ''}
 
       <!-- MAIN WORKSPACE -->
       <div class="card" style="padding:14px 16px;">
