@@ -435,7 +435,9 @@ class VoucherSalesService
                     'duration_label'   => $durLbl,
                     'qty_generated'    => 0,
                     'qty_sold'         => 0,
+                    'qty_activated'    => 0,
                     'qty_stock'        => 0,
+                    'qty_office_stock' => 0,
                     'office_qty'       => 0,
                     'reseller_qty'     => 0,
                     'gross_total'      => 0.0,
@@ -449,23 +451,26 @@ class VoucherSalesService
             }
             $pkgScorecard[$pfKey]['qty_generated']++;
             if ($isActivated) {
-                $pkgScorecard[$pfKey]['qty_sold']++;
-                $pkgScorecard[$pfKey]['omzet_terjual'] += $gross;
-                $pkgScorecard[$pfKey]['setor_isp'] += $netIsp;
-                $pkgScorecard[$pfKey]['laba_reseller'] += $comm;
+                $pkgScorecard[$pfKey]['qty_activated']++;
             } elseif ($rawSt === 'unused') {
                 $pkgScorecard[$pfKey]['qty_stock']++;
             }
-            $pkgScorecard[$pfKey]['modal_isp'] += $netIsp;
             if (($grp === 'office' && $isSoldOffice) || $grp === 'reseller') {
+                $pkgScorecard[$pfKey]['qty_sold']++;
                 if ($grp === 'office') {
                     $pkgScorecard[$pfKey]['office_qty']++;
                 } else {
                     $pkgScorecard[$pfKey]['reseller_qty']++;
                 }
                 $pkgScorecard[$pfKey]['gross_total'] += $gross;
+                $pkgScorecard[$pfKey]['omzet_terjual'] += $gross;
                 $pkgScorecard[$pfKey]['commission_total'] += $comm;
+                $pkgScorecard[$pfKey]['laba_reseller'] += $comm;
                 $pkgScorecard[$pfKey]['net_total'] += $netIsp;
+                $pkgScorecard[$pfKey]['modal_isp'] += $netIsp;
+                $pkgScorecard[$pfKey]['setor_isp'] += $netIsp;
+            } elseif ($grp === 'office' && $rawSt === 'unused') {
+                $pkgScorecard[$pfKey]['qty_office_stock']++;
             }
 
             skip_tally_or_item:

@@ -1,7 +1,7 @@
 /**
  * VizBill — Voucher Online & Offline Monitor + RADIUS/MikroTik Action Center
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.51';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.52';
 
 let _vmTab = 'online';
 let _vmChannel = 'all'; // 'all' | 'konsinyasi' | 'reseller' | 'office'
@@ -138,7 +138,7 @@ export async function voucher_monitor(el, forcedTab = null, isExpiredRoute = fal
 
   const sbBadge = document.getElementById('badgeVoucherOnline');
   if (sbBadge) {
-    const oc = Number(s.online_count || 0);
+    const oc = Number(d.global_online_count ?? s.online_count ?? 0);
     sbBadge.textContent = oc > 0 ? `${oc} ON` : '0';
     sbBadge.style.display = oc > 0 ? 'inline-flex' : 'none';
   }
@@ -262,7 +262,7 @@ export async function voucher_monitor(el, forcedTab = null, isExpiredRoute = fal
           ${renderFinFilterToggle('vm', 'vmFilterPanel', 'vmFilterToggleBtn', 'vmQuickResetBtn', activeVmCnt, 'Views.resetVoucherMonitorFilters()')}
           <button type="button" class="btn btn-danger btn-sm" onclick="Views.cleanupExpiredVouchers()">🗑 Bersihkan</button>
           <button type="button" class="btn btn-ghost btn-sm" onclick="Views.exportVoucherMonitorCsv('expired')">📊 Excel</button>
-          <a class="btn btn-ghost btn-sm" href="print.php?type=vouchers&status=expired" target="_blank">🖨 Print</a>
+          <button type="button" class="btn btn-ghost btn-sm" ${rowsAll.length ? '' : 'disabled'} onclick="Views.printMonitorVouchers()">🖨 Print</button>
           <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="Views.applyVoucherMonitorFilters()">⟳ Refresh</button>
         </div>
 
@@ -406,8 +406,8 @@ export async function voucher_monitor(el, forcedTab = null, isExpiredRoute = fal
       </div>
 
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-        <button type="button" class="btn ${_vmTab === 'online' ? 'btn-emerald' : 'btn-ghost'} btn-sm" style="border-radius:99px;" onclick="Views.switchVoucherMonitorTab('online')">● Voucher Online <span class="badge inv-tag-xs" style="margin-left:4px;background:rgba(16,185,129,0.16);color:#047857;">${cnt.online ?? 0}</span></button>
-        <button type="button" class="btn ${_vmTab === 'offline' ? 'btn-danger' : 'btn-ghost'} btn-sm" style="border-radius:99px;" onclick="Views.switchVoucherMonitorTab('offline')">● Voucher Offline <span class="badge badge-danger inv-tag-xs" style="margin-left:4px;">${cnt.offline ?? 0}</span></button>
+        <button type="button" class="btn ${_vmTab === 'online' ? 'btn-emerald' : 'btn-ghost'} btn-sm" style="border-radius:99px;" onclick="Views.switchVoucherMonitorTab('online')">● Voucher Online <span class="badge inv-tag-xs" style="margin-left:4px;${_vmTab === 'online' ? 'background:rgba(255,255,255,0.22);color:#fff;border-color:transparent;' : 'background:rgba(16,185,129,0.14);color:#047857;'}">${cnt.online ?? 0}</span></button>
+        <button type="button" class="btn ${_vmTab === 'offline' ? 'btn-danger' : 'btn-ghost'} btn-sm" style="border-radius:99px;" onclick="Views.switchVoucherMonitorTab('offline')">● Voucher Offline <span class="badge ${_vmTab === 'offline' ? '' : 'badge-danger'} inv-tag-xs" style="margin-left:4px;${_vmTab === 'offline' ? 'background:rgba(255,255,255,0.22);color:#fff;border-color:transparent;' : ''}">${cnt.offline ?? 0}</span></button>
         ${(cnt.disabled || 0) > 0 ? `<button type="button" class="btn ${_vmTab === 'disabled' ? 'btn-primary' : 'btn-ghost'} btn-sm" style="border-radius:99px;" onclick="Views.switchVoucherMonitorTab('disabled')">🚫 Diblokir (${cnt.disabled})</button>` : ''}
       </div>
 
@@ -418,7 +418,7 @@ export async function voucher_monitor(el, forcedTab = null, isExpiredRoute = fal
         </div>
         ${renderFinFilterToggle('vm', 'vmFilterPanel', 'vmFilterToggleBtn', 'vmQuickResetBtn', activeVmCnt, 'Views.resetVoucherMonitorFilters()')}
         <button type="button" class="btn btn-ghost btn-sm" onclick="Views.exportVoucherMonitorCsv('monitor')">📊 Excel</button>
-        <a class="btn btn-ghost btn-sm" href="print.php?type=vouchers&status=${encodeURIComponent(_vmTab)}" target="_blank">🖨 Print</a>
+        <button type="button" class="btn btn-ghost btn-sm" ${rowsAll.length ? '' : 'disabled'} onclick="Views.printMonitorVouchers()">🖨 Print</button>
         <button type="button" class="btn ${_vmAutoRefresh ? 'btn-emerald' : 'btn-ghost'} btn-sm" onclick="Views.toggleVoucherMonitorAutoRefresh()">${_vmAutoRefresh ? '● 30s' : '⏸ Auto'}</button>
         <button type="button" class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="Views.applyVoucherMonitorFilters()">⟳ Refresh</button>
       </div>
@@ -584,23 +584,33 @@ function resetVoucherMonitorFilters() {
   if (vc) voucher_monitor(vc, _vmTab, _vmMode === 'expired');
 }
 
+function printMonitorVouchers() {
+  const checkedIds = [...document.querySelectorAll('.vm-row-chk:checked')].map(cb => Number(cb.value)).filter(n => n > 0);
+  const ids = (checkedIds.length > 0 ? checkedIds : (_vmRowsCache || []).map(v => Number(v.id)).filter(n => n > 0)).slice(0, 500);
+  if (!ids.length) {
+    toast('Belum ada voucher pada daftar saat ini untuk dicetak.', 'info');
+    return;
+  }
+  window.open(`print.php?type=vouchers&ids=${encodeURIComponent(ids.join(','))}&cols=3`, '_blank');
+}
+
 function changeVoucherMonitorPageSize(val) {
   _vmPageSize = Math.max(10, Number(val || 25));
   _vmPage = 1;
   const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
-  if (vc) voucher_monitor(vc);
+  if (vc) voucher_monitor(vc, _vmTab, _vmMode === 'expired');
 }
 
 function goVoucherMonitorPage(page) {
   _vmPage = Math.max(1, Number(page || 1));
   const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
-  if (vc) voucher_monitor(vc);
+  if (vc) voucher_monitor(vc, _vmTab, _vmMode === 'expired');
 }
 
 function toggleVoucherMonitorAutoRefresh() {
   _vmAutoRefresh = !_vmAutoRefresh;
   const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
-  if (vc) voucher_monitor(vc);
+  if (vc) voucher_monitor(vc, _vmTab, _vmMode === 'expired');
 }
 
 function toggleSelectAllMonitorVouchers(checked) {
@@ -630,7 +640,7 @@ async function runVoucherBatch(action) {
     const res = await api('voucher_batch_action', { method: 'POST', body: { ids, action, reason } });
     toast(res.message, 'success');
     const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
-    if (vc) voucher_monitor(vc);
+    if (vc) voucher_monitor(vc, _vmTab, _vmMode === 'expired');
   } catch (err) { toast(err.message, 'error'); }
 }
 
@@ -640,7 +650,7 @@ async function kickVoucherNow(id, code) {
     const res = await api('voucher_kick', { method: 'POST', body: { id } });
     toast(res.message, 'warning');
     const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
-    if (vc) voucher_monitor(vc);
+    if (vc) voucher_monitor(vc, _vmTab, _vmMode === 'expired');
   } catch (err) { toast(err.message, 'error'); }
 }
 
@@ -679,7 +689,7 @@ function openBlockVoucherModal(id, code) {
       closeModal();
       toast(res.message, 'warning');
       const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
-      if (vc) voucher_monitor(vc);
+      if (vc) voucher_monitor(vc, _vmTab, _vmMode === 'expired');
     } catch (err) { toast(err.message, 'error'); }
   });
 }
@@ -689,7 +699,7 @@ async function unblockVoucherNow(id, code) {
     const res = await api('voucher_unblock', { method: 'POST', body: { id } });
     toast(res.message, 'success');
     const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
-    if (vc) voucher_monitor(vc);
+    if (vc) voucher_monitor(vc, _vmTab, _vmMode === 'expired');
   } catch (err) { toast(err.message, 'error'); }
 }
 
@@ -699,7 +709,7 @@ async function resetVoucherMac(id, code) {
     const res = await api('voucher_reset_mac', { method: 'POST', body: { id } });
     toast(res.message, 'success');
     const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
-    if (vc) voucher_monitor(vc);
+    if (vc) voucher_monitor(vc, _vmTab, _vmMode === 'expired');
   } catch (err) { toast(err.message, 'error'); }
 }
 
@@ -754,7 +764,7 @@ function openExtendVoucherModal(id) {
       closeModal();
       toast(res.message, 'success');
       const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
-      if (vc) voucher_monitor(vc);
+      if (vc) voucher_monitor(vc, _vmTab, _vmMode === 'expired');
     } catch (err) { toast(err.message, 'error'); }
   });
 }
@@ -765,7 +775,7 @@ async function deleteSingleVoucher(id, code) {
     const res = await api('voucher_delete', { method: 'POST', body: { id } });
     toast(res.message, 'warning');
     const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
-    if (vc) voucher_monitor(vc);
+    if (vc) voucher_monitor(vc, _vmTab, _vmMode === 'expired');
   } catch (err) { toast(err.message, 'error'); }
 }
 
@@ -774,7 +784,7 @@ async function cleanupExpiredVouchers() {
     const res = await api('voucher_cleanup_expired', { method: 'POST', body: {} });
     toast(res.message, 'success');
     const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
-    if (vc) voucher_monitor(vc);
+    if (vc) voucher_monitor(vc, _vmTab, _vmMode === 'expired');
   } catch (err) { toast(err.message, 'error'); }
 }
 
@@ -822,6 +832,7 @@ export const exportsMap = {
   voucher_expired,
   switchVoucherMonitorChannel,
   exportVoucherMonitorCsv,
+  printMonitorVouchers,
   switchVoucherMonitorTab,
   applyVoucherMonitorFilters,
   resetVoucherMonitorFilters,

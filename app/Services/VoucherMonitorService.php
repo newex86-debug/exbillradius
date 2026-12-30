@@ -107,6 +107,7 @@ class VoucherMonitorService
             'unused'   => 0,
             'all'      => 0,
         ];
+        $scopedCounts = $counts;
         $channelCounts = [
             'all'        => 0,
             'konsinyasi' => 0,
@@ -133,6 +134,7 @@ class VoucherMonitorService
             'total_tx_bytes'         => 0,
             'stale_expired_sessions' => 0,
         ];
+        $scopedSummary = $summary;
 
         $items = [];
         foreach ($vouchers as $v) {
@@ -173,28 +175,52 @@ class VoucherMonitorService
                 $liveState = 'unused';
             }
 
+            $pm = strtolower(trim((string) ($v['reseller_pay_method'] ?? '')));
+            $resNameTrim = trim((string) ($v['reseller_name'] ?? ''));
+            $isVirtualPortal = empty($v['reseller_id']) && ($resNameTrim === '' || stripos($resNameTrim, 'Portal Mandiri') !== false || stripos($resNameTrim, 'Retail') !== false);
+            if ($pm === 'konsinyasi') {
+                $channelGroup = 'konsinyasi';
+            } elseif (!$isVirtualPortal && $resNameTrim !== '') {
+                $channelGroup = 'reseller';
+            } else {
+                $channelGroup = 'office';
+            }
+            $matchesChannel = ($channelFilter === 'all' || $channelGroup === $channelFilter);
+
             // Global KPI tally (respecting POP scope)
             $summary['total_count']++;
             $rxBytes = $acct ? (int) $acct['total_in_bytes'] : 0;
             $txBytes = $acct ? (int) $acct['total_out_bytes'] : 0;
             $summary['total_rx_bytes'] += $rxBytes;
             $summary['total_tx_bytes'] += $txBytes;
+            if ($matchesChannel) {
+                $scopedSummary['total_count']++;
+                $scopedSummary['total_rx_bytes'] += $rxBytes;
+                $scopedSummary['total_tx_bytes'] += $txBytes;
+            }
             if ($liveState === 'online') {
                 $summary['online_count']++;
-                if ($hasLiveAcct) {
-                    $summary['online_live_radius']++;
+                if ($hasLiveAcct) $summary['online_live_radius']++;
+                if ($matchesChannel) {
+                    $scopedSummary['online_count']++;
+                    if ($hasLiveAcct) $scopedSummary['online_live_radius']++;
                 }
             } elseif ($liveState === 'offline') {
                 $summary['offline_count']++;
+                if ($matchesChannel) $scopedSummary['offline_count']++;
             } elseif ($liveState === 'expired') {
                 $summary['expired_count']++;
-                if ($hasLiveAcct) {
-                    $summary['stale_expired_sessions']++;
+                if ($hasLiveAcct) $summary['stale_expired_sessions']++;
+                if ($matchesChannel) {
+                    $scopedSummary['expired_count']++;
+                    if ($hasLiveAcct) $scopedSummary['stale_expired_sessions']++;
                 }
             } elseif ($liveState === 'disabled') {
                 $summary['disabled_count']++;
+                if ($matchesChannel) $scopedSummary['disabled_count']++;
             } else {
                 $summary['unused_count']++;
+                if ($matchesChannel) $scopedSummary['unused_count']++;
             }
 
             // Apply dropdown filters
@@ -240,25 +266,20 @@ class VoucherMonitorService
             if (isset($counts[$liveState])) {
                 $counts[$liveState]++;
             }
+            if ($matchesChannel) {
+                $scopedCounts['all']++;
+                if (isset($scopedCounts[$liveState])) {
+                    $scopedCounts[$liveState]++;
+                }
+            }
 
             if ($tab !== 'all' && $liveState !== $tab) {
                 continue;
             }
 
-            $pm = strtolower(trim((string) ($v['reseller_pay_method'] ?? '')));
-            $resNameTrim = trim((string) ($v['reseller_name'] ?? ''));
-            $isVirtualPortal = empty($v['reseller_id']) && ($resNameTrim === '' || stripos($resNameTrim, 'Portal Mandiri') !== false || stripos($resNameTrim, 'Retail') !== false);
-            if ($pm === 'konsinyasi') {
-                $channelGroup = 'konsinyasi';
-            } elseif (!$isVirtualPortal && $resNameTrim !== '') {
-                $channelGroup = 'reseller';
-            } else {
-                $channelGroup = 'office';
-            }
-
             $channelCounts['all']++;
             $channelCounts[$channelGroup]++;
-            if ($channelFilter !== 'all' && $channelGroup !== $channelFilter) {
+            if (!$matchesChannel) {
                 continue;
             }
 
@@ -353,11 +374,12 @@ class VoucherMonitorService
         $expiredStats['total_revenue'] = round($expiredStats['total_revenue'], 2);
 
         return [
-            'now'            => $now,
-            'tab'            => $tab,
-            'summary'        => $summary,
-            'counts'         => $counts,
-            'channel_counts' => $channelCounts,
+            'now'                 => $now,
+            'tab'                 => $tab,
+            'global_online_count' => $summary['online_count'],
+            'summary'             => $channelFilter !== 'all' ? $scopedSummary : $summary,
+            'counts'              => $channelFilter !== 'all' ? $scopedCounts : $counts,
+            'channel_counts'      => $channelCounts,
             'expired_stats'  => $expiredStats,
             'items'          => array_slice($items, 0, 1000),
             'total_items'    => count($items),

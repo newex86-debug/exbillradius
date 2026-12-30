@@ -49,6 +49,16 @@ class OperationsController
     // --- HOTSPOT VOUCHERS (SMART ENGINE) ---
     public function listVouchers(?int $popId = null): never
     {
+        // Keep status synchronized with expires_at so Data Voucher matches Monitor & Expired tabs
+        $nowExp = date('Y-m-d H:i:s');
+        $this->db->execute(
+            "UPDATE vouchers SET status = 'expired'
+             WHERE status IN ('active', 'used')
+               AND COALESCE(is_unlimited, 0) = 0
+               AND expires_at IS NOT NULL AND expires_at != '' AND expires_at <= :now",
+            [':now' => $nowExp]
+        );
+
         $batch = trim((string) ($_GET['batch'] ?? ''));
         $status = trim((string) ($_GET['status'] ?? ''));
         $reseller = trim((string) ($_GET['reseller'] ?? ''));

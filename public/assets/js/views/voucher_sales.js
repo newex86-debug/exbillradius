@@ -1,7 +1,7 @@
 /**
  * VizBill — Penjualan Voucher (Reseller & Kantor / System POS Center)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.51';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.52';
 
 let _vsTab = 'all';
 let _vsFilters = {
@@ -84,7 +84,7 @@ function renderOfficeRows(items) {
           <div style="display:inline-flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
             ${(!v.is_paid || v.status === 'unused') ? `<button type="button" class="btn btn-emerald btn-sm" onclick="Views.confirmOfficeVoucherSale(${v.id}, '${escJs(v.code)}')" title="Konfirmasi Terjual &amp; Lunas">✅ Lunas</button>` : ''}
             <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openSendVoucherSaleWaModal(${v.id}, '${escJs(v.code)}', '${escJs(v.buyer_phone || '')}')" title="Kirim via WhatsApp">💬 WA</button>
-            <a class="btn btn-ghost btn-sm" href="print.php?type=vouchers&batch=${encodeURIComponent(v.batch_code)}" target="_blank" title="Cetak Struk / Kartu">🖨️</a>
+            <a class="btn btn-ghost btn-sm" href="print.php?type=vouchers&ids=${v.id}&cols=3" target="_blank" title="Cetak Struk / Kartu">🖨️</a>
             ${canVoid ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);" onclick="Views.voidOfficeVoucherSale(${v.id}, '${escJs(v.code)}')" title="Retur / Batalkan ke Stok">↩</button>` : ''}
           </div>
         </td>
@@ -196,9 +196,11 @@ export async function voucher_sales(el, forcedTab = null) {
   const vsFilterOpen = isFinFilterOpen('vs');
 
   const totalGenPkg = pkgScore.reduce((a, p) => a + Number(p.qty_generated || 0), 0);
-  const totalSoldPkg = pkgScore.reduce((a, p) => a + Number(p.qty_sold || 0), 0);
+  const totalSoldQty = Number(s.total_qty_sold || 0);
+  const totalActivatedPkg = pkgScore.reduce((a, p) => a + Number(p.qty_activated ?? 0), 0);
   const totalStockPkg = pkgScore.reduce((a, p) => a + Number(p.qty_stock || 0), 0);
-  const sellPct = totalGenPkg > 0 ? ((totalSoldPkg / totalGenPkg) * 100).toFixed(1) : '0.0';
+  const sellPct = totalGenPkg > 0 ? ((totalSoldQty / totalGenPkg) * 100).toFixed(1) : '0.0';
+  const actPct = totalGenPkg > 0 ? ((totalActivatedPkg / totalGenPkg) * 100).toFixed(1) : '0.0';
   const konsUnpaidAmt = Number(s.konsinyasi_unpaid_amt || 0);
   const konsUnpaidQty = Number(s.konsinyasi_unpaid_qty || 0);
 
@@ -208,8 +210,8 @@ export async function voucher_sales(el, forcedTab = null) {
         <div class="ex-kpi-card is-active" style="--ex-accent:#4f46e5;" onclick="Views.switchVoucherSalesTab('all')">
           <div>
             <div class="ex-kpi-lbl">VOUCHER TERJUAL</div>
-            <div class="ex-kpi-val">${Number(totalSoldPkg || s.total_qty_sold || 0)} <span style="font-size:11px;font-weight:700;" class="text-muted">pcs</span></div>
-            <div class="ex-kpi-sub">Gen: ${totalGenPkg} • Laku ${sellPct}%</div>
+            <div class="ex-kpi-val">${totalSoldQty} <span style="font-size:11px;font-weight:700;" class="text-muted">pcs</span></div>
+            <div class="ex-kpi-sub">Gen: ${totalGenPkg} • Pakai: ${totalActivatedPkg} (${actPct}%)</div>
           </div>
           <span class="badge badge-info inv-tag-xs">${sellPct}%</span>
         </div>
@@ -240,8 +242,8 @@ export async function voucher_sales(el, forcedTab = null) {
         <div class="ex-kpi-card" style="--ex-accent:#7c3aed;">
           <div>
             <div class="ex-kpi-lbl">SISA STOK</div>
-            <div class="ex-kpi-val" style="color:#7c3aed;">${totalStockPkg || Number(s.office_stock_ready || 0)} <span style="font-size:11px;font-weight:700;" class="text-muted">pcs</span></div>
-            <div class="ex-kpi-sub">Ready jual • Kasbon: ${fmtRp(s.total_unpaid || 0)}</div>
+            <div class="ex-kpi-val" style="color:#7c3aed;">${Number(s.office_stock_ready || 0)} <span style="font-size:11px;font-weight:700;" class="text-muted">ktr</span></div>
+            <div class="ex-kpi-sub">Unused total: ${totalStockPkg} • Kasbon: ${fmtRp(s.total_unpaid || 0)}</div>
           </div>
           <div class="ex-kpi-ico">📦</div>
         </div>
@@ -355,12 +357,12 @@ export async function voucher_sales(el, forcedTab = null) {
                 </div>
               </div>
               <div style="display:flex;justify-content:space-between;font-size:11px;margin-top:4px;">
-                <span>Omzet: <b class="mono" style="color:var(--emerald);">${fmtRp(pk.omzet_terjual ?? pk.gross_total)}</b></span>
-                <span class="text-muted">Modal: <b class="mono">${fmtRp(pk.modal_isp ?? pk.net_total)}</b></span>
+                <span>Omzet: <b class="mono" style="color:var(--emerald);">${fmtRp(pk.gross_total)}</b></span>
+                <span class="text-muted">Dipakai: <b class="mono">${Number(pk.qty_activated || 0)}</b> lbr</span>
               </div>
               <div style="display:flex;justify-content:space-between;font-size:11px;margin-top:2px;">
-                <span style="color:#4f46e5;">Setor ke ISP: <b class="mono">${fmtRp(pk.setor_isp ?? pk.net_total)}</b></span>
-                <span style="color:#d97706;">Laba: <b class="mono">${fmtRp(pk.laba_reseller ?? pk.commission_total)}</b></span>
+                <span style="color:#4f46e5;">Setor ke ISP: <b class="mono">${fmtRp(pk.net_total)}</b></span>
+                <span style="color:#d97706;">Laba: <b class="mono">${fmtRp(pk.commission_total)}</b></span>
               </div>
             </div>
           `).join('') : '<div class="text-muted" style="grid-column:1/-1;text-align:center;padding:24px;">Belum ada penjualan voucher pada filter ini.</div>'}
