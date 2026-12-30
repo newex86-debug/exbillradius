@@ -1442,6 +1442,11 @@ class ResellerService
             $where[] = 'r.status = :st';
             $params[':st'] = $status;
         }
+        $filterRid = (int) ($filters['reseller_id'] ?? 0);
+        if ($filterRid > 0) {
+            $where[] = 'r.id = :frid';
+            $params[':frid'] = $filterRid;
+        }
 
         $rawBillers = $this->db->query(
             "SELECT r.*, p.code AS pop_code, p.name AS pop_name,
@@ -1475,7 +1480,10 @@ class ResellerService
             $txWhere[] = 't.pop_id = :pid';
             $txParams[':pid'] = $popScope;
         }
-        $filterRid = (int) ($filters['reseller_id'] ?? 0);
+        if ($status !== '' && $status !== 'all' && in_array($status, ['active', 'suspended'], true)) {
+            $txWhere[] = 'r.status = :txst';
+            $txParams[':txst'] = $status;
+        }
         if ($filterRid > 0) {
             $txWhere[] = 't.reseller_id = :rid';
             $txParams[':rid'] = $filterRid;
@@ -1582,24 +1590,52 @@ class ResellerService
     public function getTopupHistoryOverview(?int $popScope = null, array $filters = []): array
     {
         $popArg = $popScope ? [':pid' => $popScope] : [];
-        $topupPopJoin = $popScope ? ' AND r.pop_id = :pid' : '';
+        $rid = (int) ($filters['reseller_id'] ?? 0);
+        $q = trim((string) ($filters['q'] ?? ''));
+
+        $reqWhere = ['1=1'];
+        $reqParams = [];
+        if ($popScope) {
+            $reqWhere[] = 'r.pop_id = :pid';
+            $reqParams[':pid'] = $popScope;
+        }
+        $allPendingRows = $this->db->query(
+            "SELECT q.*, r.code AS reseller_code, r.name AS reseller_name, r.owner_name, r.phone, r.balance AS current_balance
+             FROM reseller_topup_requests q
+             JOIN resellers r ON r.id = q.reseller_id
+             WHERE q.status = 'pending'" . ($popScope ? ' AND r.pop_id = :pid' : '') . "
+             ORDER BY q.id DESC
+             LIMIT 120",
+            $popArg
+        );
+        $pendingReqs = $allPendingRows;
+        $pendingAmt = 0.0;
+        foreach ($allPendingRows as $pr) {
+            $pendingAmt += (float) ($pr['amount'] ?? 0);
+        }
+
+        if ($rid > 0) {
+            $reqWhere[] = 'q.reseller_id = :rq_rid';
+            $reqParams[':rq_rid'] = $rid;
+        }
+        if ($q !== '') {
+            $reqWhere[] = '(q.request_no LIKE :rq1 OR r.name LIKE :rq2 OR r.code LIKE :rq3 OR q.bank_channel LIKE :rq4 OR q.sender_name LIKE :rq5)';
+            $likeRq = '%' . $q . '%';
+            $reqParams[':rq1'] = $likeRq;
+            $reqParams[':rq2'] = $likeRq;
+            $reqParams[':rq3'] = $likeRq;
+            $reqParams[':rq4'] = $likeRq;
+            $reqParams[':rq5'] = $likeRq;
+        }
         $requests = $this->db->query(
             "SELECT q.*, r.code AS reseller_code, r.name AS reseller_name, r.owner_name, r.phone, r.balance AS current_balance
              FROM reseller_topup_requests q
              JOIN resellers r ON r.id = q.reseller_id
-             WHERE 1=1{$topupPopJoin}
+             WHERE " . implode(' AND ', $reqWhere) . "
              ORDER BY CASE WHEN q.status = 'pending' THEN 0 ELSE 1 END, q.id DESC
              LIMIT 120",
-            $popArg
+            $reqParams
         );
-        $pendingReqs = [];
-        $pendingAmt = 0.0;
-        foreach ($requests as $rq) {
-            if (($rq['status'] ?? '') === 'pending') {
-                $pendingReqs[] = $rq;
-                $pendingAmt += (float) ($rq['amount'] ?? 0);
-            }
-        }
 
         $where = ['1=1'];
         $params = [];
@@ -1607,7 +1643,6 @@ class ResellerService
             $where[] = 't.pop_id = :pid';
             $params[':pid'] = $popScope;
         }
-        $rid = (int) ($filters['reseller_id'] ?? 0);
         if ($rid > 0) {
             $where[] = 't.reseller_id = :rid';
             $params[':rid'] = $rid;
@@ -1665,7 +1700,7 @@ class ResellerService
         $txAgg = $this->db->queryOne(
             "SELECT COALESCE(SUM(CASE WHEN tx_type = 'topup' AND COALESCE(reference_type, '') NOT IN ('reseller_bill', 'reseller_bill_payment') THEN net_amount ELSE 0 END), 0) AS topup_in,
                     SUM(CASE WHEN tx_type = 'topup' AND COALESCE(reference_type, '') NOT IN ('reseller_bill', 'reseller_bill_payment') THEN 1 ELSE 0 END) AS topup_cnt,
-                    COALESCE(SUM(CASE WHEN direction = 'credit' AND tx_type IN ('topup', 'adjustment') THEN ABS(net_amount) ELSE 0 END), 0) AS total_saldo_masuk,
+                    COALESCE(SUM(CASE WHEN direction = 'credit' AND tx_type IN ('topup', 'adjustment', 'settlement') THEN ABS(net_amount) ELSE 0 END), 0) AS total_saldo_masuk,
                     COALESCE(SUM(CASE WHEN direction = 'debit' THEN ABS(net_amount) ELSE 0 END), 0) AS total_saldo_terpakai,
                     COALESCE(SUM(CASE WHEN tx_type = 'topup' AND reference_type = 'reseller_bill' AND status = 'unpaid' THEN net_amount ELSE 0 END), 0) AS kasbon_unpaid_amt,
                     SUM(CASE WHEN tx_type = 'topup' AND reference_type = 'reseller_bill' AND status = 'unpaid' THEN 1 ELSE 0 END) AS kasbon_unpaid_cnt,
@@ -1759,7 +1794,7 @@ class ResellerService
             // Reverse cashbook entry if directly posted for this tx_no
             if (!empty($tx['tx_no'])) {
                 try {
-                    $this->db->query(
+                    $this->db->execute(
                         'DELETE FROM cashbook_entries WHERE reference_no = :ref',
                         [':ref' => (string) $tx['tx_no']]
                     );
@@ -1768,7 +1803,7 @@ class ResellerService
                 }
             }
 
-            $this->db->query('DELETE FROM reseller_transactions WHERE id = :id', [':id' => $id]);
+            $this->db->execute('DELETE FROM reseller_transactions WHERE id = :id', [':id' => $id]);
             $pdo->commit();
 
             $this->auth->audit(

@@ -1,12 +1,12 @@
 /**
  * VizBill — Master Biller (Konfigurasi Tarif Biller, POS Loket Bayar Tagihan & Riwayat Transaksi Biller)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.58';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.59';
 
 let _bmTab = 'master';
 let _bmFilters = { status: 'all', reseller_id: '', q: '' };
 let _bmCache = { kpis: {}, billers: [], packages: [], transactions: [], payable_preview: [] };
-let _bmPosState = { billerId: 0, invoices: [], selectedInv: null, receipt: null };
+let _bmPosState = { billerId: 0, searchQuery: '', invoices: [], selectedInv: null, receipt: null };
 
 export async function biller_master(el, forcedTab = null) {
   if (forcedTab) _bmTab = forcedTab;
@@ -25,8 +25,8 @@ export async function biller_master(el, forcedTab = null) {
   const transactions = d.transactions || [];
   const activeBillers = billers.filter(b => b.status === 'active');
 
-  if (!_bmPosState.billerId && activeBillers.length) {
-    _bmPosState.billerId = Number(activeBillers[0].id);
+  if (!activeBillers.some(b => Number(b.id) === Number(_bmPosState.billerId))) {
+    _bmPosState.billerId = activeBillers.length ? Number(activeBillers[0].id) : 0;
   }
   if (!_bmPosState.invoices.length && (d.payable_preview || []).length) {
     _bmPosState.invoices = d.payable_preview || [];
@@ -239,7 +239,7 @@ export async function biller_master(el, forcedTab = null) {
                 <div style="flex:1;min-width:200px;">
                   <label class="fin-filter-lbl">Cari Tagihan Pelanggan (Nama / Kode / INV / PPPoE)</label>
                   <div style="display:flex;gap:6px;">
-                    <input id="bmPosSearchInp" class="input" placeholder="🔍 Ketik nama atau no invoice..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.searchMasterBillerBills();}">
+                    <input id="bmPosSearchInp" class="input" value="${esc(_bmPosState.searchQuery || '')}" placeholder="🔍 Ketik nama atau no invoice..." onkeydown="if(event.key==='Enter'){event.preventDefault();Views.searchMasterBillerBills();}">
                     <button type="button" class="btn btn-primary btn-sm" onclick="Views.searchMasterBillerBills()">Cari</button>
                   </div>
                 </div>
@@ -309,9 +309,11 @@ export async function biller_master(el, forcedTab = null) {
                   <div style="padding:10px 12px;border-radius:10px;border:1px dashed var(--border);font-size:12px;margin-bottom:12px;">
                     <div style="display:flex;justify-content:space-between;"><span>Estimasi Fee Biller${Number(inv.pkg_biller_fee || 0) > 0 ? ' (Tarif Paket)' : ''}:</span><b id="bmPosFeeVal" class="mono" style="color:var(--emerald);">+${fmtRp(feePreview)}</b></div>
                     <div style="display:flex;justify-content:space-between;margin-top:3px;"><span>Biaya Admin Struk Pelanggan:</span><b class="mono">${fmtRp(adminPreview)}</b></div>
+                    <div style="display:flex;justify-content:space-between;margin-top:3px;"><span>Total Bayar Pelanggan di Loket:</span><b id="bmPosCustTotVal" class="mono">${fmtRp(Math.round(Number(inv.remaining_amount || 0)) + adminPreview)}</b></div>
                     <div style="display:flex;justify-content:space-between;margin-top:4px;padding-top:4px;border-top:1px dashed var(--border);"><span><b>Potong Saldo Loket (Net Debit):</b></span><b id="bmPosNetVal" class="mono" style="color:var(--accent);">${fmtRp(Math.max(0, Number(inv.remaining_amount || 0) - feePreview))}</b></div>
+                    <div id="bmPosBalWarn" style="display:${Math.max(0, Number(inv.remaining_amount || 0) - feePreview) > Number(selAgent.available_funds || 0) + 0.01 ? 'block' : 'none'};margin-top:6px;color:var(--rose);font-size:11px;font-weight:700;">⚠ Saldo + limit loket tidak cukup untuk transaksi ini.</div>
                   </div>
-                  <button type="button" class="btn btn-emerald" style="width:100%;" onclick="Views.submitMasterBillerPayment()">✓ Proses Pembayaran Loket</button>
+                  <button id="bmPosPaySubmitBtn" type="button" class="btn btn-emerald" style="width:100%;" ${Math.max(0, Number(inv.remaining_amount || 0) - feePreview) > Number(selAgent.available_funds || 0) + 0.01 ? 'disabled' : ''} onclick="Views.submitMasterBillerPayment()">✓ Proses Pembayaran Loket</button>
                 </form>
               ` : `
                 <div class="text-center text-muted" style="padding:36px 12px;font-size:12.5px;">
@@ -420,7 +422,11 @@ async function saveBillerPkgFee(packageId) {
   const fee = Math.max(0, Number(inp?.value || 0));
   try {
     const res = await api('biller_package_fee_save', { method: 'POST', body: { package_id: packageId, biller_fee: fee } });
+    _bmPosState.invoices = [];
+    _bmPosState.selectedInv = null;
     toast(res.message, 'success');
+    const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
+    if (vc) biller_master(vc);
   } catch (err) { toast(err.message, 'error'); }
 }
 
@@ -440,6 +446,7 @@ function selectMasterBillerAgent(id) {
 
 async function searchMasterBillerBills() {
   const q = (document.getElementById('bmPosSearchInp')?.value || '').trim();
+  _bmPosState.searchQuery = q;
   try {
     const res = await api('reseller_bill_search', { params: { q } });
     _bmPosState.invoices = res.data || [];
@@ -468,10 +475,19 @@ function recalcMasterBillerPay() {
       ? Math.round(payAmt * (Number(selAgent.biller_fee_value || 0) / 100))
       : Math.round(Number(selAgent.biller_fee_value || 0)));
   fee = Math.min(fee, Math.round(payAmt * 0.5));
+  const net = Math.max(0, payAmt - fee);
+  const custTot = payAmt + Number(selAgent.biller_admin_charge || 0);
+  const shortFunds = net > Number(selAgent.available_funds || 0) + 0.01;
   const elF = document.getElementById('bmPosFeeVal');
   const elN = document.getElementById('bmPosNetVal');
+  const elCT = document.getElementById('bmPosCustTotVal');
+  const elWarn = document.getElementById('bmPosBalWarn');
+  const elBtn = document.getElementById('bmPosPaySubmitBtn');
   if (elF) elF.textContent = `+${fmtRp(fee)}`;
-  if (elN) elN.textContent = fmtRp(Math.max(0, payAmt - fee));
+  if (elN) elN.textContent = fmtRp(net);
+  if (elCT) elCT.textContent = fmtRp(custTot);
+  if (elWarn) elWarn.style.display = shortFunds ? 'block' : 'none';
+  if (elBtn) elBtn.disabled = shortFunds || payAmt < 1000;
 }
 
 async function submitMasterBillerPayment() {

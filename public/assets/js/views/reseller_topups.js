@@ -1,7 +1,7 @@
 /**
  * VizBill — Riwayat Isi Saldo Mitra (Persetujuan Top-Up Portal, Isi Saldo Deposit & Mutasi Buku Besar)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle } from './shared.js?v=11.58';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle } from './shared.js?v=11.59';
 
 let _rtTab = 'ledger';
 let _rtFilters = { reseller_id: '', tx_type: 'all', date_from: '', date_to: '', q: '' };
@@ -60,6 +60,7 @@ export async function reseller_topups(el, forcedTab = null) {
 
   const saldoMasuk = Number(k.total_saldo_masuk || k.total_topup_in || 0);
   const saldoTerpakai = Number(k.total_saldo_terpakai || 0);
+  const reqDoneCnt = requests.filter(r => r.status !== 'pending').length;
 
   el.innerHTML = `
     <div class="fin-page">
@@ -136,7 +137,7 @@ export async function reseller_topups(el, forcedTab = null) {
           <div>
             <div class="ex-kpi-lbl">PERMINTAAN PENDING</div>
             <div class="ex-kpi-val" style="color:#d97706;">${Number(k.pending_count || 0)} <span style="font-size:12px;font-weight:700;">Pengajuan</span></div>
-            <div class="ex-kpi-sub">Selesai (${requests.length} riwayat)</div>
+            <div class="ex-kpi-sub">${reqDoneCnt} Selesai • ${requests.length} Total</div>
           </div>
           <div class="ex-kpi-ico">🕒</div>
         </div>
@@ -321,7 +322,7 @@ function applyTopupFilters() {
   _rtFilters = {
     q: (document.getElementById('rtQueryInp')?.value || '').trim(),
     reseller_id: document.getElementById('rtResSel')?.value || '',
-    tx_type: document.getElementById('rtTypeSel')?.value || 'topup_only',
+    tx_type: document.getElementById('rtTypeSel')?.value || 'all',
     date_from: document.getElementById('rtFromInp')?.value || '',
     date_to: document.getElementById('rtToInp')?.value || '',
   };
@@ -354,6 +355,7 @@ function openTopupDirectModal(preselectResellerId = null, preselectTxType = 'top
   }
   const defaultDue = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
   const defaultPic = window.App?.state?.user?.full_name || 'Admin';
+  const preSelAgent = list.find(r => Number(r.id) === Number(preselectResellerId || 0)) || list[0];
   openModal('💳 Isi Saldo / Penyesuaian Deposit Mitra', `
     <form id="rtDirectTopupForm">
       <div class="form-grid">
@@ -394,7 +396,7 @@ function openTopupDirectModal(preselectResellerId = null, preselectTxType = 'top
         </div>
         <div class="form-group" id="rtAreaWrap" style="display:none;">
           <label class="form-label">Wilayah / Area Penagihan</label>
-          <input id="rtAreaInp" class="input" name="area" value="${esc(list[0]?.area || '')}" placeholder="Otomatis dari profil mitra">
+          <input id="rtAreaInp" class="input" name="area" value="${esc(preSelAgent?.area || '')}" placeholder="Otomatis dari profil mitra">
         </div>
         <div class="form-group full">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;flex-wrap:wrap;gap:4px;">
@@ -498,6 +500,8 @@ function openTopupDirectModal(preselectResellerId = null, preselectTxType = 'top
 
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
+    const origTxt = submitBtn ? submitBtn.textContent : '✓ Proses Isi Saldo';
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '⏳ Memproses...'; }
     try {
       const res = await api('reseller_topup', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) });
       closeModal();
@@ -505,7 +509,10 @@ function openTopupDirectModal(preselectResellerId = null, preselectTxType = 'top
       window.App?.refreshNavBadges?.();
       const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
       if (vc) reseller_topups(vc);
-    } catch (err) { toast(err.message, 'error'); }
+    } catch (err) {
+      toast(err.message, 'error');
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = origTxt; }
+    }
   });
 }
 
