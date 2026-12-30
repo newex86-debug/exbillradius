@@ -1,25 +1,42 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=11.63';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=11.64';
 
 let _routerSearch = '';
 let _routerAreaFilter = '';
 let _routerAreasCache = [];
 let _routerEmpsCache = [];
+let _routersPayloadCache = null;
 
-async function routers(el, keepSearchFocus = false) {
-  const res = await api('routers_overview');
-  const d = res.data || {};
-  const list = d.routers || [];
-  const areas = d.areas || [];
-  const emps = d.employees || [];
-  const st = d.stats || {};
+function refreshAfterRouterAction() {
+  if (state.route === 'noc') {
+    navigate('noc');
+    return;
+  }
+  _radiusTab = 'routers';
+  navigate('radius');
+}
+
+async function routers(el) {
+  return radius(el, 'routers');
+}
+
+function renderRouterDirectory(el, d, embedded = false, keepSearchFocus = false) {
+  if (!el) return;
+  const src = d || _routersPayloadCache || {};
+  _routersPayloadCache = src;
+  const list = src.routers || [];
+  const areas = src.areas || [];
+  const emps = src.employees || [];
+  const st = src.stats || {};
   state.cache.routers = list;
   _routerAreasCache = areas;
   _routerEmpsCache = emps;
+  const nasList = window._nasCache || [];
 
   const areaOptions = Array.from(new Set([
     ...areas.map(a => a.name).filter(Boolean),
     ...list.map(r => r.area_display).filter(x => x && x !== '-'),
   ])).sort((a, b) => a.localeCompare(b));
+  if (_routerAreaFilter && !areaOptions.includes(_routerAreaFilter)) _routerAreaFilter = '';
 
   const q = _routerSearch.trim().toLowerCase();
   const filtered = list.filter(r => {
@@ -32,6 +49,18 @@ async function routers(el, keepSearchFocus = false) {
   const ini = (nm) => String(nm || 'A').trim().split(/\s+/).slice(0, 2).map(w => (w[0] || '').toUpperCase()).join('') || 'A';
 
   el.innerHTML = `
+    ${embedded ? `
+      <div class="toolbar" style="margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+        <div class="text-secondary">
+          Daftar perangkat MikroTik &amp; sinkronisasi otomatis ke tabel <code class="mono">nas</code> FreeRADIUS (${Number(st.online_routers ?? 0)} / ${st.total_routers ?? list.length} Online • ${st.covered_areas ?? 0}/${st.total_areas ?? 0} Area Tercover).
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.switchRadiusTab('nas')">⇄ NAS Clients (${nasList.length})</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.testAllRouters()">⟳ Cek Koneksi</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="Views.openRouterModal()">+ Tambah Data Router</button>
+        </div>
+      </div>
+    ` : `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
       <div style="display:flex;align-items:center;gap:11px;">
         <div style="width:40px;height:40px;border-radius:11px;background:rgba(79,70,229,0.1);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:18px;border:1px solid rgba(79,70,229,0.2);">🖧</div>
@@ -44,51 +73,9 @@ async function routers(el, keepSearchFocus = false) {
         <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('radius')">⚙ Kelola VizBillRadius (NAS)</button>
       </div>
     </div>
+    `}
 
-    <div class="grid-kpi" style="margin-bottom:14px;">
-      <div class="kpi-card">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
-          <div>
-            <div class="kpi-label">TOTAL ROUTER</div>
-            <div class="kpi-value" style="margin-top:6px;">${st.total_routers ?? list.length}</div>
-            <div class="kpi-meta">Router Mikrotik terdaftar</div>
-          </div>
-          <span style="width:34px;height:34px;border-radius:10px;background:rgba(79,70,229,0.1);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:15px;">🖧</span>
-        </div>
-      </div>
-      <div class="kpi-card">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
-          <div>
-            <div class="kpi-label" style="color:var(--emerald);">ROUTER ONLINE</div>
-            <div class="kpi-value" style="margin-top:6px;color:var(--emerald);">${st.online_routers ?? 0} <span style="font-size:13px;color:var(--text-muted);font-weight:600;">/ ${st.total_routers ?? list.length}</span></div>
-            <div class="kpi-meta">API terhubung &amp; responsif</div>
-          </div>
-          <span style="width:34px;height:34px;border-radius:10px;background:rgba(16,185,129,0.12);color:var(--emerald);display:inline-flex;align-items:center;justify-content:center;font-size:15px;">✓</span>
-        </div>
-      </div>
-      <div class="kpi-card">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
-          <div>
-            <div class="kpi-label" style="color:var(--rose);">ROUTER OFFLINE</div>
-            <div class="kpi-value" style="margin-top:6px;color:${Number(st.offline_routers || 0) > 0 ? 'var(--rose)' : 'var(--text-primary)'};">${st.offline_routers ?? 0}</div>
-            <div class="kpi-meta">Periksa rute / VPN tunnel</div>
-          </div>
-          <span style="width:34px;height:34px;border-radius:10px;background:rgba(244,63,94,0.1);color:var(--rose);display:inline-flex;align-items:center;justify-content:center;font-size:15px;">⚠</span>
-        </div>
-      </div>
-      <div class="kpi-card">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
-          <div>
-            <div class="kpi-label" style="color:var(--accent);">WILAYAH TERCOVER</div>
-            <div class="kpi-value" style="margin-top:6px;color:var(--accent);">${st.covered_areas ?? 0} <span style="font-size:13px;color:var(--text-muted);font-weight:600;">/ ${st.total_areas ?? 0}</span></div>
-            <div class="kpi-meta">Area ber-router aktif</div>
-          </div>
-          <span style="width:34px;height:34px;border-radius:10px;background:rgba(14,165,233,0.12);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:15px;">📍</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="card" style="padding:12px 14px;margin-bottom:14px;">
+    <div class="card" style="padding:12px 14px;margin-bottom:12px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:260px;flex-wrap:wrap;">
           <input id="rtrSearchInp" class="input" style="max-width:290px;" value="${esc(_routerSearch)}" placeholder="🔍 Cari router, IP, area, PIC...">
@@ -97,10 +84,11 @@ async function routers(el, keepSearchFocus = false) {
             ${areaOptions.map(a => `<option value="${esc(a)}" ${_routerAreaFilter === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
           </select>
         </div>
+        ${embedded ? '' : `
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-ghost btn-sm" onclick="Views.testAllRouters()">⟳ Cek Koneksi</button>
           <button type="button" class="btn btn-primary btn-sm" onclick="Views.openRouterModal()">+ Tambah Data Router</button>
-        </div>
+        </div>`}
       </div>
     </div>
 
@@ -126,13 +114,17 @@ async function routers(el, keepSearchFocus = false) {
               const isMirror = Number(r.backup_synced_count || 0) > 0;
               const isLocalOn = Number(r.local_failover_active || 0) === 1;
               const isAutoFo = Number(r.auto_failover || 0) === 1;
+              const linkedNas = nasList.find(n => Number(n.router_id) === Number(r.id) || String(n.nasname || '') === String(r.host || ''));
               return `
               <tr>
                 <td>
                   <div style="display:flex;align-items:center;gap:10px;">
                     <span style="width:32px;height:32px;border-radius:9px;background:rgba(79,70,229,0.1);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;">🖧</span>
                     <div>
-                      <div style="font-weight:800;font-size:13px;">${esc(r.name)}</div>
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        <span style="font-weight:800;font-size:13px;">${esc(r.name)}</span>
+                        ${linkedNas ? `<span class="badge badge-success" style="font-size:9.5px;padding:0 5px;" title="Tersinkron dengan NAS #${linkedNas.id}">✓ NAS</span>` : ''}
+                      </div>
                       <div class="mono text-muted" style="font-size:11px;">IP: ${esc(r.host)} ${isVpn ? `<span class="badge badge-info" style="font-size:9px;padding:0 5px;">VPN ${esc((r.vpn_type || 'WG').toUpperCase())}</span>` : ''}</div>
                     </div>
                   </div>
@@ -187,7 +179,7 @@ async function routers(el, keepSearchFocus = false) {
         </table>
       </div>
       <div style="padding:10px 16px;border-top:1px solid var(--border);font-size:11.5px;" class="text-muted">
-        Menampilkan <b>${filtered.length}</b> dari <b>${list.length}</b> Router
+        Menampilkan <b>${filtered.length}</b> dari <b>${list.length}</b> Router MikroTik (otomatis terhubung ke FreeRADIUS NAS)
       </div>
     </div>
   `;
@@ -201,12 +193,12 @@ async function routers(el, keepSearchFocus = false) {
     }
     sInp.addEventListener('input', (e) => {
       _routerSearch = e.target.value;
-      routers(el, true);
+      renderRouterDirectory(el, src, embedded, true);
     });
   }
   document.getElementById('rtrAreaFilterSel')?.addEventListener('change', (e) => {
     _routerAreaFilter = e.target.value;
-    routers(el);
+    renderRouterDirectory(el, src, embedded, false);
   });
 }
 
@@ -231,7 +223,7 @@ async function testAllRouters() {
   try {
     const res = await api('router_test_all', { method: 'POST' });
     toast(res.message, res.data?.offline > 0 ? 'warning' : 'success');
-    navigate(state.route === 'noc' ? 'noc' : 'routers');
+    refreshAfterRouterAction();
   } catch (err) { toast(err.message, 'error'); }
 }
 
@@ -239,7 +231,7 @@ async function syncRouterBackup(id) {
   try {
     const res = await api('router_backup_sync', { method: 'POST', body: { id } });
     toast(res.message, 'success');
-    navigate(state.route === 'noc' ? 'noc' : 'routers');
+    refreshAfterRouterAction();
   } catch (err) { toast(err.message, 'error'); }
 }
 
@@ -247,7 +239,7 @@ async function toggleRouterLocalFailover(id) {
   try {
     const res = await api('router_toggle_local_failover', { method: 'POST', body: { id } });
     toast(res.message, res.data?.local_failover_active ? 'warning' : 'success');
-    navigate(state.route === 'noc' ? 'noc' : 'routers');
+    refreshAfterRouterAction();
   } catch (err) { toast(err.message, 'error'); }
 }
 
@@ -255,7 +247,7 @@ async function toggleRouterAutoFailover(id) {
   try {
     const res = await api('router_toggle_auto_failover', { method: 'POST', body: { id } });
     toast(res.message, 'success');
-    navigate(state.route === 'noc' ? 'noc' : 'routers');
+    refreshAfterRouterAction();
   } catch (err) { toast(err.message, 'error'); }
 }
 
@@ -628,7 +620,7 @@ async function openRouterModal(existing = null) {
       const res = await api('router_save', { method: 'POST', body });
       closeModal();
       toast(res.message, 'success');
-      navigate(state.route === 'noc' ? 'noc' : 'routers');
+      refreshAfterRouterAction();
     } catch (err) { toast(err.message, 'error'); }
   });
 }
@@ -639,7 +631,7 @@ async function deleteRouter(id, name) {
     const res = await api('router_delete', { method: 'POST', body: { id } });
     closeModal();
     toast(res.message, 'warning');
-    navigate(state.route === 'noc' ? 'noc' : 'routers');
+    refreshAfterRouterAction();
   } catch (err) { toast(err.message, 'error'); }
 }
 
@@ -647,7 +639,7 @@ async function testRouter(id) {
   try {
     const res = await api('router_test', { method: 'POST', body: { id } });
     toast(res.message, res.data.connected ? 'success' : 'error');
-    navigate(state.route === 'noc' ? 'noc' : 'routers');
+    refreshAfterRouterAction();
   } catch (err) { toast(err.message, 'error'); }
 }
 
@@ -1439,8 +1431,18 @@ let _radiusScriptMode = 'vpn';
 
 async function radius(el, tab = null) {
   if (tab) _radiusTab = tab;
-  const res = await api('radius_overview');
+  const [res, rtrRes] = await Promise.all([
+    api('radius_overview'),
+    api('routers_overview').catch(() => ({ data: {} })),
+  ]);
   const d = res.data;
+  const rtrData = rtrRes?.data || {};
+  const routersList = rtrData.routers || state.cache.routers || [];
+  const rtrStats = rtrData.stats || {};
+  _routersPayloadCache = rtrData;
+  if (routersList.length || rtrData.routers) {
+    state.cache.routers = routersList;
+  }
   const st = d.stats;
   window._radiusConfigCache = {
     connection_mode: st.connection_mode || 'both',
@@ -1476,12 +1478,18 @@ async function radius(el, tab = null) {
 
   let tabBody = '';
 
-  if (_radiusTab === 'nas') {
+  if (_radiusTab === 'routers') {
+    window._nasCache = d.nas || [];
+    tabBody = '<div id="radiusRouterHost"></div>';
+  } else if (_radiusTab === 'nas') {
     window._nasCache = d.nas || [];
     tabBody = `
       <div class="toolbar">
         <div class="text-secondary">Router NAS terdaftar di tabel <code class="mono">nas</code> FreeRADIUS — mendukung koneksi <b>IP Public Langsung</b> maupun <b>VPN Tunnel</b> (Auth :${st.auth_port} / Acct :${st.acct_port} / CoA :${st.coa_port})</div>
-        <button class="btn btn-primary btn-sm" onclick="Views.openNasModal()">+ Tambah NAS Client</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.switchRadiusTab('routers')">🖧 Kelola Router MikroTik (${routersList.length})</button>
+          <button class="btn btn-primary btn-sm" onclick="Views.openNasModal()">+ Tambah NAS Client</button>
+        </div>
       </div>
       <div class="table-wrap">
         <table class="data-table">
@@ -1494,7 +1502,7 @@ async function radius(el, tab = null) {
               return `
               <tr>
                 <td>
-                  <div class="mono" style="font-weight:700;color:var(--accent);">${esc(n.nasname)}</div>
+                  <div class="mono" style="font-weight:700;color:var(--accent);">${esc(n.nasname)}${n.router_id ? ` <span class="badge badge-info" style="font-size:9px;padding:0 5px;">🖧 Router #${n.router_id}</span>` : ''}</div>
                   <div class="text-muted" style="font-size:11.5px;">${esc(n.shortname)} • ${esc(n.description || '')}</div>
                   ${secIp ? `<div class="mono text-muted" style="font-size:10.5px;">${isVpn ? 'Public' : 'VPN'}: ${esc(secIp)}</div>` : ''}
                 </td>
@@ -1509,13 +1517,14 @@ async function radius(el, tab = null) {
                 <td><span class="badge badge-purple">${esc((n.mode || 'simulator').toUpperCase())}</span></td>
                 <td>${statusBadge(n.status || 'online')}</td>
                 <td class="text-right" style="white-space:nowrap;">
+                  ${n.router_id ? `<button class="btn btn-ghost btn-sm" style="color:var(--accent);" onclick="Views.openRouterScriptModal(${n.router_id})" title="Script Integrasi RouterOS">&lt;/&gt; Script</button>` : ''}
                   <button class="btn btn-emerald btn-sm" onclick="Views.testNasConnection(${n.id})" title="Uji konektivitas UDP CoA / API ke NAS">⚡ Test</button>
                   <button class="btn btn-ghost btn-sm" onclick="Views.openNasModalById(${n.id})">Edit</button>
                   <button class="btn btn-danger btn-sm" onclick="Views.deleteNas(${n.id})">Hapus</button>
                 </td>
               </tr>
               `;
-            }).join('') : `<tr><td colspan="8" class="text-center text-muted" style="padding:28px;">Belum ada router NAS pada POP terpilih. Klik <b>+ Tambah NAS Client</b> untuk mendaftarkan router MikroTik (VPN / IP Public).</td></tr>`}
+            }).join('') : `<tr><td colspan="8" class="text-center text-muted" style="padding:28px;">Belum ada router NAS pada POP terpilih. Klik <b>+ Tambah NAS Client</b> atau tambah dari tab <b>Data Router MikroTik</b>.</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -1724,9 +1733,9 @@ async function radius(el, tab = null) {
 
     <div class="grid-kpi">
       <div class="kpi-card">
-        <div class="kpi-label">Router NAS ${st.active_pop ? esc(st.active_pop.code) : 'Aktif'}</div>
-        <div class="kpi-value" style="margin-top:6px;">${st.nas_count} <span style="font-size:14px;color:var(--text-muted);">NAS</span></div>
-        <div class="kpi-meta">User di radcheck: <b>${st.total_rad_users} akun</b></div>
+        <div class="kpi-label">Router NAS &amp; MikroTik ${st.active_pop ? esc(st.active_pop.code) : ''}</div>
+        <div class="kpi-value" style="margin-top:6px;">${st.nas_count} <span style="font-size:14px;color:var(--text-muted);">NAS</span> • ${routersList.length} <span style="font-size:14px;color:var(--text-muted);">RTR</span></div>
+        <div class="kpi-meta">Online: <b>${Number(rtrStats.online_routers ?? routersList.filter(r => r.status === 'online').length)}/${routersList.length}</b> • User: <b>${st.total_rad_users} akun</b></div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Sesi Online (radacct)</div>
@@ -1749,6 +1758,7 @@ async function radius(el, tab = null) {
       <div class="toolbar" style="border-bottom:1px solid var(--border);padding-bottom:14px;">
         <div class="toolbar-group">
           ${tabBtn('nas', `NAS Clients (${d.nas.length})`)}
+          ${tabBtn('routers', `🖧 Data Router MikroTik (${routersList.length})`)}
           ${tabBtn('radacct', `Accounting & CoA (${st.online_sessions} Online)`)}
           ${tabBtn('postauth', `Auth Logs (${d.radpostauth.length})`)}
           ${tabBtn('attrs', 'Group & User Attributes')}
@@ -1758,6 +1768,12 @@ async function radius(el, tab = null) {
       ${tabBody}
     </div>
   `;
+  if (_radiusTab === 'routers') {
+    const rHost = document.getElementById('radiusRouterHost');
+    if (rHost) {
+      renderRouterDirectory(rHost, rtrData, true, false);
+    }
+  }
 }
 
 function switchRadiusTab(tab) {

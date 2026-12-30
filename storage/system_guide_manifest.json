@@ -1,19 +1,39 @@
 {
-    "app_version": "11.63",
+    "app_version": "11.64",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-30 20:53:40",
-    "fingerprint": "84c5579d4876",
-    "latest_mtime": "2026-12-30 20:51:35",
+    "generated_at": "2026-12-30 21:40:27",
+    "fingerprint": "e3c91eea9558",
+    "latest_mtime": "2026-12-30 21:15:18",
     "service_count": 25,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "voucher_saldo": "v11.61",
-        "customer_billing": "v11.61",
-        "biller_ppob": "v11.61",
-        "cashbook_audit": "v11.61"
+        "customer_billing": "v11.62",
+        "biller_ppob": "v11.63",
+        "voucher_saldo": "v11.62",
+        "cashbook_audit": "v11.62"
     },
     "commits": [
+        {
+            "hash": "a8c67ed",
+            "version": "v11.64",
+            "date": "2026-12-30 21:40",
+            "title": "v11.64: Merge Data Router MikroTik into RADIUS & NAS Server",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "assets/js/app.js",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "fad98c9",
             "version": "v11.63",
@@ -315,28 +335,6 @@
                 "assets/js/views/customer_billing.js",
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js"
-            ]
-        },
-        {
-            "hash": "f839df5",
-            "version": "v11.49",
-            "date": "2026-12-30 13:52",
-            "title": "fix(v11.49): pass vouchers & free_vouchers filters via params object cleanly",
-            "modules": [
-                "voucher_saldo",
-                "customer_billing",
-                "biller_ppob",
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js",
-                "assets/js/views/finance.js"
             ]
         }
     ]

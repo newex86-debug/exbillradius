@@ -1,7 +1,7 @@
 /**
  * VizBill — Unified Tabbed Hub Views (Jaringan & NOC, Master Data, Komunikasi & Sistem)
  */
-import { esc } from './shared.js?v=11.63';
+import { esc } from './shared.js?v=11.64';
 
 const HUB_DEFS = {
   voucher_hub: {
@@ -35,11 +35,10 @@ const HUB_DEFS = {
   },
   network_hub: {
     title: 'Jaringan, RADIUS & NOC',
-    subtitle: 'FreeRADIUS 3.x / NAS, MikroTik Live Monitor, Peta FTTH (OLT/ODP) & Remote ONT via IP',
+    subtitle: 'FreeRADIUS 3.x, NAS & Data Router MikroTik, Live Monitor NOC, Peta FTTH (OLT/ODP) & Remote ONT via IP',
     tabs: [
-      { id: 'radius',     label: 'RADIUS & NAS Server',  icon: '🛡️', badge: 'AAA' },
-      { id: 'routers',    label: 'Data Router Mikrotik', icon: '🖧',  badge: 'RTR' },
-      { id: 'noc',        label: 'MikroTik & Live NOC',  icon: '📡' },
+      { id: 'radius',      label: 'RADIUS, NAS & Router',   icon: '🛡️', badge: 'AAA' },
+      { id: 'noc',         label: 'MikroTik & Live NOC',    icon: '📡' },
       { id: 'ftth',        label: 'Data Jaringan ODP',      icon: '🗺️' },
       { id: 'radar_tikor', label: 'Radar Tikor & Terdekat', icon: '🎯', badge: 'GPS' },
       { id: 'remote_ont',  label: 'Remote ONT (IP)',        icon: '🌐', badge: 'IP' },
