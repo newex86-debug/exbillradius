@@ -1,17 +1,37 @@
 {
-    "app_version": "11.98",
+    "app_version": "11.99",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 03:54:37",
-    "fingerprint": "5f5d6ebc5158",
-    "latest_mtime": "2027-01-01 03:54:33",
+    "generated_at": "2027-01-01 04:12:19",
+    "fingerprint": "4db9d9d1c6ad",
+    "latest_mtime": "2027-01-01 04:12:13",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
         "customer_billing": "v11.96",
-        "biller_ppob": "v11.95"
+        "biller_ppob": "v11.96"
     },
     "commits": [
+        {
+            "hash": "bc24ac9",
+            "version": "v11.98",
+            "date": "2027-01-01 03:55",
+            "title": "v11.98: Separate Pengaturan Sistem from Platform SaaS / Langganan Saya",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "assets/js/app.js",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "8735dfb",
             "version": "v11.97",
@@ -282,27 +302,6 @@
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "04d6700",
-            "version": "v11.82",
-            "date": "2026-12-31 22:45",
-            "title": "v11.82: fix SaaS PG/Domain autofill leak, validate VPS IP, Finance tile labels, Calculator BEP",
-            "modules": [
-                "customer_billing",
-                "biller_ppob",
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "app/Services/SaasDomainService.php",
-                "app/Services/SaasService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js"
             ]
         }
     ]

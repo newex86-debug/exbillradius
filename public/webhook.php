@@ -7,7 +7,9 @@
  *   POST /billing/webhook.php?provider=xendit
  *   POST /billing/webhook.php?provider=duitku
  */
-require_once __DIR__ . '/../app/Core/Bootstrap.php';
+require_once file_exists(__DIR__ . '/app/Core/Bootstrap.php')
+    ? __DIR__ . '/app/Core/Bootstrap.php'
+    : __DIR__ . '/../app/Core/Bootstrap.php';
 
 use App\Core\Auth;
 use App\Core\Database;
@@ -21,7 +23,7 @@ try {
     $db = Database::getInstance();
     $auth = new Auth($db);
     $notifier = new NotificationService($db);
-        $billing = new BillingService($db, $notifier, $auth);
+    $billing = new BillingService($db, $notifier, $auth);
     $resellerSvc = new ResellerService($db, $auth, $billing);
     $pg = new PaymentGatewayService($db, $billing, $auth, $resellerSvc);
 

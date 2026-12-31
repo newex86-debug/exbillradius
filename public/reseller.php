@@ -2,7 +2,9 @@
 /**
  * VizBill — Portal Mandiri Mitra Reseller Voucher & Loket Biller (Smart POS)
  */
-require_once __DIR__ . '/app/Core/Bootstrap.php';
+require_once file_exists(__DIR__ . '/app/Core/Bootstrap.php')
+    ? __DIR__ . '/app/Core/Bootstrap.php'
+    : __DIR__ . '/../app/Core/Bootstrap.php';
 
 use App\Core\Auth;
 use App\Core\Database;

@@ -232,4 +232,17 @@ final class PayrollController
             Response::error($e->getMessage(), 422);
         }
     }
+
+    public function disburseWebhook(): never
+    {
+        $provider = (string) ($_GET['provider'] ?? 'flip');
+        $payload = Response::input();
+        $headers = function_exists('getallheaders') ? (array) getallheaders() : [];
+        try {
+            $res = $this->payroll->handleDisbursementWebhook($provider, $payload, $headers);
+            Response::ok($res, 'Callback disbursement payroll diterima.');
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 403);
+        }
+    }
 }

@@ -105,6 +105,7 @@ return static function (Router $router): void {
     $router->authRoute('payroll_settings_get', fn (Container $c, array $actor) => $c->get('payCtrl')->getSettings($actor));
     $router->authRoute('payroll_settings_save', fn (Container $c, array $actor) => $c->get('payCtrl')->saveSettings($actor));
     $router->authRoute('payroll_provider_test', fn (Container $c, array $actor) => $c->get('payCtrl')->testProvider($actor));
+    $router->publicRoute('payroll_disburse_webhook', fn (Container $c) => $c->get('payCtrl')->disburseWebhook());
 
     // Background Queue Monitor & Manual Worker Trigger (VPS observability)
     $router->authRoute('queue_stats', function (Container $c, array $actor): void {

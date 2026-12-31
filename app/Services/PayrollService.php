@@ -1492,4 +1492,70 @@ class PayrollService
         $this->auth->audit((int) ($actor['id'] ?? 0), (string) ($actor['full_name'] ?? 'Admin'), 'PAYROLL_ADJ_DELETE', "Hapus {$deleted} item insentif/potongan", 'payroll_adjustment', 0);
         return $deleted;
     }
+
+    public function handleDisbursementWebhook(string $provider, array $payload, array $headers = []): array
+    {
+        $prov = strtolower(trim($provider));
+        if (!in_array($prov, ['flip', 'xendit', 'duitku'], true)) {
+            throw new \RuntimeException('Provider webhook tidak dikenal (dukung: flip, xendit, duitku).');
+        }
+
+        $st = $this->getSettings();
+        $normHdr = [];
+        foreach ($headers as $k => $v) {
+            $normHdr[strtolower((string) $k)] = (string) $v;
+        }
+
+        // Verify provider callback token when configured
+        if ($prov === 'flip' && $st['flip_validation_token'] !== '') {
+            $inTok = (string) ($payload['token'] ?? $normHdr['x-callback-token'] ?? '');
+            if ($inTok !== '' && !hash_equals($st['flip_validation_token'], $inTok)) {
+                throw new \RuntimeException('Token validasi webhook Flip tidak cocok.');
+            }
+        } elseif ($prov === 'xendit' && $st['xendit_callback_token'] !== '') {
+            $inTok = (string) ($normHdr['x-callback-token'] ?? '');
+            if ($inTok === '' || !hash_equals($st['xendit_callback_token'], $inTok)) {
+                throw new \RuntimeException('Token callback webhook Xendit tidak valid.');
+            }
+        } elseif ($prov === 'duitku' && $st['duitku_api_key'] !== '') {
+            $sig = strtolower(trim((string) ($payload['signature'] ?? '')));
+            if ($sig !== '' && !empty($payload['reference']) && !empty($payload['amount'])) {
+                $expected = md5(($st['duitku_merchant_code'] ?? '') . $payload['amount'] . $payload['reference'] . $st['duitku_api_key']);
+                if (!hash_equals($expected, $sig)) {
+                    throw new \RuntimeException('Signature webhook Duitku tidak valid.');
+                }
+            }
+        }
+
+        // Parse callback JSON inside Flip 'data' string if sent form-encoded
+        if (isset($payload['data']) && is_string($payload['data'])) {
+            $decoded = json_decode($payload['data'], true);
+            if (is_array($decoded)) {
+                $payload = array_merge($payload, $decoded);
+            }
+        }
+
+        $ref = trim((string) ($payload['idempotency_key'] ?? $payload['external_id'] ?? $payload['reference'] ?? $payload['id'] ?? ''));
+        $rawStatus = strtoupper(trim((string) ($payload['status'] ?? $payload['resultCode'] ?? 'DONE')));
+        $disbStatus = in_array($rawStatus, ['DONE', 'COMPLETED', 'SUCCEEDED', 'SUCCESS', '00'], true)
+            ? 'completed'
+            : (in_array($rawStatus, ['FAILED', 'CANCELLED', 'ERROR', '02'], true) ? 'failed' : 'pending');
+
+        $updatedSlip = null;
+        if ($ref !== '') {
+            $slip = $this->db->queryOne('SELECT id, slip_no FROM payrolls WHERE disburse_ref = :ref ORDER BY id DESC LIMIT 1', [':ref' => $ref]);
+            if ($slip) {
+                $this->db->update('payrolls', ['disburse_status' => $disbStatus], 'id = :id', [':id' => (int) $slip['id']]);
+                $updatedSlip = $slip['slip_no'];
+            }
+        }
+
+        $this->auth->audit(0, strtoupper($prov) . ' Webhook', 'PAYROLL_DISBURSE_WEBHOOK', "Callback {$prov} ref={$ref} status={$disbStatus}" . ($updatedSlip ? " slip={$updatedSlip}" : ''), 'payroll', 0);
+        return [
+            'provider' => $prov,
+            'reference' => $ref,
+            'disburse_status' => $disbStatus,
+            'slip_no' => $updatedSlip,
+        ];
+    }
 }

@@ -2,7 +2,9 @@
 /**
  * VizBill SaaS — Commercial ISP Billing Rental & Instant Tenant Provisioning Portal
  */
-require_once __DIR__ . '/../app/Core/Bootstrap.php';
+require_once file_exists(__DIR__ . '/app/Core/Bootstrap.php')
+    ? __DIR__ . '/app/Core/Bootstrap.php'
+    : __DIR__ . '/../app/Core/Bootstrap.php';
 $saas = new \App\Services\SaasService();
 $plans = $saas->listPlans(true);
 $domCfg = $saas->getDomainConfig(false);

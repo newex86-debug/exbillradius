@@ -3,7 +3,9 @@
  * VizBill — Authenticated Remote ONT HTTP/HTTPS Reverse Proxy
  * Strictly locked to an authenticated admin/NOC/technician session + signed session token + validated target IP.
  */
-require_once __DIR__ . '/../app/Core/Bootstrap.php';
+require_once file_exists(__DIR__ . '/app/Core/Bootstrap.php')
+    ? __DIR__ . '/app/Core/Bootstrap.php'
+    : __DIR__ . '/../app/Core/Bootstrap.php';
 
 use App\Core\Container;
 use App\Services\RemoteOntService;
