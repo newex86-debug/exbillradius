@@ -17,7 +17,6 @@ require_once __DIR__ . '/app/Core/Bootstrap.php';
 use App\Core\Auth;
 use App\Core\Database;
 use App\Services\BillingService;
-use App\Services\MikroTikService;
 use App\Services\NotificationService;
 use App\Services\SmartBillingCycleService;
 
@@ -38,10 +37,9 @@ if ($lockFp && !@flock($lockFp, LOCK_EX | LOCK_NB)) {
 
 $db = Database::getInstance();
 $auth = new Auth($db);
-$mt = new MikroTikService($db);
 $notif = new NotificationService($db);
-$billing = new BillingService($db, $mt, $notif, $auth);
-$cycle = new SmartBillingCycleService($db, $billing, $notif, $radius, $auth);
+$billing = new BillingService($db, $notif, $auth);
+$cycle = new SmartBillingCycleService($db, $billing, $notif, $auth);
 
 $cronActor = ['id' => 1, 'full_name' => 'VizBill Cron Scheduler', 'role' => 'superadmin'];
 $res = $cycle->runDailyCycle($period, $cronActor, $dryRun, null, 'cron');

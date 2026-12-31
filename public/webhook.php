@@ -13,7 +13,6 @@ use App\Core\Auth;
 use App\Core\Database;
 use App\Core\Response;
 use App\Services\BillingService;
-use App\Services\MikroTikService;
 use App\Services\NotificationService;
 use App\Services\PaymentGatewayService;
 use App\Services\ResellerService;
@@ -21,9 +20,8 @@ use App\Services\ResellerService;
 try {
     $db = Database::getInstance();
     $auth = new Auth($db);
-    $mikrotik = new MikroTikService($db);
     $notifier = new NotificationService($db);
-        $billing = new BillingService($db, $mikrotik, $notifier, $auth);
+        $billing = new BillingService($db, $notifier, $auth);
     $resellerSvc = new ResellerService($db, $auth, $billing);
     $pg = new PaymentGatewayService($db, $billing, $auth, $resellerSvc);
 

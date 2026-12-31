@@ -64,7 +64,6 @@ window.App = (() => {
     finance:      ['Keuangan & Buku Kas Global', 'Saldo Multi-Akun Kas & Bank, Mutasi Keluar-Masuk, Transfer Internal & Laporan Laba Rugi'],
     global_cashbook: ['Keuangan & Buku Kas Global', 'Saldo Multi-Akun Kas & Bank, Mutasi Keluar-Masuk, Transfer Internal & Laporan Laba Rugi'],
     tax_report:   ['Laporan PPN, BHP & USO ISP', 'Rekonsiliasi PPN Keluaran/Masukan, Perhitungan BHP Telekomunikasi 0,5% & Kontribusi USO 1,25% Komdigi'],
-    noc:          ['MikroTik & NOC Live Monitor', 'Integrasi RouterOS API, Live Traffic Oscilloscope & Manajemen Sesi PPPoE'],
     ftth:         ['Data Jaringan ODP (FTTH)', 'Kapasitas Socket Port Fisik, VLAN OLT, Alokasi Pelanggan & Peta Topologi Serat Optik'],
     radar_tikor:  ['Radar Tikor (ODP, Pelanggan & Terdekat)', 'Peta Koordinat GPS ODP FTTH, Pelanggan Aktif, Cluster Belum Bayar & Pencari Radius Terdekat'],
     vouchers:      ['Hotspot & Voucher Generator', 'Cetak Batch Voucher WiFi Hotspot, Manajemen Profil & Laporan Penjualan'],
@@ -578,19 +577,15 @@ window.App = (() => {
 
   async function prefetchReferenceData() {
     try {
-      const [popsRes, pkgs, noc, odps, mRef] = await Promise.all([
+      const [popsRes, pkgs, odps, mRef] = await Promise.all([
         api('pops'),
         api('packages'),
-        api('noc'),
         api('odps'),
         api('master_references').catch(() => null),
       ]);
       state.cache.pops = (popsRes.data && popsRes.data.items) || [];
       state.cache.packages = pkgs.data || [];
-      state.cache.routers = (noc.data && noc.data.telemetry && noc.data.telemetry.routers) || [];
-      if (noc.data && noc.data.telemetry) {
-        syncTelemetrySnapshot(noc.data.telemetry);
-      }
+      state.cache.routers = [];
       state.cache.odps = odps.data || [];
       if (mRef && mRef.data) {
         state.cache.areas = mRef.data.areas || [];
@@ -703,27 +698,12 @@ window.App = (() => {
     }
   }
 
-  let _nocPollInFlight = false;
   function startLiveTicker() {
     if (state.telemetryTimer) clearInterval(state.telemetryTimer);
     state.telemetryTimer = setInterval(async () => {
       if (!state.user || document.hidden) return;
-      if (state.route === 'noc') {
-        if (_nocPollInFlight) return;
-        _nocPollInFlight = true;
-        try {
-          const res = await api('noc');
-          if (res && res.data && res.data.telemetry) {
-            syncTelemetrySnapshot(res.data.telemetry);
-          }
-        } catch (_) {
-        } finally {
-          _nocPollInFlight = false;
-        }
-        return;
-      }
 
-      // On other pages, keep topbar pill anchored to real base telemetry (no runaway random drift)
+      // Keep topbar pill anchored to real base telemetry (no runaway random drift)
       if (!state.nocHasSim || state.nocBaseRx <= 0) {
         const lbl = document.getElementById('liveThroughputText');
         if (lbl && state.telemetryPopKey !== '__init__') {
@@ -789,7 +769,7 @@ window.App = (() => {
     saveNavGroupState(map);
   }
 
-  const NETWORK_SUBMENU_ROUTES = ['noc', 'ftth', 'radar_tikor'];
+  const NETWORK_SUBMENU_ROUTES = ['ftth', 'radar_tikor'];
 
   function applySubmenuState(wrapId, storageKey, isActive) {
     const wrap = document.getElementById(wrapId);
@@ -840,8 +820,8 @@ window.App = (() => {
 
   function resolveSidebarRoute(route) {
     if (route === 'bookings_activated') return 'bookings_ready';
-    if (['network_hub', 'radius', 'routers'].includes(route)) return 'noc';
-    if (['noc', 'ftth', 'radar_tikor'].includes(route)) return route;
+    if (['network_hub', 'radius', 'routers', 'noc'].includes(route)) return 'ftth';
+    if (['ftth', 'radar_tikor'].includes(route)) return route;
     if (route === 'system_hub') return state.lastSystemRoute || 'intelligence';
     if (route === 'saas_calculator') return 'saas_manager';
     if (['intelligence', 'whatsapp', 'settings', 'saas_manager', 'migration'].includes(route)) return route;
@@ -996,8 +976,8 @@ window.App = (() => {
     if (route === 'bookings') {
       route = state.lastBookingRoute || 'bookings_all';
     }
-    if (['network_hub', 'radius', 'routers'].includes(route)) {
-      route = (state.lastNetworkRoute && ['noc', 'ftth', 'radar_tikor'].includes(state.lastNetworkRoute)) ? state.lastNetworkRoute : 'noc';
+    if (['network_hub', 'radius', 'routers', 'noc'].includes(route)) {
+      route = (state.lastNetworkRoute && ['ftth', 'radar_tikor'].includes(state.lastNetworkRoute)) ? state.lastNetworkRoute : 'ftth';
     }
     if (route === 'system_hub') {
       route = state.lastSystemRoute || 'intelligence';
@@ -1015,7 +995,7 @@ window.App = (() => {
     state.route = effectiveRoute;
     if (effectiveRoute.startsWith('bookings_')) {
       state.lastBookingRoute = effectiveRoute;
-    } else if (['noc', 'ftth', 'radar_tikor'].includes(sidebarRoute)) {
+    } else if (['ftth', 'radar_tikor'].includes(sidebarRoute)) {
       state.lastNetworkRoute = sidebarRoute;
     } else if (['intelligence', 'whatsapp', 'settings', 'saas_manager', 'migration'].includes(sidebarRoute)) {
       state.lastSystemRoute = sidebarRoute;

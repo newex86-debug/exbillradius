@@ -12,14 +12,13 @@ require_once file_exists(__DIR__ . '/app/Core/Bootstrap.php')
 use App\Core\Auth;
 use App\Core\Database;
 use App\Services\BillingService;
-use App\Services\MikroTikService;
 use App\Services\NotificationService;
 use App\Services\PaymentGatewayService;
 use App\Services\ResellerService;
 
 $db = Database::getInstance();
 $auth = new Auth($db);
-$billing = new BillingService($db, new MikroTikService($db), new NotificationService($db), $auth);
+$billing = new BillingService($db, new NotificationService($db), $auth);
 $resellerSvc = new ResellerService($db, $auth, $billing);
 $pg = new PaymentGatewayService($db, $billing, $auth, $resellerSvc);
 $st = $pg->getSettings();

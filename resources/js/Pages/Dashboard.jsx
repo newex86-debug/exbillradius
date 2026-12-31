@@ -63,7 +63,7 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                 vouchers: 'voucher_hub', voucher_monitor: 'voucher_hub', voucher_sales: 'voucher_hub', voucher_expired: 'voucher_hub', free_vouchers: 'voucher_hub',
                 reseller_partners: 'mitra_hub', biller_master: 'mitra_hub', reseller_topups: 'mitra_hub',
                 reseller_billing: 'reseller_billing_hub', reseller_settlements: 'reseller_billing_hub', voucher_finance: 'reseller_billing_hub',
-                  radius: 'noc', routers: 'noc', network_hub: 'noc',
+                  radius: 'ftth', routers: 'ftth', network_hub: 'ftth', noc: 'ftth',
                 master_data: 'master_hub', packages: 'master_hub',
                 saas_calculator: 'saas_manager', system_guide: 'reseller_billing_hub',
             };
@@ -72,12 +72,12 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                 try {
                     const storedTabs = JSON.parse(sessionStorage.getItem('vizbill_hub_tabs') || '{}');
                     if (sbR === 'network_hub') {
-                        sbR = ['noc', 'ftth', 'radar_tikor'].includes(storedTabs.network_hub) ? storedTabs.network_hub : 'noc';
+                        sbR = ['ftth', 'radar_tikor'].includes(storedTabs.network_hub) ? storedTabs.network_hub : 'ftth';
                     } else {
                         sbR = ['intelligence', 'whatsapp', 'settings', 'saas_manager', 'migration'].includes(storedTabs.system_hub) ? storedTabs.system_hub : 'intelligence';
                     }
                 } catch (_) {
-                    sbR = sbR === 'network_hub' ? 'noc' : 'intelligence';
+                    sbR = sbR === 'network_hub' ? 'ftth' : 'intelligence';
                 }
             }
             const nav = document.getElementById('sidebarNav');
@@ -119,11 +119,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.86'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.86'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.87'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.87'),
             ]);
             if (runtime.signal.aborted) return;
-            await import(/* @vite-ignore */ assets + '/views.js?v=11.86');
+            await import(/* @vite-ignore */ assets + '/views.js?v=11.87');
 
             if (!runtime.signal.aborted) {
                 await window.App.boot(runtime.signal, initialAuth);
@@ -313,17 +313,13 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                     </div>
                   </div>
 
-                  {/* Group 4: Jaringan & NOC */}
+                  {/* Group 4: Jaringan & Peta FTTH */}
                   <div className="nav-group" data-group="network">
                     <button type="button" className="nav-group-toggle" onClick={() => window.App.toggleNavGroup('network')}>
-                      <span className="nav-group-title"><span className="nav-group-dot"></span>Jaringan &amp; NOC</span>
+                      <span className="nav-group-title"><span className="nav-group-dot"></span>Jaringan &amp; Peta FTTH</span>
                       <svg className="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
                     </button>
                     <div className="nav-group-items">
-                      <button className="nav-item" data-route="noc" data-search="mikrotik live noc monitor traffic throughput sesi pppoe hotspot">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-                        <span className="nav-text">MikroTik &amp; Live NOC</span>
-                      </button>
                       <button className="nav-item" data-route="ftth" data-search="data jaringan odp peta ftth olt socket port fisik vlan redaman optik">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M12 7.5V12l-6 3.5M12 12l6 3.5"/></svg>
                         <span className="nav-text">Data Jaringan ODP</span>
