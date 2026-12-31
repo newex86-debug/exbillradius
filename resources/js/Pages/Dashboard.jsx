@@ -121,11 +121,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.96'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.96'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.97'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.97'),
             ]);
             if (runtime.signal.aborted) return;
-            await import(/* @vite-ignore */ assets + '/views.js?v=11.96');
+            await import(/* @vite-ignore */ assets + '/views.js?v=11.97');
 
             if (!runtime.signal.aborted) {
                 await window.App.boot(runtime.signal, initialAuth);
@@ -170,6 +170,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                   <button type="button" className="sidebar-cta-btn" onClick={() => window.Views.openCustomerModal()}>
                     <span className="sidebar-cta-icon" aria-hidden="true">+</span>
                     <span>Tambah Pelanggan</span>
+                  </button>
+                  <button type="button" id="sidebarTenantPlanCard" className="sidebar-plan-chip" style={{ display: 'none' }} onClick={() => window.App.navigate('saas_manager')} title="Lihat paket langganan & kuota">
+                    <span className="spc-dot"></span>
+                    <span id="sidebarTenantPlanText" className="spc-text">Paket Aktif</span>
+                    <span className="spc-arrow">›</span>
                   </button>
                 </div>
 
@@ -276,7 +281,6 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                       <button className="nav-item" data-route="gateway" data-search="payment gateway qris virtual account tripay midtrans xendit duitku webhook checkout link bayar">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/></svg>
                         <span className="nav-text">Payment Gateway</span>
-                        <span className="nav-pill">QRIS</span>
                       </button>
                       <button className="nav-item" data-route="tax_report" data-search="laporan pajak ppn keluaran masukan kurang bayar bhp telekomunikasi uso kpu komdigi bakti pnbp simfoni ntpn djp">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 6-6"/><path d="M17 8h4v4"/></svg>
@@ -284,23 +288,21 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                       </button>
                       <button className="nav-item" data-route="billing_cycle" data-search="pengaturan invoice siklus penagihan prorata anniversary serentak tanggal terbit jatuh tempo jadwal isolir denda otomatis">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                        <span className="nav-text">Pengaturan Invoice</span>
-                        <span className="nav-pill">AUTO</span>
+                        <span className="nav-text">Siklus Invoice Otomatis</span>
                       </button>
                     </div>
                   </div>
 
-                  {/* Group 2b: SDM, Gaji & Insentif */}
+                  {/* Group 2b: SDM & Penggajian */}
                   <div className="nav-group" data-group="hr">
                     <button type="button" className="nav-group-toggle" onClick={() => window.App.toggleNavGroup('hr')}>
-                      <span className="nav-group-title"><span className="nav-group-dot"></span>SDM, Gaji &amp; Insentif</span>
+                      <span className="nav-group-title"><span className="nav-group-dot"></span>SDM &amp; Penggajian</span>
                       <svg className="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
                     </button>
                     <div className="nav-group-items">
                       <button className="nav-item" data-route="payroll" data-search="gaji insentif bpjs ketenagakerjaan kesehatan slip kasbon pencairan karyawan staf">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><line x1="12" y1="12" x2="12" y2="12.01"/></svg>
                         <span className="nav-text">Gaji, Insentif &amp; BPJS</span>
-                        <span className="nav-pill">HR</span>
                       </button>
                       <button className="nav-item" data-route="incentives" data-search="insentif potongan bonus lembur oncall reward absen kasbon denda otomatis manual">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
@@ -308,11 +310,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                       </button>
                       <button className="nav-item" data-route="incentive_categories" data-search="master kategori insentif potongan default nominal rekomendasi cepat">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="3" x2="12" y2="21"/><path d="M5 7h14"/><path d="M3 15l3-8 3 8a3 3 0 0 1-6 0z"/><path d="M15 15l3-8 3 8a3 3 0 0 1-6 0z"/></svg>
-                        <span className="nav-text">Master Insentif &amp; Potongan</span>
+                        <span className="nav-text">Kategori Insentif &amp; Potongan</span>
                       </button>
                       <button className="nav-item" data-route="payroll_settings" data-search="pengaturan gaji auto transfer flip xendit duitku disbursement cutoff jadwal cair roster absensi">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                        <span className="nav-text">Pengaturan Gaji &amp; Auto Transfer</span>
+                        <span className="nav-text">Auto Transfer &amp; Cutoff</span>
                       </button>
                     </div>
                   </div>
@@ -327,17 +329,17 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                       <button className="nav-item" data-route="voucher_hub" data-search="hotspot voucher wifi batch cetak kartu monitor online offline radius kick blokir penjualan kasir pos transfer qris portal">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
                         <span className="nav-text">Hotspot &amp; Voucher</span>
-                        <span id="badgeHotspotHub" className="nav-pill">5 TAB</span>
+                        <span id="badgeHotspotHub" className="nav-pill" style={{ display: 'none' }}>5</span>
                       </button>
                       <button className="nav-item" data-route="mitra_hub" data-search="pendaftaran reseller voucher reseller biller mitra agen master biller pos loket bayar tagihan fee riwayat isi saldo topup deposit mutasi">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
                         <span className="nav-text">Mitra, Biller &amp; Saldo</span>
-                        <span id="badgeMitraHub" className="nav-pill">3 TAB</span>
+                        <span id="badgeMitraHub" className="nav-pill" style={{ display: 'none' }}>3</span>
                       </button>
                       <button className="nav-item" data-route="reseller_billing_hub" data-search="penagihan reseller pelunasan validasi setoran kasbon konsinyasi keuangan voucher profitabilitas komisi mitra">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><path d="M7 15h3"/></svg>
                         <span className="nav-text">Penagihan &amp; Kas Mitra</span>
-                        <span id="badgeResellerFinHub" className="nav-pill">3 TAB</span>
+                        <span id="badgeResellerFinHub" className="nav-pill" style={{ display: 'none' }}>3</span>
                       </button>
                     </div>
                   </div>
@@ -352,7 +354,6 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                       <button className="nav-item" data-route="radius" data-search="mikrotik nas exradius script generator multi wan failover vpn coa">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>
                         <span className="nav-text">Mikrotik (NAS EXRadius)</span>
-                        <span className="nav-pill">AAA</span>
                       </button>
                       <button className="nav-item" data-route="routers" data-search="data router mikrotik winbox api port pic failover mirror backup">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="4" width="20" height="7" rx="2"/><rect x="2" y="13" width="20" height="7" rx="2"/><line x1="6" y1="7.5" x2="6.01" y2="7.5"/><line x1="6" y1="16.5" x2="6.01" y2="16.5"/></svg>
@@ -360,21 +361,19 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                       </button>
                       <button className="nav-item" data-route="radius_online" data-search="pengguna online exradius pppoe hotspot radacct coa disconnect traffic">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
-                        <span className="nav-text">Pengguna Online (EXRadius)</span>
+                        <span className="nav-text">Sesi Online (EXRadius)</span>
                       </button>
                       <button className="nav-item" data-route="radius_logs" data-search="log autentikasi radius radpostauth access accept reject password">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                        <span className="nav-text">Log Autentikasi (RADIUS)</span>
+                        <span className="nav-text">Log Autentikasi</span>
                       </button>
                       <button className="nav-item" data-route="olt_remote" data-search="remote olt hioso hisfocus vsol hsgq zte cdata global epon gpon snmp telnet ssh nat vpn mikrotik">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/><path d="M12 9v6"/></svg>
                         <span className="nav-text">Remote OLT Multi-Brand</span>
-                        <span className="nav-pill">PON</span>
                       </button>
                       <button className="nav-item" data-route="ftth_maps" data-search="peta topologi ftth maps pop olt odp pelanggan kabel fiber optik">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="4.5" r="2.2"/><circle cx="5.5" cy="12" r="2.2"/><circle cx="18.5" cy="12" r="2.2"/><circle cx="12" cy="19.5" r="2.2"/><path d="M10.4 6.1L7.1 10.4M13.6 6.1l3.3 4.3M7.1 13.6l3.3 4.3M16.9 13.6l-3.3 4.3"/></svg>
                         <span className="nav-text">Peta Topologi FTTH</span>
-                        <span className="nav-pill">MAP</span>
                       </button>
                       <button className="nav-item" data-route="ftth" data-search="data jaringan odp peta ftth olt socket port fisik vlan redaman optik">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M12 7.5V12l-6 3.5M12 12l6 3.5"/></svg>
@@ -383,7 +382,6 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                       <button className="nav-item" data-route="radar_tikor" data-search="radar tikor terdekat gps peta koordinat odp pelanggan belum bayar menunggak maps lokasi">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
                         <span className="nav-text">Radar Tikor &amp; Terdekat</span>
-                        <span className="nav-pill">GPS</span>
                       </button>
                     </div>
                   </div>
@@ -398,20 +396,18 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                       <button className="nav-item" data-route="pops" data-search="manajemen pop cabang lokasi kota backbone mrr omzet laba cabang fokus pop">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                         <span className="nav-text">Manajemen POP / Cabang</span>
-                        <span className="nav-pill">POP</span>
                       </button>
                       <button className="nav-item" data-route="master_hub" data-search="master data wilayah area desa ont cpe stok cabutan paket internet bandwidth speed profil">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 6h16M4 12h16M4 18h7"/><circle cx="17" cy="18" r="3"/></svg>
                         <span className="nav-text">Master Data &amp; Paket</span>
-                        <span className="nav-pill">2 TAB</span>
                       </button>
                     </div>
                   </div>
 
-                  {/* Group 6: Sistem & SaaS */}
+                  {/* Group 6: Sistem & Langganan */}
                   <div className="nav-group" data-group="ops">
                     <button type="button" className="nav-group-toggle" onClick={() => window.App.toggleNavGroup('ops')}>
-                      <span className="nav-group-title"><span className="nav-group-dot"></span>Sistem &amp; SaaS</span>
+                      <span className="nav-group-title"><span className="nav-group-dot"></span>Sistem &amp; Langganan</span>
                       <svg className="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
                     </button>
                     <div className="nav-group-items">
@@ -419,21 +415,21 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                         <span className="nav-text">Pengaturan &amp; Audit</span>
                       </button>
-                      <button className="nav-item" data-route="saas_manager" data-search="sewa saas tenant penyewa langganan siklus penagihan payment gateway domain subdomain kalkulator modal margin bep">
+                      <button className="nav-item" data-route="saas_manager" id="saasManagerNavItem" data-search="sewa saas tenant penyewa langganan paket kuota tagihan siklus penagihan payment gateway domain subdomain kalkulator modal margin bep">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
-                        <span className="nav-text">Sewa SaaS &amp; Tenant</span>
-                        <span className="nav-pill">SAAS</span>
+                        <span className="nav-text" id="saasManagerNavText">Sewa SaaS &amp; Tenant</span>
+                        <span className="nav-pill" id="saasManagerNavPill">SAAS</span>
                       </button>
                     </div>
                   </div>
 
                   {/* Compact Portal Shortcuts */}
                   <div className="portal-links-wrap" id="sidebarPortalsWrap">
-                    <div className="portal-links-title">Portal Mandiri</div>
+                    <div className="portal-links-title">Portal Layanan</div>
                     <div className="portal-links-grid">
                       <a className="portal-link-pill" href="portal.php" target="_blank" rel="noopener" title="Buka Portal Pelanggan">Pelanggan <span aria-hidden="true">↗</span></a>
                       <a className="portal-link-pill" href="reseller.php" target="_blank" rel="noopener" title="Buka Portal POS Mitra Reseller &amp; Biller">Mitra POS <span aria-hidden="true">↗</span></a>
-                      <a className="portal-link-pill portal-link-wide" href="saas.php" target="_blank" rel="noopener" title="Buka Portal Daftar Sewa Billing SaaS">Sewa Billing (SaaS) <span aria-hidden="true">↗</span></a>
+                      <a className="portal-link-pill portal-link-wide" id="saasPortalShortcut" href="saas.php" target="_blank" rel="noopener" title="Buka Portal Daftar Sewa Billing SaaS">Sewa Billing (SaaS) <span aria-hidden="true">↗</span></a>
                     </div>
                   </div>
                 </nav>

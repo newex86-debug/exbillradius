@@ -561,6 +561,52 @@ window.App = (() => {
     window.dispatchEvent(new CustomEvent('exradius:auth-state', { detail: { authenticated: false } }));
   }
 
+  function applySidebarSaasContext() {
+    const info = state.tenantInfo || {};
+    const isTenant = info.is_landlord === false && (info.slug || 'default') !== 'default';
+    const sub = info.subscription || {};
+
+    const saasNavText = document.getElementById('saasManagerNavText');
+    const saasNavPill = document.getElementById('saasManagerNavPill');
+    const saasShortcut = document.getElementById('saasPortalShortcut');
+    const planCard = document.getElementById('sidebarTenantPlanCard');
+    const planText = document.getElementById('sidebarTenantPlanText');
+
+    if (isTenant) {
+      if (saasNavText) saasNavText.textContent = 'Paket & Langganan';
+      if (saasNavPill) {
+        saasNavPill.textContent = String(sub.plan_name || 'AKTIF').slice(0, 12).toUpperCase();
+        saasNavPill.className = info.suspended ? 'nav-pill danger' : 'nav-pill gold';
+      }
+      if (saasShortcut) saasShortcut.style.display = 'none';
+      if (planCard) {
+        planCard.style.display = 'flex';
+        planCard.classList.toggle('suspended', Boolean(info.suspended));
+      }
+      if (planText) {
+        planText.textContent = info.suspended
+          ? 'Langganan Kedaluwarsa'
+          : `${sub.plan_name || 'Paket Aktif'} • s/d ${sub.expires_at || '-'}`;
+      }
+      ROUTE_META.saas_manager = [
+        'Paket & Langganan Aplikasi',
+        'Status Kuota Aktif, Masa Berlaku Sewa, Upgrade Paket & Pembayaran Tagihan SaaS',
+      ];
+    } else {
+      if (saasNavText) saasNavText.textContent = 'Sewa SaaS & Tenant';
+      if (saasNavPill) {
+        saasNavPill.textContent = 'SAAS';
+        saasNavPill.className = 'nav-pill';
+      }
+      if (saasShortcut) saasShortcut.style.display = '';
+      if (planCard) planCard.style.display = 'none';
+      ROUTE_META.saas_manager = [
+        'Manajemen Sewa Billing SaaS & Tenant',
+        'Kelola ISP Penyewa, Kuota Paket, Masa Aktif & Tagihan Langganan Cloud',
+      ];
+    }
+  }
+
   function showAppShell() {
     document.getElementById('authOverlay').style.display = 'none';
     document.getElementById('appShell').style.display = 'flex';
@@ -575,6 +621,7 @@ window.App = (() => {
       av.style.color = '#ffffff';
     }
     applyBranding(state.branding);
+    applySidebarSaasContext();
     document.getElementById('dbDriverBadge').textContent = state.dbDriver;
     window.dispatchEvent(new CustomEvent('exradius:auth-state', { detail: { authenticated: true } }));
     startLiveTicker();

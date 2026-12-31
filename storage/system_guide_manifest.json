@@ -1,17 +1,37 @@
 {
-    "app_version": "11.96",
+    "app_version": "11.97",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 03:29:29",
-    "fingerprint": "1a1b8480fedf",
-    "latest_mtime": "2027-01-01 03:29:26",
+    "generated_at": "2027-01-01 03:41:11",
+    "fingerprint": "7ab5b929dde1",
+    "latest_mtime": "2027-01-01 03:41:08",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "biller_ppob": "v11.93",
-        "customer_billing": "v11.93"
+        "customer_billing": "v11.94",
+        "biller_ppob": "v11.94"
     },
     "commits": [
+        {
+            "hash": "4715a1e",
+            "version": "v11.96",
+            "date": "2027-01-01 03:33",
+            "title": "v11.96: 2-way sync Staff Login (users) <-> Karyawan Payroll (employees) with clear UI labels",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Controllers/OperationsController.php",
+                "app/Core/Schema.php",
+                "app/Services/PayrollService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js"
+            ]
+        },
         {
             "hash": "e544599",
             "version": "v11.95",
@@ -283,18 +303,6 @@
                 "app/Services/SmartIntelligenceService.php",
                 "assets/js/views.js",
                 "assets/js/views/biller_master.js"
-            ]
-        },
-        {
-            "hash": "0e374a6",
-            "version": "v11.80",
-            "date": "2026-12-31 21:39",
-            "title": "v11.80: preserve VpnAddressService in NetworkController",
-            "modules": [
-                "system_core"
-            ],
-            "changed_files": [
-                "app/Controllers/NetworkController.php"
             ]
         }
     ]

@@ -6238,3 +6238,65 @@ table.psb-table .psb-addr {
   .ftth-map-stage { height: 500px; }
   .ftth-coord-readout { display: none; }
 }
+
+/* ================= SAAS SIDEBAR TENANT PLAN CHIP (v11.97) ================= */
+.sidebar-plan-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 7px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  background: rgba(15, 23, 42, 0.55);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  text-align: left;
+}
+.sidebar-plan-chip:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(30, 41, 59, 0.85);
+}
+.sidebar-plan-chip.suspended {
+  border-color: rgba(244, 63, 94, 0.55);
+  background: rgba(127, 29, 29, 0.35);
+  color: #fecdd3;
+}
+.sidebar-plan-chip .spc-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 6px #10b981;
+  flex-shrink: 0;
+}
+.sidebar-plan-chip.suspended .spc-dot {
+  background: #f43f5e;
+  box-shadow: 0 0 6px #f43f5e;
+}
+.sidebar-plan-chip .spc-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-plan-chip .spc-arrow {
+  opacity: 0.65;
+  font-size: 13px;
+  line-height: 1;
+}
+.sidebar:not(.sidebar-dark) .sidebar-plan-chip {
+  background: #f0f9ff;
+  color: #0369a1;
+  border-color: #bae6fd;
+}
+.sidebar:not(.sidebar-dark) .sidebar-plan-chip.suspended {
+  background: #fff1f2;
+  color: #be123c;
+  border-color: #fecdd3;
+}
