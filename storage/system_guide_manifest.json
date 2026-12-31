@@ -1,17 +1,37 @@
 {
-    "app_version": "11.97",
+    "app_version": "11.98",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 03:41:11",
-    "fingerprint": "7ab5b929dde1",
-    "latest_mtime": "2027-01-01 03:41:08",
+    "generated_at": "2027-01-01 03:54:37",
+    "fingerprint": "5f5d6ebc5158",
+    "latest_mtime": "2027-01-01 03:54:33",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v11.94",
-        "biller_ppob": "v11.94"
+        "customer_billing": "v11.96",
+        "biller_ppob": "v11.95"
     },
     "commits": [
+        {
+            "hash": "8735dfb",
+            "version": "v11.97",
+            "date": "2027-01-01 03:44",
+            "title": "v11.97: Refine commercial SaaS sidebar layout and dynamic tenant context",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "assets/css/nexabill.css",
+                "assets/js/app.js",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js"
+            ]
+        },
         {
             "hash": "4715a1e",
             "version": "v11.96",
@@ -283,26 +303,6 @@
                 "assets/js/views/customer_billing.js",
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js"
-            ]
-        },
-        {
-            "hash": "8b45dcc",
-            "version": "v11.81",
-            "date": "2026-12-31 22:07",
-            "title": "v11.81: audit komunikasi & sistem hub (RBAC, POP AI scope, WA gateway config, clean settings)",
-            "modules": [
-                "biller_ppob",
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "app/Controllers/DashboardController.php",
-                "app/Controllers/OperationsController.php",
-                "app/Routes/crm.php",
-                "app/Routes/operations.php",
-                "app/Services/SaasService.php",
-                "app/Services/SmartIntelligenceService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js"
             ]
         }
     ]

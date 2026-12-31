@@ -566,6 +566,7 @@ window.App = (() => {
     const isTenant = info.is_landlord === false && (info.slug || 'default') !== 'default';
     const sub = info.subscription || {};
 
+    const saasGroupTitle = document.getElementById('saasGroupTitleText');
     const saasNavText = document.getElementById('saasManagerNavText');
     const saasNavPill = document.getElementById('saasManagerNavPill');
     const saasShortcut = document.getElementById('saasPortalShortcut');
@@ -573,7 +574,8 @@ window.App = (() => {
     const planText = document.getElementById('sidebarTenantPlanText');
 
     if (isTenant) {
-      if (saasNavText) saasNavText.textContent = 'Paket & Langganan';
+      if (saasGroupTitle) saasGroupTitle.textContent = 'Langganan Saya';
+      if (saasNavText) saasNavText.textContent = 'Paket, Kuota & Tagihan';
       if (saasNavPill) {
         saasNavPill.textContent = String(sub.plan_name || 'AKTIF').slice(0, 12).toUpperCase();
         saasNavPill.className = info.suspended ? 'nav-pill danger' : 'nav-pill gold';
@@ -589,10 +591,11 @@ window.App = (() => {
           : `${sub.plan_name || 'Paket Aktif'} • s/d ${sub.expires_at || '-'}`;
       }
       ROUTE_META.saas_manager = [
-        'Paket & Langganan Aplikasi',
+        'Paket, Kuota & Tagihan Langganan',
         'Status Kuota Aktif, Masa Berlaku Sewa, Upgrade Paket & Pembayaran Tagihan SaaS',
       ];
     } else {
+      if (saasGroupTitle) saasGroupTitle.textContent = 'Platform SaaS';
       if (saasNavText) saasNavText.textContent = 'Sewa SaaS & Tenant';
       if (saasNavPill) {
         saasNavPill.textContent = 'SAAS';
@@ -776,7 +779,7 @@ window.App = (() => {
     }, 3200);
   }
 
-  const DEFAULT_NAV_GROUPS = { crm: true, billing: true, reseller: false, network: false, master: true, ops: false };
+  const DEFAULT_NAV_GROUPS = { crm: true, billing: true, hr: true, reseller: false, network: false, master: true, ops: true, saas: true };
 
   function loadNavGroupState() {
     try {
