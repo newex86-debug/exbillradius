@@ -198,6 +198,112 @@ if ($type === 'reseller_bill') {
     exit;
 }
 
+if ($type === 'payslip') {
+    $empId = (int) ($_GET['employee_id'] ?? 0);
+    $period = (string) ($_GET['period'] ?? date('Y-m'));
+    $container = \App\Core\Container::bootDefault();
+    /** @var \App\Services\PayrollService $paySvc */
+    $paySvc = $container->get('payrollSvc');
+    try {
+        $slip = $paySvc->getSlipDetail($empId, $period);
+    } catch (\Throwable $e) {
+        http_response_code(404);
+        echo 'Slip gaji tidak ditemukan: ' . $h($e->getMessage());
+        exit;
+    }
+    $emp = $slip['employee'];
+    $incLines = $slip['incentive_lines'] ?? [];
+    $dedLines = $slip['deduction_lines'] ?? [];
+?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Slip Gaji — <?= $h($emp['full_name']) ?> (<?= $h($slip['period']) ?>)</title>
+  <style>
+    body { font-family: 'Inter', Arial, sans-serif; color: #0f172a; margin: 0; padding: 28px; background: #f8fafc; }
+    .sheet { max-width: 760px; margin: 0 auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 28px 32px; box-shadow: 0 6px 24px rgba(15,23,42,.06); }
+    .hdr { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid <?= $h($invAccent) ?>; padding-bottom: 14px; margin-bottom: 18px; }
+    .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; margin-bottom: 18px; font-size: 12.5px; }
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
+    .box { border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; }
+    .box h4 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #475569; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }
+    .row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 12.5px; }
+    .net-box { display: flex; justify-content: space-between; align-items: center; background: #0f172a; color: #fff; border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; }
+    @media print { body { background: #fff; padding: 0; } .sheet { border: none; box-shadow: none; } .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="no-print" style="text-align:right;margin-bottom:12px;">
+      <button onclick="window.print()" style="background:#4f46e5;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-weight:700;cursor:pointer;">🖨️ Cetak / Simpan PDF</button>
+    </div>
+    <div class="hdr">
+      <div>
+        <?php if ($invLogoSrc !== ''): ?><img src="<?= $h($invLogoSrc) ?>" alt="Logo" style="height:40px;margin-bottom:6px;"><br><?php endif; ?>
+        <div style="font-size:17px;font-weight:800;"><?= $h($brand['isp_legal_name'] ?? $brand['isp_name'] ?? 'EXRadius') ?></div>
+        <div style="font-size:11.5px;color:#64748b;"><?= $h($brand['isp_address'] ?? '') ?></div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:16px;font-weight:800;color:<?= $h($invAccent) ?>;">SLIP GAJI &amp; BPJS KARYAWAN</div>
+        <div style="font-size:12px;color:#475569;margin-top:4px;">Periode: <b><?= $h($slip['period']) ?></b></div>
+        <div style="font-size:11px;color:#64748b;">No Slip: <?= $h($emp['slip_no'] ?: 'DRAFT-' . $emp['employee_code']) ?> • Status: <b><?= $emp['status'] === 'paid' ? 'SUDAH CAIR' : 'MENUNGGU' ?></b></div>
+      </div>
+    </div>
+    <div class="meta-grid">
+      <div>
+        <div><span style="color:#64748b;">Nama Karyawan:</span> <b><?= $h($emp['full_name']) ?></b></div>
+        <div><span style="color:#64748b;">Jabatan / Divisi:</span> <?= $h($emp['position']) ?> (<?= $h($emp['department']) ?>)</div>
+        <div><span style="color:#64748b;">Kode Staf / Area:</span> <?= $h($emp['employee_code']) ?> <?= $emp['area_name'] ? '• ' . $h($emp['area_name']) : '' ?></div>
+      </div>
+      <div>
+        <div><span style="color:#64748b;">Rekening Transfer:</span> <b><?= $h($emp['bank_name']) ?></b> <?= $h($emp['bank_account']) ?></div>
+        <div><span style="color:#64748b;">Atas Nama:</span> <?= $h($emp['bank_holder']) ?></div>
+        <div><span style="color:#64748b;">Kepesertaan BPJS:</span> KS: <?= $emp['bpjs_ks_active'] ? 'Aktif' : 'Nonaktif' ?> • TK: <?= $emp['bpjs_tk_active'] ? 'Aktif' : 'Nonaktif' ?></div>
+      </div>
+    </div>
+    <div class="cols">
+      <div class="box">
+        <h4>Penerimaan &amp; Insentif</h4>
+        <div class="row"><span>Gaji Pokok</span><b>Rp <?= number_format((float) $emp['base_salary'], 0, ',', '.') ?></b></div>
+        <div class="row"><span>Tunjangan Tetap</span><b>Rp <?= number_format((float) $emp['allowances_total'], 0, ',', '.') ?></b></div>
+        <?php foreach ($incLines as $il): ?>
+          <div class="row"><span><?= $h($il['title']) ?></span><b>+Rp <?= number_format((float) $il['amount'], 0, ',', '.') ?></b></div>
+        <?php endforeach; ?>
+        <div class="row" style="border-top:1px dashed #cbd5e1;margin-top:8px;padding-top:8px;font-weight:800;color:#059669;">
+          <span>Total Bruto</span><span>Rp <?= number_format((float) $emp['base_salary'] + (float) $emp['allowances_total'] + (float) $emp['inc_total'], 0, ',', '.') ?></span>
+        </div>
+      </div>
+      <div class="box">
+        <h4>Potongan (BPJS &amp; Lainnya)</h4>
+        <div class="row"><span>Iuran BPJS Kesehatan (<?= number_format((float) $emp['bpjs_ks_pct'], 1) ?>%)</span><b>-Rp <?= number_format((float) $emp['bpjs_ks_emp'], 0, ',', '.') ?></b></div>
+        <div class="row"><span>Iuran BPJS Ketenagakerjaan (<?= number_format((float) $emp['bpjs_tk_pct'], 1) ?>%)</span><b>-Rp <?= number_format((float) $emp['bpjs_tk_emp'], 0, ',', '.') ?></b></div>
+        <?php foreach ($dedLines as $dl): ?>
+          <div class="row"><span><?= $h($dl['title']) ?></span><b>-Rp <?= number_format((float) $dl['amount'], 0, ',', '.') ?></b></div>
+        <?php endforeach; ?>
+        <div class="row" style="border-top:1px dashed #cbd5e1;margin-top:8px;padding-top:8px;font-weight:800;color:#e11d48;">
+          <span>Total Potongan</span><span>-Rp <?= number_format((float) $emp['bpjs_emp_total'] + (float) $emp['ded_other'] + (float) $emp['pph21'], 0, ',', '.') ?></span>
+        </div>
+      </div>
+    </div>
+    <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px;font-size:12px;color:#1e40af;margin-bottom:14px;">
+      <b>Tunjangan BPJS Ditanggung Kantor (Benefit):</b> BPJS KS Rp <?= number_format((float) $emp['bpjs_ks_comp'], 0, ',', '.') ?> + BPJS TK Rp <?= number_format((float) $emp['bpjs_tk_comp'], 0, ',', '.') ?> = <b>Rp <?= number_format((float) $emp['bpjs_comp_total'], 0, ',', '.') ?></b> (tidak memotong gaji karyawan).
+    </div>
+    <div class="net-box">
+      <div style="font-size:13px;font-weight:700;letter-spacing:.04em;">TAKE HOME PAY (GAJI BERSIH DITERIMA)</div>
+      <div style="font-size:22px;font-weight:800;">Rp <?= number_format((float) $emp['net_salary'], 0, ',', '.') ?></div>
+    </div>
+    <div style="font-size:11.5px;color:#64748b;display:flex;justify-content:space-between;">
+      <div><?= $h($slip['memo']) ?></div>
+      <div>Dicetak <?= date('d M Y H:i') ?> WIB</div>
+    </div>
+  </div>
+</body>
+</html>
+<?php
+    exit;
+}
+
 if ($type === 'saas_finance') {
     $ctx = \App\Core\TenantContext::current();
     if (empty($ctx['is_landlord'])) {

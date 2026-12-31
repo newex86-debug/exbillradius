@@ -122,6 +122,11 @@ class Container
             $c->get('cycleSvc')
         ));
         $c->singleton('saasSvc', fn (): \App\Services\SaasService => new \App\Services\SaasService());
+        $c->singleton('payrollSvc', fn (self $c): \App\Services\PayrollService => new \App\Services\PayrollService(
+            $c->get('db'),
+            $c->get('auth'),
+            $c->get('notifier')
+        ));
         $c->singleton('queue', fn (self $c): QueueService => new QueueService($c));
 
         // Controllers
@@ -151,6 +156,10 @@ class Container
             $c->get('db'),
             $c->get('auth'),
             $c->get('radiusSvc')
+        ));
+        $c->singleton('payCtrl', fn (self $c): \App\Controllers\PayrollController => new \App\Controllers\PayrollController(
+            $c->get('auth'),
+            $c->get('payrollSvc')
         ));
         $c->singleton('opsCtrl', fn (self $c): \App\Controllers\OperationsController => new \App\Controllers\OperationsController(
             $c->get('db'),

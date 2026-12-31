@@ -86,6 +86,26 @@ return static function (Router $router): void {
     $router->authRoute('master_ont_stock_save', fn (Container $c, array $actor, ?int $popScope) => $c->get('masterCtrl')->saveOntStock($actor, $popScope));
     $router->authRoute('master_ont_stock_delete', fn (Container $c, array $actor, ?int $popScope) => $c->get('masterCtrl')->deleteOntStock(Router::idParam(), $actor, $popScope));
 
+    // SDM, Penggajian, BPJS, Insentif/Potongan & Auto-Transfer Disbursement
+    $router->authRoute('payroll_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->overview($popScope));
+    $router->authRoute('payroll_employee_save', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->saveEmployeeConfig($actor, $popScope));
+    $router->authRoute('payroll_salary_quick', fn (Container $c, array $actor) => $c->get('payCtrl')->saveQuickBaseSalary($actor));
+    $router->authRoute('payroll_slip_detail', fn (Container $c) => $c->get('payCtrl')->slipDetail());
+    $router->authRoute('payroll_cleanup_orphan', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->cleanupOrphanIncentives($actor, $popScope));
+    $router->authRoute('payroll_disburse', fn (Container $c, array $actor) => $c->get('payCtrl')->disburseEmployee($actor));
+    $router->authRoute('payroll_disburse_batch', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->disburseBatch($actor, $popScope));
+    $router->authRoute('payroll_adjustments', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->adjustmentsOverview($popScope));
+    $router->authRoute('payroll_adjustment_save', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->saveAdjustment($actor, $popScope));
+    $router->authRoute('payroll_adjustment_disburse', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->disburseAdjustments($actor, $popScope));
+    $router->authRoute('payroll_adjustment_delete', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->deleteAdjustments($actor, $popScope));
+    $router->authRoute('payroll_categories', fn (Container $c) => $c->get('payCtrl')->categories());
+    $router->authRoute('payroll_category_save', fn (Container $c, array $actor) => $c->get('payCtrl')->saveCategory($actor));
+    $router->authRoute('payroll_category_toggle', fn (Container $c, array $actor) => $c->get('payCtrl')->toggleCategory($actor));
+    $router->authRoute('payroll_category_delete', fn (Container $c, array $actor) => $c->get('payCtrl')->deleteCategory(Router::idParam(), $actor));
+    $router->authRoute('payroll_settings_get', fn (Container $c, array $actor) => $c->get('payCtrl')->getSettings($actor));
+    $router->authRoute('payroll_settings_save', fn (Container $c, array $actor) => $c->get('payCtrl')->saveSettings($actor));
+    $router->authRoute('payroll_provider_test', fn (Container $c, array $actor) => $c->get('payCtrl')->testProvider($actor));
+
     // Background Queue Monitor & Manual Worker Trigger (VPS observability)
     $router->authRoute('queue_stats', function (Container $c, array $actor): void {
         $c->get('auth')->requireRole($actor, ['superadmin', 'admin', 'noc']);

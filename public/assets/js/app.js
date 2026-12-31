@@ -63,6 +63,10 @@ window.App = (() => {
     finance:      ['Keuangan & Buku Kas Global', 'Saldo Multi-Akun Kas & Bank, Mutasi Keluar-Masuk, Transfer Internal & Laporan Laba Rugi'],
     global_cashbook: ['Keuangan & Buku Kas Global', 'Saldo Multi-Akun Kas & Bank, Mutasi Keluar-Masuk, Transfer Internal & Laporan Laba Rugi'],
     tax_report:   ['Laporan PPN, BHP & USO ISP', 'Rekonsiliasi PPN Keluaran/Masukan, Perhitungan BHP Telekomunikasi 0,5% & Kontribusi USO 1,25% Komdigi'],
+    payroll:              ['Gaji, Insentif & BPJS', 'Manajemen Gaji Pokok, BPJS Ketenagakerjaan & Kesehatan, Bonus/Kasbon, Slip Gaji & Pencairan'],
+    incentives:           ['Insentif & Potongan', 'Daftar Semua Bonus, Insentif Otomatis/Manual & Potongan Karyawan + Pencairan ke Buku Kas'],
+    incentive_categories: ['Master Insentif & Potongan', 'Kelola Pos Kategori Insentif Pendapatan Tambahan & Potongan Gaji Karyawan'],
+    payroll_settings:     ['Pengaturan Gaji & Auto Transfer', 'Preferensi Siklus Cutoff Gaji, Memo Slip, Kebijakan Roster & Integrasi Flip / Xendit / Duitku'],
     radius:       ['Mikrotik (NAS EXRadius)', 'Generator Script RouterOS v6/v7 & Multi-WAN 2+ ISP, Manajemen Klien NAS & OpenVPN Tunnel'],
     routers:      ['Data Router MikroTik', 'Inventaris Router, Coverage Area, Port API/Winbox, PIC & Backup Auto-Failover'],
     radius_online:['Pengguna Online (EXRadius)', 'Monitor Sesi Aktif PPPoE/Hotspot via EXRadius RadAcct, Trafik & CoA Disconnect'],
@@ -823,7 +827,8 @@ window.App = (() => {
     if (['network_hub', 'noc'].includes(route)) return 'radius';
     if (['radius', 'routers', 'radius_online', 'radius_logs', 'ftth', 'radar_tikor'].includes(route)) return route;
     if (['intelligence', 'whatsapp', 'migration'].includes(route)) return 'settings';
-    if (['payroll', 'incentives_deductions'].includes(route)) return 'dashboard';
+    if (route === 'incentives_deductions') return 'incentives';
+    if (['payroll', 'incentives', 'incentive_categories', 'payroll_settings'].includes(route)) return route;
     if (route === 'system_hub') return (state.lastSystemRoute && ['settings', 'saas_manager'].includes(state.lastSystemRoute)) ? state.lastSystemRoute : 'settings';
     if (route === 'saas_calculator') return 'saas_manager';
     if (['settings', 'saas_manager'].includes(route)) return route;
@@ -987,8 +992,8 @@ window.App = (() => {
     if (['intelligence', 'whatsapp', 'migration'].includes(route)) {
       route = 'settings';
     }
-    if (['payroll', 'incentives_deductions'].includes(route)) {
-      route = 'dashboard';
+    if (route === 'incentives_deductions') {
+      route = 'incentives';
     }
     if (route === 'system_hub') {
       route = (state.lastSystemRoute && ['settings', 'saas_manager'].includes(state.lastSystemRoute)) ? state.lastSystemRoute : 'settings';

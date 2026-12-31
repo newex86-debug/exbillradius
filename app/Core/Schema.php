@@ -3,7 +3,7 @@ namespace App\Core;
 
 class Schema
 {
-    public const SCHEMA_VERSION = '2027_01_01_001_exradius_multiwan';
+    public const SCHEMA_VERSION = '2027_01_01_002_payroll_bpjs_incentives';
     /** @var array<string, bool> */
     private static array $initializedDbs = [];
 
@@ -200,6 +200,39 @@ class Schema
                 cash_account_id {$int} NULL,
                 notes {$txt},
                 created_by {$str(100)},
+                created_at {$dt}
+            ){$engine}",
+
+            "CREATE TABLE IF NOT EXISTS payroll_categories (
+                id {$pk},
+                code {$str(40)} UNIQUE NOT NULL,
+                name {$str(160)} NOT NULL,
+                adj_type {$str(20)} NOT NULL DEFAULT 'incentive',
+                calc_mode {$str(20)} NOT NULL DEFAULT 'manual',
+                default_amount {$dec} NOT NULL DEFAULT 0,
+                description {$txt},
+                is_active {$tiny} NOT NULL DEFAULT 1,
+                created_at {$dt},
+                updated_at {$dt}
+            ){$engine}",
+
+            "CREATE TABLE IF NOT EXISTS payroll_disbursement_logs (
+                id {$pk},
+                batch_ref {$str(80)} NOT NULL,
+                provider {$str(30)} NOT NULL DEFAULT 'manual',
+                target_type {$str(30)} NOT NULL DEFAULT 'payroll',
+                target_id {$int} NOT NULL DEFAULT 0,
+                employee_id {$int} NOT NULL,
+                bank_name {$str(60)},
+                bank_account {$str(80)},
+                bank_holder {$str(140)},
+                amount {$dec} NOT NULL DEFAULT 0,
+                admin_fee {$dec} NOT NULL DEFAULT 0,
+                status {$str(30)} NOT NULL DEFAULT 'success',
+                external_id {$str(120)} DEFAULT '',
+                response_note {$txt},
+                expense_id {$int},
+                actor_name {$str(120)},
                 created_at {$dt}
             ){$engine}",
 
@@ -518,6 +551,39 @@ class Schema
                 created_at {$dt}
             ){$engine}",
 
+            "CREATE TABLE IF NOT EXISTS payroll_categories (
+                id {$pk},
+                code {$str(40)} UNIQUE NOT NULL,
+                name {$str(160)} NOT NULL,
+                adj_type {$str(20)} NOT NULL DEFAULT 'incentive',
+                calc_mode {$str(20)} NOT NULL DEFAULT 'manual',
+                default_amount {$dec} NOT NULL DEFAULT 0,
+                description {$txt},
+                is_active {$tiny} NOT NULL DEFAULT 1,
+                created_at {$dt},
+                updated_at {$dt}
+            ){$engine}",
+
+            "CREATE TABLE IF NOT EXISTS payroll_disbursement_logs (
+                id {$pk},
+                batch_ref {$str(80)} NOT NULL,
+                provider {$str(30)} NOT NULL DEFAULT 'manual',
+                target_type {$str(30)} NOT NULL DEFAULT 'payroll',
+                target_id {$int} NOT NULL DEFAULT 0,
+                employee_id {$int} NOT NULL,
+                bank_name {$str(60)},
+                bank_account {$str(80)},
+                bank_holder {$str(140)},
+                amount {$dec} NOT NULL DEFAULT 0,
+                admin_fee {$dec} NOT NULL DEFAULT 0,
+                status {$str(30)} NOT NULL DEFAULT 'success',
+                external_id {$str(120)} DEFAULT '',
+                response_note {$txt},
+                expense_id {$int},
+                actor_name {$str(120)},
+                created_at {$dt}
+            ){$engine}",
+
             "CREATE TABLE IF NOT EXISTS payroll_auto_rules (
                 id {$pk},
                 rule_code {$str(40)} UNIQUE NOT NULL,
@@ -566,6 +632,39 @@ class Schema
                 breakdown_json {$txt},
                 notes {$txt},
                 created_by {$str(100)},
+                created_at {$dt}
+            ){$engine}",
+
+            "CREATE TABLE IF NOT EXISTS payroll_categories (
+                id {$pk},
+                code {$str(40)} UNIQUE NOT NULL,
+                name {$str(160)} NOT NULL,
+                adj_type {$str(20)} NOT NULL DEFAULT 'incentive',
+                calc_mode {$str(20)} NOT NULL DEFAULT 'manual',
+                default_amount {$dec} NOT NULL DEFAULT 0,
+                description {$txt},
+                is_active {$tiny} NOT NULL DEFAULT 1,
+                created_at {$dt},
+                updated_at {$dt}
+            ){$engine}",
+
+            "CREATE TABLE IF NOT EXISTS payroll_disbursement_logs (
+                id {$pk},
+                batch_ref {$str(80)} NOT NULL,
+                provider {$str(30)} NOT NULL DEFAULT 'manual',
+                target_type {$str(30)} NOT NULL DEFAULT 'payroll',
+                target_id {$int} NOT NULL DEFAULT 0,
+                employee_id {$int} NOT NULL,
+                bank_name {$str(60)},
+                bank_account {$str(80)},
+                bank_holder {$str(140)},
+                amount {$dec} NOT NULL DEFAULT 0,
+                admin_fee {$dec} NOT NULL DEFAULT 0,
+                status {$str(30)} NOT NULL DEFAULT 'success',
+                external_id {$str(120)} DEFAULT '',
+                response_note {$txt},
+                expense_id {$int},
+                actor_name {$str(120)},
                 created_at {$dt}
             ){$engine}",
 
@@ -1070,12 +1169,34 @@ class Schema
         self::ensureColumnExists($db, 'invoices', 'is_prorata', $isMysql ? 'TINYINT(1) DEFAULT 0' : 'INTEGER DEFAULT 0');
         self::ensureColumnExists($db, 'invoices', 'reminder_stage', 'INTEGER DEFAULT 0');
         self::ensureColumnExists($db, 'employees', 'position_id', 'INTEGER NULL');
+        self::ensureColumnExists($db, 'employees', 'bpjs_ks_active', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0');
+        self::ensureColumnExists($db, 'employees', 'bpjs_tk_active', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0');
+        self::ensureColumnExists($db, 'employees', 'bpjs_ks_fixed', $isMysql ? 'DECIMAL(15,2) NOT NULL DEFAULT 0' : 'REAL NOT NULL DEFAULT 0');
+        self::ensureColumnExists($db, 'employees', 'area_name', $isMysql ? "VARCHAR(120) DEFAULT ''" : "TEXT DEFAULT ''");
         self::ensureColumnExists($db, 'payroll_adjustments', 'source_mode', $isMysql ? "VARCHAR(25) NOT NULL DEFAULT 'manual'" : "TEXT NOT NULL DEFAULT 'manual'");
         self::ensureColumnExists($db, 'payroll_adjustments', 'rule_id', 'INTEGER NULL');
         self::ensureColumnExists($db, 'payroll_adjustments', 'rule_key', $isMysql ? "VARCHAR(120) DEFAULT ''" : "TEXT DEFAULT ''");
         self::ensureColumnExists($db, 'payroll_adjustments', 'qty', $isMysql ? 'DECIMAL(10,2) DEFAULT 1' : 'REAL DEFAULT 1');
         self::ensureColumnExists($db, 'payroll_adjustments', 'unit_rate', $isMysql ? 'DECIMAL(15,2) DEFAULT 0' : 'REAL DEFAULT 0');
         self::ensureColumnExists($db, 'payroll_adjustments', 'updated_at', $isMysql ? 'DATETIME NULL' : 'TEXT NULL');
+        self::ensureColumnExists($db, 'payroll_adjustments', 'tx_date', $isMysql ? 'DATE NULL' : 'TEXT NULL');
+        self::ensureColumnExists($db, 'payroll_adjustments', 'category_id', 'INTEGER NULL');
+        self::ensureColumnExists($db, 'payroll_adjustments', 'area_name', $isMysql ? "VARCHAR(120) DEFAULT ''" : "TEXT DEFAULT ''");
+        self::ensureColumnExists($db, 'payroll_adjustments', 'customer_id', 'INTEGER NULL');
+        self::ensureColumnExists($db, 'payroll_adjustments', 'payout_status', $isMysql ? "VARCHAR(30) NOT NULL DEFAULT 'pending_payroll'" : "TEXT NOT NULL DEFAULT 'pending_payroll'");
+        self::ensureColumnExists($db, 'payroll_adjustments', 'disburse_method', $isMysql ? "VARCHAR(40) DEFAULT ''" : "TEXT DEFAULT ''");
+        self::ensureColumnExists($db, 'payroll_adjustments', 'disbursed_at', $isMysql ? 'DATETIME NULL' : 'TEXT NULL');
+        self::ensureColumnExists($db, 'payroll_adjustments', 'expense_id', 'INTEGER NULL');
+        self::ensureColumnExists($db, 'payroll_adjustments', 'payroll_id', 'INTEGER NULL');
+        self::ensureColumnExists($db, 'payrolls', 'bpjs_ks_employee', $isMysql ? 'DECIMAL(15,2) NOT NULL DEFAULT 0' : 'REAL NOT NULL DEFAULT 0');
+        self::ensureColumnExists($db, 'payrolls', 'bpjs_tk_employee', $isMysql ? 'DECIMAL(15,2) NOT NULL DEFAULT 0' : 'REAL NOT NULL DEFAULT 0');
+        self::ensureColumnExists($db, 'payrolls', 'bpjs_ks_company', $isMysql ? 'DECIMAL(15,2) NOT NULL DEFAULT 0' : 'REAL NOT NULL DEFAULT 0');
+        self::ensureColumnExists($db, 'payrolls', 'bpjs_tk_company', $isMysql ? 'DECIMAL(15,2) NOT NULL DEFAULT 0' : 'REAL NOT NULL DEFAULT 0');
+        self::ensureColumnExists($db, 'payrolls', 'disburse_provider', $isMysql ? "VARCHAR(30) DEFAULT 'manual'" : "TEXT DEFAULT 'manual'");
+        self::ensureColumnExists($db, 'payrolls', 'disburse_ref', $isMysql ? "VARCHAR(120) DEFAULT ''" : "TEXT DEFAULT ''");
+        self::ensureColumnExists($db, 'payrolls', 'disburse_fee', $isMysql ? 'DECIMAL(15,2) NOT NULL DEFAULT 0' : 'REAL NOT NULL DEFAULT 0');
+        self::ensureColumnExists($db, 'payrolls', 'disburse_status', $isMysql ? "VARCHAR(30) DEFAULT 'pending'" : "TEXT DEFAULT 'pending'");
+        self::ensureColumnExists($db, 'payrolls', 'cash_account_id', 'INTEGER NULL');
         self::ensureColumnExists($db, 'vouchers', 'reseller_name', $isMysql ? "VARCHAR(100) DEFAULT ''" : "TEXT DEFAULT ''");
         self::ensureColumnExists($db, 'vouchers', 'reseller_commission_pct', $isMysql ? 'DECIMAL(5,2) DEFAULT 0' : 'REAL DEFAULT 0');
         self::ensureColumnExists($db, 'vouchers', 'user_mode', $isMysql ? "VARCHAR(20) DEFAULT 'same'" : "TEXT DEFAULT 'same'");
@@ -1223,6 +1344,7 @@ class Schema
         self::ensureCleanThemeMigrated($db);
         self::ensureCashAccountsSeeded($db);
         self::ensurePayrollAutoRulesSeeded($db);
+        self::ensurePayrollCategoriesAndSettingsSeeded($db);
         self::ensureMigrationsTracked($db);
 
         // Migrate default demo brand name -> VizBill if still on initial template value
@@ -3342,6 +3464,83 @@ class Schema
                 'created_at' => $now,
                 'updated_at' => $now,
             ]));
+        }
+    }
+
+    private static function ensurePayrollCategoriesAndSettingsSeeded(Database $db): void
+    {
+        $now = date('Y-m-d H:i:s');
+        $catCnt = (int) ($db->queryOne('SELECT COUNT(*) AS c FROM payroll_categories')['c'] ?? 0);
+        if ($catCnt === 0) {
+            $cats = [
+                ['CAT-INC-LEMBUR', 'Insentif Lembur', 'incentive', 'manual', 50000, 'Lembur pekerjaan lapangan atau NOC di luar jam kerja reguler'],
+                ['CAT-INC-ONCALL', 'Insentif On-Call', 'incentive', 'manual', 75000, 'Siaga penanganan gangguan kritikal / backbone'],
+                ['CAT-INC-BONUS', 'Bonus Target Bulanan', 'incentive', 'manual', 250000, 'Bonus pencapaian target KPI bulanan tim/individu'],
+                ['CAT-INC-KHUSUS', 'Tunjangan Khusus', 'incentive', 'manual', 100000, 'Tunjangan operasional atau penugasan khusus'],
+                ['CAT-INC-WK1', 'UANG MINGGUAN 1', 'incentive', 'manual', 30000, 'Uang saku operasional mingguan level 1'],
+                ['CAT-INC-WK2', 'UANG MINGGUAN 2', 'incentive', 'manual', 50000, 'Uang saku operasional mingguan level 2'],
+                ['CAT-INC-PSB', 'Insentif Pasang Baru (PSB)', 'incentive', 'auto', 100000, 'Otomatis tercatat saat booking instalasi PSB diaktifkan'],
+                ['CAT-INC-FEEBK', 'Fee Booking PSB', 'incentive', 'auto', 50000, 'Fee pemasaran/booking pelanggan baru dari modul PSB'],
+                ['CAT-INC-SLA', 'Bonus SLA Tiket NOC', 'incentive', 'auto', 35000, 'Otomatis dari penyelesaian tiket gangguan berstatus resolved'],
+                ['CAT-INC-COL', 'Komisi Kolektor / Sales', 'incentive', 'auto', 0, 'Otomatis 1,5% dari setoran tagihan pelanggan tervalidasi'],
+                ['CAT-DED-KASBON', 'Kasbon Karyawan', 'deduction', 'manual', 0, 'Pinjaman / kasbon gaji karyawan yang dipotong pada penggajian'],
+                ['CAT-DED-TELAT', 'Potongan Telat / Absensi', 'deduction', 'manual', 50000, 'Potongan keterlambatan atau ketidakhadiran manual'],
+                ['CAT-DED-ALAT', 'Potongan Kerusakan Alat', 'deduction', 'manual', 0, 'Penggantian kerusakan/kehilangan tools atau perangkat kerja'],
+                ['CAT-DED-AUTO', 'Potongan Absensi Otomatis', 'deduction', 'auto', 0, 'Dihitung otomatis oleh sistem absensi & jadwal roster'],
+            ];
+            foreach ($cats as $c) {
+                $db->insert('payroll_categories', [
+                    'code' => $c[0],
+                    'name' => $c[1],
+                    'adj_type' => $c[2],
+                    'calc_mode' => $c[3],
+                    'default_amount' => $c[4],
+                    'description' => $c[5],
+                    'is_active' => 1,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+        }
+
+        // Backfill missing tx_date on existing payroll_adjustments rows cleanly
+        $db->execute("UPDATE payroll_adjustments SET tx_date = substr(created_at, 1, 10) WHERE (tx_date IS NULL OR tx_date = '') AND created_at IS NOT NULL");
+
+        $defaults = [
+            'payroll_disburse_provider' => 'manual',
+            'payroll_flip_secret_key' => '',
+            'payroll_flip_env' => 'sandbox',
+            'payroll_flip_validation_token' => '',
+            'payroll_flip_auto_disburse' => '0',
+            'payroll_xendit_secret_key' => '',
+            'payroll_xendit_env' => 'sandbox',
+            'payroll_xendit_callback_token' => '',
+            'payroll_xendit_auto_disburse' => '0',
+            'payroll_duitku_merchant_code' => '',
+            'payroll_duitku_api_key' => '',
+            'payroll_duitku_env' => 'sandbox',
+            'payroll_duitku_auto_disburse' => '0',
+            'payroll_cutoff_day' => '1',
+            'payroll_pay_day' => '13',
+            'payroll_incentive_payout_mode' => 'monthly_payroll',
+            'payroll_default_slip_memo' => 'Terima kasih atas dedikasi dan kerja keras Anda.',
+            'payroll_auto_attendance_deduction' => '1',
+            'payroll_roster_mode' => 'strict',
+            'bpjs_ks_emp_pct' => '1.0',
+            'bpjs_ks_comp_pct' => '4.0',
+            'bpjs_tk_emp_pct' => '2.0',
+            'bpjs_tk_comp_pct' => '3.7',
+            'bpjs_salary_cap_ks' => '12000000',
+        ];
+        foreach ($defaults as $k => $v) {
+            if (!$db->queryOne('SELECT setting_key FROM settings WHERE setting_key = :k', [':k' => $k])) {
+                $db->insert('settings', [
+                    'setting_key' => $k,
+                    'setting_value' => $v,
+                    'setting_group' => 'payroll',
+                    'updated_at' => $now,
+                ]);
+            }
         }
     }
 }

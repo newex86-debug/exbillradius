@@ -1,17 +1,36 @@
 {
-    "app_version": "11.90",
-    "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2027-01-01 01:50:43",
-    "fingerprint": "1f82e1b15e6a",
-    "latest_mtime": "2027-01-01 01:50:41",
-    "service_count": 22,
+    "app_version": "11.91",
+    "schema_version": "2027_01_01_002_payroll_bpjs_incentives",
+    "generated_at": "2027-01-01 02:19:00",
+    "fingerprint": "46951bf2599c",
+    "latest_mtime": "2027-01-01 02:18:57",
+    "service_count": 23,
     "route_files": 7,
-    "view_count": 28,
+    "view_count": 29,
     "recent_modules": {
         "system_core": "v11.88",
-        "customer_billing": "v11.86"
+        "customer_billing": "v11.87"
     },
     "commits": [
+        {
+            "hash": "822a1fc",
+            "version": "v11.90",
+            "date": "2027-01-01 01:55",
+            "title": "v11.90: add EXRadius NAS, Multi-WAN 2+ ISP, Routers, Online Users & Auth Logs",
+            "modules": [
+                "system_core"
+            ],
+            "changed_files": [
+                "app/Controllers/NetworkController.php",
+                "app/Controllers/RadiusController.php",
+                "app/Core/Container.php",
+                "app/Core/Schema.php",
+                "app/Routes/network.php",
+                "app/Services/MikroTikScriptService.php",
+                "app/Services/RadiusService.php",
+                "app/Services/RouterManagementService.php"
+            ]
+        },
         {
             "hash": "4a6da78",
             "version": "v11.88",
@@ -281,27 +300,6 @@
                 "assets/js/views/biller_master.js",
                 "assets/js/views/bookings.js",
                 "assets/js/views/customer_billing.js"
-            ]
-        },
-        {
-            "hash": "ebbde27",
-            "version": "v11.75",
-            "date": "2026-12-31 15:33",
-            "title": "v11.75: audit Master Data hub (PG auto-expire & POP scope, Packages table fit & 0ms search, MasterData reseller modal fields & staff POP scope, PopController metrics & delete guards, Payroll approve/pay POP scope, single-row hub tab bar)",
-            "modules": [
-                "voucher_saldo",
-                "customer_billing",
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "app/Controllers/MasterDataController.php",
-                "app/Controllers/PaymentGatewayController.php",
-                "app/Controllers/PayrollController.php",
-                "app/Controllers/PopController.php",
-                "app/Routes/billing.php",
-                "app/Routes/operations.php",
-                "app/Services/PaymentGatewayService.php",
-                "assets/js/views.js"
             ]
         }
     ]

@@ -65,7 +65,7 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                 reseller_billing: 'reseller_billing_hub', reseller_settlements: 'reseller_billing_hub', voucher_finance: 'reseller_billing_hub',
                   network_hub: 'radius', noc: 'radius',
                   intelligence: 'settings', whatsapp: 'settings', migration: 'settings',
-                  payroll: 'dashboard', incentives_deductions: 'dashboard',
+                  incentives_deductions: 'incentives',
                 master_data: 'master_hub', packages: 'master_hub',
                 saas_calculator: 'saas_manager', system_guide: 'reseller_billing_hub',
             };
@@ -121,11 +121,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.90'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.90'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.91'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.91'),
             ]);
             if (runtime.signal.aborted) return;
-            await import(/* @vite-ignore */ assets + '/views.js?v=11.90');
+            await import(/* @vite-ignore */ assets + '/views.js?v=11.91');
 
             if (!runtime.signal.aborted) {
                 await window.App.boot(runtime.signal, initialAuth);
@@ -286,6 +286,33 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                         <span className="nav-text">Pengaturan Invoice</span>
                         <span className="nav-pill">AUTO</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Group 2b: SDM, Gaji & Insentif */}
+                  <div className="nav-group" data-group="hr">
+                    <button type="button" className="nav-group-toggle" onClick={() => window.App.toggleNavGroup('hr')}>
+                      <span className="nav-group-title"><span className="nav-group-dot"></span>SDM, Gaji &amp; Insentif</span>
+                      <svg className="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
+                    <div className="nav-group-items">
+                      <button className="nav-item" data-route="payroll" data-search="gaji insentif bpjs ketenagakerjaan kesehatan slip kasbon pencairan karyawan staf">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><line x1="12" y1="12" x2="12" y2="12.01"/></svg>
+                        <span className="nav-text">Gaji, Insentif &amp; BPJS</span>
+                        <span className="nav-pill">HR</span>
+                      </button>
+                      <button className="nav-item" data-route="incentives" data-search="insentif potongan bonus lembur oncall reward absen kasbon denda otomatis manual">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+                        <span className="nav-text">Insentif &amp; Potongan</span>
+                      </button>
+                      <button className="nav-item" data-route="incentive_categories" data-search="master kategori insentif potongan default nominal rekomendasi cepat">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="3" x2="12" y2="21"/><path d="M5 7h14"/><path d="M3 15l3-8 3 8a3 3 0 0 1-6 0z"/><path d="M15 15l3-8 3 8a3 3 0 0 1-6 0z"/></svg>
+                        <span className="nav-text">Master Insentif &amp; Potongan</span>
+                      </button>
+                      <button className="nav-item" data-route="payroll_settings" data-search="pengaturan gaji auto transfer flip xendit duitku disbursement cutoff jadwal cair roster absensi">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                        <span className="nav-text">Pengaturan Gaji &amp; Auto Transfer</span>
                       </button>
                     </div>
                   </div>

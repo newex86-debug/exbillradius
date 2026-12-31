@@ -1920,13 +1920,19 @@ class BookingService
                     $adjId = $dupAdj ? (int) $dupAdj['id'] : $this->db->insert('payroll_adjustments', [
                         'employee_id' => $fi['emp_id'],
                         'period' => $payPeriod,
+                        'tx_date' => $today,
                         'adj_type' => 'incentive',
                         'category' => $fi['category'],
                         'title' => $fi['title'],
                         'amount' => $fi['amount'],
                         'notes' => "Digabung ke gaji dari Aktivasi {$b['booking_code']} ({$custCode})",
+                        'source_mode' => 'auto',
+                        'area_name' => (string) ($b['area'] ?? ''),
+                        'customer_id' => $custId,
+                        'payout_status' => 'pending_payroll',
                         'created_by' => $actor['full_name'] ?? 'Admin',
                         'created_at' => $now,
+                        'updated_at' => $now,
                     ]);
                     $payoutStates[$fi['type']] = [
                         'status' => 'scheduled_payroll',

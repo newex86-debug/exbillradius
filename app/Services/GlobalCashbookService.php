@@ -408,7 +408,7 @@ class GlobalCashbookService
             }
             $cat = (string) ($ex['category'] ?? 'Operasional');
             $srcKey = match (true) {
-                $cat === 'Gaji & Payroll Karyawan' => 'payroll',
+                $cat === 'Gaji & Payroll Karyawan' || $cat === 'Insentif & Bonus Karyawan' => 'payroll',
                 $cat === 'Komisi & Fee PSB Karyawan' => 'psb_fee',
                 str_contains(strtolower($cat), 'voucher') || str_contains(strtolower($cat), 'hotspot') => 'voucher_expense',
                 default => 'expense',

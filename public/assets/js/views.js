@@ -2,9 +2,9 @@
  * VizBill — Modular ES View Loader & Lazy Registry Bridge
  * Splits the 11 domain modules cleanly into assets/js/views/*.js with on-demand browser caching.
  */
-import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.90';
+import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.91';
 
-const VERSION = '11.90';
+const VERSION = '11.91';
 const VIEWS_BASE = new URL('./views/', import.meta.url).href;
 const METHOD_TO_MODULE = {
     "dashboard": "dashboard.js",
@@ -443,7 +443,41 @@ const METHOD_TO_MODULE = {
     "openBookingCompleteModal": "bookings.js",
     "openBookingActivateModal": "bookings.js",
     "cancelBookingPrompt": "bookings.js",
-    "reopenBookingAction": "bookings.js"
+    "reopenBookingAction": "bookings.js",
+    "payroll": "payroll.js",
+    "applyPayrollPeriod": "payroll.js",
+    "applyPayrollFilters": "payroll.js",
+    "cleanupOrphanPayroll": "payroll.js",
+    "openQuickSalaryModal": "payroll.js",
+    "openEmployeePayrollModal": "payroll.js",
+    "openTarifBpjsModal": "payroll.js",
+    "openPayrollSlipModal": "payroll.js",
+    "openQuickAdjModal": "payroll.js",
+    "openPayrollDisburseModal": "payroll.js",
+    "incentives": "payroll.js",
+    "applyAdjFilters": "payroll.js",
+    "toggleAdjAllTime": "payroll.js",
+    "setAdjQuickTab": "payroll.js",
+    "toggleSelectAllAdj": "payroll.js",
+    "toggleAdjRow": "payroll.js",
+    "openAdjustmentModal": "payroll.js",
+    "disburseSingleAdj": "payroll.js",
+    "disburseAdjBatch": "payroll.js",
+    "deleteSingleAdj": "payroll.js",
+    "deleteAdjBatch": "payroll.js",
+    "incentive_categories": "payroll.js",
+    "applyCatFilters": "payroll.js",
+    "setCatFilter": "payroll.js",
+    "toggleCategoryItem": "payroll.js",
+    "deleteCategoryItem": "payroll.js",
+    "openCategoryModal": "payroll.js",
+    "fillCatPreset": "payroll.js",
+    "payroll_settings": "payroll.js",
+    "selectDisburseProvider": "payroll.js",
+    "switchGatewayConfigTab": "payroll.js",
+    "toggleGatewaySecret": "payroll.js",
+    "testPayrollProvider": "payroll.js",
+    "copyPayrollWebhook": "payroll.js"
 };
 
 const _loadedModules = new Set();
