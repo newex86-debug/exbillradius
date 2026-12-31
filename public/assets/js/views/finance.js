@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=11.78';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=11.79';
 
 // =========================================================================
 // 10. KEUANGAN, KAS & LAPORAN P&L
@@ -569,27 +569,32 @@ async function savePgChannel(id) {
 // =========================================================================
 // 15. MANAJEMEN MULTI-POP & CABANG ENTERPRISE
 // =========================================================================
+let _popPeriod = '';
+
 async function pops(el) {
-  const res = await api('pops');
+  const res = await api('pops', { params: _popPeriod ? { period: _popPeriod } : {} });
   const d = res.data;
   const items = d.items || [];
   const t = d.totals || {};
+  const canManage = d.can_manage !== false && !d.locked_pop_id;
+  _popPeriod = d.period || _popPeriod || '';
   state.cache.pops = items;
 
   el.innerHTML = `
     <div class="ai-banner">
       <div>
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
           <span class="badge badge-info">🌐 ARSITEKTUR MULTI-POP ENTERPRISE</span>
-          <span class="badge badge-success">${t.pops_count} POP Aktif • Total Backbone ${t.total_backbone_gbps} Gbps</span>
+          <span class="badge badge-success">${Number(t.online_pops_count ?? t.pops_count)} / ${t.pops_count} POP Online • Total Backbone ${t.total_backbone_gbps} Gbps</span>
         </div>
         <div style="font-size:14px;font-weight:700;">
           Klik <b>"Fokus ke POP"</b> atau gunakan switcher di pojok kanan atas untuk memfilter Dashboard, Pelanggan, Tagihan, NOC, ODP &amp; Keuangan per cabang.
         </div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <input id="popPeriodInput" type="month" class="input" value="${esc(d.period)}" style="width:auto;padding:5px 9px;font-size:12px;" title="Filter Periode Laporan POP" onchange="Views.changePopPeriod(this.value)">
         ${state.selectedPopId ? `<button class="btn btn-ghost btn-sm" onclick="App.setGlobalPop('')">🌐 Reset ke Semua POP</button>` : ''}
-        ${!d.locked_pop_id ? `<button class="btn btn-primary btn-sm" onclick="Views.openPopModal()">+ Tambah POP / Cabang</button>` : ''}
+        ${canManage ? `<button class="btn btn-primary btn-sm" onclick="Views.openPopModal()">+ Tambah POP / Cabang</button>` : ''}
       </div>
     </div>
 
@@ -597,7 +602,7 @@ async function pops(el) {
       <div class="kpi-card">
         <div class="kpi-label">Total MRR Nasional</div>
         <div class="kpi-value" style="margin-top:6px;">${fmtRp(t.total_mrr)}</div>
-        <div class="kpi-meta">${t.pops_count} titik POP / cabang</div>
+        <div class="kpi-meta">${t.pops_count} titik POP / cabang (non-gratis)</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Terkumpul (${esc(d.period)})</div>
@@ -620,6 +625,8 @@ async function pops(el) {
       ${items.map(p => {
         const m = p.metrics;
         const isFocused = String(state.selectedPopId) === String(p.id);
+        const rateW = Math.max(0, Math.min(100, Number(m.collection_rate || 0)));
+        const suspPart = Number(m.customers_suspended || 0) > 0 ? ` • ${m.customers_suspended} cuti` : '';
         return `
           <div class="card" style="${isFocused ? 'border-color:var(--accent);box-shadow:var(--shadow-glow);' : ''}">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
@@ -634,27 +641,27 @@ async function pops(el) {
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:11px 12px;border-radius:12px;background:var(--bg-elevated);margin-bottom:12px;font-size:12px;">
               <div><div class="text-muted" style="font-size:10.5px;">MRR POP</div><b class="mono" style="font-size:13.5px;">${fmtRp(m.mrr)}</b></div>
               <div><div class="text-muted" style="font-size:10.5px;">NET PROFIT</div><b class="mono" style="font-size:13.5px;color:${m.net_profit_month >= 0 ? 'var(--emerald)' : 'var(--rose)'};">${fmtRp(m.net_profit_month)}</b></div>
-              <div><div class="text-muted" style="font-size:10.5px;">PELANGGAN</div><b>${m.customers_active} Aktif</b> <span class="text-muted">(${m.customers_isolated} isolir)</span></div>
+              <div><div class="text-muted" style="font-size:10.5px;">PELANGGAN</div><b>${m.customers_active} Aktif</b> <span class="text-muted">(${m.customers_isolated} isolir${suspPart})</span></div>
               <div><div class="text-muted" style="font-size:10.5px;">TRAFIK LIVE</div><b class="mono" style="color:var(--accent);">↓ ${m.rx_mbps}M</b></div>
             </div>
 
             <div style="margin-bottom:10px;">
               <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:3px;">
-                <span>Collection Rate (${esc(d.period)})</span><b>${m.collection_rate}%</b>
+                <span>Collection Rate (${esc(d.period)})</span><b>${m.billed_month > 0 ? `${m.collection_rate}%` : 'Belum ada tagihan'}</b>
               </div>
-              <div class="progress-track"><div class="progress-fill" style="width:${m.collection_rate}%;background:var(--emerald);"></div></div>
+              <div class="progress-track"><div class="progress-fill" style="width:${rateW}%;background:var(--emerald);"></div></div>
             </div>
 
             <div class="text-secondary" style="font-size:11.5px;margin-bottom:12px;">
               <div>Uplink: <b>${esc(p.uplink_provider)}</b> (${p.backbone_gbps}G)</div>
-              <div>Infra: <b>${m.routers_count} Router</b> • <b>${m.odps_count} ODP</b> • Avg ${opticalBadge(m.avg_rx_dbm)} • ${m.open_tickets} Tiket</div>
+              <div>Infra: <b>${m.routers_count} Router</b> • <b>${m.odps_count} ODP</b> • Avg ${m.avg_rx_dbm !== null ? opticalBadge(m.avg_rx_dbm) : '<span class="text-muted">-</span>'} • ${m.open_tickets} Tiket</div>
             </div>
 
             <div style="display:flex;gap:8px;">
-              <button class="btn ${isFocused ? 'btn-emerald' : 'btn-primary'} btn-sm" style="flex:1;" onclick="App.setGlobalPop('${p.id}')">
-                ${isFocused ? '✓ Sedang Difokuskan' : '🎯 Fokus ke POP Ini'}
+              <button class="btn ${isFocused ? 'btn-emerald' : 'btn-primary'} btn-sm" style="flex:1;" onclick="App.setGlobalPop('${isFocused ? '' : p.id}')">
+                ${isFocused ? '✓ Sedang Difokuskan (Klik Reset)' : '🎯 Fokus ke POP Ini'}
               </button>
-              ${!d.locked_pop_id ? `<button class="btn btn-ghost btn-sm" onclick="Views.openPopModalById(${p.id})">Edit</button>` : ''}
+              ${canManage ? `<button class="btn btn-ghost btn-sm" onclick="Views.openPopModalById(${p.id})">Edit</button>` : ''}
             </div>
           </div>
         `;
@@ -671,7 +678,7 @@ async function pops(el) {
               const m = p.metrics;
               return `
                 <tr>
-                  <td><div style="font-weight:700;">${esc(p.code)} — ${esc(p.name)}</div><div class="text-muted" style="font-size:11.5px;">${esc(p.city)} • ${esc(p.pic_name)}</div></td>
+                  <td><div style="font-weight:700;">${esc(p.code)} — ${esc(p.name)}</div><div class="text-muted" style="font-size:11.5px;">${esc(p.city)} • ${esc(p.pic_name || '-')}</div></td>
                   <td><b>${m.customers_active}/${m.customers_total}</b> <span class="badge badge-success">${m.sessions_online} On</span></td>
                   <td class="mono" style="font-size:12px;">${m.routers_count} Rtr • ${m.odps_count} ODP</td>
                   <td class="text-right mono">${fmtRp(m.mrr)}</td>
@@ -688,24 +695,41 @@ async function pops(el) {
   `;
 }
 
+function changePopPeriod(val) {
+  _popPeriod = /^\d{4}-\d{2}$/.test(String(val || '')) ? String(val) : '';
+  navigate('pops');
+}
+
 function openPopModal(existing = null) {
   const p = existing || {};
+  const st = (p.status || 'online').toLowerCase();
   openModal(p.id ? `Edit POP — ${p.code}` : 'Tambah POP / Cabang Baru', `
     <form id="popForm">
       <input type="hidden" name="id" value="${p.id || ''}">
       <div class="form-grid">
         <div class="form-group"><label class="form-label">Kode POP *</label><input class="input mono" name="code" required value="${esc(p.code || '')}" placeholder="POP-SBY01"></div>
         <div class="form-group"><label class="form-label">Kota / Wilayah *</label><input class="input" name="city" required value="${esc(p.city || '')}" placeholder="Surabaya"></div>
-        <div class="form-group full"><label class="form-label">Nama POP / Cabang *</label><input class="input" name="name" required value="${esc(p.name || '')}" placeholder="POP Gubeng Surabaya Timur"></div>
+        <div class="form-group"><label class="form-label">Nama POP / Cabang *</label><input class="input" name="name" required value="${esc(p.name || '')}" placeholder="POP Gubeng Surabaya Timur"></div>
+        <div class="form-group">
+          <label class="form-label">Status Operasional POP</label>
+          <select class="input" name="status">
+            <option value="online" ${st === 'online' ? 'selected' : ''}>🟢 Online / Aktif</option>
+            <option value="maintenance" ${st === 'maintenance' ? 'selected' : ''}>🟡 Maintenance</option>
+            <option value="offline" ${st === 'offline' ? 'selected' : ''}>🔴 Offline / Nonaktif</option>
+          </select>
+        </div>
         <div class="form-group"><label class="form-label">PIC / Kepala Cabang</label><input class="input" name="pic_name" value="${esc(p.pic_name || '')}"></div>
         <div class="form-group"><label class="form-label">No HP PIC</label><input class="input mono" name="pic_phone" value="${esc(p.pic_phone || '')}"></div>
         <div class="form-group"><label class="form-label">Provider Uplink</label><input class="input" name="uplink_provider" value="${esc(p.uplink_provider || 'Metro-E + IIX')}"></div>
-        <div class="form-group"><label class="form-label">Kapasitas Backbone (Gbps)</label><input class="input" type="number" min="1" name="backbone_gbps" value="${p.backbone_gbps || 5}"></div>
+        <div class="form-group"><label class="form-label">Kapasitas Backbone (Gbps)</label><input class="input" type="number" min="1" max="10000" name="backbone_gbps" value="${p.backbone_gbps || 5}"></div>
         <div class="form-group full"><label class="form-label">Alamat POP / Data Center</label><input class="input" name="address" value="${esc(p.address || '')}"></div>
       </div>
-      <div style="display:flex;justify-content:flex-end;gap:10px;">
-        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">Simpan POP</button>
+      <div style="display:flex;justify-content:${p.id ? 'space-between' : 'flex-end'};gap:10px;align-items:center;">
+        ${p.id ? `<button type="button" class="btn btn-danger btn-sm" onclick="Views.deletePop(${p.id}, '${escJs(p.code || '')}')">🗑 Hapus POP</button>` : ''}
+        <div style="display:flex;gap:10px;">
+          <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan POP</button>
+        </div>
       </div>
     </form>
   `);
@@ -721,6 +745,19 @@ function openPopModal(existing = null) {
   });
 }
 
+async function deletePop(id, code = '') {
+  if (!confirm(`Yakin ingin menghapus POP ${code || '#' + id}? POP yang masih memiliki pelanggan/router/ODP/transaksi akan otomatis ditolak.`)) return;
+  try {
+    const res = await api('pop_delete', { method: 'POST', params: { id }, body: { id } });
+    closeModal();
+    if (String(state.selectedPopId) === String(id)) {
+      await window.App.setGlobalPop('');
+    }
+    toast(res.message || 'POP berhasil dihapus.', 'success');
+    await window.App.prefetchReferenceData();
+    navigate('pops');
+  } catch (err) { toast(err.message, 'error'); }
+}
 
 function openCreatePgTxModalCached() {
   openCreatePgTxModal(window._pgUnpaidCache || [], window._pgChannelsCache || []);
@@ -735,6 +772,7 @@ export const exportsMap = {
   whatsapp,
   gateway,
   pops,
+  changePopPeriod,
   openExpenseModal,
   quickSendWa,
   broadcastUnpaidWa,
@@ -746,4 +784,5 @@ export const exportsMap = {
   savePgChannel,
   openPopModal,
   openPopModalById,
+  deletePop,
 };
