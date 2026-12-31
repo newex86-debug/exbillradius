@@ -1874,7 +1874,7 @@ FR;
                 [
                     'bank_name' => 'BCA',
                     'account_no' => '882-094-1120',
-                    'account_name' => 'PT VizBill Telekomunikasi Nusantara',
+                    'account_name' => 'EXRadius Cloud Platform',
                     'is_active' => true,
                 ],
             ],

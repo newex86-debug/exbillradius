@@ -52,6 +52,8 @@ class SaasDomainService
 
         $defaults['cf_proxied'] = !empty($defaults['cf_proxied']);
         $defaults['auto_delete_dns'] = array_key_exists('auto_delete_dns', $defaults) ? !empty($defaults['auto_delete_dns']) : true;
+        $rawIp = trim((string) ($defaults['vps_ip'] ?? ''));
+        $defaults['vps_ip'] = ($rawIp !== '' && filter_var($rawIp, FILTER_VALIDATE_IP)) ? $rawIp : '';
 
         if ($maskSecrets) {
             $cfTok = (string) ($defaults['cf_api_token'] ?? '');
@@ -308,7 +310,10 @@ class SaasDomainService
         ];
 
         if ($cfg['root_domain'] === '') {
-            throw new \InvalidArgumentException('Isi Domain Utama SaaS terlebih dahulu (contoh: billinganda.com).');
+            throw new \InvalidArgumentException('Isi Domain Utama SaaS terlebih dahulu (contoh: ex-radius.com).');
+        }
+        if ($cfg['vps_ip'] !== '' && !filter_var($cfg['vps_ip'], FILTER_VALIDATE_IP)) {
+            throw new \InvalidArgumentException('Format IP Public VPS tidak valid (contoh valid: 103.150.10.20).');
         }
 
         if ($cfg['mode'] === 'cloudflare') {

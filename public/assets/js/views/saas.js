@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=11.81';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=11.82';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE
@@ -939,6 +939,8 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
     const pgProv = pgCfg.pg_provider || 'tripay';
     const chList = pgCfg.channels || [];
     const bankList = pgCfg.manual_banks || [];
+    const activeChCount = chList.filter(c => c.is_active).length;
+    const activeBankCount = bankList.filter(b => b.is_active !== false && String(b.account_no || '').trim() !== '').length;
     const webhookPreview = `${window.location.origin}${window.location.pathname.replace(/index\.php$/i, '')}api.php?action=saas_pg_webhook&provider=${encodeURIComponent(pgProv)}`;
 
     tabBody = `
@@ -949,8 +951,8 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
         </div>
       </div>
 
-      <form id="saasPgConfigForm">
-        <div class="grid-2" style="gap:16px;align-items:start;">
+      <form id="saasPgConfigForm" autocomplete="off" data-lpignore="true" data-1p-ignore="true">
+        <div class="grid-2" style="gap:16px;align-items:stretch;">
           <!-- KIRI: KONEKSI PAYMENT GATEWAY & WEBHOOK -->
           <div class="card" style="padding:16px;background:var(--bg-elevated);margin:0;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
@@ -980,7 +982,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
               </div>
               <div class="form-group">
                 <label class="form-label">Merchant Code / Client ID</label>
-                <input class="input mono" name="pg_merchant_code" value="${esc(pgCfg.pg_merchant_code || '')}" placeholder="Contoh: T12345 / SB-Mid-client">
+                <input class="input mono" id="pgMerchantInp" name="pg_merchant_code" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" value="${esc(pgCfg.pg_merchant_code || '')}" placeholder="Contoh: T12345 / SB-Mid-client">
               </div>
               <div class="form-group">
                 <label class="form-label">Batas Kadaluarsa Bayar (Jam)</label>
@@ -988,11 +990,11 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
               </div>
               <div class="form-group">
                 <label class="form-label">API Key / Secret Key</label>
-                <input class="input mono" type="password" name="pg_api_key" placeholder="${pgCfg.has_pg_api_key ? ('Tersimpan: ' + esc(pgCfg.pg_api_key_masked) + ' (kosongkan jika tetap)') : 'Masukkan API Key Provider'}">
+                <input class="input mono" type="text" id="pgApiKeyInp" name="pg_api_key" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" style="-webkit-text-security:disc;" placeholder="${pgCfg.has_pg_api_key ? ('Tersimpan: ' + esc(pgCfg.pg_api_key_masked) + ' (kosongkan jika tetap)') : 'Masukkan API Key Provider'}">
               </div>
               <div class="form-group">
                 <label class="form-label">Private Key / Callback Token</label>
-                <input class="input mono" type="password" name="pg_private_key" placeholder="${pgCfg.has_pg_private_key ? ('Tersimpan: ' + esc(pgCfg.pg_private_key_masked) + ' (kosongkan jika tetap)') : 'Untuk verifikasi signature webhook'}">
+                <input class="input mono" type="text" id="pgPrivKeyInp" name="pg_private_key" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" style="-webkit-text-security:disc;" placeholder="${pgCfg.has_pg_private_key ? ('Tersimpan: ' + esc(pgCfg.pg_private_key_masked) + ' (kosongkan jika tetap)') : 'Untuk verifikasi signature webhook'}">
               </div>
               <div class="form-group full">
                 <label class="form-label">Penanggung Biaya Admin Channel PG</label>
@@ -1022,30 +1024,45 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
           </div>
 
           <!-- KANAN: REKENING TRANSFER MANUAL -->
-          <div class="card" style="padding:16px;background:var(--bg-elevated);margin:0;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
-              <div style="font-weight:800;font-size:14px;">🏦 2. Transfer Bank Manual &amp; Upload Bukti</div>
-              <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;cursor:pointer;">
-                <input type="checkbox" id="pgManualEnabledChk" ${pgCfg.manual_transfer_enabled !== false ? 'checked' : ''} style="width:auto;">
-                <span>Aktifkan Manual</span>
-              </label>
-            </div>
-            <div class="text-muted" style="font-size:11.5px;margin-bottom:10px;">Rekening tujuan resmi yang ditampilkan saat penyewa memilih pembayaran via Transfer Manual &amp; Upload Bukti.</div>
+          <div class="card" style="padding:16px;background:var(--bg-elevated);margin:0;display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+                <div style="font-weight:800;font-size:14px;">🏦 2. Transfer Bank Manual &amp; Upload Bukti</div>
+                <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;cursor:pointer;">
+                  <input type="checkbox" id="pgManualEnabledChk" ${pgCfg.manual_transfer_enabled !== false ? 'checked' : ''} style="width:auto;">
+                  <span>Aktifkan Manual</span>
+                </label>
+              </div>
+              <div class="text-muted" style="font-size:11.5px;margin-bottom:10px;">Rekening tujuan resmi yang ditampilkan saat penyewa memilih pembayaran via Transfer Manual &amp; Upload Bukti.</div>
 
-            <div id="pgBankRowsWrap" style="display:flex;flex-direction:column;gap:8px;">
-              ${bankList.map((b) => `
-                <div class="pg-bank-row" style="display:grid;grid-template-columns:105px 1fr 1fr auto auto;gap:6px;align-items:center;background:var(--bg-card);border:1px solid var(--border);padding:8px;border-radius:10px;">
-                  <input class="input mono pg-b-bank" value="${esc(b.bank_name || '')}" placeholder="BCA/BRI">
-                  <input class="input mono pg-b-accno" value="${esc(b.account_no || '')}" placeholder="No. Rekening">
-                  <input class="input pg-b-accname" value="${esc(b.account_name || '')}" placeholder="Atas Nama">
-                  <label style="display:flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;" title="Aktifkan rekening"><input type="checkbox" class="pg-b-active" ${b.is_active !== false ? 'checked' : ''} style="width:auto;">Aktif</label>
-                  <button type="button" class="btn btn-danger btn-sm pg-b-del" style="padding:4px 8px;">✕</button>
-                </div>
-              `).join('')}
+              <div id="pgBankRowsWrap" style="display:flex;flex-direction:column;gap:8px;">
+                ${bankList.map((b) => `
+                  <div class="pg-bank-row" style="display:grid;grid-template-columns:105px 1fr 1fr auto auto;gap:6px;align-items:center;background:var(--bg-card);border:1px solid var(--border);padding:8px;border-radius:10px;">
+                    <input class="input mono pg-b-bank" value="${esc(b.bank_name || '')}" placeholder="BCA/BRI">
+                    <input class="input mono pg-b-accno" value="${esc(b.account_no || '')}" placeholder="No. Rekening">
+                    <input class="input pg-b-accname" value="${esc(b.account_name || '')}" placeholder="Atas Nama">
+                    <label style="display:flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;" title="Aktifkan rekening"><input type="checkbox" class="pg-b-active" ${b.is_active !== false ? 'checked' : ''} style="width:auto;">Aktif</label>
+                    <button type="button" class="btn btn-danger btn-sm pg-b-del" style="padding:4px 8px;">✕</button>
+                  </div>
+                `).join('')}
+              </div>
+
+              <div style="margin-top:10px;">
+                <button type="button" class="btn btn-ghost btn-sm" id="btnAddSaasBankRow">+ Tambah Rekening Bank Tujuan</button>
+              </div>
             </div>
 
-            <div style="margin-top:10px;">
-              <button type="button" class="btn btn-ghost btn-sm" id="btnAddSaasBankRow">+ Tambah Rekening Bank Tujuan</button>
+            <div style="padding:12px 14px;border-radius:11px;background:var(--bg-card);border:1px solid var(--border);font-size:12px;line-height:1.55;">
+              <div style="font-weight:800;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
+                <span>📌 Status Checkout Penyewa Saat Ini</span>
+                <span class="badge ${pgMode === 'production' ? 'badge-success' : 'badge-info'} mono">${pgMode.toUpperCase()}</span>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                <div>Gateway Instan: <b>${pgCfg.pg_enabled !== false ? `${esc(pgProv.toUpperCase())} (${activeChCount} channel)` : 'Nonaktif'}</b></div>
+                <div>Transfer Manual: <b>${pgCfg.manual_transfer_enabled !== false ? `${activeBankCount} rekening aktif` : 'Nonaktif'}</b></div>
+                <div>Biaya Admin: <b>${(pgCfg.pg_fee_bearer || 'tenant') === 'owner' ? 'Owner SaaS' : 'Penyewa'}</b></div>
+                <div>Auto-Aktifkan: <b>${pgCfg.auto_approve_pg !== false ? 'Ya (Webhook)' : 'Manual'}</b></div>
+              </div>
             </div>
           </div>
         </div>
@@ -1090,6 +1107,8 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
     `;
   } else if (_saasTab === 'domain') {
     const mode = domCfg.mode || 'wildcard';
+    const rawVpsIp = String(domCfg.vps_ip || '').trim();
+    const safeVpsIp = /^(?:\d{1,3}\.){3}\d{1,3}$|^[0-9a-f:]+$/i.test(rawVpsIp) ? rawVpsIp : '';
     tabBody = `
       <div class="ai-banner" style="margin-bottom:14px;">
         <div>
@@ -1099,7 +1118,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
       </div>
 
       <div class="grid-2" style="gap:16px;align-items:start;">
-        <form id="saasDomainForm" class="card" style="padding:16px;background:var(--bg-elevated);margin:0;">
+        <form id="saasDomainForm" class="card" autocomplete="off" data-lpignore="true" data-1p-ignore="true" style="padding:16px;background:var(--bg-elevated);margin:0;">
           <div style="font-weight:800;font-size:14px;margin-bottom:12px;">⚙ Konfigurasi Domain &amp; Penyedia DNS</div>
           <div class="form-grid" style="gap:12px;">
             <div class="form-group full">
@@ -1112,7 +1131,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
             </div>
             <div class="form-group">
               <label class="form-label">Domain Utama SaaS Anda *</label>
-              <input class="input mono" id="domRootInp" name="root_domain" value="${esc(domCfg.root_domain || '')}" placeholder="contoh: vizbill.id">
+              <input class="input mono" id="domRootInp" name="root_domain" autocomplete="off" data-lpignore="true" value="${esc(domCfg.root_domain || '')}" placeholder="contoh: ex-radius.com">
               <div class="text-muted" style="font-size:11px;margin-top:2px;">Kosongkan jika masih uji coba localhost.</div>
             </div>
             <div class="form-group">
@@ -1124,7 +1143,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
             </div>
             <div class="form-group">
               <label class="form-label">IP Public VPS Aplikasi</label>
-              <input class="input mono" id="domIpInp" name="vps_ip" value="${esc(domCfg.vps_ip || '')}" placeholder="Contoh: 103.150.10.25">
+              <input class="input mono" id="domIpInp" name="vps_ip" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" value="${esc(safeVpsIp)}" placeholder="Contoh: 103.150.10.25">
             </div>
             <div class="form-group" id="domRecTypeWrap" style="${mode === 'wildcard' ? 'display:none;' : ''}">
               <label class="form-label">Tipe DNS Record</label>
@@ -1135,7 +1154,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
             </div>
             <div class="form-group full" id="domCnameWrap" style="${(mode !== 'wildcard' && domCfg.record_type === 'CNAME') ? '' : 'display:none;'}">
               <label class="form-label">Target CNAME (Kosong = Domain Utama)</label>
-              <input class="input mono" name="cname_target" value="${esc(domCfg.cname_target || '')}" placeholder="${esc(domCfg.root_domain || 'server.vizbill.id')}">
+              <input class="input mono" name="cname_target" autocomplete="off" value="${esc(domCfg.cname_target || '')}" placeholder="${esc(domCfg.root_domain || 'server.ex-radius.com')}">
             </div>
 
             <!-- CLOUDFLARE BLOCK -->
@@ -1145,11 +1164,11 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                 <div class="form-grid" style="gap:10px;">
                   <div class="form-group">
                     <label class="form-label">Cloudflare Zone ID</label>
-                    <input class="input mono" name="cf_zone_id" value="${esc(domCfg.cf_zone_id || '')}" placeholder="32 digit Zone ID dari Overview Cloudflare">
+                    <input class="input mono" name="cf_zone_id" autocomplete="off" data-lpignore="true" value="${esc(domCfg.cf_zone_id || '')}" placeholder="32 digit Zone ID dari Overview Cloudflare">
                   </div>
                   <div class="form-group">
                     <label class="form-label">API Token (Permission: Zone → DNS → Edit)</label>
-                    <input class="input mono" type="password" name="cf_api_token" placeholder="${domCfg.has_cf_token ? ('Tersimpan: ' + esc(domCfg.cf_api_token_masked) + ' (kosongkan jika tetap)') : 'Paste Cloudflare API Token'}">
+                    <input class="input mono" type="text" name="cf_api_token" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" style="-webkit-text-security:disc;" placeholder="${domCfg.has_cf_token ? ('Tersimpan: ' + esc(domCfg.cf_api_token_masked) + ' (kosongkan jika tetap)') : 'Paste Cloudflare API Token'}">
                   </div>
                   <div class="form-group full" style="display:flex;align-items:center;gap:8px;margin:0;">
                     <input type="checkbox" id="domCfProxy" name="cf_proxied" value="1" ${domCfg.cf_proxied ? 'checked' : ''} style="width:auto;">
@@ -1166,11 +1185,11 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                 <div class="form-grid" style="gap:10px;">
                   <div class="form-group full">
                     <label class="form-label">Endpoint Webhook URL (POST JSON)</label>
-                    <input class="input mono" name="webhook_url" value="${esc(domCfg.webhook_url || '')}" placeholder="https://panel-anda.com/api/dns-hook.php">
+                    <input class="input mono" name="webhook_url" autocomplete="off" data-lpignore="true" value="${esc(domCfg.webhook_url || '')}" placeholder="https://panel-anda.com/api/dns-hook.php">
                   </div>
                   <div class="form-group full">
                     <label class="form-label">Header Secret (X-Webhook-Secret)</label>
-                    <input class="input mono" type="password" name="webhook_secret" placeholder="${domCfg.has_webhook_secret ? ('Tersimpan: ' + esc(domCfg.webhook_secret_masked) + ' (kosongkan jika tetap)') : 'Token rahasia opsional'}">
+                    <input class="input mono" type="text" name="webhook_secret" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" style="-webkit-text-security:disc;" placeholder="${domCfg.has_webhook_secret ? ('Tersimpan: ' + esc(domCfg.webhook_secret_masked) + ' (kosongkan jika tetap)') : 'Token rahasia opsional'}">
                   </div>
                 </div>
               </div>
@@ -1198,8 +1217,8 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
               <ol style="margin:6px 0 0;padding-left:18px;">
                 <li>Login ke panel DNS domain Anda (Cloudflare / Niagahoster / DomaiNesia / Rumahweb / Namecheap).</li>
                 <li>Buat 2 DNS Record ini di menu <b>DNS Management</b>:<br>
-                  • Type <code class="mono">A</code> | Name <code class="mono">@</code> | Value <code class="mono" id="guideIp1">${esc(domCfg.vps_ip || 'IP_VPS_ANDA')}</code><br>
-                  • Type <code class="mono">A</code> | Name <code class="mono">*</code> | Value <code class="mono" id="guideIp2">${esc(domCfg.vps_ip || 'IP_VPS_ANDA')}</code>
+                  • Type <code class="mono">A</code> | Name <code class="mono">@</code> | Value <code class="mono" id="guideIp1">${esc(safeVpsIp || 'IP_VPS_ANDA')}</code><br>
+                  • Type <code class="mono">A</code> | Name <code class="mono">*</code> | Value <code class="mono" id="guideIp2">${esc(safeVpsIp || 'IP_VPS_ANDA')}</code>
                 </li>
                 <li>Di VPS Nginx, pasang <code class="mono">server_name *.<span id="guideDom1">${esc(domCfg.root_domain || 'domainanda.com')}</span>;</code> + Wildcard SSL (Cloudflare Proxy / Certbot).</li>
                 <li>Hasilnya: siapa pun yang daftar &amp; klik <b>Buat Database &amp; Mulai Trial Gratis</b> langsung bisa login di <b>namaisp.<span id="guideDom2">${esc(domCfg.root_domain || 'domainanda.com')}</span></b> dalam <b>0 detik</b> tanpa tunggu propagasi!</li>
@@ -1251,19 +1270,19 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
         ${renderExecutiveTiles([
           {
             key: 'bal', cls: 'crm-tile-indigo', icon: EXEC_ICONS.wallet,
-            title: 'Saldo Kas Bersih SaaS', count: fmtRp(fs.all_time_balance || 0), unit: '',
+            title: 'Kas Bersih SaaS', count: fmtRp(fs.all_time_balance || 0), unit: '',
             pct: 100, pill: 'Saldo Aktual',
             meta: `Saldo Awal Periode: ${fmtRp(fs.opening_balance || 0)}`,
           },
           {
             key: 'in', cls: 'crm-tile-emerald', icon: EXEC_ICONS.trendUp,
-            title: 'Pemasukan Sewa Periode', count: '+' + fmtRp(fs.period_in || 0), unit: '',
+            title: 'Pemasukan Periode', count: '+' + fmtRp(fs.period_in || 0), unit: '',
             pct: 100, pill: `${fs.paid_invoice_count || 0} Inv Lunas`, numStyle: 'color:var(--emerald);',
             meta: `Piutang Unpaid: ${fmtRp((Number(fs.unpaid_receivables || 0) + Number(fs.pending_verify_amount || 0)))}`,
           },
           {
             key: 'out', cls: 'crm-tile-rose', icon: EXEC_ICONS.trendDown,
-            title: 'Biaya Server & Ops SaaS', count: '-' + fmtRp(fs.period_out || 0), unit: '',
+            title: 'Biaya VPS & Ops', count: '-' + fmtRp(fs.period_out || 0), unit: '',
             pct: Number(fs.period_in || 0) > 0 ? Math.min(100, Math.round((Number(fs.period_out || 0) / Number(fs.period_in || 1)) * 100)) : 0,
             pill: 'Keluar', numStyle: 'color:var(--rose);',
             meta: `Total Kumulatif Keluar: ${fmtRp(fs.all_time_out || 0)}`,
@@ -1554,6 +1573,21 @@ function wireSaasBillingCycleForm(hostEl) {
 }
 
 function wireSaasPaymentGatewayForm(hostEl) {
+  const pgMerchInp = document.getElementById('pgMerchantInp');
+  const pgApiInp = document.getElementById('pgApiKeyInp');
+  const pgPrivInp = document.getElementById('pgPrivKeyInp');
+  const expectedMerch = String(_saasCache?.payment_gateway_config?.pg_merchant_code || '');
+  const curLoginUser = String(state?.user?.username || '').trim();
+  if (typeof window !== 'undefined' && window.setTimeout) {
+    window.setTimeout(() => {
+      if (pgMerchInp && pgMerchInp.value !== expectedMerch && curLoginUser && pgMerchInp.value === curLoginUser) {
+        pgMerchInp.value = expectedMerch;
+      }
+      if (pgApiInp && pgApiInp.value && document.activeElement !== pgApiInp) pgApiInp.value = '';
+      if (pgPrivInp && pgPrivInp.value && document.activeElement !== pgPrivInp) pgPrivInp.value = '';
+    }, 80);
+  }
+
   const provSel = document.getElementById('pgProvSel');
   const webhookInp = document.getElementById('pgWebhookUrlInp');
   provSel?.addEventListener('change', () => {
@@ -1670,6 +1704,23 @@ function wireSaasDomainForm() {
 
   const rootInp = document.getElementById('domRootInp');
   const ipInp = document.getElementById('domIpInp');
+  const expectedIp = /^(?:\d{1,3}\.){3}\d{1,3}$|^[0-9a-f:]+$/i.test(String(_saasCache?.domain_config?.vps_ip || '').trim())
+    ? String(_saasCache.domain_config.vps_ip).trim()
+    : '';
+  if (typeof window !== 'undefined' && window.setTimeout) {
+    window.setTimeout(() => {
+      if (ipInp && document.activeElement !== ipInp) {
+        const val = ipInp.value.trim();
+        if (val !== '' && !/^(?:\d{1,3}\.){3}\d{1,3}$|^[0-9a-f:]+$/i.test(val)) {
+          ipInp.value = expectedIp;
+          const i1 = document.getElementById('guideIp1');
+          const i2 = document.getElementById('guideIp2');
+          if (i1) i1.textContent = expectedIp || 'IP_VPS_ANDA';
+          if (i2) i2.textContent = expectedIp || 'IP_VPS_ANDA';
+        }
+      }
+    }, 80);
+  }
   rootInp?.addEventListener('input', () => {
     const d = (rootInp.value || '').trim() || 'domainanda.com';
     const g1 = document.getElementById('guideDom1');
@@ -2122,7 +2173,24 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     const arpu = totalTenants > 0 ? rawRevenue / totalTenants : 0;
     const unitCost = totalTenants > 0 ? totalOpex / totalTenants : fixedBase;
     const contribPerTenant = arpu * (1 - pctRatio) - directPerTenant;
-    const bepTenants = contribPerTenant > 0 ? Math.ceil(fixedBase / contribPerTenant) : 0;
+    const avgPlanPrice = plans.length > 0
+      ? (plans.reduce((s, p) => s + Number(c.price_by_code[p.code] ?? p.price_monthly ?? 0), 0) / plans.length) * promoMult
+      : 0;
+    const bepPrice = totalTenants > 0 ? arpu : avgPlanPrice;
+    let bepTenants = 0;
+    let bepReachable = false;
+    if (bepPrice * (1 - pctRatio) > directPerTenant) {
+      for (let n = 1; n <= 500; n++) {
+        const revN = n * bepPrice;
+        const scN = Math.floor(Math.max(0, n - 1) / c.scale_step_tenants) * c.scale_step_cost;
+        const opN = fixedBase + scN + (n * directPerTenant) + (revN * pctRatio);
+        if (revN >= opN) {
+          bepTenants = n;
+          bepReachable = true;
+          break;
+        }
+      }
+    }
     const totalCapex = c.capex_setup + extraCapexOneTime;
     const paybackMonths = totalCapex > 0 && netProfit > 0 ? (totalCapex / netProfit) : 0;
 
@@ -2140,7 +2208,9 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     profEl.style.color = netProfit >= 0 ? 'var(--emerald)' : 'var(--rose)';
     document.getElementById('calcOutMarginMeta').textContent = `Untung: ${marginPct.toFixed(1)}% dari uang masuk`;
 
-    document.getElementById('calcOutBep').textContent = contribPerTenant > 0 ? `${bepTenants} Penyewa` : 'Rugi / Unit';
+    document.getElementById('calcOutBep').textContent = bepReachable
+      ? `${bepTenants} Penyewa`
+      : (bepPrice * (1 - pctRatio) <= directPerTenant ? 'Rugi / Unit' : '> 500 Penyewa');
     document.getElementById('calcOutRoiMeta').textContent = totalCapex <= 0
       ? 'Tanpa modal awal (langsung untung)'
       : (paybackMonths > 0 ? `Modal awal (${fmtRp(totalCapex)}) kembali ±${paybackMonths.toFixed(1)} bln` : 'Belum menutup modal awal');

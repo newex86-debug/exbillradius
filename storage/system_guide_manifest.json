@@ -1,19 +1,40 @@
 {
-    "app_version": "11.81",
+    "app_version": "11.82",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-31 22:07:51",
-    "fingerprint": "5eac63e58c28",
-    "latest_mtime": "2026-12-31 22:06:53",
+    "generated_at": "2026-12-31 22:45:36",
+    "fingerprint": "25b7128856e0",
+    "latest_mtime": "2026-12-31 22:43:47",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
+        "customer_billing": "v11.82",
         "biller_ppob": "v11.81",
         "cashbook_audit": "v11.81",
-        "system_core": "v11.80",
-        "customer_billing": "v11.80"
+        "system_core": "v11.80"
     },
     "commits": [
+        {
+            "hash": "04d6700",
+            "version": "v11.82",
+            "date": "2026-12-31 22:45",
+            "title": "v11.82: fix SaaS PG/Domain autofill leak, validate VPS IP, Finance tile labels, Calculator BEP",
+            "modules": [
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Services/SaasDomainService.php",
+                "app/Services/SaasService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js"
+            ]
+        },
         {
             "hash": "8b45dcc",
             "version": "v11.81",
@@ -275,18 +296,6 @@
                 "assets/js/views/biller_master.js",
                 "assets/js/views/bookings.js",
                 "assets/js/views/customer_billing.js"
-            ]
-        },
-        {
-            "hash": "57265d4",
-            "version": "v11.70",
-            "date": "2026-12-31 02:04",
-            "title": "v11.70: Sync local system_guide_manifest.json",
-            "modules": [
-                "system_core"
-            ],
-            "changed_files": [
-                "storage/system_guide_manifest.json"
             ]
         }
     ]
