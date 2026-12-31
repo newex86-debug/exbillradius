@@ -1,7 +1,7 @@
 /**
  * VizBill — Hub Master Data Referensi (Wilayah/Area, Tipe ONT/CPE, POP, Paket, Karyawan, Perangkat & Akses)
  */
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, state } from './shared.js?v=11.74';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, state } from './shared.js?v=11.75';
 
 let _mdTab = (() => {
   try { return sessionStorage.getItem('vizbill_md_tab') || 'areas'; } catch (_) { return 'areas'; }
@@ -35,6 +35,11 @@ async function master_data(el, forcedTab = null) {
   if (Array.isArray(d.employees)) window._payrollEmpCache = d.employees;
   if (Array.isArray(d.positions)) window._payrollPosCache = d.positions;
 
+  renderMasterDataView(el);
+}
+
+function renderMasterDataView(el) {
+  const d = _mdDataCache || {};
   const s = d.summary || {};
   const q = _mdSearch.trim().toLowerCase();
   const pops = d.pops || [];
@@ -444,9 +449,12 @@ async function master_data(el, forcedTab = null) {
   if (sInp) {
     sInp.addEventListener('input', () => {
       _mdSearch = sInp.value;
-      master_data(el);
+      renderMasterDataView(el);
       const ref = document.getElementById('mdSearchInp');
-      if (ref) { ref.focus(); ref.setSelectionRange(ref.value.length, ref.value.length); }
+      if (ref && typeof ref.focus === 'function') {
+        ref.focus();
+        if (typeof ref.setSelectionRange === 'function') ref.setSelectionRange(ref.value.length, ref.value.length);
+      }
     });
   }
 }
@@ -455,13 +463,13 @@ function switchMasterTab(tab) {
   _mdTab = tab;
   try { sessionStorage.setItem('vizbill_md_tab', tab); } catch (_) {}
   const el = document.getElementById('hubSubContent') || document.getElementById('viewContainer');
-  if (el) master_data(el);
+  if (el) (_mdDataCache ? renderMasterDataView(el) : master_data(el));
 }
 
 function applyMasterFilters() {
   _mdPopFilter = document.getElementById('mdPopSel')?.value || 'all';
   const el = document.getElementById('hubSubContent') || document.getElementById('viewContainer');
-  if (el) master_data(el);
+  if (el) (_mdDataCache ? renderMasterDataView(el) : master_data(el));
 }
 
 function openMasterAreaModalById(id) {

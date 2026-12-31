@@ -344,6 +344,9 @@ class PaymentGatewayService
         $settlementInfo = null;
         $isResellerTopup = (($tx['tx_purpose'] ?? 'invoice') === 'reseller_topup') || ((int) ($tx['reseller_id'] ?? 0) > 0 && (int) ($tx['invoice_id'] ?? 0) === 0);
 
+        if ($isPaid && $tx['status'] === 'EXPIRED') {
+            return ['ok' => false, 'http_status' => 410, 'message' => "Transaksi {$reference} sudah kedaluwarsa (Expired). Buat link bayar baru."];
+        }
         if ($isPaid && $tx['status'] !== 'PAID') {
             $this->db->update('payment_gateway_transactions', [
                 'status' => 'PAID',
@@ -435,10 +438,44 @@ class PaymentGatewayService
         ];
     }
 
-    public function getOverview(): array
+    public function expireStaleTransactions(): int
     {
+        $now = date('Y-m-d H:i:s');
+        $stale = $this->db->query(
+            "SELECT id, tx_purpose, reseller_id, topup_request_id
+             FROM payment_gateway_transactions
+             WHERE status = 'PENDING' AND expired_at IS NOT NULL AND expired_at != '' AND expired_at < :now",
+            [':now' => $now]
+        );
+        if (!$stale) {
+            return 0;
+        }
+        $cnt = $this->db->execute(
+            "UPDATE payment_gateway_transactions
+             SET status = 'EXPIRED'
+             WHERE status = 'PENDING' AND expired_at IS NOT NULL AND expired_at != '' AND expired_at < :now",
+            [':now' => $now]
+        );
+        foreach ($stale as $row) {
+            if (!empty($row['topup_request_id'])) {
+                $this->db->update('reseller_topup_requests', [
+                    'status' => 'rejected',
+                    'reviewed_by' => 'Payment Gateway Expired',
+                    'reviewed_at' => $now,
+                ], "id = :id AND status = 'pending'", [':id' => (int) $row['topup_request_id']]);
+            }
+        }
+        return $cnt;
+    }
+
+    public function getOverview(?int $popScope = null): array
+    {
+        $this->expireStaleTransactions();
         $st = $this->getSettings();
         $channels = $this->listChannels(false);
+        $popFilter = $popScope ? ' AND COALESCE(c.pop_id, r.pop_id, 1) = CAST(:pid AS SIGNED)' : '';
+        $popArg = $popScope ? [':pid' => $popScope] : [];
+
         $transactions = $this->db->query(
             "SELECT t.*,
                     COALESCE(c.full_name, r.name, 'Pelanggan') AS full_name,
@@ -449,17 +486,23 @@ class PaymentGatewayService
              LEFT JOIN customers c ON c.id = t.customer_id AND t.customer_id > 0
              LEFT JOIN invoices i ON i.id = t.invoice_id AND t.invoice_id > 0
              LEFT JOIN resellers r ON r.id = t.reseller_id
-             ORDER BY t.id DESC LIMIT 100"
+             WHERE 1=1{$popFilter}
+             ORDER BY t.id DESC LIMIT 100",
+            $popArg
         );
         $webhooks = $this->db->query('SELECT * FROM payment_webhook_logs ORDER BY id DESC LIMIT 60');
 
         $statsRow = $this->db->queryOne(
             "SELECT COUNT(*) AS total_tx,
-                    SUM(CASE WHEN status = 'PAID' THEN 1 ELSE 0 END) AS paid_cnt,
-                    SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END) AS pending_cnt,
-                    COALESCE(SUM(CASE WHEN status = 'PAID' THEN total_pay ELSE 0 END), 0) AS paid_volume,
-                    COALESCE(SUM(CASE WHEN status = 'PENDING' THEN total_pay ELSE 0 END), 0) AS pending_volume
-             FROM payment_gateway_transactions"
+                    SUM(CASE WHEN t.status = 'PAID' THEN 1 ELSE 0 END) AS paid_cnt,
+                    SUM(CASE WHEN t.status = 'PENDING' THEN 1 ELSE 0 END) AS pending_cnt,
+                    COALESCE(SUM(CASE WHEN t.status = 'PAID' THEN t.total_pay ELSE 0 END), 0) AS paid_volume,
+                    COALESCE(SUM(CASE WHEN t.status = 'PENDING' THEN t.total_pay ELSE 0 END), 0) AS pending_volume
+             FROM payment_gateway_transactions t
+             LEFT JOIN customers c ON c.id = t.customer_id AND t.customer_id > 0
+             LEFT JOIN resellers r ON r.id = t.reseller_id
+             WHERE 1=1{$popFilter}",
+            $popArg
         );
 
         $unpaidInvoices = $this->db->query(
@@ -467,8 +510,9 @@ class PaymentGatewayService
                     (i.total_amount - COALESCE(i.paid_amount, 0)) AS remaining_amount,
                     i.status, c.full_name, c.customer_code
              FROM invoices i JOIN customers c ON c.id = i.customer_id
-             WHERE i.status IN ('overdue', 'unpaid', 'partial')
-             ORDER BY CASE WHEN i.status = 'overdue' THEN 0 WHEN i.status = 'partial' THEN 1 ELSE 2 END, i.id DESC LIMIT 40"
+             WHERE i.status IN ('overdue', 'unpaid', 'partial')" . ($popScope ? ' AND c.pop_id = :pid' : '') . "
+             ORDER BY CASE WHEN i.status = 'overdue' THEN 0 WHEN i.status = 'partial' THEN 1 ELSE 2 END, i.id DESC LIMIT 40",
+            $popArg
         );
 
         $baseUrl = app_base_url();

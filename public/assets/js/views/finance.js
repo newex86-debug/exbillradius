@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=11.74';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=11.75';
 
 // =========================================================================
 // 10. KEUANGAN, KAS & LAPORAN P&L
@@ -291,12 +291,14 @@ async function gateway(el, tab = null) {
                   <div class="text-muted mono" style="font-size:10.5px;margin-top:2px;">${t.paid_at ? 'Paid ' + esc(t.paid_at) : 'Exp ' + esc(t.expired_at)}</div>
                 </td>
                 <td class="text-right" style="white-space:nowrap;">
-                  <a class="btn btn-ghost btn-sm" href="${esc(t.checkout_url)}" target="_blank">🔗 Checkout</a>
+                  ${t.status === 'PENDING' ? `<a class="btn btn-ghost btn-sm" href="${esc(t.checkout_url)}" target="_blank">🔗 Checkout</a>` : ''}
                   ${t.status === 'PENDING'
                     ? `<button class="btn btn-emerald btn-sm" onclick="Views.simulatePgPaid('${escJs(t.reference)}')">⚡ Simulasi PAID</button>`
-                    : (t.tx_purpose === 'reseller_topup' || !Number(t.invoice_id || 0)
-                        ? '<span class="badge badge-success" style="font-size:10.5px;">✓ Saldo Masuk</span>'
-                        : `<a class="btn btn-ghost btn-sm" href="print.php?type=invoice&invoice_id=${t.invoice_id}" target="_blank">A4</a>`)
+                    : (t.status === 'PAID'
+                        ? (t.tx_purpose === 'reseller_topup' || !Number(t.invoice_id || 0)
+                            ? '<span class="badge badge-success" style="font-size:10.5px;">✓ Saldo Masuk</span>'
+                            : `<a class="btn btn-ghost btn-sm" href="${esc(t.checkout_url)}" target="_blank">🔗 Checkout</a> <a class="btn btn-ghost btn-sm" href="print.php?type=invoice&invoice_id=${t.invoice_id}" target="_blank">A4</a>`)
+                        : '<span class="badge badge-muted" style="font-size:10.5px;">Kedaluwarsa</span>')
                   }
                 </td>
               </tr>

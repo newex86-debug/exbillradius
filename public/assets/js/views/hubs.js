@@ -1,7 +1,7 @@
 /**
  * VizBill — Unified Tabbed Hub Views (Jaringan & NOC, Master Data, Komunikasi & Sistem)
  */
-import { esc } from './shared.js?v=11.74';
+import { esc } from './shared.js?v=11.75';
 
 const HUB_DEFS = {
   voucher_hub: {
@@ -108,21 +108,21 @@ function renderHubShell(el, hubKey, activeTab) {
 
   const existingBar = el.querySelector(`.hub-shell[data-hub="${hubKey}"]`);
   const barHtml = def.tabs.length > 1 ? `
-    <div id="hubTabBar" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:14px;background:var(--bg-surface);border:1px solid var(--border);margin-bottom:14px;box-shadow:var(--shadow-sm,0 1px 3px rgba(0,0,0,0.04));">
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+    <div id="hubTabBar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:14px;background:var(--bg-surface);border:1px solid var(--border);margin-bottom:14px;box-shadow:var(--shadow-sm,0 1px 3px rgba(0,0,0,0.04));">
+      <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;flex:1;min-width:0;">
         ${def.tabs.map(t => {
           const isAct = t.id === activeTab;
           const badgeTxt = resolveTabBadge(t);
           return `
-            <button type="button" class="btn ${isAct ? 'btn-primary' : 'btn-ghost'} btn-sm" style="display:inline-flex;align-items:center;gap:6px;padding:7px 13px;font-weight:${isAct ? '700' : '600'};" onclick="Views.switchHubTab('${hubKey}', '${t.id}')">
+            <button type="button" class="btn ${isAct ? 'btn-primary' : 'btn-ghost'} btn-sm" style="display:inline-flex;align-items:center;gap:5px;padding:6px 10px;font-size:12px;white-space:nowrap;font-weight:${isAct ? '700' : '600'};" onclick="Views.switchHubTab('${hubKey}', '${t.id}')">
               <span>${t.icon}</span>
               <span>${esc(t.label)}</span>
-              ${badgeTxt ? `<span class="badge ${isAct ? '' : (t.badgeKey ? 'badge-warning' : 'badge-info')}" style="${isAct ? 'background:rgba(255,255,255,0.22);color:#fff;border-color:transparent;' : ''}font-size:9.5px;padding:1px 6px;">${esc(badgeTxt)}</span>` : ''}
+              ${badgeTxt ? `<span class="badge ${isAct ? '' : (t.badgeKey ? 'badge-warning' : 'badge-info')}" style="${isAct ? 'background:rgba(255,255,255,0.22);color:#fff;border-color:transparent;' : ''}font-size:9px;padding:1px 5px;">${esc(badgeTxt)}</span>` : ''}
             </button>`;
         }).join('')}
       </div>
-      <div class="text-muted" style="font-size:11.5px;display:flex;align-items:center;gap:6px;">
-        <span class="badge badge-muted" style="font-size:10px;">${def.tabs.length} Tab Terpadu</span>
+      <div class="text-muted" style="font-size:11px;flex-shrink:0;">
+        <span class="badge badge-muted" style="font-size:10px;white-space:nowrap;">${def.tabs.length} Tab</span>
       </div>
     </div>
   ` : '';

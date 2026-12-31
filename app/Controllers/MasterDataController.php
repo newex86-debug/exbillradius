@@ -110,12 +110,18 @@ class MasterDataController
             $popScope ? [':pid' => $popScope] : []
         );
         $resellers = $this->db->query(
-            'SELECT r.id, r.code, r.name, r.owner_name, r.phone, r.area, r.tier, r.status, r.balance, p.code AS pop_code
+            'SELECT r.id, r.code, r.name, r.owner_name, r.phone, r.area, r.pop_id, r.agent_type, r.voucher_discount_pct, r.credit_limit, r.bank_info, r.address, r.tier, r.status, r.balance, p.code AS pop_code
              FROM resellers r LEFT JOIN pops p ON p.id = r.pop_id'
             . ($popScope ? ' WHERE r.pop_id = :pid' : '') . ' ORDER BY r.name ASC',
             $popScope ? [':pid' => $popScope] : []
         );
-        $users = $this->db->query("SELECT id, username, full_name, role, email, pop_id, is_active, CASE WHEN COALESCE(is_active, 1) = 1 THEN 'active' ELSE 'inactive' END AS status, last_login AS last_login_at FROM users ORDER BY id ASC");
+        $users = $this->db->query(
+            "SELECT id, username, full_name, role, email, pop_id, is_active, CASE WHEN COALESCE(is_active, 1) = 1 THEN 'active' ELSE 'inactive' END AS status, last_login AS last_login_at
+             FROM users"
+            . ($popScope ? ' WHERE (pop_id = :pid OR pop_id IS NULL)' : '')
+            . ' ORDER BY id ASC',
+            $popScope ? [':pid' => $popScope] : []
+        );
         $ontStock = $this->ontStock->listStock($popScope, null);
         $ontStockReadyCount = count(array_filter($ontStock, static fn ($u) => ($u['status'] ?? '') === 'ready'));
 
@@ -189,9 +195,12 @@ class MasterDataController
         ];
 
         if ($id) {
-            $old = $this->db->queryOne('SELECT name FROM areas WHERE id = :id', [':id' => $id]);
+            $old = $this->db->queryOne('SELECT id, name, pop_id FROM areas WHERE id = :id', [':id' => $id]);
             if (!$old) {
                 Response::error('Data wilayah tidak ditemukan.', 404);
+            }
+            if ($popScope && !empty($old['pop_id']) && (int) $old['pop_id'] !== $popScope) {
+                Response::error('Akses ditolak: wilayah ini milik POP cabang lain.', 403);
             }
             $this->db->update('areas', $data, 'id = :id', [':id' => $id]);
             $this->auth->audit((int) $actor['id'], $actor['full_name'], 'MASTER_AREA_UPDATE', "Update master wilayah {$code} ({$name})", 'area', $id);

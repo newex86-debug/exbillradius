@@ -9,12 +9,12 @@ return static function (Router $router): void {
     // HR, Karyawan & Smart Payroll
     $router->authRoute('payroll_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->overview($popScope));
     $router->authRoute('employee_save', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->saveEmployee($actor, $popScope));
-    $router->authRoute('employee_delete', fn (Container $c, array $actor) => $c->get('payCtrl')->deleteEmployee(Router::idParam(), $actor));
+    $router->authRoute('employee_delete', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->deleteEmployee(Router::idParam(), $actor, $popScope));
     $router->authRoute('payroll_adj_add', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->addAdjustment($actor, $popScope));
     $router->authRoute('payroll_adj_delete', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->deleteAdjustment(Router::idParam(), $actor, $popScope));
     $router->authRoute('payroll_generate', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->generate($actor, $popScope));
-    $router->authRoute('payroll_approve', fn (Container $c, array $actor) => $c->get('payCtrl')->approve($actor));
-    $router->authRoute('payroll_pay', fn (Container $c, array $actor) => $c->get('payCtrl')->pay($actor));
+    $router->authRoute('payroll_approve', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->approve($actor, $popScope));
+    $router->authRoute('payroll_pay', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->pay($actor, $popScope));
     $router->authRoute('payroll_pay_all', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->payAll($actor, $popScope));
     $router->authRoute('payroll_export_csv', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->exportCsv($popScope));
     $router->authRoute('position_save', fn (Container $c, array $actor) => $c->get('payCtrl')->savePosition($actor));

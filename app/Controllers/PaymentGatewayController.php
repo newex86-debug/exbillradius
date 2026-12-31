@@ -19,18 +19,24 @@ class PaymentGatewayController
         $this->pg = $pg;
     }
 
-    public function overview(): never
+    public function overview(?int $popScope = null): never
     {
-        Response::ok($this->pg->getOverview());
+        Response::ok($this->pg->getOverview($popScope));
     }
 
-    public function createTransaction(array $actor): never
+    public function createTransaction(array $actor, ?int $popScope = null): never
     {
         $in = Response::input();
         $invoiceId = (int) ($in['invoice_id'] ?? 0);
         $channelCode = trim((string) ($in['channel_code'] ?? 'QRIS'));
         if ($invoiceId <= 0) {
             Response::error('Pilih invoice terlebih dahulu.');
+        }
+        if ($popScope) {
+            $invPop = $this->db->queryOne('SELECT c.pop_id FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.id = :id', [':id' => $invoiceId]);
+            if ($invPop && (int) ($invPop['pop_id'] ?? 1) !== $popScope) {
+                Response::error('Akses ditolak: invoice ini milik POP cabang lain.', 403);
+            }
         }
 
         $tx = $this->pg->createTransaction($invoiceId, $channelCode, $in['provider'] ?? null);
@@ -45,16 +51,26 @@ class PaymentGatewayController
         Response::ok($tx, "Link pembayaran {$tx['channel_name']} berhasil dibuat ({$tx['reference']}).");
     }
 
-    public function simulateWebhookPaid(array $actor): never
+    public function simulateWebhookPaid(array $actor, ?int $popScope = null): never
     {
         $in = Response::input();
         $ref = trim((string) ($in['reference'] ?? ''));
         if ($ref === '') {
             Response::error('Reference transaksi tidak valid.');
         }
+        $this->pg->expireStaleTransactions();
         $tx = $this->pg->getTransactionByReference($ref);
         if (!$tx) {
             Response::error('Transaksi Payment Gateway tidak ditemukan.', 404);
+        }
+        if ($popScope) {
+            $txPop = $this->db->queryOne(
+                'SELECT COALESCE(c.pop_id, r.pop_id, 1) AS pop_id FROM payment_gateway_transactions t LEFT JOIN customers c ON c.id = t.customer_id AND t.customer_id > 0 LEFT JOIN resellers r ON r.id = t.reseller_id WHERE t.id = :id',
+                [':id' => (int) $tx['id']]
+            );
+            if ($txPop && (int) ($txPop['pop_id'] ?? 1) !== $popScope) {
+                Response::error('Akses ditolak: transaksi ini milik POP cabang lain.', 403);
+            }
         }
 
         $res = $this->pg->processWebhook($tx['provider'], [

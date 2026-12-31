@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=11.74';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=11.75';
 
 // =========================================================================
 // 4. PAKET INTERNET & LAYANAN (MODERN ISP PACKAGE CONFIGURATION ENGINE)
@@ -106,7 +106,7 @@ function _computeMikrotikRatePreview(p) {
 function setPackageFilter(cat) {
   _pkgCatFilter = cat;
   const vc = document.getElementById('hubSubContent') || document.getElementById('viewContainer');
-  if (vc) packages(vc);
+  if (vc) (Array.isArray(state.cache.packages) ? renderPackagesView(vc) : packages(vc));
 }
 
 function openPackageModalById(id) {
@@ -132,8 +132,12 @@ function duplicatePackageById(id) {
 
 async function packages(el) {
   const res = await api('packages');
-  const allItems = res.data || [];
-  state.cache.packages = allItems;
+  state.cache.packages = res.data || [];
+  renderPackagesView(el);
+}
+
+function renderPackagesView(el) {
+  const allItems = state.cache.packages || [];
 
   const activeItems = allItems.filter(p => Number(p.is_active ?? 1) === 1);
   const totalSubs = allItems.reduce((s, p) => s + Number(p.subscriber_count || 0), 0);
@@ -247,7 +251,7 @@ async function packages(el) {
                     ${p.promo_badge ? `<span class="badge badge-success" style="font-size:9.5px;padding:1.5px 6px;">${esc(p.promo_badge)}</span>` : ''}
                     ${isActive && !showPortal ? '<span class="badge badge-muted" style="font-size:9.5px;padding:1.5px 6px;" title="Disembunyikan dari Portal Sales">Privat</span>' : ''}
                   </div>
-                  <div class="text-muted" style="font-size:11.5px;margin-top:3px;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(p.description || '')}">
+                  <div class="text-muted" style="font-size:11px;margin-top:3px;max-width:195px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(p.description || '')}">
                     <span class="mono" style="font-weight:700;color:var(--text-secondary);">${esc(p.code)}</span>${p.description ? ` &bull; ${esc(p.description)}` : ''}
                   </div>
                 </td>
@@ -257,7 +261,7 @@ async function packages(el) {
                 </td>
                 <td>
                   <div style="display:flex;align-items:baseline;gap:5px;flex-wrap:wrap;">
-                    <b class="mono" style="font-size:13.5px;color:${esc(accent)};">${fmtRp(p.price)}</b>
+                    <b class="mono" style="font-size:13px;color:${esc(accent)};">${fmtRp(p.price)}</b>
                     <span class="text-muted" style="font-size:11px;">/ ${esc(valLabel)}</span>
                   </div>
                   <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">
@@ -270,14 +274,14 @@ async function packages(el) {
                   </div>
                 </td>
                 <td>
-                  <div style="font-weight:700;font-size:12.5px;">⚡ ${esc(speedText)}</div>
-                  <div style="display:flex;align-items:center;gap:5px;margin-top:4px;">
-                    <code class="mono" style="font-size:10.5px;padding:2px 6px;border-radius:6px;background:var(--accent-soft);color:var(--accent);max-width:210px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(rateStr)}">${esc(rateStr)}</code>
-                    <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 5px;font-size:10.5px;" onclick="Views.copyCode('${escJs(rateStr)}')" title="Salin Rate-Limit">📋</button>
+                  <div style="font-weight:700;font-size:12px;">⚡ ${esc(speedText)}</div>
+                  <div style="display:flex;align-items:center;gap:4px;margin-top:4px;">
+                    <code class="mono" style="font-size:10px;padding:2px 5px;border-radius:6px;background:var(--accent-soft);color:var(--accent);max-width:148px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(rateStr)}">${esc(rateStr)}</code>
+                    <button type="button" class="btn btn-ghost btn-xs" style="padding:2px 5px;" onclick="Views.copyCode('${escJs(rateStr)}')" title="Salin Rate-Limit">📋</button>
                   </div>
                 </td>
                 <td>
-                  <div class="mono" style="font-size:12px;font-weight:700;">${esc(profLbl)}</div>
+                  <div class="mono" style="font-size:11.5px;font-weight:700;">${esc(profLbl)}</div>
                   <div class="text-muted" style="font-size:11px;margin-top:3px;">
                     ${!isHs
                       ? `<span style="font-weight:600;color:${Number(p.free_installation) || Number(p.installation_fee || 0) <= 0 ? 'var(--emerald)' : 'var(--gold)'};">${Number(p.free_installation) || Number(p.installation_fee || 0) <= 0 ? 'Free PSB' : 'PSB ' + fmtRp(p.installation_fee)}</span> &bull; `
@@ -286,15 +290,15 @@ async function packages(el) {
                   </div>
                 </td>
                 <td>
-                  <div style="font-size:12.5px;"><b>${p.subscriber_count}</b> <span class="text-muted">Pelanggan</span></div>
+                  <div style="font-size:12px;white-space:nowrap;"><b>${p.subscriber_count}</b> <span class="text-muted">Plg</span></div>
                   <div style="margin-top:4px;">
-                    <span class="badge ${isActive ? 'badge-success' : 'badge-muted'}" style="font-size:9.5px;padding:1.5px 7px;">${isActive ? '• ACTIVE' : '• NONAKTIF'}</span>
+                    <span class="badge ${isActive ? 'badge-success' : 'badge-muted'}" style="font-size:9.5px;padding:1.5px 6px;">${isActive ? '• ACTIVE' : '• NONAKTIF'}</span>
                   </div>
                 </td>
-                <td class="text-right" style="white-space:nowrap;">
-                  <button class="btn btn-ghost btn-sm" onclick="Views.openPackageModalById(${p.id})">✎ Edit</button>
-                  <button class="btn btn-ghost btn-sm" onclick="Views.duplicatePackageById(${p.id})" title="Duplikat Paket">📋</button>
-                  <button class="btn btn-danger btn-sm" onclick="Views.deletePackage(${p.id})">Hapus</button>
+                <td class="text-right" style="white-space:nowrap;width:1%;">
+                  <button class="btn btn-ghost btn-xs" onclick="Views.openPackageModalById(${p.id})">✎ Edit</button>
+                  <button class="btn btn-ghost btn-xs" onclick="Views.duplicatePackageById(${p.id})" title="Duplikat Paket">📋</button>
+                  <button class="btn btn-danger btn-xs" onclick="Views.deletePackage(${p.id})">Hapus</button>
                 </td>
               </tr>`;
             }).join('')}
@@ -308,9 +312,12 @@ async function packages(el) {
   if (sInp) {
     sInp.addEventListener('input', () => {
       _pkgSearch = sInp.value;
-      packages(el);
+      renderPackagesView(el);
       const ref = document.getElementById('pkgSearchInput');
-      if (ref) { ref.focus(); ref.setSelectionRange(ref.value.length, ref.value.length); }
+      if (ref && typeof ref.focus === 'function') {
+        ref.focus();
+        if (typeof ref.setSelectionRange === 'function') ref.setSelectionRange(ref.value.length, ref.value.length);
+      }
     });
   }
 }

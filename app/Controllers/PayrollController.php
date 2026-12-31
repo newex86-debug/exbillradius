@@ -74,6 +74,13 @@ class PayrollController
         ];
 
         if ($id) {
+            $exEmp = $this->db->queryOne('SELECT id, pop_id FROM employees WHERE id = :id', [':id' => $id]);
+            if (!$exEmp) {
+                Response::error('Karyawan tidak ditemukan.', 404);
+            }
+            if ($popScope && (int) ($exEmp['pop_id'] ?? 1) !== $popScope) {
+                Response::error('Akses ditolak: karyawan ini milik POP cabang lain.', 403);
+            }
             $this->db->update('employees', $data, 'id = :id', [':id' => $id]);
             $this->auth->audit((int) $actor['id'], $actor['full_name'], 'EMPLOYEE_UPDATE', "Update data karyawan {$fullName}", 'employee', $id);
             Response::ok(['id' => $id], "Data karyawan {$fullName} berhasil diperbarui.");
@@ -87,11 +94,14 @@ class PayrollController
         Response::ok(['id' => $newId, 'employee_code' => $data['employee_code']], "Karyawan baru {$fullName} berhasil didaftarkan.");
     }
 
-    public function deleteEmployee(int $id, array $actor): never
+    public function deleteEmployee(int $id, array $actor, ?int $popScope = null): never
     {
-        $e = $this->db->queryOne('SELECT full_name FROM employees WHERE id = :id', [':id' => $id]);
+        $e = $this->db->queryOne('SELECT full_name, pop_id FROM employees WHERE id = :id', [':id' => $id]);
         if (!$e) {
             Response::error('Karyawan tidak ditemukan.', 404);
+        }
+        if ($popScope && (int) ($e['pop_id'] ?? 1) !== $popScope) {
+            Response::error('Akses ditolak: karyawan ini milik POP cabang lain.', 403);
         }
         $this->db->execute('DELETE FROM employees WHERE id = :id', [':id' => $id]);
         $this->auth->audit((int) $actor['id'], $actor['full_name'], 'EMPLOYEE_DELETE', "Menghapus karyawan {$e['full_name']}", 'employee', $id);
@@ -192,17 +202,31 @@ class PayrollController
         Response::ok($res, "Payroll periode {$period} selesai dihitung ({$res['created']} baru, {$res['updated']} diperbarui).");
     }
 
-    public function approve(array $actor): never
+    public function approve(array $actor, ?int $popScope = null): never
     {
         $in = Response::input();
-        $res = $this->payroll->approvePayroll((int) ($in['id'] ?? 0), $actor);
+        $id = (int) ($in['id'] ?? 0);
+        if ($popScope && $id > 0) {
+            $slip = $this->db->queryOne('SELECT pop_id FROM payrolls WHERE id = :id', [':id' => $id]);
+            if ($slip && (int) ($slip['pop_id'] ?? 1) !== $popScope) {
+                Response::error('Akses ditolak: slip gaji milik POP cabang lain.', 403);
+            }
+        }
+        $res = $this->payroll->approvePayroll($id, $actor);
         Response::ok($res, "Slip gaji {$res['slip_no']} telah disetujui (Approved).");
     }
 
-    public function pay(array $actor): never
+    public function pay(array $actor, ?int $popScope = null): never
     {
         $in = Response::input();
-        $res = $this->payroll->payPayroll((int) ($in['id'] ?? 0), $actor);
+        $id = (int) ($in['id'] ?? 0);
+        if ($popScope && $id > 0) {
+            $slip = $this->db->queryOne('SELECT pop_id FROM payrolls WHERE id = :id', [':id' => $id]);
+            if ($slip && (int) ($slip['pop_id'] ?? 1) !== $popScope) {
+                Response::error('Akses ditolak: slip gaji milik POP cabang lain.', 403);
+            }
+        }
+        $res = $this->payroll->payPayroll($id, $actor);
         Response::ok($res, "Gaji {$res['slip_no']} telah dibayar, masuk Buku Kas ({$res['expense_no']}) & notifikasi WA terkirim!");
     }
 

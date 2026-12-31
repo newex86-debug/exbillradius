@@ -45,7 +45,7 @@ class PopController
                         SUM(CASE WHEN status = 'isolated' THEN 1 ELSE 0 END) AS isolated_cnt,
                         SUM(CASE WHEN is_online = 1 THEN 1 ELSE 0 END) AS online_cnt,
                         COALESCE(AVG(rx_power_dbm), -19.5) AS avg_dbm
-                 FROM customers WHERE pop_id = :pid",
+                 FROM customers WHERE pop_id = :pid AND status != 'terminated'",
                 [':pid' => $pid]
             );
 
@@ -58,8 +58,8 @@ class PopController
 
             $inv = $this->db->queryOne(
                 "SELECT COALESCE(SUM(i.total_amount), 0) AS billed,
-                        COALESCE(SUM(CASE WHEN i.status = 'paid' THEN i.total_amount ELSE 0 END), 0) AS collected,
-                        COALESCE(SUM(CASE WHEN i.status IN ('unpaid','overdue') THEN i.total_amount ELSE 0 END), 0) AS outstanding
+                        COALESCE(SUM(COALESCE(i.paid_amount, CASE WHEN i.status = 'paid' THEN i.total_amount ELSE 0 END)), 0) AS collected,
+                        COALESCE(SUM(CASE WHEN i.status IN ('unpaid','partial','overdue') AND i.total_amount > COALESCE(i.paid_amount, 0) THEN (i.total_amount - COALESCE(i.paid_amount, 0)) ELSE 0 END), 0) AS outstanding
                  FROM invoices i JOIN customers c ON c.id = i.customer_id
                  WHERE c.pop_id = :pid AND i.billing_period = :per",
                 [':pid' => $pid, ':per' => $period]
@@ -177,8 +177,10 @@ class PopController
         }
         $usedCust = (int) ($this->db->queryOne('SELECT COUNT(*) AS c FROM customers WHERE pop_id = :id', [':id' => $id])['c'] ?? 0);
         $usedRouter = (int) ($this->db->queryOne('SELECT COUNT(*) AS c FROM routers WHERE pop_id = :id', [':id' => $id])['c'] ?? 0);
-        if ($usedCust > 0 || $usedRouter > 0) {
-            Response::error("POP tidak dapat dihapus karena masih memiliki {$usedCust} pelanggan dan {$usedRouter} router.");
+        $usedOdp = (int) ($this->db->queryOne('SELECT COUNT(*) AS c FROM odp_nodes WHERE pop_id = :id', [':id' => $id])['c'] ?? 0);
+        $usedRes = (int) ($this->db->queryOne('SELECT COUNT(*) AS c FROM resellers WHERE pop_id = :id', [':id' => $id])['c'] ?? 0);
+        if ($usedCust > 0 || $usedRouter > 0 || $usedOdp > 0 || $usedRes > 0) {
+            Response::error("POP tidak dapat dihapus karena masih memiliki {$usedCust} pelanggan, {$usedRouter} router, {$usedOdp} ODP, dan {$usedRes} mitra reseller.");
         }
         $this->db->execute('DELETE FROM pops WHERE id = :id', [':id' => $id]);
         $this->auth->audit((int) $actor['id'], $actor['full_name'], 'POP_DELETE', "Menghapus POP ID #{$id}", 'pop', $id);

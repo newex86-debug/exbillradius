@@ -36,9 +36,9 @@ return static function (Router $router): void {
     $router->authRoute('export_csv', fn (Container $c, array $actor, ?int $popScope) => $c->get('billCtrl')->exportCsv(trim((string) ($_GET['type'] ?? 'payments')), $popScope));
 
     // Payment Gateway Admin Console
-    $router->authRoute('pg_overview', fn (Container $c) => $c->get('pgCtrl')->overview());
-    $router->authRoute('pg_create_tx', fn (Container $c, array $actor) => $c->get('pgCtrl')->createTransaction($actor));
-    $router->authRoute('pg_simulate_paid', fn (Container $c, array $actor) => $c->get('pgCtrl')->simulateWebhookPaid($actor));
+    $router->authRoute('pg_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('pgCtrl')->overview($popScope));
+    $router->authRoute('pg_create_tx', fn (Container $c, array $actor, ?int $popScope) => $c->get('pgCtrl')->createTransaction($actor, $popScope));
+    $router->authRoute('pg_simulate_paid', fn (Container $c, array $actor, ?int $popScope) => $c->get('pgCtrl')->simulateWebhookPaid($actor, $popScope));
     $router->authRoute('pg_channel_save', fn (Container $c, array $actor) => $c->get('pgCtrl')->saveChannel($actor));
     $router->authRoute('pg_config_save', fn (Container $c, array $actor) => $c->get('pgCtrl')->saveConfig($actor));
 

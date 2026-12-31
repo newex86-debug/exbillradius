@@ -1,19 +1,40 @@
 {
-    "app_version": "11.74",
+    "app_version": "11.75",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-31 15:17:47",
-    "fingerprint": "17e75767dbfe",
-    "latest_mtime": "2026-12-31 15:16:44",
+    "generated_at": "2026-12-31 15:33:30",
+    "fingerprint": "a03288bfe370",
+    "latest_mtime": "2026-12-31 15:32:58",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
+        "voucher_saldo": "v11.75",
         "customer_billing": "v11.73",
-        "biller_ppob": "v11.73",
         "cashbook_audit": "v11.73",
-        "system_core": "v11.72"
+        "biller_ppob": "v11.73"
     },
     "commits": [
+        {
+            "hash": "ebbde27",
+            "version": "v11.75",
+            "date": "2026-12-31 15:33",
+            "title": "v11.75: audit Master Data hub (PG auto-expire & POP scope, Packages table fit & 0ms search, MasterData reseller modal fields & staff POP scope, PopController metrics & delete guards, Payroll approve/pay POP scope, single-row hub tab bar)",
+            "modules": [
+                "voucher_saldo",
+                "customer_billing",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Controllers/MasterDataController.php",
+                "app/Controllers/PaymentGatewayController.php",
+                "app/Controllers/PayrollController.php",
+                "app/Controllers/PopController.php",
+                "app/Routes/billing.php",
+                "app/Routes/operations.php",
+                "app/Services/PaymentGatewayService.php",
+                "assets/js/views.js"
+            ]
+        },
         {
             "hash": "f07e726",
             "version": "v11.74",
@@ -250,18 +271,6 @@
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "4acff70",
-            "version": "v11.66",
-            "date": "2026-12-30 22:41",
-            "title": "v11.66: Sync local system_guide_manifest.json",
-            "modules": [
-                "system_core"
-            ],
-            "changed_files": [
-                "storage/system_guide_manifest.json"
             ]
         }
     ]
