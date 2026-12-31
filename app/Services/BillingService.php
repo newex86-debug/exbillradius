@@ -7,14 +7,12 @@ use App\Core\Database;
 class BillingService
 {
     private Database $db;
-    private MikroTikService $mikrotik;
     private NotificationService $notifier;
     private Auth $auth;
 
-    public function __construct(Database $db, MikroTikService $mikrotik, NotificationService $notifier, Auth $auth)
+    public function __construct(Database $db, NotificationService $notifier, Auth $auth)
     {
         $this->db = $db;
-        $this->mikrotik = $mikrotik;
         $this->notifier = $notifier;
         $this->auth = $auth;
     }
@@ -429,22 +427,12 @@ class BillingService
             return $applied;
         }
         $cid = (int) $ctx['customer_id'];
-        $profile = (string) $ctx['mikrotik_profile'];
-        $msgs = [];
-        try {
-            $mtRes = $this->mikrotik->setCustomerProfile($cid, $profile, true);
-            if (!empty($mtRes['message'])) {
-                $msgs[] = $mtRes['message'];
-            }
-        } catch (\Throwable $e) {
-            $msgs[] = 'MikroTik sync tertunda: ' . $e->getMessage();
-        }
         $this->db->update('customers', [
             'is_online'       => 1,
             'current_rx_mbps' => $ctx['rx'],
             'current_tx_mbps' => $ctx['tx'],
         ], 'id = :id', [':id' => $cid]);
-        $applied['mikrotik_sync'] = implode(' + ', $msgs);
+        $applied['mikrotik_sync'] = 'Status layanan diaktifkan kembali (DB)';
         return $applied;
     }
 
@@ -1231,7 +1219,6 @@ class BillingService
             throw new \RuntimeException('Pelanggan tidak ditemukan.');
         }
 
-        $profile = $customer['isolir_profile'] ?: 'ISOLIR-EXPIRED';
         $this->db->update('customers', [
             'status' => 'isolated',
             'is_online' => 0,
@@ -1239,8 +1226,6 @@ class BillingService
             'current_tx_mbps' => 0,
             'isolated_at' => date('Y-m-d H:i:s'),
         ], 'id = :id', [':id' => $customerId]);
-
-        $mtRes = $this->mikrotik->setCustomerProfile($customerId, $profile, true);
 
         $latestInv = $this->db->queryOne(
             "SELECT * FROM invoices WHERE customer_id = :cid AND status != 'paid' ORDER BY due_date ASC LIMIT 1",
@@ -1265,7 +1250,7 @@ class BillingService
             $customerId
         );
 
-        return ['ok' => true, 'customer' => $customer['full_name'], 'mikrotik' => $mtRes['message']];
+        return ['ok' => true, 'customer' => $customer['full_name'], 'mikrotik' => 'Status pelanggan diubah ke Isolir'];
     }
 
     public function activateCustomer(int $customerId, array $actor): array
@@ -1288,8 +1273,6 @@ class BillingService
             'isolated_at' => null,
         ], 'id = :id', [':id' => $customerId]);
 
-        $mtRes = $this->mikrotik->setCustomerProfile($customerId, $customer['mikrotik_profile'] ?: 'PROF-HOME-50M', true);
-
         $this->auth->audit(
             (int) ($actor['id'] ?? 1),
             $actor['full_name'] ?? 'Admin',
@@ -1299,7 +1282,7 @@ class BillingService
             $customerId
         );
 
-        return ['ok' => true, 'customer' => $customer['full_name'], 'mikrotik' => $mtRes['message']];
+        return ['ok' => true, 'customer' => $customer['full_name'], 'mikrotik' => 'Status pelanggan diaktifkan'];
     }
 
     public function createPaymentPromise(int $invoiceId, string $promisedDate, string $reason, bool $autoUnisolir, array $actor, ?int $popScope = null, ?string $serviceAction = null): array
@@ -1961,8 +1944,8 @@ class BillingService
             throw $e;
         }
 
-        // 8. External Network Cut-Off: RouterOS sync
-        $mtRes = $this->mikrotik->terminateCustomerOnRouter($customerId, $reason);
+        // 8. Terminated status noted on local database
+        $mtRes = ['message' => "Pelanggan {$c['full_name']} dihentikan permanen ({$reason})."];
 
         // 9. WhatsApp Notification
         if ($notifyWa && !empty($c['phone'])) {

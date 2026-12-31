@@ -22,16 +22,13 @@ class MigrationService
 
     private Database $db;
     private Auth $auth;
-    private MikroTikService $mikrotik;
 
     public function __construct(
         Database $db,
-        Auth $auth,
-        ?MikroTikService $mikrotik = null
+        Auth $auth
     ) {
         $this->db = $db;
         $this->auth = $auth;
-        $this->mikrotik = $mikrotik ?? new MikroTikService($db);
     }
 
     public function getOverview(?int $popScope = null): array
@@ -405,19 +402,7 @@ class MigrationService
         $detectedFormat = $rawFormat;
 
         if ($sourceSystem === 'mikrotik_live' || $rawFormat === 'live') {
-            $routerId = (int) ($in['router_id'] ?? 0);
-            if ($routerId <= 0) {
-                throw new \InvalidArgumentException('Pilih Router MikroTik sumber terlebih dahulu.');
-            }
-            $router = $this->db->queryOne('SELECT * FROM routers WHERE id = :id', [':id' => $routerId]);
-            if (!$router) {
-                throw new \RuntimeException('Router MikroTik tidak ditemukan.');
-            }
-            $detectedFormat = 'live';
-            $rawRows = $this->mikrotik->pullLiveInventory($router, $entity === 'odp' ? 'customers' : $entity);
-            if (!empty($rawRows)) {
-                $headers = array_keys($rawRows[0]);
-            }
+            throw new \InvalidArgumentException('Penarikan Live RouterOS API telah dinonaktifkan. Gunakan upload file CSV, Backup .rsc, SQL, atau JSON.');
         } else {
             // Strip UTF-8 BOM
             $cleanText = preg_replace('/^\xEF\xBB\xBF/', '', $rawContent) ?? $rawContent;
@@ -1389,7 +1374,7 @@ class MigrationService
     /** @return array{0: int, 1: int, 2: string} [upMbps, downMbps, normalizedRate] */
     private function extractSpeeds(string $rateLimit, int $defUp = 10, int $defDown = 10): array
     {
-        $parsed = $rateLimit !== '' ? MikroTikService::parseRateLimitPair($rateLimit) : null;
+        $parsed = $rateLimit !== '' ? BandwidthHelper::parseRateLimitPair($rateLimit) : null;
         if ($parsed) {
             $up = max(1, (int) ($parsed['up_mbps'] ?? $defUp));
             $down = max(1, (int) ($parsed['down_mbps'] ?? $defDown));

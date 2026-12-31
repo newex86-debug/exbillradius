@@ -11,18 +11,15 @@ class CustomerMonitorService
     private Database $db;
     private Auth $auth;
     private BillingService $billing;
-    private MikroTikService $mikrotik;
 
     public function __construct(
         Database $db,
         Auth $auth,
-        BillingService $billing,
-        MikroTikService $mikrotik
+        BillingService $billing
     ) {
         $this->db = $db;
         $this->auth = $auth;
         $this->billing = $billing;
-        $this->mikrotik = $mikrotik;
     }
 
     public function getMonitorData(?int $popScope = null, array $filters = []): array
@@ -704,8 +701,6 @@ class CustomerMonitorService
                     [':u' => $uMain]
                 );
                 $closedMain = count($openBefore);
-                // Disconnect active session via MikroTikService
-                $this->mikrotik->kickSession($customerId);
                 // Ensure acctsessiontime and case-insensitive radacct rows are finalized cleanly
                 foreach ($openBefore as $or) {
                     $row = $this->db->queryOne('SELECT acctstarttime FROM radacct WHERE radacctid = :id', [':id' => (int) $or['radacctid']]);

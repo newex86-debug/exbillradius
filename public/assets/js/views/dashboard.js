@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=11.86';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=11.87';
 
 let _dashTxTab = 'all';
 
@@ -226,10 +226,9 @@ async function dashboard(el) {
           <div class="card">
             <div class="card-header" style="margin-bottom:6px;">
               <div>
-                <h3 class="card-title">Traffic Core Jaringan</h3>
-                <div class="card-subtitle">Throughput agregat router real-time</div>
+                <h3 class="card-title">Traffic Layanan Aktif</h3>
+                <div class="card-subtitle">Estimasi throughput pelanggan online</div>
               </div>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('noc')">NOC →</button>
             </div>
             <canvas id="liveTrafficCanvas"></canvas>
           </div>

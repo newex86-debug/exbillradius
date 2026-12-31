@@ -4,82 +4,18 @@ namespace App\Controllers;
 use App\Core\Auth;
 use App\Core\Database;
 use App\Core\Response;
-use App\Services\MikroTikService;
 
 class NetworkController
 {
     private Database $db;
     private Auth $auth;
-    private MikroTikService $mikrotik;
 
     public function __construct(
         Database $db,
-        Auth $auth,
-        MikroTikService $mikrotik
+        Auth $auth
     ) {
         $this->db = $db;
         $this->auth = $auth;
-        $this->mikrotik = $mikrotik;
-    }
-
-    public function nocOverview(?int $popId = null): never
-    {
-        $telemetry = $this->mikrotik->getLiveTelemetry();
-        if ($popId && !empty($telemetry['routers'])) {
-            $telemetry['routers'] = array_values(array_filter($telemetry['routers'], fn($r) => (int) ($r['pop_id'] ?? 0) === $popId));
-            $telemetry['total_rx_mbps'] = round(array_sum(array_column($telemetry['routers'], 'rx_mbps')), 2);
-            $telemetry['total_tx_mbps'] = round(array_sum(array_column($telemetry['routers'], 'tx_mbps')), 2);
-        }
-        $sessions = $this->db->query(
-            "SELECT c.id, c.customer_code, c.full_name, c.service_type, c.pppoe_username, c.static_ip, c.mac_address,
-                    c.rx_power_dbm, c.status, c.is_online, c.current_rx_mbps, c.current_tx_mbps,
-                    c.suspend_reason, c.resume_date,
-                    p.name AS package_name, p.speed_down_mbps, p.mikrotik_profile,
-                    r.name AS router_name, r.mode AS router_mode, o.code AS odp_code
-             FROM customers c
-             LEFT JOIN packages p ON p.id = c.package_id
-             LEFT JOIN routers r ON r.id = c.router_id
-             LEFT JOIN odp_nodes o ON o.id = c.odp_id
-             WHERE c.status != 'terminated'"
-             . ($popId ? ' AND c.pop_id = :pid' : '') . "
-             ORDER BY c.is_online DESC, c.current_rx_mbps DESC",
-            $popId ? [':pid' => $popId] : []
-        );
-
-        // Add subtle live fluctuation only for online sessions on simulator routers
-        foreach ($sessions as &$s) {
-            if ((int) $s['is_online'] === 1 && ($s['router_mode'] ?? 'simulator') === 'simulator') {
-                $maxDl = max(10, (float) ($s['speed_down_mbps'] ?? 50));
-                $delta = rand(-25, 28) / 10;
-                $s['current_rx_mbps'] = round(max(1.2, min($maxDl, (float) $s['current_rx_mbps'] + $delta)), 2);
-                $s['current_tx_mbps'] = round(max(0.4, (float) $s['current_tx_mbps'] + (rand(-8, 10) / 10)), 2);
-            }
-        }
-
-        Response::ok([
-            'telemetry' => $telemetry,
-            'sessions' => $sessions,
-        ]);
-    }
-
-    public function kickSession(int $customerId, array $actor): never
-    {
-        $res = $this->mikrotik->kickSession($customerId);
-        if (!$res['ok']) {
-            Response::error($res['message'], 404);
-        }
-        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'SESSION_KICK', $res['message'], 'customer', $customerId);
-        Response::ok($res, $res['message']);
-    }
-
-    public function reconnectSession(int $customerId, array $actor): never
-    {
-        $res = $this->mikrotik->reconnectSession($customerId);
-        if (!$res['ok']) {
-            Response::error($res['message']);
-        }
-        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'SESSION_RECONNECT', $res['message'], 'customer', $customerId);
-        Response::ok($res, $res['message']);
     }
 
     /**

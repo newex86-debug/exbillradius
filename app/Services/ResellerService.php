@@ -798,7 +798,7 @@ class ResellerService
         $valNum = max(1, (int) ($pkg['validity_days'] ?? 1));
         $defaultHours = (($pkg['validity_unit'] ?? 'days') === 'hours') ? $valNum : ($valNum * 24);
         $pkgSec = !empty($pkg['session_duration'])
-            ? (MikroTikService::parseMikrotikDurationToSeconds((string) $pkg['session_duration']) ?: ($defaultHours * 3600))
+            ? (BandwidthHelper::parseMikrotikDurationToSeconds((string) $pkg['session_duration']) ?: ($defaultHours * 3600))
             : ($defaultHours * 3600);
         $hours = ($allowOverride && isset($in['validity_hours']) && (int) $in['validity_hours'] > 0)
             ? max(1, min(8760, (int) $in['validity_hours']))

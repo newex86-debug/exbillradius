@@ -52,14 +52,12 @@ class Container
 
         $c->singleton('db', fn (): Database => $dbInstance ?? Database::getInstance());
         $c->singleton('auth', fn (self $c): Auth => new Auth($c->get('db')));
-        $c->singleton('mikrotik', fn (self $c): \App\Services\MikroTikService => new \App\Services\MikroTikService($c->get('db')));
         $c->singleton('notifier', fn (self $c): \App\Services\NotificationService => new \App\Services\NotificationService($c->get('db')));
         $c->singleton('brandingSvc', fn (self $c): \App\Services\BrandingService => new \App\Services\BrandingService($c->get('db')));
         $c->singleton('ai', fn (self $c): \App\Services\SmartIntelligenceService => new \App\Services\SmartIntelligenceService($c->get('db')));
         $c->singleton('ontStockSvc', fn (self $c): \App\Services\OntStockService => new \App\Services\OntStockService($c->get('db'), $c->get('auth')));
         $c->singleton('billing', fn (self $c): \App\Services\BillingService => new \App\Services\BillingService(
             $c->get('db'),
-            $c->get('mikrotik'),
             $c->get('notifier'),
             $c->get('auth')
         ));
@@ -98,8 +96,7 @@ class Container
         $c->singleton('customerMonitorSvc', fn (self $c): \App\Services\CustomerMonitorService => new \App\Services\CustomerMonitorService(
             $c->get('db'),
             $c->get('auth'),
-            $c->get('billing'),
-            $c->get('mikrotik')
+            $c->get('billing')
         ));
         $c->singleton('pg', function (self $c): \App\Services\PaymentGatewayService {
             $pg = new \App\Services\PaymentGatewayService($c->get('db'), $c->get('billing'), $c->get('auth'));
@@ -126,14 +123,12 @@ class Container
             $c->get('db'),
             $c->get('auth'),
             $c->get('billing'),
-            $c->get('mikrotik'),
             $c->get('notifier'),
             $c->get('cycleSvc')
         ));
         $c->singleton('migrationSvc', fn (self $c): \App\Services\MigrationService => new \App\Services\MigrationService(
             $c->get('db'),
-            $c->get('auth'),
-            $c->get('mikrotik')
+            $c->get('auth')
         ));
         $c->singleton('saasSvc', fn (): \App\Services\SaasService => new \App\Services\SaasService());
         $c->singleton('queue', fn (self $c): QueueService => new QueueService($c));
@@ -141,7 +136,6 @@ class Container
         // Controllers
         $c->singleton('dashCtrl', fn (self $c): \App\Controllers\DashboardController => new \App\Controllers\DashboardController(
             $c->get('db'),
-            $c->get('mikrotik'),
             $c->get('ai')
         ));
         $c->singleton('custCtrl', fn (self $c): \App\Controllers\CustomerController => new \App\Controllers\CustomerController(
@@ -160,8 +154,7 @@ class Container
         ));
         $c->singleton('netCtrl', fn (self $c): \App\Controllers\NetworkController => new \App\Controllers\NetworkController(
             $c->get('db'),
-            $c->get('auth'),
-            $c->get('mikrotik')
+            $c->get('auth')
         ));
         $c->singleton('opsCtrl', fn (self $c): \App\Controllers\OperationsController => new \App\Controllers\OperationsController(
             $c->get('db'),

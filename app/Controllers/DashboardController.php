@@ -3,19 +3,16 @@ namespace App\Controllers;
 
 use App\Core\Database;
 use App\Core\Response;
-use App\Services\MikroTikService;
 use App\Services\SmartIntelligenceService;
 
 class DashboardController
 {
     private Database $db;
-    private MikroTikService $mikrotik;
     private SmartIntelligenceService $ai;
 
-    public function __construct(Database $db, MikroTikService $mikrotik, SmartIntelligenceService $ai)
+    public function __construct(Database $db, SmartIntelligenceService $ai)
     {
         $this->db = $db;
-        $this->mikrotik = $mikrotik;
         $this->ai = $ai;
     }
 
@@ -127,12 +124,18 @@ class DashboardController
             $pArg
         );
 
-        $telemetry = $this->mikrotik->getLiveTelemetry();
-        if ($popId && !empty($telemetry['routers'])) {
-            $telemetry['routers'] = array_values(array_filter($telemetry['routers'], fn($r) => (int) ($r['pop_id'] ?? 0) === $popId));
-            $telemetry['total_rx_mbps'] = round(array_sum(array_column($telemetry['routers'], 'rx_mbps')), 2);
-            $telemetry['total_tx_mbps'] = round(array_sum(array_column($telemetry['routers'], 'tx_mbps')), 2);
-        }
+        $trRow = $this->db->queryOne(
+            "SELECT COALESCE(SUM(CASE WHEN is_online = 1 AND status != 'terminated' THEN current_rx_mbps ELSE 0 END), 0) AS total_rx,
+                    COALESCE(SUM(CASE WHEN is_online = 1 AND status != 'terminated' THEN current_tx_mbps ELSE 0 END), 0) AS total_tx
+             FROM customers" . ($popId ? ' WHERE pop_id = :pid' : ''),
+            $pArg
+        );
+        $telemetry = [
+            'timestamp' => date('H:i:s'),
+            'total_rx_mbps' => round((float) ($trRow['total_rx'] ?? 0), 2),
+            'total_tx_mbps' => round((float) ($trRow['total_tx'] ?? 0), 2),
+            'routers' => [],
+        ];
         $aiData = $this->ai->getFullIntelligence($popId);
 
         $billed = (float) ($invPeriod['billed'] ?? 0);

@@ -4,9 +4,9 @@ namespace App\Controllers;
 use App\Core\Auth;
 use App\Core\Database;
 use App\Core\Response;
+use App\Services\BandwidthHelper;
 use App\Services\BillingService;
 use App\Services\CustomerMonitorService;
-use App\Services\MikroTikService;
 use App\Services\SmartBillingCycleService;
 
 class CustomerController
@@ -961,7 +961,7 @@ class CustomerController
                     $r['validity_value'] = $rawDays;
                 }
             }
-            $r['mikrotik_rate_limit'] = MikroTikService::buildRateLimitString($r);
+            $r['mikrotik_rate_limit'] = BandwidthHelper::buildRateLimitString($r);
         }
         Response::ok($rows);
     }
@@ -1043,7 +1043,7 @@ class CustomerController
             $clearLegacyBurst = true;
         }
         if ($rateLimitStr !== '') {
-            $parsedRate = MikroTikService::parseRateLimitPair($rateLimitStr);
+            $parsedRate = BandwidthHelper::parseRateLimitPair($rateLimitStr);
             if (!$parsedRate) {
                 Response::error("Format Rate Limit '{$rateLimitStr}' tidak valid. Contoh: 4M/4M atau 4M/4M 0/0 0/0 0/0 8 0/0.", 400);
             }
@@ -1093,7 +1093,7 @@ class CustomerController
             $validityValue = 3650;
             $validityUnit = 'days';
         } elseif ($category === 'hotspot' && $sessionDuration !== '') {
-            $secs = MikroTikService::parseMikrotikDurationToSeconds($sessionDuration);
+            $secs = BandwidthHelper::parseMikrotikDurationToSeconds($sessionDuration);
             if ($secs === null || ($secs <= 0 && !$isFreeCustProfile)) {
                 Response::error("Format Durasi Sesi '{$sessionDuration}' tidak valid. Contoh valid: 30m, 1h, 3h, 1d, 7d, 30d.", 400);
             }
@@ -1190,7 +1190,7 @@ class CustomerController
             'is_active'                 => isset($in['is_active']) ? (!empty($in['is_active']) ? 1 : 0) : 1,
         ];
 
-        $rateLimit = MikroTikService::buildRateLimitString($data);
+        $rateLimit = BandwidthHelper::buildRateLimitString($data);
 
         if ($id) {
             $this->db->update('packages', $data, 'id = :id', [':id' => $id]);

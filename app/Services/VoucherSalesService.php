@@ -732,7 +732,7 @@ class VoucherSalesService
                 $valNum = max(1, (int) ($pkg['validity_days'] ?? 1));
                 $defHours = (($pkg['validity_unit'] ?? 'days') === 'hours') ? $valNum : ($valNum * 24);
                 $sessDur = (string) ($pkg['session_duration'] ?? '');
-                $parsedSec = $sessDur !== '' ? MikroTikService::parseMikrotikDurationToSeconds($sessDur) : null;
+                $parsedSec = $sessDur !== '' ? BandwidthHelper::parseMikrotikDurationToSeconds($sessDur) : null;
                 $valSec = ($parsedSec && $parsedSec > 0) ? $parsedSec : ($defHours * 3600);
                 $hours = max(1, (int) ceil($valSec / 3600));
                 $profile = trim((string) ($pkg['mikrotik_profile'] ?? 'PROF-HS-24H')) ?: 'PROF-HS-24H';
@@ -928,7 +928,7 @@ class VoucherSalesService
         $valNum = max(1, (int) ($pkg['validity_days'] ?? 1));
         $defHours = (($pkg['validity_unit'] ?? 'days') === 'hours') ? $valNum : ($valNum * 24);
         $sessDur = (string) ($pkg['session_duration'] ?? '');
-        $parsedSec = $sessDur !== '' ? MikroTikService::parseMikrotikDurationToSeconds($sessDur) : null;
+        $parsedSec = $sessDur !== '' ? BandwidthHelper::parseMikrotikDurationToSeconds($sessDur) : null;
         $valSec = ($parsedSec && $parsedSec > 0) ? $parsedSec : ($defHours * 3600);
         $hours = max(1, (int) ceil($valSec / 3600));
         $profile = trim((string) ($pkg['mikrotik_profile'] ?? 'PROF-HS-24H')) ?: 'PROF-HS-24H';

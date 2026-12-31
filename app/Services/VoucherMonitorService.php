@@ -315,7 +315,7 @@ class VoucherMonitorService
             $v['remaining_seconds'] = $remSeconds;
             $effRate = trim((string) ($v['rate_limit_str'] ?: ($v['pkg_rate_limit'] ?: '')));
             if ($effRate === '' && (!empty($v['speed_up_mbps']) || !empty($v['speed_down_mbps']))) {
-                $effRate = MikroTikService::buildRateLimitString($v);
+                $effRate = BandwidthHelper::buildRateLimitString($v);
             }
             $v['eff_rate_limit'] = $effRate !== '' ? $effRate : 'Default Profil';
 
@@ -639,7 +639,7 @@ class VoucherMonitorService
             throw new \RuntimeException('Masukkan penambahan waktu, kuota, limit speed, atau opsi Reset MAC.');
         }
         if ($rateLimit !== '') {
-            $parsedRate = MikroTikService::parseRateLimitPair($rateLimit);
+            $parsedRate = BandwidthHelper::parseRateLimitPair($rateLimit);
             if (!$parsedRate) {
                 throw new \RuntimeException("Format Limit Speed '{$rateLimit}' tidak valid. Contoh: 5M/10M atau 512k/1M.");
             }
@@ -702,7 +702,7 @@ class VoucherMonitorService
         $defHrs = (($pkg['validity_unit'] ?? 'days') === 'hours') ? $valNum : ($valNum * 24);
         $sessDur = (string) ($pkg['session_duration'] ?? '');
         $valSec = $sessDur !== ''
-            ? (MikroTikService::parseMikrotikDurationToSeconds($sessDur) ?: ($defHrs * 3600))
+            ? (BandwidthHelper::parseMikrotikDurationToSeconds($sessDur) ?: ($defHrs * 3600))
             : ($defHrs * 3600);
         $valHours = $isUnlPkg ? 0 : max(1, (int) ceil($valSec / 3600));
 

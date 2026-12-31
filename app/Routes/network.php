@@ -5,10 +5,7 @@ use App\Core\Container;
 use App\Core\Router;
 
 return static function (Router $router): void {
-    // MikroTik NOC Live Monitor, Session Control & FTTH ODP Map
-    $router->authRoute('noc', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->nocOverview($popScope));
-    $router->authRoute('session_kick', fn (Container $c, array $actor) => $c->get('netCtrl')->kickSession(Router::idParam(), $actor));
-    $router->authRoute('session_reconnect', fn (Container $c, array $actor) => $c->get('netCtrl')->reconnectSession(Router::idParam(), $actor));
+    // FTTH ODP Map, Radar Tikor & Tickets
     $router->authRoute('odps', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->listOdps($popScope));
     $router->authRoute('odp_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->odpOverview($popScope));
     $router->authRoute('odp_save', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->saveOdp($actor, $popScope));

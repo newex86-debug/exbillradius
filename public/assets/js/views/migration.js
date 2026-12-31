@@ -1,7 +1,7 @@
 /**
  * VizBill — Pusat Migrasi Billing Sebelah & FreeRADIUS / MikroTik
  */
-import { api, esc, escJs, toast } from './shared.js?v=11.86';
+import { api, esc, escJs, toast } from './shared.js?v=11.87';
 
 let _migState = {
   source_system: 'rlradius',
@@ -25,7 +25,6 @@ const SOURCE_DEFS = [
   { id: 'mikrotik_rsc', label: 'Backup MikroTik (.rsc)', icon: '📜', desc: '/ppp secret, /ppp profile, /ip hotspot user dari Winbox' },
   { id: 'freeradius_sql', label: 'FreeRADIUS Dump (.sql)', icon: '🛡️', desc: 'INSERT INTO radcheck, radusergroup, radreply' },
   { id: 'daloradius', label: 'PHPNuxBill / Dalo / Excel', icon: '📊', desc: 'Auto-mapping kolom fleksibel dari billing apa pun' },
-  { id: 'mikrotik_live', label: 'Tarik Live RouterOS API', icon: '📡', desc: 'Tarik langsung PPPoE & Hotspot dari router online' },
 ];
 
 const SAMPLE_SNIPPETS = {
@@ -45,7 +44,6 @@ export async function migration(el) {
   const pops = d.pops || [];
   const logs = d.logs || [];
 
-  const isLive = _migState.source_system === 'mikrotik_live';
   const prev = _migState.preview;
   const srcMeta = SOURCE_DEFS.find(s => s.id === _migState.source_system) || SOURCE_DEFS[0];
 
@@ -100,7 +98,7 @@ export async function migration(el) {
               <option value="customers" ${_migState.entity_type === 'customers' ? 'selected' : ''}>👥 Pelanggan (PPPoE, Hotspot Member &amp; Static IP)</option>
               <option value="packages" ${_migState.entity_type === 'packages' ? 'selected' : ''}>⚡ Paket Internet &amp; Profil Bandwidth</option>
               <option value="vouchers" ${_migState.entity_type === 'vouchers' ? 'selected' : ''}>🎫 Stok &amp; Kode Voucher Hotspot</option>
-              ${!isLive ? `<option value="odp" ${_migState.entity_type === 'odp' ? 'selected' : ''}>🗺️ Titik ODP Jaringan FTTH</option>` : ''}
+              <option value="odp" ${_migState.entity_type === 'odp' ? 'selected' : ''}>🗺️ Titik ODP Jaringan FTTH</option>
             </select>
           </div>
           <div class="form-group">
@@ -113,7 +111,7 @@ export async function migration(el) {
           <div class="form-group">
             <label class="form-label">Router MikroTik POP Target (Opsional)</label>
             <select class="input" id="migRouterSel" onchange="Views.onMigFieldChange()">
-              <option value="">-- ${isLive ? 'Pilih Router Sumber API *' : 'Semua / Belum Ditautkan ke Router'} --</option>
+              <option value="">-- Semua / Opsional --</option>
               ${routers.map(r => `<option value="${r.id}" ${String(_migState.router_id) === String(r.id) ? 'selected' : ''}>${esc(r.name)} (${esc(r.host)} • ${esc(r.mode)})</option>`).join('')}
             </select>
           </div>
@@ -147,13 +145,8 @@ export async function migration(el) {
         </div>
 
         <!-- STEP 3: INPUT DATA / FILE -->
-        <div style="font-weight:800;font-size:14px;margin-bottom:8px;">3. ${isLive ? 'Tarik Data Langsung dari MikroTik API' : `Upload File atau Tempel Data (${esc(srcMeta.label)})`}</div>
-        ${isLive ? `
-          <div style="padding:14px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12.5px;margin-bottom:12px;">
-            📡 Pilih router bermode <b>Live RouterOS API</b> pada dropdown <i>Router MikroTik POP</i> di atas, lalu klik <b>Analisa &amp; Tarik Preview</b>. Sistem membaca <code>/ppp/secret</code>, <code>/ppp/profile</code>, atau <code>/ip/hotspot/user</code> secara real-time sebelum disimpan ke database.
-          </div>
-        ` : `
-          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+        <div style="font-weight:800;font-size:14px;margin-bottom:8px;">3. Upload File atau Tempel Data (${esc(srcMeta.label)})</div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
             <input type="file" id="migFileInput" class="input" style="max-width:340px;" accept=".csv,.txt,.rsc,.sql,.json">
             <select id="migFmtSel" class="input" style="max-width:190px;" onchange="Views.onMigFieldChange()">
               <option value="auto" ${_migState.source_format === 'auto' ? 'selected' : ''}>Deteksi Format Otomatis</option>
@@ -165,7 +158,6 @@ export async function migration(el) {
             <button type="button" class="btn btn-ghost btn-sm" onclick="Views.loadMigrationSample()">📄 Muat Contoh Data</button>
           </div>
           <textarea id="migRawBox" class="input mono" rows="6" style="font-size:11.5px;margin-bottom:12px;" placeholder="Tempelkan isi CSV / script .rsc / INSERT INTO radcheck .sql / JSON di sini, atau pilih file di atas...">${esc(_migState.raw_content)}</textarea>
-        `}
 
         <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">
           <button type="button" class="btn btn-primary" onclick="Views.runMigrationPreview()">🔍 Analisa &amp; Preview (Dry-Run Aman)</button>
@@ -353,9 +345,6 @@ function setMigrationSource(srcId) {
   _migState.source_format = 'auto';
   _migState.preview = null;
   _migState.column_map = {};
-  if (srcId === 'mikrotik_live' && _migState.entity_type === 'odp') {
-    _migState.entity_type = 'customers';
-  }
   const el = document.getElementById('hubSubContent') || document.getElementById('viewContainer');
   if (el) migration(el);
 }

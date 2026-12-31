@@ -32,7 +32,6 @@ class BookingService
     private Database $db;
     private Auth $auth;
     private BillingService $billing;
-    private MikroTikService $mikrotik;
     private NotificationService $notifier;
     private SmartBillingCycleService $cycleSvc;
 
@@ -40,14 +39,12 @@ class BookingService
         Database $db,
         Auth $auth,
         BillingService $billing,
-        MikroTikService $mikrotik,
         NotificationService $notifier,
         SmartBillingCycleService $cycleSvc
     ) {
         $this->db = $db;
         $this->auth = $auth;
         $this->billing = $billing;
-        $this->mikrotik = $mikrotik;
         $this->notifier = $notifier;
         $this->cycleSvc = $cycleSvc;
     }
@@ -2067,17 +2064,7 @@ class BookingService
             $this->db->update('customers', ['installation_paid' => 1], 'id = :id', [':id' => $customerId]);
         }
 
-        // Provision MikroTik profile (non-blocking if live router unreachable)
-        $mikrotikRes = null;
-        try {
-            $defaultProf = $isHotspot ? 'PROF-HS-24H' : 'PROF-HOME-50M';
-            $targetProfile = $initialCustStatus === 'isolated'
-                ? $isolirProfile
-                : (string) ($b['mikrotik_profile'] ?: $defaultProf);
-            $mikrotikRes = $this->mikrotik->setCustomerProfile($customerId, $targetProfile, false);
-        } catch (\Throwable $e) {
-            $mikrotikRes = ['ok' => false, 'message' => $e->getMessage()];
-        }
+        $mikrotikRes = ['ok' => true, 'message' => 'Aktivasi pelanggan selesai di database lokal'];
 
         // Send WhatsApp activation notification
         if (!isset($in['notify_wa']) || !empty($in['notify_wa'])) {
