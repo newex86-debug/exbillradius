@@ -9,7 +9,7 @@ use App\Core\Database;
  * Supports: Tripay, Midtrans, Xendit, Duitku
  * - Real HTTP API calls in Production mode + Authentic Sandbox/Simulator mode
  * - Cryptographic Webhook Signature Verification (HMAC-SHA256, SHA-512, X-Callback-Token, MD5)
- * - Automatic Invoice Settlement + Auto Un-Isolir + FreeRADIUS CoA + WhatsApp Receipt
+ * - Automatic Invoice Settlement + Auto Un-Isolir + EXRadius CoA + WhatsApp Receipt
  */
 class PaymentGatewayService
 {
@@ -373,7 +373,7 @@ class PaymentGatewayService
                     ], 'id = :id', [':id' => (int) $tx['topup_request_id']]);
                 }
             } else {
-                // Settle Invoice via BillingService (automatically runs Auto Un-Isolir + FreeRADIUS + MikroTik + WA!)
+                // Settle Invoice via BillingService (automatically runs Auto Un-Isolir + EXRadius + MikroTik + WA!)
                 $inv = $this->db->queryOne('SELECT status FROM invoices WHERE id = :id', [':id' => $tx['invoice_id']]);
                 if ($inv && $inv['status'] !== 'paid') {
                     $settlementInfo = $this->billing->payInvoice(
@@ -426,7 +426,7 @@ class PaymentGatewayService
                 $balTxt = isset($settlementInfo['balance_after']) ? ' • Saldo kini Rp ' . number_format((float) $settlementInfo['balance_after'], 0, ',', '.') : '';
                 $msg = 'Top-up Deposit Otomatis BERHASIL! +Rp ' . number_format((float) $tx['amount'], 0, ',', '.') . $balTxt;
             } else {
-                $msg = 'Webhook PAID terverifikasi! Invoice ' . $tx['merchant_ref'] . ' LUNAS' . (!empty($settlementInfo['auto_reactivated']) ? ' + Layanan Otomatis Aktif (Auto Un-Isolir & FreeRADIUS)!' : '.');
+                $msg = 'Webhook PAID terverifikasi! Invoice ' . $tx['merchant_ref'] . ' LUNAS' . (!empty($settlementInfo['auto_reactivated']) ? ' + Layanan Otomatis Aktif (Auto Un-Isolir & EXRadius)!' : '.');
             }
         }
 

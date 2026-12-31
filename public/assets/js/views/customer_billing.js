@@ -1,7 +1,7 @@
 /**
  * VizBill — Penagihan Pelanggan (Menu Penagih / Kolektor Tagihan Internet)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.79';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.80';
 
 let _cbScope = 'global';
 let _cbTab = 'unpaid';
@@ -583,7 +583,7 @@ function openCustPromiseModal(invoiceId) {
         defaultAction: 'on',
         title: 'Status Internet Selama Janji Bayar',
         onDesc: 'Aktifkan / buka isolir & lindungi s/d tanggal janji bayar',
-        offDesc: 'Matikan / tetap isolir FreeRADIUS & MikroTik hingga lunas',
+        offDesc: 'Matikan / tetap isolir EXRadius & MikroTik hingga lunas',
       })}
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
@@ -1056,7 +1056,7 @@ async function validateCustomerSettlement(paymentId, receiptNo, customerName, am
       ? `<div>🏷️ <b>Diskon Pelunasan:</b> <span class="mono" style="color:var(--amber);font-weight:800;">-${fmtRp(d)}</span> • Total Terlunasi: <b>${fmtRp(settled)}</b> (Kas masuk <b>${fmtRp(cashPaid)}</b>)</div>`
       : '';
     const svcInfo = full
-      ? (isIso ? ' + <span style="color:var(--emerald);font-weight:800;">⚡ Auto Un-Isolir &amp; Sync FreeRADIUS/MikroTik!</span>' : '')
+      ? (isIso ? ' + <span style="color:var(--emerald);font-weight:800;">⚡ Auto Un-Isolir &amp; Sync EXRadius/MikroTik!</span>' : '')
       : (row.service_action === 'on'
           ? ` • <span style="color:#059669;font-weight:800;">🟢 Internet Nyala${row.service_shield_until ? ` (bebas isolir s/d ${esc(row.service_shield_until)})` : ''}</span>`
           : (row.service_action === 'off'

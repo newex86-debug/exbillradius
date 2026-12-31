@@ -408,7 +408,7 @@ class BillingService
     }
 
     /**
-     * Execute MikroTik & FreeRADIUS un-isolir or isolir AFTER database transaction commit so router errors never roll back confirmed cash.
+     * Execute MikroTik & EXRadius un-isolir or isolir AFTER database transaction commit so router errors never roll back confirmed cash.
      */
     private function syncAutoUnisolirNetwork(array $applied): array
     {
@@ -456,7 +456,7 @@ class BillingService
                     'current_rx_mbps' => $ctx['rx'],
                     'current_tx_mbps' => $ctx['tx'],
                 ], 'id = :id', [':id' => $cid]);
-                $msgs[] = 'FreeRADIUS Group & CoA PoD synced';
+                $msgs[] = 'EXRadius Group & CoA PoD synced';
             } catch (\Throwable $e) {
                 $msgs[] = 'RADIUS sync note: ' . $e->getMessage();
             }
@@ -2003,7 +2003,7 @@ class BillingService
             throw $e;
         }
 
-        // 8. External Network Cut-Off: FreeRADIUS CoA/PoD + delete radcheck/radreply/radusergroup + RouterOS sync
+        // 8. External Network Cut-Off: EXRadius CoA/PoD + delete radcheck/radreply/radusergroup + RouterOS sync
         $podRes = null;
         if ($this->radius && !empty($c['pppoe_username'])) {
             $podRes = $this->radius->sendCoaDisconnect((string) $c['pppoe_username'], 'Stop Permanen / Terminasi');

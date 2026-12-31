@@ -228,7 +228,7 @@ class NetworkController
         $this->db->execute('DELETE FROM nas WHERE router_id = :rid', [':rid' => $id]);
         $this->db->execute('DELETE FROM routers WHERE id = :id', [':id' => $id]);
         $this->auth->audit((int) $actor['id'], $actor['full_name'], 'ROUTER_DELETE', "Menghapus Router MikroTik {$r['name']} ({$r['host']}) + NAS RADIUS", 'router', $id);
-        Response::ok(['id' => $id], "Router {$r['name']} & entri NAS FreeRADIUS berhasil dihapus.");
+        Response::ok(['id' => $id], "Router {$r['name']} & entri NAS EXRadius berhasil dihapus.");
     }
 
     public function testRouter(int $id, array $actor): never

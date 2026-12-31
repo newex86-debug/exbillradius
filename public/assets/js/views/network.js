@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=11.79';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=11.80';
 
 let _routerSearch = '';
 let _routerAreaFilter = '';
@@ -252,7 +252,7 @@ function renderRouterDirectory(el, d, embedded = false, keepSearchFocus = false)
     ${embedded ? `
       <div class="toolbar" style="margin-bottom:10px;flex-wrap:wrap;gap:8px;">
         <div class="text-secondary">
-          Daftar perangkat MikroTik &amp; sinkronisasi otomatis ke tabel <code class="mono">nas</code> FreeRADIUS (${Number(st.online_routers ?? 0)} / ${st.total_routers ?? list.length} Online • ${st.covered_areas ?? 0}/${st.total_areas ?? 0} Area Tercover).
+          Daftar perangkat MikroTik &amp; sinkronisasi otomatis ke tabel <code class="mono">nas</code> EXRadius (${Number(st.online_routers ?? 0)} / ${st.total_routers ?? list.length} Online • ${st.covered_areas ?? 0}/${st.total_areas ?? 0} Area Tercover).
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-ghost btn-sm" onclick="Views.switchRadiusTab('nas')">⇄ NAS Clients (${nasList.length})</button>
@@ -380,7 +380,7 @@ function renderRouterDirectory(el, d, embedded = false, keepSearchFocus = false)
         </table>
       </div>
       <div style="padding:10px 16px;border-top:1px solid var(--border);font-size:11.5px;" class="text-muted">
-        Menampilkan <b>${filtered.length}</b> dari <b>${list.length}</b> Router MikroTik (otomatis terhubung ke FreeRADIUS NAS)
+        Menampilkan <b>${filtered.length}</b> dari <b>${list.length}</b> Router MikroTik (otomatis terhubung ke EXRadius NAS)
       </div>
     </div>
   `;
@@ -567,7 +567,7 @@ async function noc(el) {
 
     <div class="card">
       <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-        <div><h3 class="card-title">Active PPPoE, Hotspot &amp; Dedicated Sessions</h3><div class="card-subtitle">Monitor pemakaian bandwidth pelanggan &amp; kontrol sesi langsung ke FreeRADIUS / RouterOS</div></div>
+        <div><h3 class="card-title">Active PPPoE, Hotspot &amp; Dedicated Sessions</h3><div class="card-subtitle">Monitor pemakaian bandwidth pelanggan &amp; kontrol sesi langsung ke EXRadius / RouterOS</div></div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <input id="nocSessSearchInp" class="input" style="min-width:210px;padding:6px 10px;font-size:12px;" value="${esc(_nocSessSearch)}" placeholder="Cari pelanggan / PPPoE / router...">
           <select id="nocSessFilterSel" class="input" style="width:auto;padding:6px 10px;font-size:12px;">
@@ -776,7 +776,7 @@ async function openRouterModal(existing = null) {
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px;border-top:1px solid var(--border);">
           <div>
             <div style="font-weight:700;font-size:13px;">🛡 Auto Mirror Backup PPPoE &amp; Hotspot Lokal</div>
-            <div class="text-muted" style="font-size:11.5px;line-height:1.45;">Menyimpan salinan PPPoE Secret &amp; Hotspot User di router dalam kondisi <b>disabled (standby)</b> agar otomatis siap dipakai saat FreeRADIUS gangguan tanpa mengganggu monitoring RADIUS saat normal.</div>
+            <div class="text-muted" style="font-size:11.5px;line-height:1.45;">Menyimpan salinan PPPoE Secret &amp; Hotspot User di router dalam kondisi <b>disabled (standby)</b> agar otomatis siap dipakai saat EXRadius gangguan tanpa mengganggu monitoring RADIUS saat normal.</div>
           </div>
           <label class="inv-switch" title="Aktif/Nonaktifkan Auto Mirror Backup">
             <input type="checkbox" name="auto_mirror_backup" value="1" ${initMirror ? 'checked' : ''}>
@@ -786,7 +786,7 @@ async function openRouterModal(existing = null) {
 
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px;margin-top:10px;border-top:1px dashed var(--border);">
           <div>
-            <div style="font-weight:700;font-size:12.5px;">⚡ Auto-Failover Darurat Saat FreeRADIUS Terputus</div>
+            <div style="font-weight:700;font-size:12.5px;">⚡ Auto-Failover Darurat Saat EXRadius Terputus</div>
             <div class="text-muted" style="font-size:11px;">Mengizinkan peralihan otomatis ke secret lokal standby saat server RADIUS tidak terjangkau.</div>
           </div>
           <label class="inv-switch inv-switch-sm" title="Aktif/Nonaktifkan Auto-Failover">
@@ -897,7 +897,7 @@ async function openRouterModal(existing = null) {
 }
 
 async function deleteRouter(id, name) {
-  if (!confirm(`Hapus router "${name}" beserta entri NAS FreeRADIUS-nya?\n\nPastikan tidak ada pelanggan aktif yang masih terhubung ke router ini.`)) return;
+  if (!confirm(`Hapus router "${name}" beserta entri NAS EXRadius-nya?\n\nPastikan tidak ada pelanggan aktif yang masih terhubung ke router ini.`)) return;
   try {
     const res = await api('router_delete', { method: 'POST', body: { id } });
     closeModal();
@@ -1732,7 +1732,7 @@ async function updateTicketStatus(id, status, assignedTo) {
 
 
 // =========================================================================
-// 13. FULL FREERADIUS 3.x & NAS SERVER CONSOLE
+// 13. FULL EXRADIUS & NAS SERVER CONSOLE
 // =========================================================================
 let _radiusTab = 'nas';
 let _radiusScriptMode = 'vpn';
@@ -1794,7 +1794,7 @@ async function radius(el, tab = null) {
     window._nasCache = d.nas || [];
     tabBody = `
       <div class="toolbar">
-        <div class="text-secondary">Router NAS terdaftar di tabel <code class="mono">nas</code> FreeRADIUS (Auth :${st.auth_port} / Acct :${st.acct_port} / CoA :${st.coa_port}). <b>Tip:</b> Tambah MikroTik baru lewat tab <b>Data Router MikroTik</b> agar otomatis terdaftar sebagai NAS.</div>
+        <div class="text-secondary">Router NAS terdaftar di tabel <code class="mono">nas</code> EXRadius (Auth :${st.auth_port} / Acct :${st.acct_port} / CoA :${st.coa_port}). <b>Tip:</b> Tambah MikroTik baru lewat tab <b>Data Router MikroTik</b> agar otomatis terdaftar sebagai NAS.</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn btn-primary btn-sm" onclick="Views.switchRadiusTab('routers')">🖧 Data Router MikroTik (${routersList.length})</button>
           <button class="btn btn-ghost btn-sm" onclick="Views.openNasModal()">+ Tambah NAS Manual</button>
@@ -1979,7 +1979,7 @@ async function radius(el, tab = null) {
         </div>
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <b>2. Konfigurasi FreeRADIUS 3.x &amp; Firewall VPS</b>
+            <b>2. Konfigurasi EXRadius &amp; Firewall VPS</b>
             <button class="btn btn-ghost btn-sm" onclick="Views.copyCode('frSqlConf')">📋 Salin Config</button>
           </div>
           <textarea id="frSqlConf" class="input mono" style="min-height:330px;font-size:11.5px;line-height:1.55;" readonly>${esc(d.freeradius_sql_conf)}</textarea>
@@ -2001,7 +2001,7 @@ async function radius(el, tab = null) {
     <div class="ai-banner">
       <div>
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
-          <span class="badge badge-success">● FREERADIUS 3.x MULTI-POP READY</span>
+          <span class="badge badge-success">● EXRADIUS MULTI-POP READY</span>
           ${connModeBadge}
           <span class="badge badge-info mono">${esc(activePopLabel)}</span>
           <span class="badge ${isLockedPop ? 'badge-warning' : 'badge-purple'}">${isLockedPop ? '🔒 Kunci Login per POP (NAS-IP-Address)' : '🌐 Roaming Lintas POP Aktif'}</span>
@@ -2078,7 +2078,7 @@ async function radius(el, tab = null) {
           ${tabBtn('radacct', `Accounting & CoA (${st.online_sessions} Online)`)}
           ${tabBtn('postauth', `Auth Logs (${d.radpostauth.length})`)}
           ${tabBtn('attrs', 'Group & User Attributes')}
-          ${tabBtn('scripts', '⚙ Script MikroTik & FreeRADIUS')}
+          ${tabBtn('scripts', '⚙ Script MikroTik & EXRadius')}
         </div>
       </div>
       ${tabBody}
@@ -2259,7 +2259,7 @@ async function openNasModal(existing = null) {
   const radCfg = window._radiusConfigCache || {};
   const defSecret = n.secret || radCfg.default_secret || 'NexaRadiusSecret2026!';
 
-  openModal(n.id ? `Edit NAS Client — ${n.shortname}` : 'Tambah Router NAS FreeRADIUS (VPN / IP Public)', `
+  openModal(n.id ? `Edit NAS Client — ${n.shortname}` : 'Tambah Router NAS EXRadius (VPN / IP Public)', `
     <form id="nasForm">
       <input type="hidden" name="id" value="${n.id || ''}">
       <input type="hidden" id="nasConnTypeHid" name="connection_type" value="${initConn}">
@@ -2419,7 +2419,7 @@ async function openNasModal(existing = null) {
 }
 
 async function deleteNas(id) {
-  if (!confirm('Hapus NAS client ini dari FreeRADIUS?')) return;
+  if (!confirm('Hapus NAS client ini dari EXRadius?')) return;
   try {
     const res = await api('radius_nas_delete', { method: 'POST', body: { id } });
     toast(res.message, 'success');

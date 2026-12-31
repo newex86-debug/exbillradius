@@ -1,18 +1,39 @@
 {
-    "app_version": "11.79",
+    "app_version": "11.80",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-31 21:07:43",
-    "fingerprint": "c62730f45a9c",
-    "latest_mtime": "2026-12-31 21:07:40",
+    "generated_at": "2026-12-31 21:19:30",
+    "fingerprint": "9af98464a409",
+    "latest_mtime": "2026-12-31 21:19:27",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v11.76",
-        "biller_ppob": "v11.76",
+        "customer_billing": "v11.77",
+        "biller_ppob": "v11.77",
         "cashbook_audit": "v11.77"
     },
     "commits": [
+        {
+            "hash": "c3f90cc",
+            "version": "v11.79",
+            "date": "2026-12-31 21:07",
+            "title": "v11.79: Multi-POP audit fixes",
+            "modules": [
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Controllers/PopController.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "31f8a52",
             "version": "v11.78",
@@ -268,18 +289,6 @@
                 "assets/js/views/bookings.js",
                 "assets/js/views/customer_billing.js",
                 "assets/js/views/customer_monitor.js"
-            ]
-        },
-        {
-            "hash": "b628a74",
-            "version": "v11.68",
-            "date": "2026-12-30 23:17",
-            "title": "v11.68: Sync local system_guide_manifest.json",
-            "modules": [
-                "system_core"
-            ],
-            "changed_files": [
-                "storage/system_guide_manifest.json"
             ]
         }
     ]

@@ -1,7 +1,7 @@
 /**
  * VizBill — Unified Tabbed Hub Views (Jaringan & NOC, Master Data, Komunikasi & Sistem)
  */
-import { esc } from './shared.js?v=11.79';
+import { esc } from './shared.js?v=11.80';
 
 const HUB_DEFS = {
   voucher_hub: {
@@ -35,7 +35,7 @@ const HUB_DEFS = {
   },
   network_hub: {
     title: 'RADIUS, NAS & Router',
-    subtitle: 'FreeRADIUS 3.x, NAS Clients, Data Router MikroTik, Accounting & Script Generator',
+    subtitle: 'EXRadius, NAS Clients, Data Router MikroTik, Accounting & Script Generator',
     tabs: [
       { id: 'radius',      label: 'RADIUS, NAS & Router',   icon: '🛡️', badge: 'AAA' },
     ],

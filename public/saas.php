@@ -15,7 +15,7 @@ $h = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sewa Aplikasi Billing ISP &amp; FreeRADIUS — Daftar Instan</title>
+  <title>Sewa Aplikasi Billing ISP &amp; EXRadius — Daftar Instan</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <style>
     :root { --bg:#f4f7fb; --card:#ffffff; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --accent:#4f46e5; --emerald:#059669; }

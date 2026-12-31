@@ -845,7 +845,7 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
               </div>
               <div class="form-group" style="grid-column:1/-1;margin-top:2px;">
                 <div style="padding:8px 12px;border-radius:10px;background:rgba(56,189,248,0.06);border:1px solid rgba(56,189,248,0.2);font-size:11.5px;color:var(--text-secondary);">
-                  🛡 <b style="color:var(--accent);">FreeRADIUS Terpusat:</b> Voucher otomatis tersinkron ke server RADIUS &amp; langsung bisa digunakan di seluruh jaringan NAS Hotspot tanpa perlu pilih router.
+                  🛡 <b style="color:var(--accent);">EXRadius Terpusat:</b> Voucher otomatis tersinkron ke server RADIUS &amp; langsung bisa digunakan di seluruh jaringan NAS Hotspot tanpa perlu pilih router.
                 </div>
               </div>
             </div>

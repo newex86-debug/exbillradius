@@ -1,7 +1,7 @@
 /**
  * VizBill — Pelanggan Online & Offline Monitor (PPPoE, Hotspot/Member & Bonus Hotspot)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderMicroCards, getInitials, EXEC_ICONS } from './shared.js?v=11.79';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderMicroCards, getInitials, EXEC_ICONS } from './shared.js?v=11.80';
 
 let _cmTab = 'online';
 let _cmMode = 'all';
@@ -452,7 +452,7 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
                         ${(ls === 'online' || ls === 'offline') ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.openCustomerServiceModal(${c.id})" title="Ubah Mode / Paket / Speed CoA / Bonus Hotspot">🎚️ Edit</button>` : ''}
                         ${(ls === 'online' || ls === 'offline') ? `<button type="button" class="btn btn-ghost btn-sm" style="color:#b45309;" onclick="Views.openCustomerMonitorIsolateModal(${c.id}, '${escJs(c.full_name)}')" title="Isolir Pelanggan">🔒 Isolir</button>` : ''}
                         ${(ls === 'online' || ls === 'offline') ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.openCustomerMonitorSuspendModal(${c.id}, '${escJs(c.full_name)}')" title="Cuti / Stop Sementara">⏸️</button>` : ''}
-                        <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openCustomerMonitorDetail(${c.id})" title="Detail Sesi radacct, Atribut FreeRADIUS &amp; Log Auth">🔍</button>
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openCustomerMonitorDetail(${c.id})" title="Detail Sesi radacct, Atribut EXRadius &amp; Log Auth">🔍</button>
                       </div>
                     </td>
                   </tr>`;
@@ -611,7 +611,7 @@ async function connectCustomerNow(id, target = 'main') {
 }
 
 async function activateCustomerMonitorNow(id, name) {
-  if (!confirm(`Aktifkan kembali layanan & sinkronkan FreeRADIUS untuk "${name}"?`)) return;
+  if (!confirm(`Aktifkan kembali layanan & sinkronkan EXRadius untuk "${name}"?`)) return;
   try {
     const res = await api('customer_monitor_activate', { method: 'POST', body: { id } });
     toast(res.message, 'success');
@@ -666,7 +666,7 @@ function openCustomerMonitorSuspendModal(id, name) {
     <form id="cmSuspForm">
       <input type="hidden" name="id" value="${id}">
       <div style="padding:10px 12px;border-radius:10px;background:rgba(244,63,94,0.07);border:1px solid rgba(244,63,94,0.28);margin-bottom:12px;font-size:12.5px;">
-        Autentikasi FreeRADIUS akan diset ke <code class="mono">Auth-Type := Reject</code> dan sesi aktif diputus hingga diaktifkan kembali.
+        Autentikasi EXRadius akan diset ke <code class="mono">Auth-Type := Reject</code> dan sesi aktif diputus hingga diaktifkan kembali.
       </div>
       <div class="form-group">
         <label class="form-label">Alasan Cuti / Suspend *</label>
@@ -778,7 +778,7 @@ async function openCustomerServiceModal(id) {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-primary">✓ Simpan &amp; Sync FreeRADIUS</button>
+        <button type="submit" class="btn btn-primary">✓ Simpan &amp; Sync EXRadius</button>
       </div>
     </form>
   `, 580);
@@ -824,7 +824,7 @@ async function openCustomerMonitorDetail(id) {
     const rg = d.radusergroup || [];
     const invs = d.unpaid_invoices || [];
 
-    openModal(`🔍 Detail Sesi &amp; FreeRADIUS — ${esc(c.full_name)}`, `
+    openModal(`🔍 Detail Sesi &amp; EXRadius — ${esc(c.full_name)}`, `
       <div style="padding:11px 13px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:12px;">
         <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
           <div>
@@ -850,7 +850,7 @@ async function openCustomerMonitorDetail(id) {
 
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:12px;">
         <div style="padding:9px 11px;border-radius:10px;border:1px solid var(--border);font-size:11px;">
-          <div style="font-weight:700;margin-bottom:4px;">Group FreeRADIUS (radusergroup)</div>
+          <div style="font-weight:700;margin-bottom:4px;">Group EXRadius (radusergroup)</div>
           ${rg.length ? rg.map(g => `<div class="mono">${esc(g.username)} → <b>${esc(g.groupname)}</b></div>`).join('') : '<div class="text-muted">Belum terdaftar di radusergroup</div>'}
         </div>
         <div style="padding:9px 11px;border-radius:10px;border:1px solid var(--border);font-size:11px;">

@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=11.79';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=11.80';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE
@@ -424,7 +424,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                     ${es === 'suspended' || es === 'expired'
                       ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.setSaasTenantStatus(${t.id}, 'activate')">▶ Aktifkan</button>`
                       : `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);" onclick="Views.setSaasTenantStatus(${t.id}, 'suspend')">⏸ Suspend</button>`}
-                    <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openSaasInfraModal(${t.id})" title="Panduan Nginx & FreeRADIUS Tenant">⚙ VPS</button>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openSaasInfraModal(${t.id})" title="Panduan Nginx & EXRadius Tenant">⚙ VPS</button>
                     ${rootDom ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.syncSaasTenantDns(${t.id})" title="Buat / Sinkronkan Record DNS Subdomain">🌐 DNS</button>` : ''}
                     <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openSaasTenantModalById(${t.id})">Edit</button>
                     <button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteSaasTenant(${t.id}, '${escJs(t.company_name)}')">✕</button>
@@ -1410,7 +1410,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
       <div>
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
           <span class="badge badge-success">💼 PLATFORM PENYEWAAN BILLING ISP (SAAS)</span>
-          <span class="badge badge-info mono">Isolasi DB-per-Tenant • FreeRADIUS Terpisah</span>
+          <span class="badge badge-info mono">Isolasi DB-per-Tenant • EXRadius Terpisah</span>
         </div>
         <div style="font-size:13px;font-weight:700;">Kelola ISP penyewa, batas kuota paket, auto-suspend masa aktif, &amp; portal pendaftaran mandiri.</div>
       </div>
@@ -2646,14 +2646,14 @@ async function openSaasInfraModal(tenantId) {
   try {
     const res = await api('saas_infra_guide', { params: { id: tenantId } });
     const d = res.data || {};
-    openModal(`⚙ Panduan Deploy VPS & FreeRADIUS — ${esc(d.tenant?.slug || '')}`, `
-      <div class="text-muted" style="font-size:12px;margin-bottom:10px;">Gunakan konfigurasi di bawah ini jika ingin menjalankan wildcard subdomain otomatis di VPS Linux (Nginx + FreeRADIUS).</div>
+    openModal(`⚙ Panduan Deploy VPS & EXRadius — ${esc(d.tenant?.slug || '')}`, `
+      <div class="text-muted" style="font-size:12px;margin-bottom:10px;">Gunakan konfigurasi di bawah ini jika ingin menjalankan wildcard subdomain otomatis di VPS Linux (Nginx + EXRadius).</div>
       <div style="margin-bottom:12px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><b>1. Nginx Wildcard Subdomain</b><button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyCode('saasNginxBox')">📋 Salin</button></div>
         <textarea id="saasNginxBox" class="input mono" style="min-height:160px;font-size:11px;" readonly>${esc(d.nginx_conf || '')}</textarea>
       </div>
       <div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><b>2. Isolasi FreeRADIUS SQL per Tenant</b><button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyCode('saasFrBox')">📋 Salin</button></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><b>2. Isolasi EXRadius SQL per Tenant</b><button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyCode('saasFrBox')">📋 Salin</button></div>
         <textarea id="saasFrBox" class="input mono" style="min-height:145px;font-size:11px;" readonly>${esc(d.freeradius_conf || '')}</textarea>
       </div>
     `, 720);

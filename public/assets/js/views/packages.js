@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=11.79';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=11.80';
 
 // =========================================================================
 // 4. PAKET INTERNET & LAYANAN (MODERN ISP PACKAGE CONFIGURATION ENGINE)
@@ -177,7 +177,7 @@ function renderPackagesView(el) {
       <div class="kpi-card">
         <div class="kpi-label">Total Pelanggan Terdaftar</div>
         <div class="kpi-value" style="color:var(--emerald);margin-top:6px;">${totalSubs}</div>
-        <div class="kpi-meta">Tersinkron ke grup FreeRADIUS &amp; MikroTik</div>
+        <div class="kpi-meta">Tersinkron ke grup EXRadius &amp; MikroTik</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Estimasi MRR Bulanan</div>
@@ -413,7 +413,7 @@ function openPackageModal(existing = null, isDuplicate = false) {
     isEdit ? `Konfigurasi Paket — ${p.name}` : (isDuplicate ? `Duplikat Paket — ${p.name}` : 'Konfigurasi Paket Baru'),
     `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:-8px 0 14px;">
-      <span class="text-muted" style="font-size:12px;">ISP Package Configuration Tool &bull; Sinkron otomatis ke FreeRADIUS &amp; MikroTik</span>
+      <span class="text-muted" style="font-size:12px;">ISP Package Configuration Tool &bull; Sinkron otomatis ke EXRadius &amp; MikroTik</span>
       ${!isEdit ? `
       <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
         <span class="text-muted" style="font-size:11px;font-weight:700;">Preset Cepat:</span>
@@ -511,7 +511,7 @@ function openPackageModal(existing = null, isDuplicate = false) {
                 <input id="pkgRateStr" class="input mono" name="rate_limit_str" value="${esc(p.rate_limit_str || '')}" placeholder="Contoh: 4M/4M 0/0 0/0 0/0 8 0/0" autocomplete="off">
                 <button type="button" id="btnCopyRateStr" class="btn btn-ghost btn-icon" title="Salin Rate Limit">📋</button>
               </div>
-              <div class="text-muted" style="font-size:11px;margin-top:4px;">⚡ Jika dikosongkan, FreeRADIUS otomatis menerapkan <b>Default Profil</b> sesuai Kecepatan.</div>
+              <div class="text-muted" style="font-size:11px;margin-top:4px;">⚡ Jika dikosongkan, EXRadius otomatis menerapkan <b>Default Profil</b> sesuai Kecepatan.</div>
             </div>
 
             <!-- Inline Collapsible Advanced Generator -->
@@ -784,7 +784,7 @@ function openPackageModal(existing = null, isDuplicate = false) {
           <div id="pkgLivePreviewCard" class="pkg-preview-card" style="border-top-color:${esc(initAccent)};"></div>
           <div class="pkg-info-box" style="margin-top:2px;">
             <span style="font-size:14px;">🛡️</span>
-            <span id="pkgRadiusSummaryText" style="font-size:11px;">Sinkronisasi otomatis ke FreeRADIUS <b>radgroupcheck</b> &amp; <b>radgroupreply</b> saat disimpan.</span>
+            <span id="pkgRadiusSummaryText" style="font-size:11px;">Sinkronisasi otomatis ke EXRadius <b>radgroupcheck</b> &amp; <b>radgroupreply</b> saat disimpan.</span>
           </div>
         </div>
       </div>
@@ -935,8 +935,8 @@ function openPackageModal(existing = null, isDuplicate = false) {
     const sharedBox = document.getElementById('pkgSharedInfoBox');
     if (sharedBox) {
       sharedBox.innerHTML = sharedCnt === 1
-        ? `<span style="font-size:14px;flex-shrink:0;">🔒</span><div><strong style="display:block;color:var(--text-primary);">Batas Simultan 1 Perangkat (Port-Limit &amp; Simultaneous-Use)</strong>Hanya 1 HP/Laptop yang dapat login bersamaan. Perangkat kedua akan ditolak seketika oleh router MikroTik dan FreeRADIUS.</div>`
-        : `<span style="font-size:14px;flex-shrink:0;">👥</span><div><strong style="display:block;color:var(--text-primary);">Multi-Device (${sharedCnt} Perangkat Simultan)</strong>Maksimal <b>${sharedCnt} perangkat</b> dapat terhubung bersamaan menggunakan akun yang sama pada router MikroTik &amp; FreeRADIUS.</div>`;
+        ? `<span style="font-size:14px;flex-shrink:0;">🔒</span><div><strong style="display:block;color:var(--text-primary);">Batas Simultan 1 Perangkat (Port-Limit &amp; Simultaneous-Use)</strong>Hanya 1 HP/Laptop yang dapat login bersamaan. Perangkat kedua akan ditolak seketika oleh router MikroTik dan EXRadius.</div>`
+        : `<span style="font-size:14px;flex-shrink:0;">👥</span><div><strong style="display:block;color:var(--text-primary);">Multi-Device (${sharedCnt} Perangkat Simultan)</strong>Maksimal <b>${sharedCnt} perangkat</b> dapat terhubung bersamaan menggunakan akun yang sama pada router MikroTik &amp; EXRadius.</div>`;
     }
 
     // Price & PPN calculation
@@ -1026,7 +1026,7 @@ function openPackageModal(existing = null, isDuplicate = false) {
     if (valPill) {
       if (isValid) {
         valPill.className = 'pkg-valid-pill ok';
-        valPill.innerHTML = '✓ Siap Disimpan &amp; Sync ke MikroTik / FreeRADIUS';
+        valPill.innerHTML = '✓ Siap Disimpan &amp; Sync ke MikroTik / EXRadius';
       } else if (feeInvalid) {
         valPill.className = 'pkg-valid-pill warn';
         valPill.textContent = '⚠ Periksa kembali Fee Reseller / Biller agar tidak melebihi Harga Jual';

@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.79';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.80';
 
 // =========================================================================
 // 3. MANAJEMEN PELANGGAN & CRM
@@ -1179,7 +1179,7 @@ async function openCustomerModal(existing = null, opts = {}) {
     const prevR = preserveSelection ? (Number(elRouter.value) || currentRouterId) : currentRouterId;
     const routerWrap = document.getElementById('custRouterWrap');
 
-    elRouter.innerHTML = `<option value="">✨ Otomatis — FreeRADIUS ${selPop ? esc(selPop.code) : 'POP'} (${rList[0] ? esc(rList[0].name) : 'Auto NAS'})</option>`
+    elRouter.innerHTML = `<option value="">✨ Otomatis — EXRadius ${selPop ? esc(selPop.code) : 'POP'} (${rList[0] ? esc(rList[0].name) : 'Auto NAS'})</option>`
       + rList.map(r => `<option value="${r.id}" ${Number(r.id) === prevR && rList.length > 1 ? 'selected' : ''}>${esc(r.name)} (${esc(r.host || '')})</option>`).join('');
     if (routerWrap) {
       routerWrap.style.display = rList.length > 1 ? '' : 'none';
@@ -1357,7 +1357,7 @@ async function openCustomerModal(existing = null, opts = {}) {
 
     const selPopObj = allPops.find(p => Number(p.id) === Number(elPop.value || 0));
     const selRtOpt = elRouter.options[elRouter.selectedIndex];
-    const nasInfo = elRouter.value ? esc(selRtOpt?.textContent || '') : `FreeRADIUS Auto-NAS (${selPopObj ? esc(selPopObj.code) : 'POP'})`;
+    const nasInfo = elRouter.value ? esc(selRtOpt?.textContent || '') : `EXRadius Auto-NAS (${selPopObj ? esc(selPopObj.code) : 'POP'})`;
 
     document.getElementById('custProvisionPreview').innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
@@ -1388,7 +1388,7 @@ async function openCustomerModal(existing = null, opts = {}) {
     if (banner) {
       banner.innerHTML = isHs
         ? `<span style="font-size:16px;flex-shrink:0;">📶</span><span>Mode <b>Member / Hotspot (Kabel)</b>: Pilihan paket diambil dari <b>Paket Internet (Hotspot Member / WiFi)</b>. Menggunakan penarikan kabel ke ODP &amp; ONT/AP serta mengikuti tarif Biaya PSB paket.</span>`
-        : `<span style="font-size:16px;flex-shrink:0;">⚡</span><span><b>Registrasi &amp; Provisioning Langsung</b>: Pelanggan langsung aktif, port ODP teralokasi otomatis, serta kredensial disinkronkan ke FreeRADIUS.</span>`;
+        : `<span style="font-size:16px;flex-shrink:0;">⚡</span><span><b>Registrasi &amp; Provisioning Langsung</b>: Pelanggan langsung aktif, port ODP teralokasi otomatis, serta kredensial disinkronkan ke EXRadius.</span>`;
     }
 
     document.getElementById('lblCustPkg').textContent = isHs ? 'Paket Hotspot (Member / WiFi) *' : (isDed ? 'Paket Dedicated Corporate *' : 'Paket Internet PPPoE *');
@@ -1655,7 +1655,7 @@ function openSuspendModal() {
         <b>Efek Stop Sementara (Cuti Layanan):</b>
         <ul style="margin:4px 0 0;padding-left:18px;line-height:1.55;">
           <li>Tagihan bulanan otomatis <b>dijeda</b> selama masa cuti.</li>
-          <li>Koneksi langsung diputus (<b>PoD Kick</b>) &amp; FreeRADIUS set <code>Auth-Type := Reject</code>.</li>
+          <li>Koneksi langsung diputus (<b>PoD Kick</b>) &amp; EXRadius set <code>Auth-Type := Reject</code>.</li>
           <li><b>Port ODP &amp; IP Static tetap di-booking</b> milik pelanggan (tidak dilepas).</li>
         </ul>
       </div>
@@ -1819,7 +1819,7 @@ async function openReplaceOntModal(customerOrId, ticketId = 0, defaultReason = '
 
       <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;margin-bottom:14px;">
         <input type="checkbox" name="sync_radius" value="1" checked>
-        <span>⚡ Auto-Reset MAC Binding, Sync FreeRADIUS, Putus Sesi Lama (PoD Kick) &amp; Tutup Remote ONT Lama</span>
+        <span>⚡ Auto-Reset MAC Binding, Sync EXRadius, Putus Sesi Lama (PoD Kick) &amp; Tutup Remote ONT Lama</span>
       </label>
 
       <div style="display:flex;justify-content:flex-end;gap:8px;">
@@ -1890,7 +1890,7 @@ function openTerminateModal() {
         <b>Efek Stop Permanen (Arsip — Data Tidak Dihapus):</b>
         <ul style="margin:4px 0 0;padding-left:18px;line-height:1.55;">
           <li>Tagihan bulanan dihentikan permanen &amp; histori invoice tetap utuh untuk pembukuan.</li>
-          <li>Koneksi diputus (<b>PoD Kick</b>) &amp; kredensial <b>dihapus dari FreeRADIUS</b>.</li>
+          <li>Koneksi diputus (<b>PoD Kick</b>) &amp; kredensial <b>dihapus dari EXRadius</b>.</li>
           <li>Port ODP &amp; IP Static otomatis dilepas agar bisa digunakan pelanggan baru.</li>
         </ul>
       </div>
@@ -2099,7 +2099,7 @@ function openSetFreeModal(cust) {
         <ul style="margin:4px 0 0;padding-left:18px;line-height:1.55;">
           <li><b>Tidak akan pernah diterbitkan invoice bulanan</b> (baik generate manual maupun Siklus Penagihan Cerdas).</li>
           <li><b>Bebas Auto-Isolir</b> otomatis &amp; jika sedang terisolir langsung diaktifkan kembali.</li>
-          <li>Tetap tersinkron penuh di <b>FreeRADIUS</b> &amp; terpantau di <b>NOC / ODP</b>.</li>
+          <li>Tetap tersinkron penuh di <b>EXRadius</b> &amp; terpantau di <b>NOC / ODP</b>.</li>
         </ul>
       </div>
       <div class="form-group">

@@ -768,7 +768,7 @@ export function renderServiceActionToggle(opts = {}) {
   const title = esc(opts.title || 'Kontrol Koneksi Internet Pelanggan');
   const onLabel = esc(opts.onLabel || 'Internet Nyala');
   const offLabel = esc(opts.offLabel || 'Internet Mati');
-  const onDesc = esc(opts.onDesc || 'Aktifkan / buka isolir FreeRADIUS & MikroTik');
+  const onDesc = esc(opts.onDesc || 'Aktifkan / buka isolir EXRadius & MikroTik');
   const offDesc = esc(opts.offDesc || 'Matikan / tetap terisolir hingga pelunasan penuh');
   const disabledAttr = opts.disabled ? 'disabled' : '';
 

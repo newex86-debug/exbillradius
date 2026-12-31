@@ -11,8 +11,8 @@ use App\Core\Database;
  * Stage 3: Pre-Due WhatsApp Reminder (H-3) with Direct QRIS/VA Link
  * Stage 4: Due-Date Priority Warning (H-0)
  * Stage 5: Overdue Status & Smart Late Fee (Anti-Double-Charge)
- * Stage 6: Smart Auto-Isolir (FreeRADIUS + CoA PoD + MikroTik) with Promise-to-Pay & VIP Shield
- * Stage 7: Auto-Suspend (H+30 Isolated) + FreeRADIUS Auth-Type Reject
+ * Stage 6: Smart Auto-Isolir (EXRadius + CoA PoD + MikroTik) with Promise-to-Pay & VIP Shield
+ * Stage 7: Auto-Suspend (H+30 Isolated) + EXRadius Auth-Type Reject
  */
 class SmartBillingCycleService
 {
@@ -809,7 +809,7 @@ class SmartBillingCycleService
                 ], 'id = :id', [':id' => $dr['id']]);
                 $this->radius->syncCustomer((int) $dr['id']);
             }
-            $logItems[] = ['stage' => 'STAGE 7B • AUTO-RESUME CUTI', 'msg' => "{$dr['full_name']} otomatis aktif kembali (jadwal cuti selesai {$dr['resume_date']}) + Sync FreeRADIUS"];
+            $logItems[] = ['stage' => 'STAGE 7B • AUTO-RESUME CUTI', 'msg' => "{$dr['full_name']} otomatis aktif kembali (jadwal cuti selesai {$dr['resume_date']}) + Sync EXRadius"];
         }
 
         // STAGE 7C: Auto-Expire Masa Gratis Berbatas Waktu (free_until < today -> kembali ke pelanggan berbayar)
@@ -829,7 +829,7 @@ class SmartBillingCycleService
             $logItems[] = ['stage' => 'STAGE 7C • MASA GRATIS SELESAI', 'msg' => "{$ef['full_name']} ({$ef['free_category']}) berakhir masa gratis {$ef['free_until']} → kembali berbayar"];
         }
 
-        // STAGE 7: Auto-Suspend (Isolated >= N days -> Suspended + FreeRADIUS Auth-Type Reject)
+        // STAGE 7: Auto-Suspend (Isolated >= N days -> Suspended + EXRadius Auth-Type Reject)
         if ($rules['cycle_auto_suspend_enabled']) {
             $longIsolated = $this->db->query(
                 "SELECT c.id, c.full_name, c.pppoe_username, c.isolated_at

@@ -203,7 +203,7 @@ class SystemGuideService
                         'title' => 'Generate Invoice Bulanan & Auto-Isolir',
                         'actor' => 'Sistem Otomatis / Admin',
                         'menu'  => 'Tagihan & Invoice / Pengaturan Invoice',
-                        'desc'  => "Invoice terbit otomatis (tgl {$issueDay} atau anniversary). Jika melewati jatuh tempo tanpa Janji Bayar / Shield aktif, Auto-Isolir memutus PPPoE via MikroTik/FreeRADIUS pada jam {$isolirTime} WIB.",
+                        'desc'  => "Invoice terbit otomatis (tgl {$issueDay} atau anniversary). Jika melewati jatuh tempo tanpa Janji Bayar / Shield aktif, Auto-Isolir memutus PPPoE via MikroTik/EXRadius pada jam {$isolirTime} WIB.",
                     ],
                     [
                         'no'    => 3,

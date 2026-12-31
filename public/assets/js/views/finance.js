@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=11.79';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=11.80';
 
 // =========================================================================
 // 10. KEUANGAN, KAS & LAPORAN P&L
@@ -444,7 +444,7 @@ async function gateway(el, tab = null) {
           <span class="badge badge-info mono">MODE: ${esc(st.mode)} • ${st.active_channels} Channel Aktif</span>
         </div>
         <div style="font-size:14px;font-weight:700;">
-          Mendukung QRIS Dinamis, Virtual Account (BCA/Mandiri/BRI/BNI/Permata), E-Wallet &amp; Retail dengan Auto-Settle + Auto Un-Isolir FreeRADIUS.
+          Mendukung QRIS Dinamis, Virtual Account (BCA/Mandiri/BRI/BNI/Permata), E-Wallet &amp; Retail dengan Auto-Settle + Auto Un-Isolir EXRadius.
         </div>
       </div>
       <button class="btn btn-primary btn-sm" onclick="Views.openCreatePgTxModalCached()">+ Buat Link Bayar Baru</button>

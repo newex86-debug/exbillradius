@@ -291,7 +291,7 @@ class MikroTikService
             'local_failover_active' => $enableLocal ? 1 : 0,
             'message' => $enableLocal
                 ? "Mode Darurat Lokal AKTIF pada {$router['name']} (PPPoE Secret & Hotspot lokal diaktifkan sementara)."
-                : "Router {$router['name']} dikembalikan ke Mode FreeRADIUS Normal (Secret lokal kembali standby disabled).",
+                : "Router {$router['name']} dikembalikan ke Mode EXRadius Normal (Secret lokal kembali standby disabled).",
         ];
     }
 
@@ -451,7 +451,7 @@ class MikroTikService
         $channels = [];
         $username = (string) ($customer['pppoe_username'] ?? '');
 
-        // 1. Send FreeRADIUS CoA/PoD Disconnect (port 3799) when RadiusService is available
+        // 1. Send EXRadius CoA/PoD Disconnect (port 3799) when RadiusService is available
         $podRes = null;
         if ($radius && $username !== '') {
             $podRes = $radius->sendCoaDisconnect($username, 'NOC Manual Kick Session');
@@ -740,7 +740,7 @@ class MikroTikService
                 $profilesMap[$g] = [
                     'name'       => $g,
                     'type'       => str_contains(strtoupper($g), 'HS') ? 'hotspot' : (str_contains(strtoupper($g), 'BIZ') ? 'dedicated' : 'pppoe'),
-                    'source'     => 'FreeRADIUS',
+                    'source'     => 'EXRadius',
                     'rate_limit' => '',
                     'pool'       => '',
                 ];
@@ -757,7 +757,7 @@ class MikroTikService
                     $poolsMap[$pv] = [
                         'name'     => $pv,
                         'ranges'   => $this->defaultPoolRangeHint($pv),
-                        'source'   => 'FreeRADIUS',
+                        'source'   => 'EXRadius',
                         'category' => str_contains(strtoupper($pv), 'HOTSPOT') ? 'hotspot' : (str_contains(strtoupper($pv), 'DEDICATED') ? 'dedicated' : 'pppoe'),
                     ];
                 }
@@ -784,7 +784,7 @@ class MikroTikService
 
         $sourceMode = 'database';
         $routerName = 'Database RADIUS & Paket';
-        $message = 'Daftar Profile & IP Pool dimuat dari FreeRADIUS & Paket.';
+        $message = 'Daftar Profile & IP Pool dimuat dari EXRadius & Paket.';
 
         if ($routerId && $routerId > 0) {
             $router = $this->db->queryOne('SELECT * FROM routers WHERE id = :id', [':id' => $routerId]);
@@ -837,11 +837,11 @@ class MikroTikService
                         } catch (\Throwable $e) {
                             @fclose($sock);
                             $sourceMode = 'live_fallback';
-                            $message = "Koneksi API {$routerName} gagal ({$e->getMessage()}), menampilkan daftar dari FreeRADIUS/DB.";
+                            $message = "Koneksi API {$routerName} gagal ({$e->getMessage()}), menampilkan daftar dari EXRadius/DB.";
                         }
                     } else {
                         $sourceMode = 'live_fallback';
-                        $message = "Router {$routerName} ({$router['host']}) tidak terjangkau, menampilkan daftar dari FreeRADIUS/DB.";
+                        $message = "Router {$routerName} ({$router['host']}) tidak terjangkau, menampilkan daftar dari EXRadius/DB.";
                     }
                 } else {
                     // Simulator mode: add router-specific realistic pools & isolir profile
@@ -870,7 +870,7 @@ class MikroTikService
                         ];
                     }
                     $sourceMode = 'simulator';
-                    $message = "Sinkronisasi Profile & IP Pool dari {$routerName} berhasil [Mode Simulator + FreeRADIUS].";
+                    $message = "Sinkronisasi Profile & IP Pool dari {$routerName} berhasil [Mode Simulator + EXRadius].";
                 }
             }
         }
@@ -931,7 +931,7 @@ class MikroTikService
     public function pullLiveInventory(array $router, string $entity): array
     {
         if (($router['mode'] ?? 'simulator') === 'simulator') {
-            throw new \RuntimeException("Router '{$router['name']}' masih dalam mode Simulator. Untuk tarik data asli, aktifkan mode Live RouterOS API di Data Router Mikrotik atau gunakan file backup .rsc / CSV / FreeRADIUS SQL.");
+            throw new \RuntimeException("Router '{$router['name']}' masih dalam mode Simulator. Untuk tarik data asli, aktifkan mode Live RouterOS API di Data Router Mikrotik atau gunakan file backup .rsc / CSV / EXRadius SQL.");
         }
 
         $sock = @fsockopen($router['host'], (int) ($router['api_port'] ?? 8728), $errno, $errstr, 5);

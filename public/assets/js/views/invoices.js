@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.79';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.80';
 
 // =========================================================================
 // 5. TAGIHAN, PEMBAYARAN, SURAT JANJI BAYAR & BAYAR SEBAGIAN
@@ -1327,7 +1327,7 @@ async function openInvoiceRollbackModal(invoiceId) {
       if (impEl && pObj) {
         impEl.innerHTML = isTf
           ? `<b>Dampak Sinkronisasi:</b><br>1. Kwitansi <b>${esc(pObj.receipt_no)}</b> dibatalkan &amp; <b>${esc(inv.invoice_no)}</b> (${esc(inv.full_name)}) kembali belum lunas / telat (+ Auto-Isolir jika lewat JT).<br>2. Pembayaran ${fmtRp(pObj.amount)} langsung dipindahkan ke pelanggan tujuan terpilih (+ Auto Un-Isolir jika eligible).`
-          : `<b>Dampak Sinkronisasi:</b><br>1. Kwitansi <b>${esc(pObj.receipt_no)}</b> di-void &amp; uang masuk <b>${fmtRp(pObj.amount)}</b> otomatis ditarik dari <b>Buku Kas Global</b>.<br>2. Tagihan <b>${esc(inv.invoice_no)}</b> dibuka kembali (status &amp; total sebelum diskon dipulihkan), Surat Janji terkait dipulihkan, dan FreeRADIUS/MikroTik di-<b>Auto-Isolir</b> ulang jika melewati jatuh tempo.`;
+          : `<b>Dampak Sinkronisasi:</b><br>1. Kwitansi <b>${esc(pObj.receipt_no)}</b> di-void &amp; uang masuk <b>${fmtRp(pObj.amount)}</b> otomatis ditarik dari <b>Buku Kas Global</b>.<br>2. Tagihan <b>${esc(inv.invoice_no)}</b> dibuka kembali (status &amp; total sebelum diskon dipulihkan), Surat Janji terkait dipulihkan, dan EXRadius/MikroTik di-<b>Auto-Isolir</b> ulang jika melewati jatuh tempo.`;
       }
     };
 
@@ -1405,7 +1405,7 @@ function openPromiseLetterModal(invoiceId, invoiceNo, customerName, remainingAmo
         defaultAction: 'on',
         title: 'Status Internet Selama Janji Bayar',
         onDesc: 'Buka isolir & nyalakan internet s/d tanggal janji bayar',
-        offDesc: 'Matikan / tetap isolir FreeRADIUS & MikroTik hingga lunas',
+        offDesc: 'Matikan / tetap isolir EXRadius & MikroTik hingga lunas',
       })}
       <div style="display:flex;justify-content:flex-end;gap:10px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
@@ -1451,7 +1451,7 @@ async function openCreatePromisePicker() {
         defaultAction: 'on',
         title: 'Status Internet Selama Janji Bayar',
         onDesc: 'Buka isolir & nyalakan internet s/d tanggal janji bayar',
-        offDesc: 'Matikan / tetap isolir FreeRADIUS & MikroTik hingga lunas',
+        offDesc: 'Matikan / tetap isolir EXRadius & MikroTik hingga lunas',
       })}
       <div style="display:flex;justify-content:flex-end;gap:10px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
@@ -1603,7 +1603,7 @@ async function openBillingStopModal(customerId, sourceContext = 'Billing, Tagiha
 
         <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);display:grid;gap:6px;margin-bottom:14px;font-size:12px;">
           <div style="font-weight:700;font-size:11.5px;color:var(--text-secondary);">SINKRONISASI OTOMATIS LINTAS MODUL:</div>
-          <div>⚡ <b>Jaringan &amp; RADIUS:</b> Sesi PPPoE/Hotspot (+Bonus) di-Kick PoD, radacct ditutup, kredensial FreeRADIUS dihapus, MikroTik dinonaktifkan permanen &amp; Portal dialihkan ke arsip berhenti.</div>
+          <div>⚡ <b>Jaringan &amp; RADIUS:</b> Sesi PPPoE/Hotspot (+Bonus) di-Kick PoD, radacct ditutup, kredensial EXRadius dihapus, MikroTik dinonaktifkan permanen &amp; Portal dialihkan ke arsip berhenti.</div>
           ${c.odp_id ? `<label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" name="release_odp" value="1" checked><span>🔌 Lepas Port ODP (<b>${esc(c.odp_code || 'ODP')} #${c.odp_port || 0}</b>) &amp; hitung ulang kapasitas port</span></label>` : ''}
           ${c.static_ip ? `<label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" name="release_static_ip" value="1" checked><span>🌐 Lepas IP Static (<code class="mono">${esc(c.static_ip)}</code>)</span></label>` : ''}
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" name="close_open_tickets" value="1" checked><span>🎫 Tutup tiket gangguan terbuka (${tktCnt}) &amp; batalkan Surat Janji Bayar aktif (${promCnt})</span></label>
@@ -2126,7 +2126,7 @@ async function billing_cycle(el, tab = null) {
                 ${[
                   ['cycle_auto_deposit_enabled', 'Aktifkan Auto-Deduct Saldo Deposit (Auto-Pay)', r.cycle_auto_deposit_enabled],
                   ['cycle_auto_reminder_enabled', 'Aktifkan Pengingat WhatsApp H-3 & H-0 + Link QRIS', r.cycle_auto_reminder_enabled],
-                  ['cycle_auto_isolir_enabled', 'Aktifkan Auto-Isolir FreeRADIUS + CoA PoD (VIP/Janji Bayar Shield)', r.cycle_auto_isolir_enabled],
+                  ['cycle_auto_isolir_enabled', 'Aktifkan Auto-Isolir EXRadius + CoA PoD (VIP/Janji Bayar Shield)', r.cycle_auto_isolir_enabled],
                   ['cycle_auto_suspend_enabled', 'Aktifkan Auto-Suspend setelah terisolir lama', r.cycle_auto_suspend_enabled],
                 ].map(([key, lbl, val]) => `
                   <label style="display:flex;align-items:center;gap:10px;padding:8px 11px;border:1px solid var(--border);border-radius:10px;cursor:pointer;background:var(--bg-elevated);">
@@ -2684,7 +2684,7 @@ function openPromiseModal(customerId, name, currentDate) {
         defaultAction: 'on',
         title: 'Status Internet Selama Janji Bayar',
         onDesc: 'Aktifkan / buka isolir & lindungi s/d tanggal janji',
-        offDesc: 'Matikan / tetap isolir FreeRADIUS & MikroTik hingga lunas',
+        offDesc: 'Matikan / tetap isolir EXRadius & MikroTik hingga lunas',
       })}
       <div class="text-secondary" style="font-size:12px;margin-bottom:14px;">
         Pelanggan dengan <b>Internet Nyala</b> dilewati mesin Auto-Isolir s/d tanggal janji; pilihan <b>Internet Mati</b> memutus/mempertahankan isolir hingga lunas.

@@ -1,7 +1,7 @@
 /**
  * VizBill — Pusat Migrasi Billing Sebelah & FreeRADIUS / MikroTik
  */
-import { api, esc, escJs, toast } from './shared.js?v=11.79';
+import { api, esc, escJs, toast } from './shared.js?v=11.80';
 
 let _migState = {
   source_system: 'rlradius',
@@ -92,7 +92,7 @@ export async function migration(el) {
         </div>
 
         <!-- STEP 2: KONFIGURASI TARGET & OPSI -->
-        <div style="font-weight:800;font-size:14px;margin-bottom:10px;">2. Target Data, Penanganan Duplikat &amp; Sync FreeRADIUS</div>
+        <div style="font-weight:800;font-size:14px;margin-bottom:10px;">2. Target Data, Penanganan Duplikat &amp; Sync EXRadius</div>
         <div class="form-grid" style="gap:10px;margin-bottom:14px;">
           <div class="form-group">
             <label class="form-label">Jenis Data yang Dimigrasi *</label>
@@ -142,7 +142,7 @@ export async function migration(el) {
           </label>
           <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;cursor:pointer;">
             <input type="checkbox" id="migSyncRadChk" ${_migState.sync_radius ? 'checked' : ''} onchange="Views.onMigFieldChange()" style="width:auto;">
-            Otomatis Sync akun PPPoE / Hotspot / Voucher ke FreeRADIUS (radcheck &amp; radusergroup)
+            Otomatis Sync akun PPPoE / Hotspot / Voucher ke EXRadius (radcheck &amp; radusergroup)
           </label>
         </div>
 
@@ -441,7 +441,7 @@ async function executeMigrationRun() {
 }
 
 async function rollbackMigrationBatch(logId) {
-  if (!confirm('Yakin Rollback batch migrasi ini? Semua data baru & akun FreeRADIUS dari batch ini akan dihapus bersih.')) return;
+  if (!confirm('Yakin Rollback batch migrasi ini? Semua data baru & akun EXRadius dari batch ini akan dihapus bersih.')) return;
   try {
     const res = await api('migration_rollback', { method: 'POST', body: { id: logId } });
     _migState.lastResult = null;

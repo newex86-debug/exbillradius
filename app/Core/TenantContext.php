@@ -24,7 +24,7 @@ class TenantContext
 
     public const UNIFIED_SAAS_FEATURES = [
         'Full Fitur Billing ISP, CRM FTTH, OLT/ODP & Auto-Isolir MikroTik',
-        'FreeRADIUS 3.x (VPN & IP Public) + Auto-Mirror Failover Router',
+        'EXRadius (VPN & IP Public) + Auto-Mirror Failover Router',
         'Hotspot Portal, POS Voucher, Reseller Kasbon & Konsinyasi',
         'Payment Gateway (QRIS/VA), WhatsApp Reminder & Buku Kas Global',
         'Remote ONT via IP, Payroll Teknisi, Laporan PPN/BHP/USO & AI Insights',

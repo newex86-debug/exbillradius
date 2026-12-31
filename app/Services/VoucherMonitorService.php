@@ -353,7 +353,7 @@ class VoucherMonitorService
                 'level'  => 'warning',
                 'action' => 'tab_disabled',
                 'title'  => $summary['disabled_count'] . ' Voucher Sedang Diblokir (Suspend)',
-                'detail' => 'Voucher berstatus ditolak oleh FreeRADIUS (Auth-Type := Reject) dan dapat dibuka kembali kapan saja.',
+                'detail' => 'Voucher berstatus ditolak oleh EXRadius (Auth-Type := Reject) dan dapat dibuka kembali kapan saja.',
                 'cta'    => 'Lihat Diblokir →',
             ];
         }

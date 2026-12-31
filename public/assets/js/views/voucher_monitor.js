@@ -1,7 +1,7 @@
 /**
  * VizBill — Voucher Online & Offline Monitor + RADIUS/MikroTik Action Center
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.79';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.80';
 
 let _vmTab = 'online';
 let _vmChannel = 'all'; // 'all' | 'konsinyasi' | 'reseller' | 'office'
@@ -695,7 +695,7 @@ function openBlockVoucherModal(id, code) {
     <form id="vmBlockForm">
       <input type="hidden" name="id" value="${id}">
       <div style="padding:10px 12px;border-radius:10px;background:rgba(244,63,94,0.07);border:1px solid rgba(244,63,94,0.28);margin-bottom:12px;font-size:12.5px;">
-        Voucher <b>${esc(code)}</b> akan langsung diputus dari router/NAS dan ditolak di FreeRADIUS (<code class="mono">Auth-Type := Reject</code>).
+        Voucher <b>${esc(code)}</b> akan langsung diputus dari router/NAS dan ditolak di EXRadius (<code class="mono">Auth-Type := Reject</code>).
       </div>
       <div class="form-group">
         <label class="form-label">Alasan Pemblokiran *</label>
@@ -1029,7 +1029,7 @@ async function openExtendVoucherModal(id) {
 }
 
 async function deleteSingleVoucher(id, code) {
-  if (!confirm(`Hapus permanen voucher ${code} dari database & FreeRADIUS?`)) return;
+  if (!confirm(`Hapus permanen voucher ${code} dari database & EXRadius?`)) return;
   try {
     const res = await api('voucher_delete', { method: 'POST', body: { id } });
     toast(res.message, 'warning');

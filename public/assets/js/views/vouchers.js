@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.79';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=11.80';
 
 // =========================================================================
 // 8. HOTSPOT & VOUCHER GENERATOR (SMART MIKHMON-CLASS ENGINE)
@@ -969,8 +969,8 @@ async function markVoucherSold(id, code) {
 async function deleteVoucher(id, code, status = '') {
   const isUnused = status === 'unused';
   const msg = isUnused
-    ? `Hapus voucher ${code}?\n\nVoucher ini akan dihapus beserta akun FreeRADIUS-nya (jika terhubung ke tagihan kasbon reseller yang belum dibayar, total tagihan otomatis disesuaikan).`
-    : `Hapus voucher ${code} (status: ${status || 'aktif'})?\n\nSesi WiFi aktif dan akses FreeRADIUS akan langsung diputus dan dihapus permanen. Catatan pembayaran kas yang sudah masuk tetap terjaga.`;
+    ? `Hapus voucher ${code}?\n\nVoucher ini akan dihapus beserta akun EXRadius-nya (jika terhubung ke tagihan kasbon reseller yang belum dibayar, total tagihan otomatis disesuaikan).`
+    : `Hapus voucher ${code} (status: ${status || 'aktif'})?\n\nSesi WiFi aktif dan akses EXRadius akan langsung diputus dan dihapus permanen. Catatan pembayaran kas yang sudah masuk tetap terjaga.`;
   if (!confirm(msg)) return;
   try {
     const res = await api('voucher_delete', { method: 'POST', body: { id } });
@@ -981,7 +981,7 @@ async function deleteVoucher(id, code, status = '') {
 }
 
 async function deleteVoucherBatch(batchCode, unusedCount) {
-  if (!confirm(`Retur & hapus ${unusedCount} voucher berstatus 'Siap Jual' (unused) pada batch ${batchCode} beserta data FreeRADIUS-nya?\n\nTagihan Kasbon/Konsinyasi reseller (jika ada) akan otomatis menyesuaikan sisa voucher terjual, dan voucher yang sudah terjual/aktif TIDAK dihapus.`)) return;
+  if (!confirm(`Retur & hapus ${unusedCount} voucher berstatus 'Siap Jual' (unused) pada batch ${batchCode} beserta data EXRadius-nya?\n\nTagihan Kasbon/Konsinyasi reseller (jika ada) akan otomatis menyesuaikan sisa voucher terjual, dan voucher yang sudah terjual/aktif TIDAK dihapus.`)) return;
   try {
     const res = await api('voucher_batch_delete', { method: 'POST', body: { batch_code: batchCode } });
     toast(res.message, 'success');
@@ -1126,7 +1126,7 @@ function openVoucherProfileModal(existing = null) {
         </select>
         <input id="vpDurCustom" class="input mono" placeholder="Contoh: 45m, 5h, 15d" value="${isCustomDur ? esc(initDur) : ''}" style="margin-top:6px;display:${isCustomDur ? 'block' : 'none'};">
         <div id="vpDurUnlNote" style="display:none;margin-top:6px;padding:8px 10px;border-radius:9px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);font-size:11.5px;color:var(--emerald);font-weight:700;">
-          ∞ Unlimited / Selamanya (Session-Timeout FreeRADIUS dihapus — aktif tanpa batas waktu)
+          ∞ Unlimited / Selamanya (Session-Timeout EXRadius dihapus — aktif tanpa batas waktu)
         </div>
         <div id="vpDurFcNote" style="display:none;margin-top:6px;padding:8px 10px;border-radius:9px;background:rgba(168,85,247,0.1);border:1px solid rgba(168,85,247,0.3);font-size:11.5px;color:var(--purple);font-weight:700;">
           👤 Masa aktif otomatis mengikuti status layanan aktif pelanggan (PPPoE/Hotspot tetap aktif selama tidak terisolir)
@@ -1296,7 +1296,7 @@ function openVoucherProfileModal(existing = null) {
       sharedBanner.style.background = 'rgba(56,189,248,0.1)';
       sharedBanner.style.border = '1px solid rgba(56,189,248,0.35)';
       sharedBanner.style.color = 'var(--text-main)';
-      sharedBanner.innerHTML = `<div style="font-weight:700;color:var(--accent);margin-bottom:2px;">👥 Mode Multi-Perangkat (${sh} Perangkat Simultan)</div>1 kode voucher ini dapat dipakai bersama hingga <b>${sh} perangkat</b> secara simultan sesuai batas Simultaneous-Use FreeRADIUS.`;
+      sharedBanner.innerHTML = `<div style="font-weight:700;color:var(--accent);margin-bottom:2px;">👥 Mode Multi-Perangkat (${sh} Perangkat Simultan)</div>1 kode voucher ini dapat dipakai bersama hingga <b>${sh} perangkat</b> secara simultan sesuai batas Simultaneous-Use EXRadius.`;
     }
   };
 
@@ -2064,7 +2064,7 @@ async function openVoucherModal(preselectPkgId = null, modeOrTariff = null) {
         <div style="text-align:center;padding:8px 0 12px;">
           <div style="font-size:34px;margin-bottom:4px;">✅</div>
           <div style="font-size:16px;font-weight:800;">${esc(sv.package_name || 'Voucher Hotspot')}</div>
-          <div class="text-secondary" style="font-size:12.5px;margin-top:2px;">Tersinkronisasi langsung ke FreeRADIUS${sv.wa_sent ? ' &amp; terkirim ke WhatsApp pembeli!' : ''}</div>
+          <div class="text-secondary" style="font-size:12.5px;margin-top:2px;">Tersinkronisasi langsung ke EXRadius${sv.wa_sent ? ' &amp; terkirim ke WhatsApp pembeli!' : ''}</div>
         </div>
         <div class="card" style="padding:14px;background:var(--bg-elevated);text-align:center;margin-bottom:14px;">
           <div class="text-muted" style="font-size:11px;text-transform:uppercase;">${sv.user_mode === 'separate' ? 'Username & Password Login' : 'Kode Voucher Login'}</div>
@@ -2343,7 +2343,7 @@ async function openVoucherModal(preselectPkgId = null, modeOrTariff = null) {
           <span class="mono" style="font-weight:800;color:var(--emerald);">${fmtRp(net)}</span>
         </div>
         <div style="margin-top:7px;padding-top:6px;border-top:1px solid var(--border);font-size:10.5px;color:var(--text-muted);line-height:1.45;">
-          <div>🛡 FreeRADIUS Profile: <b class="mono" style="color:var(--text-main);">${esc(pkg.mikrotik_profile || 'PROF-HS-24H')}</b></div>
+          <div>🛡 EXRadius Profile: <b class="mono" style="color:var(--text-main);">${esc(pkg.mikrotik_profile || 'PROF-HS-24H')}</b></div>
           <div style="word-break:break-word;">📶 Rate Limit: <b class="mono">${esc(pkg.rate_limit_str || pkg.mikrotik_rate_limit || '-')}</b></div>
           <div>⚡ Timeout: <b class="mono">${isUnlPkg ? '∞ Tanpa Timeout' : `${hours * 3600}s`}</b> • Shared: <b>${shared}</b> • Quota: <b>${fmtVoucherQuota(quotaMb)}</b></div>
           ${isKasbonBatch ? `<div style="color:var(--rose);font-weight:700;margin-top:2px;">${resPayMethod === 'konsinyasi' ? '🤝 Batch Konsinyasi — masuk pantauan Konsinyasi' : '⏳ Batch Kasbon — masuk pantauan Kasbon'}</div>` : ''}

@@ -287,7 +287,7 @@ class BookingController
         try {
             $res = $this->svc->activateBooking($id, $in, $actor);
             $statusLbl = $res['customer_status'] === 'isolated' ? 'TERISOLIR (Menunggu Pelunasan Tagihan Awal)' : 'AKTIF & ONLINE';
-            Response::ok($res, "Pelanggan {$res['customer_code']} berhasil dibuat ({$statusLbl}) & disinkronkan ke FreeRADIUS!");
+            Response::ok($res, "Pelanggan {$res['customer_code']} berhasil dibuat ({$statusLbl}) & disinkronkan ke EXRadius!");
         } catch (\InvalidArgumentException $e) {
             Response::error($e->getMessage(), 400);
         } catch (\RuntimeException $e) {

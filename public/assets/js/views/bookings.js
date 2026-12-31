@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.79';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.80';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
@@ -1663,7 +1663,7 @@ async function openBookingCompleteModal(id) {
         </div>
         <div class="form-group full">
           <div style="padding:9px 12px;border-radius:9px;background:var(--bg-elevated);border:1px dashed var(--border);font-size:11.5px;color:var(--text-secondary);">
-            🔐 <b>Info Provisioning:</b> Username &amp; Password akses dibuat dan disinkronkan ke FreeRADIUS pada tahap <b>Aktivasi 1-Klik</b>.
+            🔐 <b>Info Provisioning:</b> Username &amp; Password akses dibuat dan disinkronkan ke EXRadius pada tahap <b>Aktivasi 1-Klik</b>.
           </div>
         </div>
 
@@ -2017,11 +2017,11 @@ async function openBookingActivateModal(id) {
         ${(b.ont_name || b.ont_serial || b.mac_address || Number(b.cable_used_meter || 0) > 0) ? `<div class="mono text-muted" style="font-size:11.5px;margin-top:6px;">${b.ont_name ? `ONT/AP: <b>${esc(b.ont_name)}</b> • ` : ''}SN: <b>${esc(b.ont_serial || '-')}</b> • MAC: <b>${esc(b.mac_address || '-')}</b> • Kabel: ${b.cable_used_meter || 0}m</div>` : ''}
       </div>
 
-      <div style="font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">1. Provisioning Kredensial Akses &amp; Jaringan (FreeRADIUS / MikroTik)</div>
+      <div style="font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">1. Provisioning Kredensial Akses &amp; Jaringan (EXRadius / MikroTik)</div>
       ${isHotspot ? `
         <div class="form-info-banner" style="margin-bottom:10px;">
           <span style="font-size:16px;flex-shrink:0;">📶</span>
-          <span>Mode <b>Member / Hotspot (WiFi)</b>: Kredensial dibuat sebagai <b>Hotspot User</b> di FreeRADIUS (tanpa PPP Secret), memakai profil <b>${esc(b.mikrotik_profile || 'PROF-HS')}</b> &amp; batas <b>${hsSharedUsers} Perangkat Simultan</b>${b.odp_code ? ` via kabel <b>${esc(b.odp_code)} #${b.odp_port || '-'}</b>` : ''}.</span>
+          <span>Mode <b>Member / Hotspot (WiFi)</b>: Kredensial dibuat sebagai <b>Hotspot User</b> di EXRadius (tanpa PPP Secret), memakai profil <b>${esc(b.mikrotik_profile || 'PROF-HS')}</b> &amp; batas <b>${hsSharedUsers} Perangkat Simultan</b>${b.odp_code ? ` via kabel <b>${esc(b.odp_code)} #${b.odp_port || '-'}</b>` : ''}.</span>
         </div>
       ` : ''}
       <div class="form-grid" style="margin-bottom:14px;">
@@ -2039,7 +2039,7 @@ async function openBookingActivateModal(id) {
             <button type="button" class="btn btn-ghost btn-sm" id="btnActGenPass" style="padding:1px 7px;font-size:10px;color:var(--gold);">🎲 Acak</button>
           </div>
           <input id="actPasswordInput" class="input mono" name="pppoe_password" value="${esc(initPass)}" placeholder="${isHotspot ? 'Kosongkan untuk auto (HS#xxxx)' : 'Kosongkan untuk auto-generate'}" autocomplete="off">
-          <div style="font-size:11px;margin-top:4px;" class="text-muted">Min. 4 karakter (dikirim ke FreeRADIUS &amp; WA)</div>
+          <div style="font-size:11px;margin-top:4px;" class="text-muted">Min. 4 karakter (dikirim ke EXRadius &amp; WA)</div>
         </div>
         <div class="form-group">
           <label class="form-label">Router / NAS Provisioning</label>
@@ -2097,7 +2097,7 @@ async function openBookingActivateModal(id) {
                 </div>
               </div>
               <div style="margin-top:9px;padding:7px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--nav-active-border);font-size:11px;color:var(--text-secondary);">
-                🔒 <b>Sinkronisasi Auto-Isolir:</b> Bila pelanggan menunggak/terisolir, cuti, atau berhenti pada paket utama, user Hotspot bonus ini <b>otomatis ikut terisolir &amp; diputus seketika</b> oleh FreeRADIUS + CoA.
+                🔒 <b>Sinkronisasi Auto-Isolir:</b> Bila pelanggan menunggak/terisolir, cuti, atau berhenti pada paket utama, user Hotspot bonus ini <b>otomatis ikut terisolir &amp; diputus seketika</b> oleh EXRadius + CoA.
               </div>
             </div>
           </div>
@@ -2452,7 +2452,7 @@ async function openBookingActivateModal(id) {
 
       <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" id="btnActSubmit" class="btn btn-emerald">⚡ Eksekusi Aktivasi &amp; Sync FreeRADIUS</button>
+        <button type="submit" id="btnActSubmit" class="btn btn-emerald">⚡ Eksekusi Aktivasi &amp; Sync EXRadius</button>
       </div>
     </form>
   `, 790);
@@ -3071,7 +3071,7 @@ async function openBookingActivateModal(id) {
         <div style="text-align:center;padding:8px 0 14px;">
           <div style="font-size:36px;margin-bottom:6px;">✅</div>
           <div style="font-size:17px;font-weight:800;">Pelanggan <span class="mono" style="color:var(--accent);">${esc(d.customer_code)}</span> Telah Teraktivasi!</div>
-          <div class="text-secondary" style="font-size:13px;margin-top:4px;">Status: <b>${esc(d.customer_status)}</b> • FreeRADIUS &amp; MikroTik tersinkronisasi</div>
+          <div class="text-secondary" style="font-size:13px;margin-top:4px;">Status: <b>${esc(d.customer_status)}</b> • EXRadius &amp; MikroTik tersinkronisasi</div>
         </div>
         <div class="card" style="padding:12px 14px;background:var(--bg-elevated);margin-bottom:14px;font-size:12.5px;">
           <div>${(d.service_type === 'hotspot' || isHotspot) ? 'Username Hotspot' : 'Username PPPoE'}: <code class="mono">${esc(d.pppoe_username)}</code> &nbsp;•&nbsp; Password: <code class="mono">${esc(d.pppoe_password)}</code></div>
@@ -3097,7 +3097,7 @@ async function openBookingActivateModal(id) {
     } catch (err) {
       toast(err.message, 'error');
       _submitting = false;
-      if (btn) { btn.disabled = false; btn.textContent = '⚡ Eksekusi Aktivasi & Sync FreeRADIUS'; }
+      if (btn) { btn.disabled = false; btn.textContent = '⚡ Eksekusi Aktivasi & Sync EXRadius'; }
     }
   });
 }

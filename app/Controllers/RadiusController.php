@@ -33,9 +33,9 @@ class RadiusController
             (int) $actor['id'],
             $actor['full_name'],
             'RADIUS_SYNC_ALL',
-            "Sinkronisasi FreeRADIUS{$scopeLbl}: {$res['nas_synced']} NAS, {$res['groups_synced']} Group, {$res['users_synced']} User PPPoE, {$res['vouchers_synced']} Voucher"
+            "Sinkronisasi EXRadius{$scopeLbl}: {$res['nas_synced']} NAS, {$res['groups_synced']} Group, {$res['users_synced']} User PPPoE, {$res['vouchers_synced']} Voucher"
         );
-        Response::ok($res, "Sinkronisasi FreeRADIUS{$scopeLbl} selesai ({$res['users_synced']} User & {$res['vouchers_synced']} Voucher tersinkron).");
+        Response::ok($res, "Sinkronisasi EXRadius{$scopeLbl} selesai ({$res['users_synced']} User & {$res['vouchers_synced']} Voucher tersinkron).");
     }
 
     public function saveNas(array $actor, ?int $popScope = null): never

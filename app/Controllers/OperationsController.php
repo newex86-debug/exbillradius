@@ -540,7 +540,7 @@ class OperationsController
                 Response::error("Username '{$customCode}' bentrok dengan akun pelanggan aktif.", 400);
             }
             if ($this->db->queryOne("SELECT id FROM radcheck WHERE LOWER(username) = LOWER(:c) AND attribute = 'Cleartext-Password'", [':c' => $customCode])) {
-                Response::error("Username '{$customCode}' sudah terdaftar di FreeRADIUS.", 400);
+                Response::error("Username '{$customCode}' sudah terdaftar di EXRadius.", 400);
             }
             if ($userMode === 'separate' && $customPassword !== '' && strlen($customPassword) < 3) {
                 Response::error('Password voucher minimal 3 karakter.', 400);
@@ -804,8 +804,8 @@ class OperationsController
             'is_unlimited'     => $isUnlimitedFree,
             'print_url'        => 'print.php?type=vouchers&batch=' . urlencode($batchCode),
         ], $genMode === 'single'
-            ? ("Voucher {$created[0]} berhasil dibuat & disinkronkan ke FreeRADIUS!" . ($buyerWaSent ? ' (Terkirim ke WA pembeli)' : ''))
-            : ("{$qty} voucher Hotspot berhasil dibuat (Batch {$batchCode})" . ($isKasbon ? ' & dicatat ke Penagihan Kasbon!' : ' & disinkronkan ke FreeRADIUS!')));
+            ? ("Voucher {$created[0]} berhasil dibuat & disinkronkan ke EXRadius!" . ($buyerWaSent ? ' (Terkirim ke WA pembeli)' : ''))
+            : ("{$qty} voucher Hotspot berhasil dibuat (Batch {$batchCode})" . ($isKasbon ? ' & dicatat ke Penagihan Kasbon!' : ' & disinkronkan ke EXRadius!')));
     }
 
     public function markVoucherSold(array $actor): never

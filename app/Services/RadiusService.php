@@ -1191,7 +1191,7 @@ class RadiusService
 # Gunakan script ini jika VPS RADIUS & MikroTik sama-sama punya IP Public Static
 # ============================================================
 
-/radius add service=ppp,hotspot address={$radiusIp} secret="{$secret}" authentication-port={$authP} accounting-port={$acctP} timeout=3000ms comment="VizBill FreeRADIUS Public{$popTag}"
+/radius add service=ppp,hotspot address={$radiusIp} secret="{$secret}" authentication-port={$authP} accounting-port={$acctP} timeout=3000ms comment="EXRadius Public{$popTag}"
 /radius incoming set accept=yes port={$coaP}
 
 # Aktifkan RADIUS & Interim Accounting (5 menit) untuk PPPoE & Hotspot
@@ -1258,7 +1258,7 @@ OVPN,
 {$tunnelSnippet}
 
 # 2. Arahkan RADIUS melalui Tunnel VPN (src-address wajib pakai IP VPN Router NAS!)
-/radius add service=ppp,hotspot address={$vpnIp} src-address={$sampleNasVpnIp} secret="{$secret}" authentication-port={$authP} accounting-port={$acctP} timeout=3000ms comment="VizBill FreeRADIUS via VPN {$vpnType}{$popTag}"
+/radius add service=ppp,hotspot address={$vpnIp} src-address={$sampleNasVpnIp} secret="{$secret}" authentication-port={$authP} accounting-port={$acctP} timeout=3000ms comment="EXRadius via VPN {$vpnType}{$popTag}"
 /radius incoming set accept=yes port={$coaP}
 
 # 3. Aktifkan RADIUS & Interim Accounting (5 menit)
@@ -1327,7 +1327,7 @@ CONF;
     {
         $lines = [
             '-- ============================================================',
-            '-- NexaBill ISP Pro — FreeRADIUS 3.x MySQL Export',
+            '-- EXRadius MySQL Export',
             '-- Generated: ' . date('Y-m-d H:i:s'),
             '-- ============================================================',
             'CREATE DATABASE IF NOT EXISTS `nexabill_isp` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;',

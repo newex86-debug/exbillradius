@@ -1034,7 +1034,7 @@ if ($type === 'spk' || $type === 'bast') {
               <span>Mode Layanan</span><span>:</span><b style="text-transform:uppercase;"><?= $h($bk['service_type']) ?></b>
               <span>Jadwal Kunjungan</span><span>:</span><b><?= $h($bk['scheduled_date'] ?: $bk['preferred_date'] ?: '-') ?> • <?= $h($slotTxt) ?></b>
               <span>Teknisi Lapangan</span><span>:</span><b><?= $h($bk['technician_name'] ?: 'Belum Ditugaskan') ?></b>
-              <span>Router / NAS</span><span>:</span><span><?= $h($bk['router_name'] ?: 'Auto FreeRADIUS') ?></span>
+              <span>Router / NAS</span><span>:</span><span><?= $h($bk['router_name'] ?: 'Auto EXRadius') ?></span>
               <span>Node ODP / Port</span><span>:</span><b class="mono"><?= $bk['odp_code'] ? $h($bk['odp_code'] . ' (Port #' . ($bk['odp_port'] ?: '-') . ')') : 'Belum Ditetapkan' ?></b>
             </div>
           </div>

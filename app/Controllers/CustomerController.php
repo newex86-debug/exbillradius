@@ -274,7 +274,7 @@ class CustomerController
             $popId = !empty($rPop['pop_id']) ? (int) $rPop['pop_id'] : 1;
         }
         $popId = $popId ?: 1;
-        // Auto-resolve default POP router when left on Auto FreeRADIUS mode
+        // Auto-resolve default POP router when left on Auto EXRadius mode
         if (!$routerId) {
             $defRt = $this->db->queryOne('SELECT id FROM routers WHERE pop_id = :pid ORDER BY id ASC LIMIT 1', [':pid' => $popId])
                 ?: $this->db->queryOne('SELECT id FROM routers ORDER BY id ASC LIMIT 1');
@@ -658,7 +658,7 @@ class CustomerController
                 }
             }
             $this->auth->audit((int) $actor['id'], $actor['full_name'], 'CUSTOMER_UPDATE', "Update pelanggan {$fullName} [Mode: {$modeLabel}] + sync RADIUS ({$reqUsername})", 'customer', $id);
-            Response::ok(['id' => $id, 'service_type' => $serviceType, 'username' => $reqUsername, 'radius' => $radRes], "Data pelanggan [{$modeLabel}] berhasil diperbarui & disinkronkan ke FreeRADIUS.");
+            Response::ok(['id' => $id, 'service_type' => $serviceType, 'username' => $reqUsername, 'radius' => $radRes], "Data pelanggan [{$modeLabel}] berhasil diperbarui & disinkronkan ke EXRadius.");
         }
 
         $seq = ((int) ($this->db->queryOne('SELECT COALESCE(MAX(id), 0) AS m FROM customers')['m'] ?? 0)) + 1;
@@ -827,8 +827,8 @@ class CustomerController
 
         $radRes = $this->radius ? $this->radius->syncCustomer($id) : null;
         $lbl = $prevStatus === 'terminated' ? 'RE-AKTIVASI (DAFTAR ULANG)' : 'SELESAI CUTI / AKTIF KEMBALI';
-        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'CUSTOMER_REACTIVATE', "{$lbl}: {$c['full_name']} ({$c['customer_code']}) — FreeRADIUS disinkronkan ulang", 'customer', $id);
-        Response::ok(['id' => $id, 'status' => 'active', 'radius' => $radRes], "Pelanggan {$c['full_name']} berhasil diaktifkan kembali & disinkronkan ke FreeRADIUS!");
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'CUSTOMER_REACTIVATE', "{$lbl}: {$c['full_name']} ({$c['customer_code']}) — EXRadius disinkronkan ulang", 'customer', $id);
+        Response::ok(['id' => $id, 'status' => 'active', 'radius' => $radRes], "Pelanggan {$c['full_name']} berhasil diaktifkan kembali & disinkronkan ke EXRadius!");
     }
 
     public function suspendCustomer(int $id, array $actor): never
@@ -941,7 +941,7 @@ class CustomerController
         }
         $this->db->update('customers', $update, 'id = :id', [':id' => $id]);
 
-        // If customer was isolated and is now turned into Free Customer, auto-activate & sync FreeRADIUS
+        // If customer was isolated and is now turned into Free Customer, auto-activate & sync EXRadius
         $autoActivated = false;
         if ($isFree === 1 && ($c['status'] ?? '') === 'isolated') {
             $this->billing->activateCustomer($id, $actor);
@@ -1332,7 +1332,7 @@ class CustomerController
         }
         try {
             $res = $this->custMonitor->connectCustomer($id, $actor, trim((string) ($in['target'] ?? 'main')));
-            Response::ok($res, 'Sesi pelanggan berhasil dihubungkan & disinkronkan ke FreeRADIUS.');
+            Response::ok($res, 'Sesi pelanggan berhasil dihubungkan & disinkronkan ke EXRadius.');
         } catch (\Throwable $e) {
             Response::error($e->getMessage(), 400);
         }
@@ -1412,7 +1412,7 @@ class CustomerController
         }
         try {
             $res = $this->custMonitor->updateServiceAndCoa($id, $in, $actor);
-            Response::ok($res, 'Profil layanan / CoA Speed & FreeRADIUS pelanggan berhasil diperbarui.');
+            Response::ok($res, 'Profil layanan / CoA Speed & EXRadius pelanggan berhasil diperbarui.');
         } catch (\Throwable $e) {
             Response::error($e->getMessage(), 400);
         }
@@ -1454,7 +1454,7 @@ class CustomerController
             $res = $svc->replaceCustomerOnt($id, $in, $actor, $popScope, $this->radius);
             Response::ok(
                 $res,
-                "ONT {$res['customer_name']} diganti: " . ($res['old_ont_serial'] ?: '-') . " → {$res['new_ont_serial']} & FreeRADIUS tersinkron."
+                "ONT {$res['customer_name']} diganti: " . ($res['old_ont_serial'] ?: '-') . " → {$res['new_ont_serial']} & EXRadius tersinkron."
             );
         } catch (\Throwable $e) {
             $code = str_contains(strtolower($e->getMessage()), 'tidak ditemukan') ? 404 : 400;
