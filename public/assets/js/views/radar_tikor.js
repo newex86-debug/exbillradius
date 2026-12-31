@@ -14,13 +14,14 @@ import {
   closeModal,
   navigate,
   parseGeoCoordPair,
-} from './shared.js?v=11.73';
+} from './shared.js?v=11.74';
 
 const _tileCache = new Map();
 let _radarRaf = null;
 
 const _radarState = {
   data: null,
+  lastPopKey: '__init__',
   zoom: 13.5,
   viewLat: -6.2615,
   viewLng: 106.8195,
@@ -129,10 +130,10 @@ function getFilteredDataset() {
 
   const allCustomers = (d.customers || []).filter(c => {
     if (!matchArea(c.area)) return false;
-    if (_radarState.missingOnly && c.coord_source !== 'none') return false;
+    if (_radarState.missingOnly && c.has_gps) return false;
     return matchText([c.full_name, c.customer_code, c.phone, c.area, c.address, c.odp_code, c.pppoe_username, c.ont_serial, c.ont_name]);
   }).map(c => {
-    const hasPos = c.lat !== null && c.lng !== null && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng));
+    const hasPos = c.lat !== null && c.lat !== undefined && c.lat !== '' && c.lng !== null && c.lng !== undefined && c.lng !== '' && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng));
     const dist = hasPos ? haversineM(cLat, cLng, Number(c.lat), Number(c.lng)) : null;
     return { ...c, _hasPos: hasPos, _dist: dist };
   });
@@ -154,11 +155,15 @@ function getFilteredDataset() {
   return { odps, customers: allCustomers, nearestOdps, nearestUnpaid, nearestAll, missingCusts };
 }
 
-function radarFitBounds(preserveCenter = true) {
+function radarFitBounds(preserveCenter = true, maxClusterKm = 0) {
   const ds = getFilteredDataset();
-  const pts = [];
+  let pts = [];
   ds.odps.forEach(o => { if (o.has_gps) pts.push({ lat: Number(o.lat), lng: Number(o.lng) }); });
   ds.customers.forEach(c => { if (c._hasPos) pts.push({ lat: Number(c.lat), lng: Number(c.lng) }); });
+  if (maxClusterKm > 0 && dCenterValid() && pts.length > 0) {
+    const nearby = pts.filter(p => haversineM(_radarState.centerLat, _radarState.centerLng, p.lat, p.lng) <= maxClusterKm * 1000);
+    if (nearby.length > 0) pts = nearby;
+  }
   if (!pts.length) {
     if (dCenterValid()) {
       _radarState.viewLat = _radarState.centerLat;
@@ -178,21 +183,27 @@ function radarFitBounds(preserveCenter = true) {
   if (!preserveCenter) {
     _radarState.centerLat = Number(((minLat + maxLat) / 2).toFixed(6));
     _radarState.centerLng = Number(((minLng + maxLng) / 2).toFixed(6));
+    const badge = document.getElementById('radarCenterCoordBadge');
+    if (badge) badge.textContent = `${_radarState.centerLabel} (${_radarState.centerLat.toFixed(5)}, ${_radarState.centerLng.toFixed(5)})`;
+    renderRightSidebar();
   }
   _radarState.viewLat = (minLat + maxLat) / 2;
   _radarState.viewLng = (minLng + maxLng) / 2;
 
-  const spanLat = Math.max(0.004, maxLat - minLat);
-  const spanLng = Math.max(0.004, maxLng - minLng);
-  const maxSpan = Math.max(spanLat, spanLng);
-  let z = 14.5;
-  if (maxSpan > 0.45) z = 10.6;
-  else if (maxSpan > 0.2) z = 11.7;
-  else if (maxSpan > 0.08) z = 12.8;
-  else if (maxSpan > 0.03) z = 13.8;
-  else if (maxSpan > 0.012) z = 14.8;
-  else z = 15.6;
-  _radarState.zoom = z;
+  // True Web Mercator pixel fit against rendered canvas size
+  const canvas = document.getElementById('radarCanvas');
+  const rect = canvas?.getBoundingClientRect?.() || { width: 760, height: 520 };
+  const availW = Math.max(260, (rect.width || 760) - 96);
+  const availH = Math.max(220, (rect.height || 520) - 96);
+  const dxZ0 = Math.max(1e-6, Math.abs(lngToWorldX(maxLng, 0) - lngToWorldX(minLng, 0)));
+  const dyZ0 = Math.max(1e-6, Math.abs(latToWorldY(minLat, 0) - latToWorldY(maxLat, 0)));
+  let z = 14.2;
+  if (pts.length > 1 && (dxZ0 > 1e-5 || dyZ0 > 1e-5)) {
+    const zx = Math.log2(availW / dxZ0);
+    const zy = Math.log2(availH / dyZ0);
+    z = Math.max(6.0, Math.min(16.2, Math.min(zx, zy) - 0.15));
+  }
+  _radarState.zoom = Number(z.toFixed(2));
   drawRadarCanvas();
 }
 
@@ -208,7 +219,6 @@ function loadOsmTile(z, tx, ty) {
   const cached = _tileCache.get(key);
   if (cached) return cached;
   const img = new Image();
-  img.crossOrigin = 'anonymous';
   const entry = { img, status: 'loading' };
   _tileCache.set(key, entry);
   const sub = ['a', 'b', 'c'][(wx + ty) % 3];
@@ -261,7 +271,7 @@ function drawRadarCanvas(ts = 0) {
   ctx.fillRect(0, 0, W, H);
 
   if (_radarState.osmMode) {
-    const tz = Math.max(10, Math.min(18, Math.round(_radarState.zoom)));
+    const tz = Math.max(5, Math.min(18, Math.round(_radarState.zoom)));
     const scaleFactor = Math.pow(2, _radarState.zoom - tz);
     const tileScreenSize = 256 * scaleFactor;
     const centerWX = lngToWorldX(_radarState.viewLng, tz);
@@ -309,10 +319,11 @@ function drawRadarCanvas(ts = 0) {
   // 2. Concentric Radar Rings around center
   const ringMaxM = _radarState.radiusM > 0 ? _radarState.radiusM : 3000;
   const ringSteps = [0.25, 0.5, 0.75, 1];
+  let lastRingLblPx = -999;
   ringSteps.forEach((f, idx) => {
     const rMeters = ringMaxM * f;
     const rPx = rMeters / mpp;
-    if (rPx < 14 || rPx > Math.max(W, H) * 2.2) return;
+    if (rPx < 10 || rPx > Math.max(W, H) * 2.2) return;
     ctx.save();
     ctx.beginPath();
     ctx.arc(centerPt.x, centerPt.y, rPx, 0, Math.PI * 2);
@@ -327,10 +338,13 @@ function drawRadarCanvas(ts = 0) {
       ctx.fill();
     }
     ctx.setLineDash([]);
-    const lbl = fmtDist(rMeters);
-    ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillStyle = 'rgba(186, 230, 253, 0.88)';
-    ctx.fillText(lbl, centerPt.x + 5, centerPt.y - rPx + 12);
+    if (rPx >= 24 && (rPx - lastRingLblPx) >= 20) {
+      lastRingLblPx = rPx;
+      const lbl = fmtDist(rMeters);
+      ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.9)';
+      ctx.fillText(lbl, centerPt.x + 5, centerPt.y - rPx + 12);
+    }
     ctx.restore();
   });
 
@@ -1253,7 +1267,7 @@ function attachCanvasInteraction(canvas) {
     const ly = e.clientY - rect.top;
     const before = unprojectPx(lx, ly, rect.width, rect.height);
     const delta = e.deltaY < 0 ? 0.6 : -0.6;
-    const nextZ = Math.max(9.5, Math.min(18.5, _radarState.zoom + delta));
+    const nextZ = Math.max(6.0, Math.min(18.5, _radarState.zoom + delta));
     _radarState.zoom = nextZ;
     // Keep cursor coordinate anchored
     const afterWx = lngToWorldX(before.lng, nextZ) - (lx - rect.width / 2);
@@ -1274,9 +1288,14 @@ async function radar_tikor(el) {
   const d = res.data || {};
   _radarState.data = d;
 
-  if (firstLoad && d.default_center) {
+  const popKey = String(d.pop_scope ?? 'all');
+  const popChanged = _radarState.lastPopKey !== popKey;
+  _radarState.lastPopKey = popKey;
+
+  if ((firstLoad || popChanged) && d.default_center) {
     _radarState.centerLat = Number(d.default_center.lat || -6.2615);
     _radarState.centerLng = Number(d.default_center.lng || 106.8195);
+    _radarState.centerLabel = d.default_center_label || 'Pusat Jaringan POP';
     _radarState.viewLat = _radarState.centerLat;
     _radarState.viewLng = _radarState.centerLng;
   }
@@ -1309,7 +1328,7 @@ async function radar_tikor(el) {
       <button type="button" class="radar-kpi-card slate" id="kpiMissing">
         <div class="radar-kpi-lbl">BELUM PUNYA TIKOR GPS</div>
         <div class="radar-kpi-val">${(s.customers_no_coord || 0) + (s.customers_estimated_gps || 0)} Plg</div>
-        <div class="radar-kpi-sub">${s.customers_no_coord || 0} tanpa lokasi • klik untuk set</div>
+        <div class="radar-kpi-sub">${(s.customers_no_coord || 0) > 0 ? `${s.customers_no_coord} tanpa lokasi • klik untuk set` : `${s.customers_estimated_gps || 0} est. ODP • klik set GPS`}</div>
       </button>
     </div>
 
@@ -1344,7 +1363,7 @@ async function radar_tikor(el) {
             <button type="button" class="btn btn-ghost btn-xs" onclick="Views.radarUseMyGps()">📍 GPS Saya</button>
             <button type="button" class="btn ${_radarState.pickMode ? 'btn-primary' : 'btn-ghost'} btn-xs" id="btnRadarPickMode" onclick="Views.radarTogglePickMode()">🖱️ Pin Klik Peta</button>
             <button type="button" class="btn btn-ghost btn-xs" onclick="Views.radarApplyCenterCoordPrompt()">⌨️ Input Tikor</button>
-            <button type="button" class="btn btn-ghost btn-xs" onclick="Views.radarFitBounds()">🎯 Pas Peta</button>
+            <button type="button" class="btn btn-ghost btn-xs" onclick="Views.radarFitBounds(true)">🎯 Pas Peta</button>
           </div>
         </div>
       </div>
@@ -1412,7 +1431,7 @@ async function radar_tikor(el) {
     drawRadarCanvas();
   });
   document.getElementById('btnRadarZoomOut')?.addEventListener('click', () => {
-    _radarState.zoom = Math.max(9.5, _radarState.zoom - 0.7);
+    _radarState.zoom = Math.max(6.0, _radarState.zoom - 0.7);
     drawRadarCanvas();
   });
 
@@ -1420,7 +1439,7 @@ async function radar_tikor(el) {
   if (canvas) attachCanvasInteraction(canvas);
 
   renderRightSidebar();
-  if (firstLoad) radarFitBounds(false);
+  if (firstLoad || popChanged) radarFitBounds(true, 18);
   startRadarAnimation();
 }
 

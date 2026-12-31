@@ -1,19 +1,40 @@
 {
-    "app_version": "11.73",
+    "app_version": "11.74",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-31 03:06:09",
-    "fingerprint": "1ac697ec314a",
-    "latest_mtime": "2026-12-31 03:00:59",
+    "generated_at": "2026-12-31 15:17:47",
+    "fingerprint": "17e75767dbfe",
+    "latest_mtime": "2026-12-31 15:16:44",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v11.72",
-        "biller_ppob": "v11.72",
-        "cashbook_audit": "v11.72",
+        "customer_billing": "v11.73",
+        "biller_ppob": "v11.73",
+        "cashbook_audit": "v11.73",
         "system_core": "v11.72"
     },
     "commits": [
+        {
+            "hash": "f07e726",
+            "version": "v11.74",
+            "date": "2026-12-31 15:17",
+            "title": "v11.74: audit Radar Tikor (fix blank zoom btns, smart POP cluster center, pixel fitBounds, ring label overlap, missing GPS filter)",
+            "modules": [
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Controllers/NetworkController.php",
+                "assets/css/nexabill.css",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js"
+            ]
+        },
         {
             "hash": "867a415",
             "version": "v11.73",
@@ -241,25 +262,6 @@
             ],
             "changed_files": [
                 "storage/system_guide_manifest.json"
-            ]
-        },
-        {
-            "hash": "be37594",
-            "version": "v11.66",
-            "date": "2026-12-30 22:32",
-            "title": "v11.66: Complete RouterOS versions (Auto v6/v7, v6.30-6.49.18+, v7.1-7.18+) across Script Engine, Router & NAS",
-            "modules": [
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Controllers/NetworkController.php",
-                "app/Controllers/RadiusController.php",
-                "app/Core/Schema.php",
-                "app/Services/MikroTikScriptService.php",
-                "app/Services/MikroTikService.php",
-                "app/Services/RadiusService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js"
             ]
         }
     ]

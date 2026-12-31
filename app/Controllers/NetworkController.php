@@ -1276,9 +1276,34 @@ class NetworkController
             usort($nearestUnpaid, fn (array $a, array $b) => $a['distance_m'] <=> $b['distance_m']);
         }
 
-        $defaultCenter = $gpsSumCnt > 0
-            ? ['lat' => round($sumLat / $gpsSumCnt, 6), 'lng' => round($sumLng / $gpsSumCnt, 6)]
-            : ['lat' => -6.2615, 'lng' => 106.8195];
+        // Pick smart cluster center (avoid arithmetic centroid in empty space when nodes span multiple distant cities)
+        $gpsOdps = array_values(array_filter($odpsOut, fn (array $x) => !empty($x['has_gps'])));
+        $defaultCenter = ['lat' => -6.2615, 'lng' => 106.8195, 'label' => 'Pusat Jaringan POP'];
+        if (count($gpsOdps) > 0) {
+            $bestCluster = [];
+            foreach ($gpsOdps as $cand) {
+                $near = array_values(array_filter($gpsOdps, fn (array $o) => self::haversineMeters((float) $cand['lat'], (float) $cand['lng'], (float) $o['lat'], (float) $o['lng']) <= 12000.0));
+                if (count($near) > count($bestCluster)) {
+                    $bestCluster = $near;
+                }
+            }
+            if (count($bestCluster) > 0) {
+                $cLatSum = array_sum(array_map(fn (array $o) => (float) $o['lat'], $bestCluster));
+                $cLngSum = array_sum(array_map(fn (array $o) => (float) $o['lng'], $bestCluster));
+                $popTag = count($bestCluster) === count($gpsOdps) ? 'Cluster Utama POP' : ('Cluster ' . ($bestCluster[0]['pop_code'] ?: 'Utama'));
+                $defaultCenter = [
+                    'lat' => round($cLatSum / count($bestCluster), 6),
+                    'lng' => round($cLngSum / count($bestCluster), 6),
+                    'label' => $popTag,
+                ];
+            }
+        } elseif ($gpsSumCnt > 0) {
+            $defaultCenter = [
+                'lat' => round($sumLat / $gpsSumCnt, 6),
+                'lng' => round($sumLng / $gpsSumCnt, 6),
+                'label' => 'Pusat Jaringan POP',
+            ];
+        }
 
         $areas = $this->db->query(
             'SELECT DISTINCT area FROM ('
@@ -1289,10 +1314,12 @@ class NetworkController
         );
 
         Response::ok([
+            'pop_scope' => $popId,
             'odps' => $odpsOut,
             'customers' => $customersOut,
             'areas' => array_values(array_map(fn ($r) => (string) $r['area'], $areas)),
-            'default_center' => $defaultCenter,
+            'default_center' => ['lat' => $defaultCenter['lat'], 'lng' => $defaultCenter['lng']],
+            'default_center_label' => $defaultCenter['label'],
             'nearest_odps' => array_slice($nearestOdps, 0, 25),
             'nearest_unpaid' => array_slice($nearestUnpaid, 0, 25),
             'summary' => [
@@ -1324,7 +1351,7 @@ class NetworkController
         if (!$row) {
             Response::error($entityType === 'odp' ? 'Node ODP tidak ditemukan.' : 'Data pelanggan tidak ditemukan.', 404);
         }
-        if ($popScope && !empty($row['pop_id']) && (int) $row['pop_id'] !== $popScope) {
+        if ($popScope && (int) ($row['pop_id'] ?? 0) !== $popScope) {
             Response::error('Akses ditolak: target berada di POP cabang lain.', 403);
         }
 
