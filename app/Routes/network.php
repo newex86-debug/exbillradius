@@ -56,6 +56,9 @@ return static function (Router $router): void {
     $router->authRoute('odp_port_release', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->releaseOdpPort($actor, $popScope));
     $router->authRoute('radar_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->radarOverview($popScope));
     $router->authRoute('radar_coord_save', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->saveRadarCoordinate($actor, $popScope));
+    $router->authRoute('ftth_map_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->ftthMapOverview($popScope));
+    $router->authRoute('ftth_map_coord_save', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->saveFtthMapNodeCoord($actor, $popScope));
+    $router->authRoute('ftth_map_link_save', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->saveFtthMapLink($actor, $popScope));
 
     // Tickets & NOC SLA
     $router->authRoute('tickets', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->listTickets($popScope));

@@ -1,18 +1,37 @@
 {
-    "app_version": "11.94",
-    "schema_version": "2027_01_01_003_olt_remote_suite",
-    "generated_at": "2027-01-01 02:44:04",
-    "fingerprint": "d4f78f1d3f26",
-    "latest_mtime": "2027-01-01 02:44:02",
+    "app_version": "11.95",
+    "schema_version": "2027_01_01_004_ftth_topology_maps",
+    "generated_at": "2027-01-01 03:04:38",
+    "fingerprint": "95a764094dad",
+    "latest_mtime": "2027-01-01 03:04:36",
     "service_count": 24,
     "route_files": 7,
-    "view_count": 30,
+    "view_count": 31,
     "recent_modules": {
         "customer_billing": "v11.93",
-        "biller_ppob": "v11.92",
-        "cashbook_audit": "v11.91"
+        "biller_ppob": "v11.92"
     },
     "commits": [
+        {
+            "hash": "47df96f",
+            "version": "v11.94",
+            "date": "2027-01-01 02:44",
+            "title": "v11.94: Full-screen PON & Daftar ONT workspace with inline customer name & ONT edit",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Controllers/NetworkController.php",
+                "app/Routes/network.php",
+                "app/Services/OltRemoteService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js"
+            ]
+        },
         {
             "hash": "02e3e0a",
             "version": "v11.93",
@@ -276,27 +295,6 @@
                 "app/Core/TenantContext.php",
                 "app/Services/BillingService.php",
                 "app/Services/MikroTikService.php"
-            ]
-        },
-        {
-            "hash": "c3f90cc",
-            "version": "v11.79",
-            "date": "2026-12-31 21:07",
-            "title": "v11.79: Multi-POP audit fixes",
-            "modules": [
-                "customer_billing",
-                "biller_ppob",
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "app/Controllers/PopController.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
             ]
         }
     ]

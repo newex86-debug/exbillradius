@@ -3,7 +3,7 @@ namespace App\Core;
 
 class Schema
 {
-    public const SCHEMA_VERSION = '2027_01_01_003_olt_remote_suite';
+    public const SCHEMA_VERSION = '2027_01_01_005_ftth_topology_maps_geo';
     /** @var array<string, bool> */
     private static array $initializedDbs = [];
 
@@ -1250,6 +1250,11 @@ class Schema
         self::ensureColumnExists($db, 'payrolls', 'disburse_fee', $isMysql ? 'DECIMAL(15,2) NOT NULL DEFAULT 0' : 'REAL NOT NULL DEFAULT 0');
         self::ensureColumnExists($db, 'payrolls', 'disburse_status', $isMysql ? "VARCHAR(30) DEFAULT 'pending'" : "TEXT DEFAULT 'pending'");
         self::ensureColumnExists($db, 'payrolls', 'cash_account_id', 'INTEGER NULL');
+        self::ensureColumnExists($db, 'pops', 'latitude', $isMysql ? 'DECIMAL(10,7) NULL' : 'REAL NULL');
+        self::ensureColumnExists($db, 'pops', 'longitude', $isMysql ? 'DECIMAL(10,7) NULL' : 'REAL NULL');
+        self::ensureColumnExists($db, 'olt_devices', 'latitude', $isMysql ? 'DECIMAL(10,7) NULL' : 'REAL NULL');
+        self::ensureColumnExists($db, 'olt_devices', 'longitude', $isMysql ? 'DECIMAL(10,7) NULL' : 'REAL NULL');
+        self::ensureColumnExists($db, 'odp_nodes', 'olt_id', 'INTEGER NULL');
         self::ensureColumnExists($db, 'vouchers', 'reseller_name', $isMysql ? "VARCHAR(100) DEFAULT ''" : "TEXT DEFAULT ''");
         self::ensureColumnExists($db, 'vouchers', 'reseller_commission_pct', $isMysql ? 'DECIMAL(5,2) DEFAULT 0' : 'REAL DEFAULT 0');
         self::ensureColumnExists($db, 'vouchers', 'user_mode', $isMysql ? "VARCHAR(20) DEFAULT 'same'" : "TEXT DEFAULT 'same'");
@@ -1399,6 +1404,7 @@ class Schema
         self::ensurePayrollAutoRulesSeeded($db);
         self::ensurePayrollCategoriesAndSettingsSeeded($db);
         self::ensureOltSeeded($db);
+        self::ensureTopologyGeoSeeded($db);
         self::ensureMigrationsTracked($db);
 
         // Migrate default demo brand name -> VizBill if still on initial template value
@@ -3717,6 +3723,83 @@ class Schema
                 'created_at' => $now,
                 'updated_at' => $now,
             ]));
+        }
+    }
+
+    private static function ensureTopologyGeoSeeded(Database $db): void
+    {
+        // Backfill missing POP coordinates from linked ODP centroids or defaults
+        $pops = $db->query('SELECT id, code, city, latitude, longitude FROM pops ORDER BY id ASC');
+        foreach ($pops as $idx => $p) {
+            if ($p['latitude'] !== null && $p['longitude'] !== null) continue;
+            $odpAvg = $db->queryOne(
+                'SELECT AVG(latitude) AS la, AVG(longitude) AS lo FROM odp_nodes WHERE pop_id = :pid AND latitude IS NOT NULL AND longitude IS NOT NULL',
+                [':pid' => (int) $p['id']]
+            );
+            $lat = ($odpAvg && $odpAvg['la'] !== null) ? round((float) $odpAvg['la'] + 0.0022, 6) : round(-6.2600 - ($idx * 0.025), 6);
+            $lng = ($odpAvg && $odpAvg['lo'] !== null) ? round((float) $odpAvg['lo'] - 0.0018, 6) : round(106.8180 + ($idx * 0.028), 6);
+            $db->update('pops', ['latitude' => $lat, 'longitude' => $lng], 'id = :id', [':id' => (int) $p['id']]);
+        }
+
+        // Backfill missing OLT coordinates positioned near parent POP / ODPs
+        $olts = $db->query(
+            'SELECT o.id, o.pop_id, o.name, o.brand, o.latitude, o.longitude, p.latitude AS pop_lat, p.longitude AS pop_lng
+             FROM olt_devices o LEFT JOIN pops p ON p.id = o.pop_id ORDER BY o.id ASC'
+        );
+        foreach ($olts as $idx => $o) {
+            if ($o['latitude'] !== null && $o['longitude'] !== null) continue;
+            $baseLat = $o['pop_lat'] !== null ? (float) $o['pop_lat'] : -6.2610;
+            $baseLng = $o['pop_lng'] !== null ? (float) $o['pop_lng'] : 106.8190;
+            $angle = ($idx * 1.15);
+            $lat = round($baseLat + sin($angle) * 0.0016, 6);
+            $lng = round($baseLng + cos($angle) * 0.0018, 6);
+            $db->update('olt_devices', ['latitude' => $lat, 'longitude' => $lng], 'id = :id', [':id' => (int) $o['id']]);
+        }
+
+        // Auto-link ODP nodes to matching OLT device (by olt_name match or same POP fallback) when olt_id is null
+        $allOlts = $db->query('SELECT id, pop_id, name, brand FROM olt_devices ORDER BY id ASC');
+        if (!empty($allOlts)) {
+            $odpsUnlinked = $db->query('SELECT id, pop_id, olt_name FROM odp_nodes WHERE olt_id IS NULL OR olt_id = 0');
+            foreach ($odpsUnlinked as $odp) {
+                $matchedId = null;
+                $onLow = strtolower(trim((string) ($odp['olt_name'] ?? '')));
+                foreach ($allOlts as $ao) {
+                    if ($onLow !== '' && (str_contains(strtolower($ao['name']), $onLow) || str_contains($onLow, strtolower($ao['brand'])))) {
+                        $matchedId = (int) $ao['id'];
+                        break;
+                    }
+                }
+                if (!$matchedId) {
+                    foreach ($allOlts as $ao) {
+                        if ((int) ($ao['pop_id'] ?: 1) === (int) ($odp['pop_id'] ?: 1)) {
+                            $matchedId = (int) $ao['id'];
+                            break;
+                        }
+                    }
+                }
+                if (!$matchedId) $matchedId = (int) $allOlts[0]['id'];
+                $db->update('odp_nodes', ['olt_id' => $matchedId], 'id = :id', [':id' => (int) $odp['id']]);
+            }
+        }
+
+        // If no customers have GPS coordinates yet, gently distribute ODP-linked customers around their parent ODP
+        $mappedCustCnt = (int) ($db->queryOne('SELECT COUNT(*) AS c FROM customers WHERE latitude IS NOT NULL AND longitude IS NOT NULL')['c'] ?? 0);
+        if ($mappedCustCnt === 0) {
+            $custs = $db->query(
+                'SELECT c.id, c.odp_id, c.odp_port, o.latitude AS odp_lat, o.longitude AS odp_lng
+                 FROM customers c
+                 JOIN odp_nodes o ON o.id = c.odp_id
+                 WHERE o.latitude IS NOT NULL AND o.longitude IS NOT NULL
+                 ORDER BY c.odp_id ASC, c.odp_port ASC, c.id ASC'
+            );
+            foreach ($custs as $idx => $c) {
+                $port = max(1, (int) ($c['odp_port'] ?: ($idx + 1)));
+                $angle = (($port * 2.39996) + ((int) $c['id'] * 0.45));
+                $distDeg = 0.00045 + (($port % 5) * 0.00022);
+                $lat = round((float) $c['odp_lat'] + sin($angle) * $distDeg, 6);
+                $lng = round((float) $c['odp_lng'] + cos($angle) * $distDeg, 6);
+                $db->update('customers', ['latitude' => $lat, 'longitude' => $lng], 'id = :id', [':id' => (int) $c['id']]);
+            }
         }
     }
 }

@@ -72,6 +72,7 @@ window.App = (() => {
     radius_online:['Pengguna Online (EXRadius)', 'Monitor Sesi Aktif PPPoE/Hotspot via EXRadius RadAcct, Trafik & CoA Disconnect'],
     radius_logs:  ['Log Autentikasi (RADIUS)', 'Riwayat Login Access-Accept & Access-Reject Real-Time, Diagnosa & Export CSV'],
     olt_remote:   ['Remote OLT Multi-Brand', 'Kelola Hioso, Hisfocus, VSOL, HSGQ, ZTE, C-Data & Global via VPN MikroTik NAT, Web GUI, CLI & SNMP'],
+    ftth_maps:    ['Peta Topologi FTTH', 'Visualisasi Interaktif Jaringan Serat Optik POP → OLT → ODP → Pelanggan'],
     ftth:         ['Data Jaringan ODP (FTTH)', 'Kapasitas Socket Port Fisik, VLAN OLT, Alokasi Pelanggan & Peta Topologi Serat Optik'],
     radar_tikor:  ['Radar Tikor (ODP, Pelanggan & Terdekat)', 'Peta Koordinat GPS ODP FTTH, Pelanggan Aktif, Cluster Belum Bayar & Pencari Radius Terdekat'],
     vouchers:      ['Hotspot & Voucher Generator', 'Cetak Batch Voucher WiFi Hotspot, Manajemen Profil & Laporan Penjualan'],
@@ -826,7 +827,7 @@ window.App = (() => {
   function resolveSidebarRoute(route) {
     if (route === 'bookings_activated') return 'bookings_ready';
     if (['network_hub', 'noc'].includes(route)) return 'radius';
-    if (['radius', 'routers', 'radius_online', 'radius_logs', 'olt_remote', 'ftth', 'radar_tikor'].includes(route)) return route;
+    if (['radius', 'routers', 'radius_online', 'radius_logs', 'olt_remote', 'ftth_maps', 'ftth', 'radar_tikor'].includes(route)) return route;
     if (['intelligence', 'whatsapp', 'migration'].includes(route)) return 'settings';
     if (route === 'incentives_deductions') return 'incentives';
     if (['payroll', 'incentives', 'incentive_categories', 'payroll_settings'].includes(route)) return route;
@@ -983,12 +984,15 @@ window.App = (() => {
     if (window.Views && typeof window.Views.stopRadiusTimers === 'function') {
       window.Views.stopRadiusTimers();
     }
+    if (window.Views && typeof window.Views.stopFtthMapLoop === 'function' && route !== 'ftth_maps') {
+      window.Views.stopFtthMapLoop();
+    }
     const revision = ++navigationRevision;
     if (route === 'bookings') {
       route = state.lastBookingRoute || 'bookings_all';
     }
     if (['network_hub', 'noc'].includes(route)) {
-      route = (state.lastNetworkRoute && ['radius', 'routers', 'radius_online', 'radius_logs', 'olt_remote', 'ftth', 'radar_tikor'].includes(state.lastNetworkRoute)) ? state.lastNetworkRoute : 'radius';
+      route = (state.lastNetworkRoute && ['radius', 'routers', 'radius_online', 'radius_logs', 'olt_remote', 'ftth_maps', 'ftth', 'radar_tikor'].includes(state.lastNetworkRoute)) ? state.lastNetworkRoute : 'radius';
     }
     if (['intelligence', 'whatsapp', 'migration'].includes(route)) {
       route = 'settings';
@@ -1012,7 +1016,7 @@ window.App = (() => {
     state.route = effectiveRoute;
     if (effectiveRoute.startsWith('bookings_')) {
       state.lastBookingRoute = effectiveRoute;
-    } else if (['radius', 'routers', 'radius_online', 'radius_logs', 'olt_remote', 'ftth', 'radar_tikor'].includes(sidebarRoute)) {
+    } else if (['radius', 'routers', 'radius_online', 'radius_logs', 'olt_remote', 'ftth_maps', 'ftth', 'radar_tikor'].includes(sidebarRoute)) {
       state.lastNetworkRoute = sidebarRoute;
     } else if (['settings', 'saas_manager'].includes(sidebarRoute)) {
       state.lastSystemRoute = sidebarRoute;

@@ -74,7 +74,7 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                 try {
                     const storedTabs = JSON.parse(sessionStorage.getItem('vizbill_hub_tabs') || '{}');
                     if (sbR === 'network_hub') {
-                        sbR = ['radius', 'routers', 'radius_online', 'radius_logs', 'olt_remote', 'ftth', 'radar_tikor'].includes(storedTabs.network_hub) ? storedTabs.network_hub : 'radius';
+                        sbR = ['radius', 'routers', 'radius_online', 'radius_logs', 'olt_remote', 'ftth_maps', 'ftth', 'radar_tikor'].includes(storedTabs.network_hub) ? storedTabs.network_hub : 'radius';
                     } else {
                         sbR = ['settings', 'saas_manager'].includes(storedTabs.system_hub) ? storedTabs.system_hub : 'settings';
                     }
@@ -121,11 +121,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.94'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.94'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.95'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.95'),
             ]);
             if (runtime.signal.aborted) return;
-            await import(/* @vite-ignore */ assets + '/views.js?v=11.94');
+            await import(/* @vite-ignore */ assets + '/views.js?v=11.95');
 
             if (!runtime.signal.aborted) {
                 await window.App.boot(runtime.signal, initialAuth);
@@ -370,6 +370,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/><path d="M12 9v6"/></svg>
                         <span className="nav-text">Remote OLT Multi-Brand</span>
                         <span className="nav-pill">PON</span>
+                      </button>
+                      <button className="nav-item" data-route="ftth_maps" data-search="peta topologi ftth maps pop olt odp pelanggan kabel fiber optik">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="4.5" r="2.2"/><circle cx="5.5" cy="12" r="2.2"/><circle cx="18.5" cy="12" r="2.2"/><circle cx="12" cy="19.5" r="2.2"/><path d="M10.4 6.1L7.1 10.4M13.6 6.1l3.3 4.3M7.1 13.6l3.3 4.3M16.9 13.6l-3.3 4.3"/></svg>
+                        <span className="nav-text">Peta Topologi FTTH</span>
+                        <span className="nav-pill">MAP</span>
                       </button>
                       <button className="nav-item" data-route="ftth" data-search="data jaringan odp peta ftth olt socket port fisik vlan redaman optik">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M12 7.5V12l-6 3.5M12 12l6 3.5"/></svg>

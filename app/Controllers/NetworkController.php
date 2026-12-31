@@ -1117,4 +1117,343 @@ class NetworkController
             Response::error($e->getMessage(), 422);
         }
     }
+
+    // ==================== MAPS TOPOLOGI FTTH (POP -> OLT -> ODP -> PELANGGAN) ====================
+
+    public function ftthMapOverview(?int $popId = null): never
+    {
+        $popRows = $this->db->query(
+            "SELECT id, code, name, city, address, backbone_gbps, status, latitude, longitude
+             FROM pops WHERE COALESCE(status, 'online') != 'disabled'"
+            . ($popId ? ' AND id = :pid' : '') . ' ORDER BY id ASC',
+            $popId ? [':pid' => $popId] : []
+        );
+        $oltRows = $this->db->query(
+            'SELECT o.id, o.code, o.name, o.brand, o.model, o.pon_tech, o.pon_ports, o.pop_id, o.status,
+                    o.board_temp_c, o.host, o.area_name, o.latitude, o.longitude, p.code AS pop_code
+             FROM olt_devices o LEFT JOIN pops p ON p.id = o.pop_id'
+            . ($popId ? ' WHERE (o.pop_id = :pid OR o.pop_id IS NULL)' : '') . ' ORDER BY o.id ASC',
+            $popId ? [':pid' => $popId] : []
+        );
+        $odpRows = $this->db->query(
+            'SELECT o.*, p.code AS pop_code FROM odp_nodes o LEFT JOIN pops p ON p.id = o.pop_id'
+            . ($popId ? ' WHERE o.pop_id = :pid' : '') . ' ORDER BY o.code ASC, o.id ASC',
+            $popId ? [':pid' => $popId] : []
+        );
+        $custRows = $this->db->query(
+            "SELECT c.id, c.customer_code, c.full_name, c.phone, c.area, c.address, c.service_type,
+                    c.status, c.is_online, c.pop_id, c.odp_id, c.odp_port, c.rx_power_dbm,
+                    c.pppoe_username, c.ont_serial, c.ont_name, c.latitude, c.longitude,
+                    pk.name AS package_name, pk.speed_down_mbps, p.code AS pop_code
+             FROM customers c
+             LEFT JOIN packages pk ON pk.id = c.package_id
+             LEFT JOIN pops p ON p.id = c.pop_id
+             WHERE c.status != 'terminated'"
+            . ($popId ? ' AND c.pop_id = :pid' : '') . ' ORDER BY c.full_name ASC',
+            $popId ? [':pid' => $popId] : []
+        );
+
+        $popsById = [];
+        foreach ($popRows as $p) {
+            $pid = (int) $p['id'];
+            $popsById[$pid] = [
+                'node_type' => 'pop',
+                'id' => $pid,
+                'code' => (string) $p['code'],
+                'name' => (string) $p['name'],
+                'city' => (string) ($p['city'] ?? ''),
+                'address' => (string) ($p['address'] ?? ''),
+                'backbone_gbps' => (int) ($p['backbone_gbps'] ?: 10),
+                'status' => (string) ($p['status'] ?: 'online'),
+                'latitude' => self::isValidGeoCoord($p['latitude'], $p['longitude']) ? (float) $p['latitude'] : null,
+                'longitude' => self::isValidGeoCoord($p['latitude'], $p['longitude']) ? (float) $p['longitude'] : null,
+                'olt_count' => 0,
+                'odp_count' => 0,
+                'customer_count' => 0,
+            ];
+        }
+
+        $oltsById = [];
+        $firstOltByPop = [];
+        foreach ($oltRows as $o) {
+            $oid = (int) $o['id'];
+            $pid = (int) ($o['pop_id'] ?: 1);
+            if (!isset($firstOltByPop[$pid])) $firstOltByPop[$pid] = $oid;
+            if (isset($popsById[$pid])) $popsById[$pid]['olt_count']++;
+            $oltsById[$oid] = [
+                'node_type' => 'olt',
+                'id' => $oid,
+                'code' => (string) $o['code'],
+                'name' => (string) $o['name'],
+                'brand' => (string) $o['brand'],
+                'model' => (string) ($o['model'] ?? ''),
+                'pon_tech' => (string) ($o['pon_tech'] ?: 'GPON'),
+                'pon_ports' => (int) ($o['pon_ports'] ?: 8),
+                'pop_id' => $pid,
+                'pop_code' => (string) ($o['pop_code'] ?: 'PUSAT'),
+                'area_name' => (string) ($o['area_name'] ?? ''),
+                'host' => (string) ($o['host'] ?? ''),
+                'board_temp_c' => (float) ($o['board_temp_c'] ?? 42.0),
+                'status' => (string) ($o['status'] ?: 'online'),
+                'latitude' => self::isValidGeoCoord($o['latitude'], $o['longitude']) ? (float) $o['latitude'] : null,
+                'longitude' => self::isValidGeoCoord($o['latitude'], $o['longitude']) ? (float) $o['longitude'] : null,
+                'odp_count' => 0,
+            ];
+        }
+
+        $odpsById = [];
+        $areaSet = [];
+        foreach ($odpRows as $od) {
+            $did = (int) $od['id'];
+            $pid = (int) ($od['pop_id'] ?: 1);
+            $oid = !empty($od['olt_id']) ? (int) $od['olt_id'] : ($firstOltByPop[$pid] ?? null);
+            if (isset($popsById[$pid])) $popsById[$pid]['odp_count']++;
+            if ($oid && isset($oltsById[$oid])) $oltsById[$oid]['odp_count']++;
+            $area = trim((string) ($od['area'] ?? ''));
+            if ($area !== '') $areaSet[$area] = true;
+
+            $hasGps = self::isValidGeoCoord($od['latitude'], $od['longitude']);
+            $odpsById[$did] = [
+                'node_type' => 'odp',
+                'id' => $did,
+                'code' => (string) $od['code'],
+                'name' => (string) $od['name'],
+                'pop_id' => $pid,
+                'pop_code' => (string) ($od['pop_code'] ?: 'PUSAT'),
+                'olt_id' => $oid,
+                'olt_name' => (string) ($od['olt_name'] ?? ($oid && isset($oltsById[$oid]) ? $oltsById[$oid]['name'] : '')),
+                'olt_pon_port' => (int) ($od['olt_pon_port'] ?? 1),
+                'area' => $area,
+                'address' => (string) ($od['address'] ?? ''),
+                'total_ports' => (int) ($od['total_ports'] ?: 8),
+                'used_ports' => (int) ($od['used_ports'] ?: 0),
+                'avg_rx_dbm' => $od['avg_rx_dbm'] !== null ? (float) $od['avg_rx_dbm'] : -19.5,
+                'status' => (string) ($od['status'] ?: 'healthy'),
+                'latitude' => $hasGps ? (float) $od['latitude'] : null,
+                'longitude' => $hasGps ? (float) $od['longitude'] : null,
+                'customer_count' => 0,
+            ];
+        }
+
+        $customers = [];
+        $mappedCustomers = 0;
+        $onlineCustomers = 0;
+        $losCustomers = 0;
+        foreach ($custRows as $c) {
+            $cid = (int) $c['id'];
+            $pid = (int) ($c['pop_id'] ?: 1);
+            $did = !empty($c['odp_id']) ? (int) $c['odp_id'] : null;
+            if (isset($popsById[$pid])) $popsById[$pid]['customer_count']++;
+            if ($did && isset($odpsById[$did])) $odpsById[$did]['customer_count']++;
+            $area = trim((string) ($c['area'] ?? ''));
+            if ($area !== '') $areaSet[$area] = true;
+
+            $hasGps = self::isValidGeoCoord($c['latitude'], $c['longitude']);
+            if ($hasGps) $mappedCustomers++;
+            $isOnline = (int) ($c['is_online'] ?? 0) === 1 && ($c['status'] ?? '') === 'active';
+            if ($isOnline) $onlineCustomers++;
+            else $losCustomers++;
+
+            $customers[] = [
+                'node_type' => 'customer',
+                'id' => $cid,
+                'customer_code' => (string) $c['customer_code'],
+                'name' => (string) $c['full_name'],
+                'full_name' => (string) $c['full_name'],
+                'phone' => (string) ($c['phone'] ?? ''),
+                'area' => $area,
+                'address' => (string) ($c['address'] ?? ''),
+                'pop_id' => $pid,
+                'pop_code' => (string) ($c['pop_code'] ?: 'PUSAT'),
+                'odp_id' => $did,
+                'odp_port' => (int) ($c['odp_port'] ?? 0),
+                'rx_power_dbm' => $c['rx_power_dbm'] !== null ? (float) $c['rx_power_dbm'] : -19.8,
+                'ont_serial' => (string) ($c['ont_serial'] ?? ''),
+                'ont_name' => (string) ($c['ont_name'] ?? ''),
+                'pppoe_username' => (string) ($c['pppoe_username'] ?? ''),
+                'package_name' => (string) ($c['package_name'] ?? ''),
+                'speed_down_mbps' => (int) ($c['speed_down_mbps'] ?? 0),
+                'status' => (string) ($c['status'] ?: 'active'),
+                'is_online' => $isOnline,
+                'latitude' => $hasGps ? (float) $c['latitude'] : null,
+                'longitude' => $hasGps ? (float) $c['longitude'] : null,
+            ];
+        }
+
+        // Build topology links (POP -> OLT -> ODP -> Customer) with geodesic fiber distances
+        $links = [];
+        $totalLengthM = 0.0;
+
+        foreach ($oltsById as $o) {
+            $pop = $popsById[$o['pop_id']] ?? null;
+            if (!$pop || $pop['latitude'] === null || $o['latitude'] === null) continue;
+            $dist = round(self::haversineMeters($pop['latitude'], $pop['longitude'], $o['latitude'], $o['longitude']), 1);
+            $totalLengthM += $dist;
+            $links[] = [
+                'id' => "pop-{$pop['id']}-olt-{$o['id']}",
+                'tier' => 'backbone',
+                'label' => "Feeder {$pop['backbone_gbps']}G ({$o['pon_tech']})",
+                'source_type' => 'pop',
+                'source_id' => $pop['id'],
+                'target_type' => 'olt',
+                'target_id' => $o['id'],
+                'length_m' => $dist,
+                'state' => $o['status'] === 'online' ? 'healthy' : 'los',
+            ];
+        }
+
+        foreach ($odpsById as $od) {
+            $olt = ($od['olt_id'] && isset($oltsById[$od['olt_id']])) ? $oltsById[$od['olt_id']] : null;
+            $parentLat = null;
+            $parentLng = null;
+            $srcType = 'olt';
+            $srcId = 0;
+            if ($olt && $olt['latitude'] !== null) {
+                $parentLat = $olt['latitude'];
+                $parentLng = $olt['longitude'];
+                $srcId = $olt['id'];
+            } else {
+                $pop = $popsById[$od['pop_id']] ?? null;
+                if ($pop && $pop['latitude'] !== null) {
+                    $parentLat = $pop['latitude'];
+                    $parentLng = $pop['longitude'];
+                    $srcType = 'pop';
+                    $srcId = $pop['id'];
+                }
+            }
+            if ($parentLat === null || $od['latitude'] === null) continue;
+            $dist = round(self::haversineMeters($parentLat, $parentLng, $od['latitude'], $od['longitude']), 1);
+            $totalLengthM += $dist;
+            $links[] = [
+                'id' => "{$srcType}-{$srcId}-odp-{$od['id']}",
+                'tier' => 'distribution',
+                'label' => "Distribusi PON 0/{$od['olt_pon_port']} → {$od['code']}",
+                'source_type' => $srcType,
+                'source_id' => $srcId,
+                'target_type' => 'odp',
+                'target_id' => $od['id'],
+                'length_m' => $dist,
+                'state' => $od['status'] === 'warning' || $od['status'] === 'maintenance' ? 'warning' : 'healthy',
+            ];
+        }
+
+        foreach ($customers as $c) {
+            $od = ($c['odp_id'] && isset($odpsById[$c['odp_id']])) ? $odpsById[$c['odp_id']] : null;
+            if (!$od || $od['latitude'] === null || $c['latitude'] === null) continue;
+            $dist = round(self::haversineMeters($od['latitude'], $od['longitude'], $c['latitude'], $c['longitude']), 1);
+            $totalLengthM += $dist;
+            $state = !$c['is_online'] ? 'los' : ($c['rx_power_dbm'] <= -27.0 ? 'warning' : 'healthy');
+            $links[] = [
+                'id' => "odp-{$od['id']}-cust-{$c['id']}",
+                'tier' => 'dropcore',
+                'label' => "Dropcore Port #{$c['odp_port']} → {$c['customer_code']}",
+                'source_type' => 'odp',
+                'source_id' => $od['id'],
+                'target_type' => 'customer',
+                'target_id' => $c['id'],
+                'length_m' => $dist,
+                'state' => $state,
+            ];
+        }
+
+        $areas = array_keys($areaSet);
+        sort($areas, SORT_NATURAL | SORT_FLAG_CASE);
+
+        Response::ok([
+            'summary' => [
+                'pop_count' => count($popsById),
+                'olt_count' => count($oltsById),
+                'odp_count' => count($odpsById),
+                'customer_count' => count($customers),
+                'mapped_customers' => $mappedCustomers,
+                'online_customers' => $onlineCustomers,
+                'los_customers' => $losCustomers,
+                'link_count' => count($links),
+                'total_cable_km' => round($totalLengthM / 1000, 2),
+            ],
+            'pops' => array_values($popsById),
+            'olts' => array_values($oltsById),
+            'odps' => array_values($odpsById),
+            'customers' => $customers,
+            'links' => $links,
+            'areas' => $areas,
+        ]);
+    }
+
+    public function saveFtthMapNodeCoord(array $actor, ?int $popScope = null): never
+    {
+        $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc', 'technician']);
+        $in = Response::input();
+        $nodeType = strtolower(trim((string) ($in['node_type'] ?? '')));
+        $id = (int) ($in['id'] ?? 0);
+        if (!in_array($nodeType, ['pop', 'olt', 'odp', 'customer'], true) || $id <= 0) {
+            Response::error('Tipe node dan ID wajib valid (pop/olt/odp/customer).', 422);
+        }
+        $lat = $in['latitude'] ?? null;
+        $lng = $in['longitude'] ?? null;
+        if (!self::isValidGeoCoord($lat, $lng)) {
+            Response::error('Koordinat GPS tidak valid (Lat -90..90, Lng -180..180).', 422);
+        }
+        $la = round((float) $lat, 7);
+        $ln = round((float) $lng, 7);
+
+        $table = match ($nodeType) {
+            'pop' => 'pops',
+            'olt' => 'olt_devices',
+            'odp' => 'odp_nodes',
+            'customer' => 'customers',
+        };
+        $row = $this->db->queryOne("SELECT * FROM {$table} WHERE id = :id", [':id' => $id]);
+        if (!$row) {
+            Response::error('Node tidak ditemukan.', 404);
+        }
+        $rowPop = $nodeType === 'pop' ? (int) $row['id'] : (int) ($row['pop_id'] ?? 0);
+        if ($popScope && $rowPop > 0 && $rowPop !== $popScope) {
+            Response::error('Akses ditolak: node ini milik POP lain.', 403);
+        }
+
+        $this->db->update($table, ['latitude' => $la, 'longitude' => $ln], 'id = :id', [':id' => $id]);
+        $lbl = (string) ($row['name'] ?? $row['full_name'] ?? $row['code'] ?? "#{$id}");
+        $this->auth->audit((int) $actor['id'], (string) $actor['full_name'], 'FTTH_MAP_COORD_SAVE', "Update koordinat {$nodeType} {$lbl} -> {$la}, {$ln}", $table, $id);
+
+        Response::ok(['node_type' => $nodeType, 'id' => $id, 'latitude' => $la, 'longitude' => $ln], "Koordinat {$lbl} disimpan & tersinkron ke peta.");
+    }
+
+    public function saveFtthMapLink(array $actor, ?int $popScope = null): never
+    {
+        $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc', 'technician']);
+        $in = Response::input();
+        $targetType = strtolower(trim((string) ($in['target_type'] ?? '')));
+        $targetId = (int) ($in['target_id'] ?? 0);
+
+        if ($targetType === 'odp') {
+            $odp = $this->db->queryOne('SELECT id, code, pop_id FROM odp_nodes WHERE id = :id', [':id' => $targetId]);
+            if (!$odp) Response::error('ODP tidak ditemukan.', 404);
+            if ($popScope && (int) ($odp['pop_id'] ?? 0) !== $popScope) Response::error('Akses ditolak.', 403);
+            $oltId = !empty($in['olt_id']) ? (int) $in['olt_id'] : null;
+            $ponPort = max(1, min(64, (int) ($in['olt_pon_port'] ?? 1)));
+            $oltRow = $oltId ? $this->db->queryOne('SELECT id, name FROM olt_devices WHERE id = :id', [':id' => $oltId]) : null;
+            $this->db->update('odp_nodes', [
+                'olt_id' => $oltId,
+                'olt_name' => $oltRow ? (string) $oltRow['name'] : '',
+                'olt_pon_port' => $ponPort,
+            ], 'id = :id', [':id' => $targetId]);
+            Response::ok(null, "Kabel distribusi ODP {$odp['code']} dihubungkan ke " . ($oltRow ? $oltRow['name'] : 'POP') . " PON 0/{$ponPort}.");
+        }
+
+        if ($targetType === 'customer') {
+            $cust = $this->db->queryOne('SELECT id, full_name, pop_id, odp_id FROM customers WHERE id = :id', [':id' => $targetId]);
+            if (!$cust) Response::error('Pelanggan tidak ditemukan.', 404);
+            if ($popScope && (int) ($cust['pop_id'] ?? 0) !== $popScope) Response::error('Akses ditolak.', 403);
+            $odpId = !empty($in['odp_id']) ? (int) $in['odp_id'] : null;
+            $port = max(0, (int) ($in['odp_port'] ?? 0));
+            $oldOdp = !empty($cust['odp_id']) ? (int) $cust['odp_id'] : null;
+            $this->db->update('customers', ['odp_id' => $odpId, 'odp_port' => $port], 'id = :id', [':id' => $targetId]);
+            if ($oldOdp) $this->recalcOdpUsedPorts($oldOdp);
+            if ($odpId) $this->recalcOdpUsedPorts($odpId);
+            Response::ok(null, "Kabel dropcore pelanggan '{$cust['full_name']}' diperbarui.");
+        }
+
+        Response::error('Target koneksi harus odp atau customer.', 422);
+    }
 }

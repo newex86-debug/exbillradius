@@ -2,9 +2,9 @@
  * VizBill — Modular ES View Loader & Lazy Registry Bridge
  * Splits the 11 domain modules cleanly into assets/js/views/*.js with on-demand browser caching.
  */
-import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.94';
+import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.95';
 
-const VERSION = '11.94';
+const VERSION = '11.95';
 const VIEWS_BASE = new URL('./views/', import.meta.url).href;
 const METHOD_TO_MODULE = {
     "dashboard": "dashboard.js",
@@ -502,7 +502,26 @@ const METHOD_TO_MODULE = {
     "runOltCli": "olt.js",
     "rebootOltOnu": "olt.js",
     "syncOltOptical": "olt.js",
-    "copyOltNatScript": "olt.js"
+    "copyOltNatScript": "olt.js",
+    "ftth_maps": "ftth_maps.js",
+    "ftthMapSetStyle": "ftth_maps.js",
+    "ftthMapToggleLayer": "ftth_maps.js",
+    "ftthMapToggleCableMode": "ftth_maps.js",
+    "ftthMapZoom": "ftth_maps.js",
+    "ftthMapFitAll": "ftth_maps.js",
+    "ftthMapSearch": "ftth_maps.js",
+    "ftthMapFilterArea": "ftth_maps.js",
+    "ftthMapCloseInspector": "ftth_maps.js",
+    "ftthMapFocusNode": "ftth_maps.js",
+    "ftthMapStartReposition": "ftth_maps.js",
+    "ftthMapCancelReposition": "ftth_maps.js",
+    "ftthMapOpenCoordModal": "ftth_maps.js",
+    "ftthMapOpenLinkModal": "ftth_maps.js",
+    "ftthMapOpenUnmappedModal": "ftth_maps.js",
+    "ftthMapPickUnmappedNode": "ftth_maps.js",
+    "ftthMapJumpTo": "ftth_maps.js",
+    "ftthMapRefresh": "ftth_maps.js",
+    "stopFtthMapLoop": "ftth_maps.js"
 };
 
 const _loadedModules = new Set();
