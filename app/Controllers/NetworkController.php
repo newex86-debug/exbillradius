@@ -7,7 +7,6 @@ use App\Core\Response;
 use App\Services\MikroTikScriptService;
 use App\Services\MikroTikService;
 use App\Services\RadiusService;
-use App\Services\RemoteOntService;
 use App\Services\VpnAddressService;
 use DomainException;
 
@@ -17,20 +16,17 @@ class NetworkController
     private Auth $auth;
     private MikroTikService $mikrotik;
     private ?RadiusService $radius;
-    private ?RemoteOntService $remoteOnt;
 
     public function __construct(
         Database $db,
         Auth $auth,
         MikroTikService $mikrotik,
-        ?RadiusService $radius = null,
-        ?RemoteOntService $remoteOnt = null
+        ?RadiusService $radius = null
     ) {
         $this->db = $db;
         $this->auth = $auth;
         $this->mikrotik = $mikrotik;
         $this->radius = $radius;
-        $this->remoteOnt = $remoteOnt ?? new RemoteOntService($db, $auth, $mikrotik);
     }
 
     public function nocOverview(?int $popId = null): never
@@ -861,101 +857,6 @@ class NetworkController
             $oldOdpId
         );
         Response::ok(['customer_id' => $customerId, 'odp_id' => $oldOdpId], "Port #{$oldPort} berhasil dilepas dan kembali Siap Pakai.");
-    }
-
-    public function remoteOntOverview(?int $popScope = null): never
-    {
-        Response::ok($this->remoteOnt->overview($popScope, $_GET));
-    }
-
-    public function remoteOntResolveIp(?int $popScope = null): never
-    {
-        try {
-            $ip = trim((string) ($_GET['ip'] ?? ''));
-            Response::ok($this->remoteOnt->resolveByIp($ip, $popScope));
-        } catch (\InvalidArgumentException $e) {
-            Response::error($e->getMessage(), 400);
-        }
-    }
-
-    public function remoteOntProbe(array $actor, ?int $popScope = null): never
-    {
-        $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc', 'technician']);
-        try {
-            $in = Response::input();
-            Response::ok($this->remoteOnt->probeIp($in, $actor, $popScope));
-        } catch (\InvalidArgumentException $e) {
-            Response::error($e->getMessage(), 400);
-        } catch (\Throwable $e) {
-            Response::error($e->getMessage(), 500);
-        }
-    }
-
-    public function remoteOntPing(array $actor, ?int $popScope = null): never
-    {
-        $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc', 'technician']);
-        try {
-            $in = Response::input();
-            Response::ok($this->remoteOnt->pingFromRouter($in, $actor, $popScope));
-        } catch (\InvalidArgumentException $e) {
-            Response::error($e->getMessage(), 400);
-        } catch (\Throwable $e) {
-            Response::error($e->getMessage(), 400);
-        }
-    }
-
-    public function remoteOntTunnelCreate(array $actor, ?int $popScope = null): never
-    {
-        $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc', 'technician']);
-        try {
-            $in = Response::input();
-            $res = $this->remoteOnt->createNatTunnel($in, $actor, $popScope);
-            Response::ok($res, (string) ($res['message'] ?? 'Tunnel NAT aktif.'));
-        } catch (\InvalidArgumentException $e) {
-            Response::error($e->getMessage(), 400);
-        } catch (\Throwable $e) {
-            Response::error($e->getMessage(), 400);
-        }
-    }
-
-    public function remoteOntTunnelClose(array $actor, ?int $popScope = null): never
-    {
-        $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc', 'technician']);
-        try {
-            $in = Response::input();
-            $id = (int) ($in['id'] ?? $_GET['id'] ?? 0);
-            $res = $this->remoteOnt->closeNatTunnel($id, $actor, $popScope);
-            Response::ok($res, (string) ($res['message'] ?? 'Tunnel NAT ditutup.'));
-        } catch (\Throwable $e) {
-            Response::error($e->getMessage(), 400);
-        }
-    }
-
-    public function remoteOntSaveTarget(array $actor, ?int $popScope = null): never
-    {
-        $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc', 'technician']);
-        try {
-            $in = Response::input();
-            $res = $this->remoteOnt->saveCustomerTarget($in, $actor, $popScope);
-            Response::ok($res, (string) ($res['message'] ?? 'Konfigurasi Remote ONT tersimpan.'));
-        } catch (\InvalidArgumentException $e) {
-            Response::error($e->getMessage(), 400);
-        } catch (\Throwable $e) {
-            Response::error($e->getMessage(), 400);
-        }
-    }
-
-    public function remoteOntProxySession(array $actor, ?int $popScope = null): never
-    {
-        $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc', 'technician']);
-        try {
-            $in = Response::input();
-            Response::ok($this->remoteOnt->issueProxySession($in, $actor, $popScope));
-        } catch (\InvalidArgumentException $e) {
-            Response::error($e->getMessage(), 400);
-        } catch (\Throwable $e) {
-            Response::error($e->getMessage(), 400);
-        }
     }
 
     private static function isValidGeoCoord($lat, $lng): bool

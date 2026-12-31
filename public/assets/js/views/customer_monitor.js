@@ -1,7 +1,7 @@
 /**
  * VizBill — Pelanggan Online & Offline Monitor (PPPoE, Hotspot/Member & Bonus Hotspot)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderMicroCards, getInitials, EXEC_ICONS } from './shared.js?v=11.83';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderMicroCards, getInitials, EXEC_ICONS } from './shared.js?v=11.84';
 
 let _cmTab = 'online';
 let _cmMode = 'all';
@@ -413,7 +413,7 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
                     <td>
                       <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
                         ${c.active_ip
-                          ? `<button type="button" class="cm-ip-pill" onclick="Views.openRemoteOntByIp('${escJs(c.active_ip)}', ${c.id}, ${Number(c.ont_mgmt_port || 80) || 80}, '${escJs(c.ont_mgmt_scheme || 'http')}', '${escJs(c.router_id || '')}')" title="Klik IP untuk Remote ONT">${esc(c.active_ip)} ↗</button>`
+                          ? `<button type="button" class="cm-ip-pill" onclick="Views.copyCode('${escJs(c.active_ip)}')" title="Salin IP aktif">${esc(c.active_ip)} 📋</button>`
                           : '<span class="mono text-muted" style="font-size:11.5px;">IP: -</span>'}
                       </div>
                       <div style="display:inline-flex;align-items:center;gap:4px;margin-top:2px;white-space:nowrap;">

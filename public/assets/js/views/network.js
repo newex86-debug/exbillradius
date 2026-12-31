@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=11.83';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=11.84';
 
 let _routerSearch = '';
 let _routerAreaFilter = '';
@@ -498,7 +498,6 @@ async function noc(el) {
         </td>
         <td>${Number(s.is_online) ? statusBadge('online') : statusBadge(s.status === 'isolated' ? 'isolated' : (s.status === 'suspended' ? 'suspended' : 'offline'))}</td>
         <td class="text-right" style="white-space:nowrap;">
-          <button class="btn btn-ghost btn-sm" style="color:var(--accent);" onclick="Views.openRemoteOntByIp('${escJs(s.static_ip || '')}', ${s.id}, null, '')" title="Remote ONT via IP">🌐 ONT</button>
           ${Number(s.is_online)
             ? `<button class="btn btn-danger btn-sm" onclick="Views.sessionAction(${s.id}, 'kick')">Kick</button>`
             : (s.status === 'active'

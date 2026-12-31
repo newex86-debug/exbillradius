@@ -138,11 +138,6 @@ class Container
             $c->get('radius'),
             $c->get('cycleSvc')
         ));
-        $c->singleton('remoteOntSvc', fn (self $c): \App\Services\RemoteOntService => new \App\Services\RemoteOntService(
-            $c->get('db'),
-            $c->get('auth'),
-            $c->get('mikrotik')
-        ));
         $c->singleton('migrationSvc', fn (self $c): \App\Services\MigrationService => new \App\Services\MigrationService(
             $c->get('db'),
             $c->get('auth'),
@@ -177,8 +172,7 @@ class Container
             $c->get('db'),
             $c->get('auth'),
             $c->get('mikrotik'),
-            $c->get('radius'),
-            $c->get('remoteOntSvc')
+            $c->get('radius')
         ));
         $c->singleton('opsCtrl', fn (self $c): \App\Controllers\OperationsController => new \App\Controllers\OperationsController(
             $c->get('db'),

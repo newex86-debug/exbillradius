@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.83';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.84';
 
 // =========================================================================
 // 3. MANAJEMEN PELANGGAN & CRM
@@ -456,7 +456,6 @@ async function openCustomerDrawer(id) {
             ? `<button class="btn btn-ghost btn-sm" onclick="Views.openReplaceOntModal(${c.id})">🔄 Ganti ONT Error</button>`
             : ''
           }
-          <button class="btn btn-ghost btn-sm" onclick="App.closeDrawer(); Views.openRemoteOntByIp('${escJs(c.ont_mgmt_ip || c.static_ip || '')}', ${c.id}, ${Number(c.ont_mgmt_port || 80) || 80}, '${escJs(c.ont_mgmt_scheme || 'http')}', '${escJs(c.router_id || '')}')">🌐 Remote ONT</button>
         </div>
       </div>
       ${freeBanner}
@@ -1819,7 +1818,7 @@ async function openReplaceOntModal(customerOrId, ticketId = 0, defaultReason = '
 
       <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;margin-bottom:14px;">
         <input type="checkbox" name="sync_radius" value="1" checked>
-        <span>⚡ Auto-Reset MAC Binding, Sync EXRadius, Putus Sesi Lama (PoD Kick) &amp; Tutup Remote ONT Lama</span>
+        <span>⚡ Auto-Reset MAC Binding, Sync EXRadius &amp; Putus Sesi Lama (PoD Kick)</span>
       </label>
 
       <div style="display:flex;justify-content:flex-end;gap:8px;">

@@ -64,7 +64,7 @@ class Router
             $actor = $auth->requireAuth();
             $popScope = $auth->resolvePopScope($actor);
             // Release PHP session file lock early so parallel API requests execute concurrently
-            if ($action !== 'remote_ont_proxy_session' && session_status() === PHP_SESSION_ACTIVE) {
+            if (session_status() === PHP_SESSION_ACTIVE) {
                 session_write_close();
             }
         }

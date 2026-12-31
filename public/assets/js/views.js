@@ -2,9 +2,9 @@
  * VizBill — Modular ES View Loader & Lazy Registry Bridge
  * Splits the 11 domain modules cleanly into assets/js/views/*.js with on-demand browser caching.
  */
-import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.83';
+import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.84';
 
-const VERSION = '11.83';
+const VERSION = '11.84';
 const VIEWS_BASE = new URL('./views/', import.meta.url).href;
 const METHOD_TO_MODULE = {
     "dashboard": "dashboard.js",
@@ -203,28 +203,6 @@ const METHOD_TO_MODULE = {
     "resetSaasFinanceFilters": "saas.js",
     "openSaasFinanceModal": "saas.js",
     "voidSaasFinanceEntry": "saas.js",
-    "remote_ont": "remote_ont.js",
-    "openRemoteOntByIp": "remote_ont.js",
-    "switchRemoteOntTab": "remote_ont.js",
-    "filterRemoteOntTable": "remote_ont.js",
-    "filterRemoteOntRouter": "remote_ont.js",
-    "quickRemoteOntByIp": "remote_ont.js",
-    "quickProbeCustomerOnt": "remote_ont.js",
-    "quickPingCustomerOnt": "remote_ont.js",
-    "quickTunnelCustomerOnt": "remote_ont.js",
-    "updateRemoteOntField": "remote_ont.js",
-    "applyRemoteOntPreset": "remote_ont.js",
-    "clearRemoteOntDiag": "remote_ont.js",
-    "resolveRemoteOntByTypedIp": "remote_ont.js",
-    "runRemoteOntProbe": "remote_ont.js",
-    "runRemoteOntPing": "remote_ont.js",
-    "launchRemoteOntProxy": "remote_ont.js",
-    "createRemoteOntTunnel": "remote_ont.js",
-    "closeRemoteOntTunnel": "remote_ont.js",
-    "saveCustomerOntTargetNow": "remote_ont.js",
-    "reloadRemoteOntFrame": "remote_ont.js",
-    "closeRemoteOntFrame": "remote_ont.js",
-    "copyRemoteOntCli": "remote_ont.js",
     "vouchers": "vouchers.js",
     "free_vouchers": "vouchers.js",
     "switchVoucherChannel": "vouchers.js",

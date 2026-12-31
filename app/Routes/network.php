@@ -28,16 +28,6 @@ return static function (Router $router): void {
     $router->authRoute('radar_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->radarOverview($popScope));
     $router->authRoute('radar_coord_save', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->saveRadarCoordinate($actor, $popScope));
 
-    // Remote ONT via IP (Probe, MikroTik Ping/DST-NAT Tunnel & Reverse Proxy)
-    $router->authRoute('remote_ont_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->remoteOntOverview($popScope));
-    $router->authRoute('remote_ont_resolve_ip', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->remoteOntResolveIp($popScope));
-    $router->authRoute('remote_ont_probe', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->remoteOntProbe($actor, $popScope));
-    $router->authRoute('remote_ont_ping', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->remoteOntPing($actor, $popScope));
-    $router->authRoute('remote_ont_tunnel_create', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->remoteOntTunnelCreate($actor, $popScope));
-    $router->authRoute('remote_ont_tunnel_close', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->remoteOntTunnelClose($actor, $popScope));
-    $router->authRoute('remote_ont_save_target', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->remoteOntSaveTarget($actor, $popScope));
-    $router->authRoute('remote_ont_proxy_session', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->remoteOntProxySession($actor, $popScope));
-
     // Full FreeRADIUS & NAS Server (Multi-POP Scoped)
     $router->authRoute('radius_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('radCtrl')->overview($popScope));
     $router->authRoute('radius_config_save', fn (Container $c, array $actor) => $c->get('radCtrl')->saveConfig($actor));

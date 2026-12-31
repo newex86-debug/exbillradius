@@ -72,7 +72,7 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                 try {
                     const storedTabs = JSON.parse(sessionStorage.getItem('vizbill_hub_tabs') || '{}');
                     if (sbR === 'network_hub') {
-                        sbR = ['radius', 'noc', 'ftth', 'radar_tikor', 'remote_ont'].includes(storedTabs.network_hub) ? storedTabs.network_hub : 'radius';
+                        sbR = ['radius', 'noc', 'ftth', 'radar_tikor'].includes(storedTabs.network_hub) ? storedTabs.network_hub : 'radius';
                     } else {
                         sbR = ['intelligence', 'whatsapp', 'settings', 'saas_manager', 'migration'].includes(storedTabs.system_hub) ? storedTabs.system_hub : 'intelligence';
                     }
@@ -119,11 +119,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.83'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.83'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.84'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.84'),
             ]);
             if (runtime.signal.aborted) return;
-            await import(/* @vite-ignore */ assets + '/views.js?v=11.83');
+            await import(/* @vite-ignore */ assets + '/views.js?v=11.84');
 
             if (!runtime.signal.aborted) {
                 await window.App.boot(runtime.signal, initialAuth);
@@ -337,10 +337,6 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
                         <span className="nav-text">Radar Tikor &amp; Terdekat</span>
                         <span className="nav-pill">GPS</span>
-                      </button>
-                      <button className="nav-item" data-route="remote_ont" data-search="remote ont ip proxy modem webui tunnel nat acs">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="12" rx="2"/><line x1="8" y1="20" x2="16" y2="20"/><line x1="12" y1="16" x2="12" y2="20"/></svg>
-                        <span className="nav-text">Remote ONT (IP)</span>
                       </button>
                     </div>
                   </div>

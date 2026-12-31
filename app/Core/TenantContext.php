@@ -27,7 +27,7 @@ class TenantContext
         'EXRadius (VPN & IP Public) + Auto-Mirror Failover Router',
         'Hotspot Portal, POS Voucher, Reseller Kasbon & Konsinyasi',
         'Payment Gateway (QRIS/VA), WhatsApp Reminder & Buku Kas Global',
-        'Remote ONT via IP, Payroll Teknisi, Laporan PPN/BHP/USO & AI Insights',
+        'Payroll Teknisi, Laporan PPN/BHP/USO & AI Insights',
     ];
 
     public static function resolve(?array $baseConfig = null): array

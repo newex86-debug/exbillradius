@@ -34,7 +34,7 @@ window.App = (() => {
     voucher_hub:   ['Hotspot & Voucher Terpadu', 'Generator Batch Voucher, Monitor Online/Offline Real-Time, & Penjualan POS Kantor/Reseller'],
     mitra_hub:     ['Mitra Reseller, Master Biller & Isi Saldo', 'Pendaftaran Reseller Voucher/Biller, Master Tarif & POS Loket Biller, serta Riwayat Isi Saldo'],
     reseller_billing_hub: ['Penagihan, Pelunasan & Keuangan Mitra', 'Penagihan Kasbon & Konsinyasi, Validasi Setoran Kolektor & Analisis Profitabilitas Voucher'],
-    network_hub:  ['Jaringan, RADIUS & NOC', 'EXRadius / NAS, MikroTik Live Monitor, Peta FTTH & Remote ONT via IP'],
+    network_hub:  ['Jaringan, RADIUS & NOC', 'EXRadius / NAS, MikroTik Live Monitor & Peta FTTH'],
     master_hub:   ['Master Data & Paket Layanan', 'Wilayah/Area, Tipe ONT/CPE, Stok ONT Cabutan & Katalog Paket Internet'],
     system_hub:   ['Komunikasi & Sistem', 'Smart AI Insights, WhatsApp Gateway & Pengaturan Aplikasi, Branding & Audit Log'],
     intelligence: ['Smart AI Intelligence Hub', 'Prediksi Churn Pelanggan, Proyeksi Pendapatan 3 Bulan & Radar Anomali Optik'],
@@ -70,7 +70,6 @@ window.App = (() => {
     noc:          ['MikroTik & NOC Live Monitor', 'Integrasi RouterOS API, Live Traffic Oscilloscope & Manajemen Sesi PPPoE'],
     ftth:         ['Data Jaringan ODP (FTTH)', 'Kapasitas Socket Port Fisik, VLAN OLT, Alokasi Pelanggan & Peta Topologi Serat Optik'],
     radar_tikor:  ['Radar Tikor (ODP, Pelanggan & Terdekat)', 'Peta Koordinat GPS ODP FTTH, Pelanggan Aktif, Cluster Belum Bayar & Pencari Radius Terdekat'],
-    remote_ont:   ['Remote ONT via IP', 'Akses WebUI ONT/Router Pelanggan via IP, Server Reverse Proxy, MikroTik Ping & DST-NAT Tunnel'],
     vouchers:      ['Hotspot & Voucher Generator', 'Cetak Batch Voucher WiFi Hotspot, Manajemen Profil & Laporan Penjualan'],
     voucher_finance: ['Keuangan & Profitabilitas Voucher', 'Analisis Arus Kas Masuk, Komisi Mitra, Piutang Kasbon/Konsinyasi, Profit per Profil & Biaya Voucher'],
     voucher_monitor: ['Monitoring Sesi Voucher', 'Pantau aktivitas voucher online real-time dan riwayat sesi voucher offline'],
@@ -793,7 +792,7 @@ window.App = (() => {
     saveNavGroupState(map);
   }
 
-  const NETWORK_SUBMENU_ROUTES = ['network_hub', 'radius', 'routers', 'noc', 'ftth', 'radar_tikor', 'remote_ont'];
+  const NETWORK_SUBMENU_ROUTES = ['network_hub', 'radius', 'routers', 'noc', 'ftth', 'radar_tikor'];
 
   function applySubmenuState(wrapId, storageKey, isActive) {
     const wrap = document.getElementById(wrapId);
@@ -846,7 +845,7 @@ window.App = (() => {
     if (route === 'bookings_activated') return 'bookings_ready';
     if (route === 'network_hub') return state.lastNetworkRoute || 'radius';
     if (route === 'routers') return 'radius';
-    if (['radius', 'noc', 'ftth', 'radar_tikor', 'remote_ont'].includes(route)) return route;
+    if (['radius', 'noc', 'ftth', 'radar_tikor'].includes(route)) return route;
     if (route === 'system_hub') return state.lastSystemRoute || 'intelligence';
     if (route === 'saas_calculator') return 'saas_manager';
     if (['intelligence', 'whatsapp', 'settings', 'saas_manager', 'migration'].includes(route)) return route;
@@ -1024,7 +1023,7 @@ window.App = (() => {
     state.route = effectiveRoute;
     if (effectiveRoute.startsWith('bookings_')) {
       state.lastBookingRoute = effectiveRoute;
-    } else if (['radius', 'noc', 'ftth', 'radar_tikor', 'remote_ont'].includes(sidebarRoute)) {
+    } else if (['radius', 'noc', 'ftth', 'radar_tikor'].includes(sidebarRoute)) {
       state.lastNetworkRoute = sidebarRoute;
     } else if (['intelligence', 'whatsapp', 'settings', 'saas_manager', 'migration'].includes(sidebarRoute)) {
       state.lastSystemRoute = sidebarRoute;

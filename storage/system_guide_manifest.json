@@ -1,18 +1,38 @@
 {
-    "app_version": "11.83",
+    "app_version": "11.84",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-31 23:05:32",
-    "fingerprint": "d85c59e1582b",
-    "latest_mtime": "2026-12-31 23:04:13",
-    "service_count": 26,
+    "generated_at": "2026-12-31 23:23:06",
+    "fingerprint": "ae9e96a27e97",
+    "latest_mtime": "2026-12-31 23:21:46",
+    "service_count": 25,
     "route_files": 7,
-    "view_count": 31,
+    "view_count": 30,
     "recent_modules": {
+        "system_core": "v11.84",
         "customer_billing": "v11.82",
-        "biller_ppob": "v11.81",
-        "cashbook_audit": "v11.81"
+        "biller_ppob": "v11.82",
+        "cashbook_audit": "v11.82"
     },
     "commits": [
+        {
+            "hash": "ebcb027",
+            "version": "v11.84",
+            "date": "2026-12-31 23:23",
+            "title": "v11.84: remove Remote ONT (IP) menu, routes, controller/service and UI triggers cleanly",
+            "modules": [
+                "system_core"
+            ],
+            "changed_files": [
+                "app/Controllers/NetworkController.php",
+                "app/Core/Container.php",
+                "app/Core/Router.php",
+                "app/Core/TenantContext.php",
+                "app/Routes/network.php",
+                "app/Services/RemoteOntService.php",
+                "assets/js/app.js",
+                "assets/js/views.js"
+            ]
+        },
         {
             "hash": "9fe0bcd",
             "version": "v11.83",
@@ -282,18 +302,6 @@
                 "assets/js/views/biller_master.js",
                 "assets/js/views/bookings.js",
                 "assets/js/views/customer_billing.js"
-            ]
-        },
-        {
-            "hash": "7269513",
-            "version": "v11.71",
-            "date": "2026-12-31 02:19",
-            "title": "v11.71: Sync local system_guide_manifest.json",
-            "modules": [
-                "system_core"
-            ],
-            "changed_files": [
-                "storage/system_guide_manifest.json"
             ]
         }
     ]
