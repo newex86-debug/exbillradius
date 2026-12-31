@@ -568,10 +568,10 @@ class BillingController
         $receivedBy = trim((string) ($in['collector_name'] ?? '')) ?: (string) ($actor['full_name'] ?? 'Admin');
         $notes = trim((string) ($in['notes'] ?? ''));
         $payMode = trim((string) ($in['pay_mode'] ?? 'full'));
-        $payAmount = ($payMode === 'partial' && isset($in['pay_amount']) && (float) $in['pay_amount'] > 0)
-            ? (float) $in['pay_amount']
+        $payAmount = ($payMode === 'partial' && isset($in['pay_amount']) && is_numeric($in['pay_amount']))
+            ? max(0.0, (float) $in['pay_amount'])
             : null;
-        if ($payAmount === null && isset($in['amount']) && (float) $in['amount'] > 0) {
+        if ($payAmount === null && isset($in['amount']) && is_numeric($in['amount']) && (float) $in['amount'] > 0) {
             $payAmount = (float) $in['amount'];
         }
         $reqSource = trim((string) ($in['source_type'] ?? 'collector')) ?: 'collector';
@@ -1646,12 +1646,19 @@ class BillingController
             $in = Response::input();
             $id = (int) ($in['payment_id'] ?? ($in['id'] ?? 0));
             $cashAccId = !empty($in['cash_account_id']) ? (int) $in['cash_account_id'] : null;
-            $res = $this->billing->validateCustomerPayment($id, $actor, $cashAccId);
+            $overrideDisc = array_key_exists('discount_amount', $in) && is_numeric($in['discount_amount'])
+                ? max(0.0, round((float) $in['discount_amount'], 2))
+                : null;
+            $overrideReason = array_key_exists('discount_reason', $in) ? trim((string) $in['discount_reason']) : null;
+            $res = $this->billing->validateCustomerPayment($id, $actor, $cashAccId, $overrideDisc, $overrideReason);
             $badges = $this->computeLiveBillingBadges($actor);
             $res['pending_count'] = $badges['pending_settlements'];
             $res['_badges'] = $badges;
             $accLabel = $res['cash_account_name'] ?? 'Buku Kas Global';
-            $msg = "Setoran {$res['receipt_no']} ({$res['customer_name']}) Rp " . number_format((float) $res['amount'], 0, ',', '.') . " tervalidasi -> Billing (" . strtoupper((string) ($res['status'] ?? 'paid')) . ") & Kas ({$accLabel})!";
+            $discSuffix = !empty($res['discount_amount']) && (float) $res['discount_amount'] > 0
+                ? ' (Diskon Rp ' . number_format((float) $res['discount_amount'], 0, ',', '.') . ')'
+                : '';
+            $msg = "Setoran {$res['receipt_no']} ({$res['customer_name']}) Rp " . number_format((float) $res['amount'], 0, ',', '.') . "{$discSuffix} tervalidasi -> Billing (" . strtoupper((string) ($res['status'] ?? 'paid')) . ") & Kas ({$accLabel})!";
             if (!empty($res['auto_reactivated'])) {
                 $msg .= ' Layanan pelanggan otomatis aktif kembali (Auto Un-Isolir)!';
             }

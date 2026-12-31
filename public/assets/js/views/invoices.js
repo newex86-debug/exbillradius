@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.75';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, PRORATA_MODE_LABELS, formatPayMethodLabel, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.76';
 
 // =========================================================================
 // 5. TAGIHAN, PEMBAYARAN, SURAT JANJI BAYAR & BAYAR SEBAGIAN
@@ -978,10 +978,14 @@ async function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyP
     }
   };
 
+  let _discLive = { disc: 0, net: claimable };
+
   const syncBankBoxVisibility = () => {
     const mode = canOfficeDirect ? (flowSel?.value || 'office_cash') : 'collector_queue';
     const isOffice = mode === 'office_cash' || mode === 'office_tf';
-    const showBankDetails = isOffice && mode === 'office_tf';
+    const isPart = document.getElementById('payModeSel')?.value === 'partial';
+    const zeroNetFull = !isPart && _discLive.net <= 0;
+    const showBankDetails = isOffice && mode === 'office_tf' && !zeroNetFull;
     const cbWrap = document.getElementById('payCompanyBankWrap');
     const tfWrap = document.getElementById('payTfExtraWrap');
     if (cbWrap) cbWrap.style.display = showBankDetails ? '' : 'none';
@@ -999,20 +1003,33 @@ async function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyP
     const offBanner = document.getElementById('payInfoOfficeBanner');
     const qBanner = document.getElementById('payInfoQueueBanner');
     const subBtn = document.getElementById('paySubmitBtn');
+    const discAmt = Number(_discLive.disc || 0);
+    const netAmt = Number(_discLive.net || 0);
+    const cashPart = isPart ? Math.max(0, Number(document.getElementById('payAmountInput')?.value || 0)) : netAmt;
+    const totalSettled = cashPart + discAmt;
+    const remAfter = Math.max(0, claimable - totalSettled);
+    const zeroNetFull = !isPart && netAmt <= 0;
 
-    if (officeWrap) officeWrap.style.display = isOffice ? '' : 'none';
-    if (colWrap) colWrap.style.display = isOffice ? 'none' : '';
+    if (officeWrap) officeWrap.style.display = (isOffice && !zeroNetFull) ? '' : 'none';
+    if (colWrap) colWrap.style.display = (isOffice || zeroNetFull) ? 'none' : '';
     if (offBanner) {
       offBanner.style.display = isOffice ? '' : 'none';
-      offBanner.innerHTML = isPart
-        ? '◐ <b>Bayar Sebagian Loket Kantor:</b> Cicilan langsung masuk akun Kas/Bank di <b>Buku Kas Global</b>, status invoice menjadi <b>Sebagian (Partial)</b>, dan status internet mengikuti pilihan <b>Internet Nyala / Mati</b> di atas.'
-        : '✅ <b>Pelunasan Loket Kantor:</b> Status invoice langsung <b>Lunas (+ Auto Un-Isolir)</b>, masuk ke akun Kas/Bank di <b>Buku Kas Global</b>, dan tercatat otomatis di tab <b>Sudah Tervalidasi</b>.';
+      if (zeroNetFull) {
+        offBanner.innerHTML = `🏷️ <b>Diskon Pelunasan 100% (Pemutihan ${fmtRp(discAmt)}):</b> Status invoice langsung <b>LUNAS (+ Auto Un-Isolir)</b> dengan kas masuk <b>Rp 0</b> (tidak menambah saldo Buku Kas Global).`;
+      } else if (isPart) {
+        const discPartStr = discAmt > 0 ? ` + Diskon <b class="mono">${fmtRp(discAmt)}</b>` : '';
+        const remStr = remAfter <= 1 ? ' → <b style="color:var(--emerald);">✓ LUNAS PENUH (+ Auto Un-Isolir)</b>' : ` → Sisa: <b class="mono">${fmtRp(remAfter)}</b>`;
+        offBanner.innerHTML = `◐ <b>Bayar Sebagian Loket Kantor:</b> Kas <b class="mono">${fmtRp(cashPart)}</b>${discPartStr} = <b>${fmtRp(totalSettled)}</b>${remStr}. Status internet mengikuti pilihan <b>Internet Nyala / Mati</b> di atas.`;
+      } else {
+        const discSuffix = discAmt > 0 ? ` (Diskon <b class="mono">-${fmtRp(discAmt)}</b> → Kas masuk <b class="mono">${fmtRp(netAmt)}</b>)` : '';
+        offBanner.innerHTML = `✅ <b>Pelunasan Loket Kantor:</b> Status invoice langsung <b>Lunas (+ Auto Un-Isolir)</b>${discSuffix}, masuk ke akun Kas/Bank di <b>Buku Kas Global</b>, dan tercatat otomatis di tab <b>Sudah Tervalidasi</b>.`;
+      }
     }
     if (qBanner) qBanner.style.display = isOffice ? 'none' : '';
     if (subBtn) {
       subBtn.className = `btn ${isOffice ? 'btn-emerald' : 'btn-primary'}`;
       subBtn.textContent = isOffice
-        ? (isPart ? '◐ Catat Cicilan & Masuk Kas' : '✓ Lunasi & Masuk Kas Sekarang')
+        ? (zeroNetFull ? '🏷️ Lunasi 100% dengan Diskon' : (isPart ? '◐ Catat Cicilan & Masuk Kas' : '✓ Lunasi & Masuk Kas Sekarang'))
         : '⏳ Kirim ke Validasi Setoran';
     }
     if (accSel && isOffice && !_syncingPayBank) {
@@ -1083,19 +1100,22 @@ async function openPayModal(invoiceId, invoiceNo, customerName, amount, alreadyP
     if (inp) inp.disabled = !isPart;
     syncFlowUi();
   });
+  document.getElementById('payAmountInput')?.addEventListener('input', syncFlowUi);
   flowSel?.addEventListener('change', syncFlowUi);
-  syncFlowUi();
 
   bindSettlementDiscountBox('invPayDisc', claimable, {
     payInputId: 'payAmountInput',
     onlySyncWhenAuto: () => false,
     onUpdate: ({ disc, net }) => {
+      _discLive = { disc, net };
       const hdr = document.getElementById('payHeaderNetAmt');
       if (hdr) hdr.textContent = fmtRp(net);
       const opt = document.getElementById('payModeFullOpt');
       if (opt) opt.textContent = disc > 0 ? `✓ Bayar Penuh Setelah Diskon (${fmtRp(net)})` : `✓ Bayar Penuh (${fmtRp(net)})`;
+      syncFlowUi();
     },
   });
+  syncFlowUi();
 
   document.getElementById('payForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();

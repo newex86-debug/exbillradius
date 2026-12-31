@@ -707,8 +707,13 @@ class BillingService
         }
     }
 
-    public function validateCustomerPayment(int $paymentId, array $actor, ?int $cashAccountId = null): array
-    {
+    public function validateCustomerPayment(
+        int $paymentId,
+        array $actor,
+        ?int $cashAccountId = null,
+        ?float $overrideDiscount = null,
+        ?string $overrideDiscountReason = null
+    ): array {
         $now = date('Y-m-d H:i:s');
         $actorName = trim((string) ($actor['full_name'] ?? 'Admin')) ?: 'Admin';
         $actorId = !empty($actor['id']) ? (int) $actor['id'] : null;
@@ -745,7 +750,8 @@ class BillingService
 
             $remaining = max(0.0, round((float) $inv['total_amount'] - (float) ($inv['paid_amount'] ?? 0), 2));
             $payAmt = round((float) $pm['amount'], 2);
-            $pmDisc = max(0.0, round((float) ($pm['discount_amount'] ?? 0), 2));
+            $origDisc = max(0.0, round((float) ($pm['discount_amount'] ?? 0), 2));
+            $pmDisc = $overrideDiscount !== null ? max(0.0, round($overrideDiscount, 2)) : $origDisc;
             if ($payAmt < 0 || ($payAmt + $pmDisc) <= 0 || ($payAmt + $pmDisc) > ($remaining + 1.0)) {
                 throw new \RuntimeException("Nominal setoran + diskon Rp " . number_format($payAmt + $pmDisc, 0, ',', '.') . " tidak valid terhadap sisa tagihan {$inv['invoice_no']} (Rp " . number_format($remaining, 0, ',', '.') . ').');
             }
@@ -770,14 +776,24 @@ class BillingService
                 $actorId
             );
 
-            $this->db->update('payments', [
+            $cleanReason = $overrideDiscountReason !== null
+                ? mb_substr(trim($overrideDiscountReason), 0, 200)
+                : trim((string) ($pm['discount_reason'] ?? ''));
+            $pmUpdate = [
                 'amount'            => $actualPay,
                 'discount_amount'   => $actualDisc,
+                'discount_reason'   => $actualDisc > 0 && $cleanReason !== '' ? $cleanReason : ($actualDisc <= 0 ? null : ($pm['discount_reason'] ?? null)),
                 'validation_status' => 'validated',
                 'cash_account_id'   => $resolvedCashAcc ? (int) $resolvedCashAcc['id'] : null,
                 'validated_by'      => $actorName,
                 'validated_at'      => $now,
-            ], 'id = :id', [':id' => $paymentId]);
+            ];
+            if ($overrideDiscount !== null && abs($actualDisc - $origDisc) >= 0.5 && $actualDisc > 0) {
+                $baseNote = preg_replace('/\s*•\s*Diskon(?:\s+Validasi)?\s+Rp\s+[\d.,]+(?:\s*\([^)]*\))?/u', '', (string) ($pm['notes'] ?? ''));
+                $discTxt = ' • Diskon Rp ' . number_format($actualDisc, 0, ',', '.') . ($cleanReason !== '' ? " ({$cleanReason})" : '');
+                $pmUpdate['notes'] = mb_substr(trim((string) $baseNote) . $discTxt, 0, 500);
+            }
+            $this->db->update('payments', $pmUpdate, 'id = :id', [':id' => $paymentId]);
 
             $this->db->commit();
         } catch (\Throwable $e) {

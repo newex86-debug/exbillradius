@@ -1,7 +1,7 @@
 /**
  * VizBill — Unified Tabbed Hub Views (Jaringan & NOC, Master Data, Komunikasi & Sistem)
  */
-import { esc } from './shared.js?v=11.75';
+import { esc } from './shared.js?v=11.76';
 
 const HUB_DEFS = {
   voucher_hub: {
@@ -41,15 +41,11 @@ const HUB_DEFS = {
     ],
   },
   master_hub: {
-    title: 'Master Data & Pengaturan Inti',
-    subtitle: 'Wilayah/ONT, Paket Internet, POP/Cabang, Karyawan & Payroll, Pengaturan Invoice & Payment Gateway',
+    title: 'Master Data & Paket Layanan',
+    subtitle: 'Wilayah/Area, Tipe ONT/CPE, Stok ONT Cabutan & Katalog Paket Internet',
     tabs: [
       { id: 'master_data',   label: 'Wilayah, ONT & Referensi', icon: '🗂️', badge: 'REF' },
       { id: 'packages',      label: 'Paket Internet',           icon: '⚡' },
-      { id: 'pops',          label: 'Manajemen POP / Cabang',   icon: '📍', badge: 'POP' },
-      { id: 'payroll',       label: 'Karyawan & Payroll',       icon: '👥', badge: 'HR' },
-      { id: 'billing_cycle', label: 'Pengaturan Invoice',       icon: '🗓️', badge: 'AUTO' },
-      { id: 'gateway',       label: 'Payment Gateway',          icon: '💳', badge: 'QRIS' },
     ],
   },
   system_hub: {

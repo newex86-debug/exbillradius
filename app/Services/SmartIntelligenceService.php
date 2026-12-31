@@ -232,13 +232,16 @@ class SmartIntelligenceService
     public function buildSmartCollectionQueue(): array
     {
         $rows = $this->db->query(
-            "SELECT i.id AS invoice_id, i.invoice_no, i.billing_period, i.due_date, i.total_amount, i.status,
+            "SELECT i.id AS invoice_id, i.invoice_no, i.billing_period, i.due_date, i.total_amount, COALESCE(i.paid_amount, 0) AS paid_amount, i.status,
+                    COALESCE((SELECT SUM(COALESCE(pay.amount, 0) + COALESCE(pay.discount_amount, 0)) FROM payments pay WHERE pay.invoice_id = i.id AND COALESCE(pay.validation_status, 'validated') = 'pending'), 0) AS pending_amount,
+                    (SELECT COUNT(*) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector') AS customer_pending_collector_cnt,
+                    COALESCE((SELECT SUM(COALESCE(pay.amount, 0) + COALESCE(pay.discount_amount, 0)) FROM payments pay WHERE pay.customer_id = i.customer_id AND COALESCE(pay.validation_status, 'validated') = 'pending' AND COALESCE(pay.source_type, 'collector') = 'collector'), 0) AS customer_pending_collector_amount,
                     c.id AS customer_id, c.customer_code, c.full_name, c.phone, c.status AS customer_status,
                     p.name AS package_name
              FROM invoices i
              JOIN customers c ON c.id = i.customer_id
              LEFT JOIN packages p ON p.id = i.package_id
-             WHERE i.status IN ('overdue', 'unpaid')
+             WHERE i.status IN ('overdue', 'unpaid', 'partial')
              ORDER BY CASE WHEN i.status = 'overdue' THEN 0 ELSE 1 END, i.total_amount DESC
              LIMIT 12"
         );

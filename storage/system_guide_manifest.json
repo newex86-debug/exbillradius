@@ -1,19 +1,39 @@
 {
-    "app_version": "11.75",
+    "app_version": "11.76",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-31 15:33:30",
-    "fingerprint": "a03288bfe370",
-    "latest_mtime": "2026-12-31 15:32:58",
+    "generated_at": "2026-12-31 20:24:39",
+    "fingerprint": "4f327527f671",
+    "latest_mtime": "2026-12-31 20:22:34",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
+        "customer_billing": "v11.74",
+        "biller_ppob": "v11.74",
         "voucher_saldo": "v11.75",
-        "customer_billing": "v11.73",
-        "cashbook_audit": "v11.73",
-        "biller_ppob": "v11.73"
+        "cashbook_audit": "v11.74"
     },
     "commits": [
+        {
+            "hash": "38e4cce",
+            "version": "v11.76",
+            "date": "2026-12-31 20:22",
+            "title": "v11.76: settlement discount flow & move POP/Payroll/Invoice/Gateway to sidebar",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Controllers/BillingController.php",
+                "app/Services/BillingService.php",
+                "app/Services/SmartIntelligenceService.php",
+                "assets/js/app.js",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js"
+            ]
+        },
         {
             "hash": "ebbde27",
             "version": "v11.75",
@@ -251,26 +271,6 @@
             ],
             "changed_files": [
                 "storage/system_guide_manifest.json"
-            ]
-        },
-        {
-            "hash": "e152700",
-            "version": "v11.67",
-            "date": "2026-12-30 22:47",
-            "title": "v11.67: Remove arrowed network hub tabs while preserving Jaringan & NOC sidebar submenu",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "assets/js/app.js",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
             ]
         }
     ]

@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=11.75';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=11.76';
 
 let _dashTxTab = 'all';
 
@@ -379,7 +379,7 @@ async function intelligence(el) {
                   </td>
                   <td class="mono" style="font-weight:700;">${fmtRp(sc.total_amount)}</td>
                   <td style="font-size:12px;">${esc(sc.suggested_action)}</td>
-                  <td><button class="btn btn-emerald btn-sm" onclick="Views.openPayModal(${sc.invoice_id}, '${escJs(sc.invoice_no)}', '${escJs(sc.full_name)}', ${sc.total_amount})">Bayar</button></td>
+                  <td><button class="btn ${Number(sc.customer_pending_collector_cnt || 0) > 0 || Number(sc.pending_amount || 0) > 0 ? 'btn-ghost' : 'btn-emerald'} btn-sm" onclick="Views.openPayModal(${sc.invoice_id}, '${escJs(sc.invoice_no)}', '${escJs(sc.full_name)}', ${sc.total_amount}, ${sc.paid_amount || 0}, ${sc.pending_amount || 0}, {custPendCnt:${Number(sc.customer_pending_collector_cnt || 0)},custPendAmt:${Number(sc.customer_pending_collector_amount || 0)}})">${Number(sc.customer_pending_collector_cnt || 0) > 0 || Number(sc.pending_amount || 0) > 0 ? '⏳ Antrean' : 'Bayar'}</button></td>
                 </tr>
               `).join('')}
             </tbody>

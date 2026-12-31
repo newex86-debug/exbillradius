@@ -1727,6 +1727,16 @@ if (!$inv) {
     exit;
 }
 
+$settlementDisc = (float) ($db->queryOne(
+    "SELECT COALESCE(SUM(discount_amount), 0) AS s FROM payments WHERE invoice_id = :iid AND COALESCE(validation_status, 'validated') = 'validated'",
+    [':iid' => (int) $inv['id']]
+)['s'] ?? 0);
+$settlementDiscReason = (string) ($db->queryOne(
+    "SELECT discount_reason FROM payments WHERE invoice_id = :iid AND COALESCE(validation_status, 'validated') = 'validated' AND COALESCE(discount_amount, 0) > 0 AND COALESCE(discount_reason, '') != '' ORDER BY id DESC LIMIT 1",
+    [':iid' => (int) $inv['id']]
+)['discount_reason'] ?? '');
+$monthlyCustDisc = max(0.0, round((float) ($inv['discount_amount'] ?? 0) - $settlementDisc, 2));
+
 if ($type === 'thermal'):
 ?>
 <!DOCTYPE html>
@@ -1774,6 +1784,9 @@ if ($type === 'thermal'):
       <div class="row"><span>Denda</span><span><?= $rp($inv['late_fee']) ?></span></div>
     <?php endif; ?>
     <div class="row"><span>Kode Unik</span><span><?= $rp($inv['unique_code']) ?></span></div>
+    <?php if ($settlementDisc > 0): ?>
+      <div class="row"><span>Diskon Pelunasan</span><span>-<?= $rp($settlementDisc) ?></span></div>
+    <?php endif; ?>
     <div class="line"></div>
     <div class="row bold" style="font-size:13px;"><span>TOTAL</span><span><?= $rp($inv['total_amount']) ?></span></div>
     <div class="row"><span>STATUS</span><span class="bold"><?= strtoupper($h($inv['status'])) ?></span></div>
@@ -1972,7 +1985,7 @@ $statusClass = $inv['status'] === 'paid' ? 'stamp-paid' : ($inv['status'] === 'p
             <td><b><?= $h($inv['package_name']) ?></b><div style="font-size:11.5px;color:#64748b;margin-top:2px;"><?= $h($inv['notes']) ?></div></td>
             <td><?= (int) $inv['speed_down_mbps'] ?> Mbps ↓ / <?= (int) $inv['speed_up_mbps'] ?> Mbps ↑</td>
             <td><?= $h($inv['billing_period']) ?></td>
-            <td class="right" style="font-weight:700;font-family:'JetBrains Mono',Consolas,monospace;"><?= $rp($inv['subtotal'] + $inv['discount_amount']) ?></td>
+            <td class="right" style="font-weight:700;font-family:'JetBrains Mono',Consolas,monospace;"><?= $rp($inv['subtotal'] + $monthlyCustDisc) ?></td>
           </tr>
           <?php if ((float) ($inv['installation_fee'] ?? 0) > 0): ?>
           <tr>
@@ -1989,8 +2002,8 @@ $statusClass = $inv['status'] === 'paid' ? 'stamp-paid' : ($inv['status'] === 'p
       ob_start();
       ?>
       <div class="totals">
-        <?php if ((float) $inv['discount_amount'] > 0): ?>
-          <div class="row"><span>Diskon Pelanggan</span><span style="color:#16a34a;font-family:'JetBrains Mono',Consolas,monospace;">-<?= $rp($inv['discount_amount']) ?></span></div>
+        <?php if ($monthlyCustDisc > 0): ?>
+          <div class="row"><span>Diskon Pelanggan</span><span style="color:#16a34a;font-family:'JetBrains Mono',Consolas,monospace;">-<?= $rp($monthlyCustDisc) ?></span></div>
         <?php endif; ?>
         <div class="row"><span>Subtotal Layanan</span><span style="font-family:'JetBrains Mono',Consolas,monospace;"><?= $rp($inv['subtotal']) ?></span></div>
         <?php if ((float) ($inv['installation_fee'] ?? 0) > 0): ?>
@@ -2001,6 +2014,9 @@ $statusClass = $inv['status'] === 'paid' ? 'stamp-paid' : ($inv['status'] === 'p
           <div class="row"><span>Denda Keterlambatan</span><span style="color:#dc2626;font-family:'JetBrains Mono',Consolas,monospace;"><?= $rp($inv['late_fee']) ?></span></div>
         <?php endif; ?>
         <div class="row"><span>Kode Unik Verifikasi</span><span style="font-family:'JetBrains Mono',Consolas,monospace;"><?= $rp($inv['unique_code']) ?></span></div>
+        <?php if ($settlementDisc > 0): ?>
+          <div class="row" style="color:#16a34a;font-weight:700;"><span>Diskon Pelunasan<?= $settlementDiscReason !== '' ? ' (' . $h($settlementDiscReason) . ')' : '' ?></span><span style="font-family:'JetBrains Mono',Consolas,monospace;">-<?= $rp($settlementDisc) ?></span></div>
+        <?php endif; ?>
         <div class="row grand"><span>TOTAL TAGIHAN</span><span style="font-family:'JetBrains Mono',Consolas,monospace;"><?= $rp($inv['total_amount']) ?></span></div>
         <?php if ($inv['status'] === 'partial' && $paidAmt > 0): ?>
           <div class="row" style="color:#15803d;font-weight:700;margin-top:4px;"><span>Sudah Dibayar</span><span style="font-family:'JetBrains Mono',Consolas,monospace;">-<?= $rp($paidAmt) ?></span></div>

@@ -64,7 +64,7 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                 reseller_partners: 'mitra_hub', biller_master: 'mitra_hub', reseller_topups: 'mitra_hub',
                 reseller_billing: 'reseller_billing_hub', reseller_settlements: 'reseller_billing_hub', voucher_finance: 'reseller_billing_hub',
                 routers: 'radius',
-                master_data: 'master_hub', packages: 'master_hub', pops: 'master_hub', payroll: 'master_hub', billing_cycle: 'master_hub', gateway: 'master_hub',
+                master_data: 'master_hub', packages: 'master_hub',
                 intelligence: 'system_hub', whatsapp: 'system_hub', settings: 'system_hub', saas_manager: 'system_hub', migration: 'system_hub', system_guide: 'reseller_billing_hub',
             };
             let sbR = hubMap[savedR] || (savedR === 'bookings_activated' ? 'bookings_ready' : savedR);
@@ -115,11 +115,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.75'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.75'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.76'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.76'),
             ]);
             if (runtime.signal.aborted) return;
-            await import(/* @vite-ignore */ assets + '/views.js?v=11.75');
+            await import(/* @vite-ignore */ assets + '/views.js?v=11.76');
 
             if (!runtime.signal.aborted) {
                 await window.App.boot(runtime.signal, initialAuth);
@@ -263,13 +263,28 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                         <span className="nav-text">Tagihan &amp; Auto-Isolir</span>
                         <span id="badgeOverdue" className="nav-pill danger" style={{ display: 'none' }}>0</span>
                       </button>
+                      <button className="nav-item" data-route="billing_cycle" data-search="pengaturan invoice siklus penagihan prorata anniversary serentak tanggal terbit jatuh tempo jadwal isolir denda otomatis">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                        <span className="nav-text">Pengaturan Invoice</span>
+                        <span className="nav-pill">AUTO</span>
+                      </button>
                       <button className="nav-item" data-route="finance" data-search="keuangan laporan buku kas global bank saldo berjalan mutasi debet kredit transfer internal laba rugi pengeluaran">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
                         <span className="nav-text">Keuangan &amp; Buku Kas</span>
                       </button>
+                      <button className="nav-item" data-route="gateway" data-search="payment gateway qris virtual account tripay midtrans xendit duitku webhook checkout link bayar">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/></svg>
+                        <span className="nav-text">Payment Gateway</span>
+                        <span className="nav-pill">QRIS</span>
+                      </button>
                       <button className="nav-item" data-route="tax_report" data-search="laporan pajak ppn keluaran masukan kurang bayar bhp telekomunikasi uso kpu komdigi bakti pnbp simfoni ntpn djp">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 6-6"/><path d="M17 8h4v4"/></svg>
                         <span className="nav-text">Laporan PPN, BHP &amp; USO</span>
+                      </button>
+                      <button className="nav-item" data-route="payroll" data-search="karyawan payroll gaji slip gaji hr bpjs pph 21 ter jabatan tunjangan take home pay">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                        <span className="nav-text">Karyawan &amp; Payroll</span>
+                        <span className="nav-pill">HR</span>
                       </button>
                       <button className="nav-item" data-route="incentives_deductions" data-search="insentif potongan manual auto payroll gaji bonus komisi kolektor kasbon cicilan lembur psb sla">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
@@ -336,9 +351,16 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                     </div>
                   </div>
 
-                  <button className="nav-item" data-route="master_hub" data-search="master data wilayah area desa ont cpe paket internet bandwidth speed profil pop cabang karyawan payroll gaji hr bpjs pph jabatan pengaturan invoice siklus prorata jatuh tempo payment gateway qris virtual account tripay midtrans xendit">
+                  <button className="nav-item" data-route="master_hub" data-search="master data wilayah area desa ont cpe stok cabutan paket internet bandwidth speed profil">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 6h16M4 12h16M4 18h7"/><circle cx="17" cy="18" r="3"/></svg>
                     <span className="nav-text">Master Data</span>
+                    <span className="nav-pill">2 TAB</span>
+                  </button>
+
+                  <button className="nav-item" data-route="pops" data-search="manajemen pop cabang lokasi kota backbone mrr omzet laba cabang fokus pop">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                    <span className="nav-text">Manajemen POP / Cabang</span>
+                    <span className="nav-pill">POP</span>
                   </button>
 
                   <button className="nav-item" data-route="system_hub" data-search="komunikasi sistem smart ai insights churn proyeksi anomali whatsapp wa gateway broadcast template pengaturan audit logo branding tema user saas sewa tenant penyewa langganan siklus penagihan payment gateway tripay midtrans xendit duitku transfer manual kalkulator modal margin bep migrasi import csv rsc sql rlradius mixradius mikhmon freeradius sebelah">

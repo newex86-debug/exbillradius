@@ -1,7 +1,7 @@
 /**
  * VizBill — Penagihan Pelanggan (Menu Penagih / Kolektor Tagihan Internet)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.75';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=11.76';
 
 let _cbScope = 'global';
 let _cbTab = 'unpaid';
@@ -1040,9 +1040,30 @@ async function validateCustomerSettlement(paymentId, receiptNo, customerName, am
   const row = _csRowsCache.find(x => Number(x.id) === Number(paymentId)) || {};
   const accs = _csCashAccountsCache || [];
   const defAccId = suggestCashAccountIdForMethod(row.method || '');
-  const remAfter = Math.max(0, Number(row.invoice_remaining || 0) - Number(amount || 0));
-  const willFull = remAfter <= 1;
+  const cashPaid = Math.max(0, Number(amount || 0));
+  const remTotal = Math.max(0, Number(row.invoice_remaining || 0));
+  const curDisc = Math.max(0, Math.round(Number(row.discount_amount || 0)));
+  const maxValDisc = Math.max(0, Math.round(remTotal - cashPaid));
+  const allowValDisc = maxValDisc > 0 || curDisc > 0;
   const isIso = row.customer_status === 'isolated';
+
+  const buildValEffectHtml = (discAmt) => {
+    const d = Math.max(0, Math.round(Number(discAmt || 0)));
+    const settled = cashPaid + d;
+    const sisa = Math.max(0, remTotal - settled);
+    const full = settled >= (remTotal - 1);
+    const discInfo = d > 0
+      ? `<div>🏷️ <b>Diskon Pelunasan:</b> <span class="mono" style="color:var(--amber);font-weight:800;">-${fmtRp(d)}</span> • Total Terlunasi: <b>${fmtRp(settled)}</b> (Kas masuk <b>${fmtRp(cashPaid)}</b>)</div>`
+      : '';
+    const svcInfo = full
+      ? (isIso ? ' + <span style="color:var(--emerald);font-weight:800;">⚡ Auto Un-Isolir &amp; Sync FreeRADIUS/MikroTik!</span>' : '')
+      : (row.service_action === 'on'
+          ? ` • <span style="color:#059669;font-weight:800;">🟢 Internet Nyala${row.service_shield_until ? ` (bebas isolir s/d ${esc(row.service_shield_until)})` : ''}</span>`
+          : (row.service_action === 'off'
+              ? ' • <span style="color:#e11d48;font-weight:800;">🔴 Internet Mati (Diisolir s/d Lunas)</span>'
+              : (isIso ? ' <span class="text-muted">(Un-Isolir otomatis setelah pelunasan penuh)</span>' : '')));
+    return `${discInfo}<div>1️⃣ <b>Tagihan &amp; Auto-Isolir:</b> Status invoice menjadi <b>${full ? '✓ LUNAS PENUH' : `⚡ PARTIAL (Sisa ${fmtRp(sisa)})`}</b>${svcInfo}</div><div>2️⃣ <b>Keuangan &amp; Buku Kas Global:</b> Otomatis tercatat sebagai <b>Uang Masuk (Tagihan Pelanggan)</b> dan menambah saldo akun kas tujuan di bawah.</div>`;
+  };
 
   openModal(`✓ Validasi Setoran & Sinkronisasi — ${esc(receiptNo || '')}`, `
     <form id="csValidateForm">
@@ -1053,14 +1074,16 @@ async function validateCustomerSettlement(paymentId, receiptNo, customerName, am
             <div style="font-weight:800;font-size:14px;">${esc(customerName || row.full_name || '-')}</div>
             <div class="mono text-muted" style="font-size:11.5px;">${esc(row.invoice_no || '')} • ${esc(row.method || 'Tunai')} • Penagih: ${esc(row.received_by || '-')}</div>
           </div>
-          <div class="mono" style="font-size:18px;font-weight:800;color:#059669;">${fmtRp(amount)}</div>
+          <div class="mono" style="font-size:18px;font-weight:800;color:#059669;">${fmtRp(cashPaid)}</div>
         </div>
-        <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:4px;font-size:11.5px;">
-          ${Number(row.discount_amount || 0) > 0 ? `<div>🏷️ <b>Diskon Pelunasan:</b> <span class="mono" style="color:var(--amber);font-weight:800;">-${fmtRp(row.discount_amount)}</span>${row.discount_reason ? ` (${esc(row.discount_reason)})` : ''} • Kas masuk tetap <b>${fmtRp(amount)}</b></div>` : ''}
-          <div>1️⃣ <b>Tagihan &amp; Auto-Isolir:</b> Status invoice menjadi <b>${(willFull || (amount + Number(row.discount_amount || 0)) >= (Number(row.invoice_remaining || 0) - 1)) ? '✓ LUNAS PENUH' : `⚡ PARTIAL (Sisa ${fmtRp(Math.max(0, remAfter - Number(row.discount_amount || 0)))})`}</b>${((willFull || (amount + Number(row.discount_amount || 0)) >= (Number(row.invoice_remaining || 0) - 1)) && isIso) ? ' + <span style="color:var(--emerald);font-weight:800;">⚡ Auto Un-Isolir &amp; Sync FreeRADIUS/MikroTik!</span>' : (!willFull && row.service_action === 'on' ? ` • <span style="color:#059669;font-weight:800;">🟢 Internet Nyala${row.service_shield_until ? ` (bebas isolir s/d ${esc(row.service_shield_until)})` : ''}</span>` : (!willFull && row.service_action === 'off' ? ' • <span style="color:#e11d48;font-weight:800;">🔴 Internet Mati (Diisolir s/d Lunas)</span>' : (isIso ? ' <span class="text-muted">(Un-Isolir otomatis setelah pelunasan penuh)</span>' : '')))}</div>
-          <div>2️⃣ <b>Keuangan &amp; Buku Kas Global:</b> Otomatis tercatat sebagai <b>Uang Masuk (Tagihan Pelanggan)</b> dan menambah saldo akun kas tujuan di bawah.</div>
+        <div id="csValEffectSummary" style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:4px;font-size:11.5px;">
+          ${buildValEffectHtml(curDisc)}
         </div>
       </div>
+
+      ${allowValDisc ? `
+        ${renderSettlementDiscountBox({ uid: 'csValDisc', claimable: Math.max(maxValDisc, curDisc) })}
+      ` : ''}
 
       <div class="form-group">
         <label class="form-label">Pilih Akun Kas / Bank Tujuan di Buku Kas Global *</label>
@@ -1077,13 +1100,41 @@ async function validateCustomerSettlement(paymentId, receiptNo, customerName, am
         <button type="submit" class="btn btn-emerald">✓ Validasi &amp; Sinkronkan Sekarang</button>
       </div>
     </form>
-  `, 540);
+  `, 560);
+
+  if (allowValDisc) {
+    const discMaxCap = Math.max(maxValDisc, curDisc);
+    if (curDisc > 0) {
+      const mEl = document.getElementById('csValDisc_mode');
+      const vEl = document.getElementById('csValDisc_val');
+      const rEl = document.getElementById('csValDisc_reason');
+      if (mEl) mEl.value = 'flat';
+      if (vEl) vEl.value = String(curDisc);
+      if (rEl && row.discount_reason) rEl.value = row.discount_reason;
+    }
+    bindSettlementDiscountBox('csValDisc', discMaxCap, {
+      onUpdate: ({ disc }) => {
+        const effEl = document.getElementById('csValEffectSummary');
+        if (effEl) effEl.innerHTML = buildValEffectHtml(disc);
+        const bdgEl = document.getElementById('csValDisc_badge');
+        if (bdgEl) {
+          const sisa = Math.max(0, remTotal - cashPaid - disc);
+          bdgEl.innerHTML = disc > 0
+            ? `<span style="color:var(--amber);">-${fmtRp(disc)}</span> → <span style="color:var(--emerald);">${sisa <= 1 ? '✓ Lunas Penuh' : `Sisa: ${fmtRp(sisa)}`}</span>`
+            : `Maks Diskon: ${fmtRp(discMaxCap)}`;
+        }
+      },
+    });
+  }
 
   document.getElementById('csValidateForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const body = Object.fromEntries(new FormData(e.target).entries());
     body.payment_id = Number(body.payment_id);
     if (body.cash_account_id) body.cash_account_id = Number(body.cash_account_id);
+    if (allowValDisc && body.discount_amount !== undefined) {
+      body.discount_amount = Number(body.discount_amount || 0);
+    }
     try {
       const res = await api('customer_settlement_validate', { method: 'POST', body });
       const d = res.data || {};

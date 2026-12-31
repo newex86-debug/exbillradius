@@ -35,7 +35,7 @@ window.App = (() => {
     mitra_hub:     ['Mitra Reseller, Master Biller & Isi Saldo', 'Pendaftaran Reseller Voucher/Biller, Master Tarif & POS Loket Biller, serta Riwayat Isi Saldo'],
     reseller_billing_hub: ['Penagihan, Pelunasan & Keuangan Mitra', 'Penagihan Kasbon & Konsinyasi, Validasi Setoran Kolektor & Analisis Profitabilitas Voucher'],
     network_hub:  ['Jaringan, RADIUS & NOC', 'FreeRADIUS 3.x / NAS, MikroTik Live Monitor, Peta FTTH & Remote ONT via IP'],
-    master_hub:   ['Master Data & Pengaturan Inti', 'Wilayah/ONT, Paket Internet, POP/Cabang, Karyawan & Payroll, Pengaturan Invoice & Payment Gateway'],
+    master_hub:   ['Master Data & Paket Layanan', 'Wilayah/Area, Tipe ONT/CPE, Stok ONT Cabutan & Katalog Paket Internet'],
     system_hub:   ['Komunikasi & Sistem', 'Smart AI Insights, WhatsApp Gateway & Pengaturan Aplikasi, Branding & Audit Log'],
     intelligence: ['Smart AI Intelligence Hub', 'Prediksi Churn Pelanggan, Proyeksi Pendapatan 3 Bulan & Radar Anomali Optik'],
     pops:         ['Manajemen Multi-POP & Cabang', 'Perbandingan Omzet, Laba Rugi, Bandwidth, Pelanggan & ODP Antar-POP'],
@@ -66,17 +66,17 @@ window.App = (() => {
     global_cashbook: ['Keuangan & Buku Kas Global', 'Saldo Multi-Akun Kas & Bank, Mutasi Keluar-Masuk, Transfer Internal & Laporan Laba Rugi'],
     tax_report:   ['Laporan PPN, BHP & USO ISP', 'Rekonsiliasi PPN Keluaran/Masukan, Perhitungan BHP Telekomunikasi 0,5% & Kontribusi USO 1,25% Komdigi'],
     radius:       ['FreeRADIUS 3.x, NAS & Router MikroTik (AAA)', 'Manajemen Data Router MikroTik, NAS Client, radacct Accounting, CoA/PoD 3799, Auth Logs & Script'],
-    routers:      ['Data Router Mikrotik', 'Kelola data router Mikrotik, coverage area, port akses API/Winbox, Backup Secret & integrasi NAS'],
+    routers:      ['FreeRADIUS 3.x, NAS & Router MikroTik (AAA)', 'Kelola data router Mikrotik, coverage area, port akses API/Winbox, Backup Failover & integrasi NAS'],
     noc:          ['MikroTik & NOC Live Monitor', 'Integrasi RouterOS API, Live Traffic Oscilloscope & Manajemen Sesi PPPoE'],
     ftth:         ['Data Jaringan ODP (FTTH)', 'Kapasitas Socket Port Fisik, VLAN OLT, Alokasi Pelanggan & Peta Topologi Serat Optik'],
     radar_tikor:  ['Radar Tikor (ODP, Pelanggan & Terdekat)', 'Peta Koordinat GPS ODP FTTH, Pelanggan Aktif, Cluster Belum Bayar & Pencari Radius Terdekat'],
     remote_ont:   ['Remote ONT via IP', 'Akses WebUI ONT/Router Pelanggan via IP, Server Reverse Proxy, MikroTik Ping & DST-NAT Tunnel'],
-    vouchers:      ['Hotspot & Voucher Generator', 'Cetak Batch Voucher WiFi Hotspot, Manajemen Profil & Laporan Penjualan'],
-    voucher_finance: ['Keuangan & Profitabilitas Voucher', 'Analisis Arus Kas Masuk, Komisi Mitra, Piutang Kasbon/Konsinyasi, Profit per Profil & Biaya Voucher'],
+    vouchers:      ['Data Voucher', 'Kelola & generate voucher hotspot serta status pemakaian real-time RADIUS'],
+    voucher_finance: ['Laporan Keuangan Reseller', 'Ringkasan kasbon, setoran, saldo beredar, beban mitra & profit per profil'],
     voucher_monitor: ['Monitoring Sesi Voucher', 'Pantau aktivitas voucher online real-time dan riwayat sesi voucher offline'],
     voucher_expired: ['Voucher Expired', 'Daftar voucher yang sudah habis masa aktifnya / kedaluwarsa'],
     free_vouchers:   ['Data Voucher Gratis', 'Kelola voucher gratis, voucher tester & akun hotspot pelanggan ONT gratis'],
-    voucher_sales: ['Penjualan Voucher (Kantor/System & Reseller)', 'Kasir POS Penjualan Kantor/Portal System, Distribusi Batch Reseller, Struk & Integrasi Kas Global'],
+    voucher_sales: ['Monitoring Penjualan Voucher Reseller', 'Kasir POS Penjualan Kantor/System, Distribusi Batch Reseller & Scorecard per Profil'],
     payroll:       ['Data Karyawan, Insentif, Potongan & Smart Payroll', 'Penggajian Otomatis BPJS, PPh 21 TER, Insentif SLA ISP, Slip Gaji A4 & Sync Buku Kas'],
     incentives_deductions: ['Insentif & Potongan (Manual & Auto)', 'Kelola Bonus, Komisi Kolektor, PSB/SLA, Cicilan Kasbon & Aturan Otomatis Payroll'],
     tickets:       ['Tiket Gangguan & Teknisi SLA', 'Helpdesk Gangguan LOS/Redaman, Target SLA & Penugasan Teknisi Lapangan'],
@@ -88,7 +88,7 @@ window.App = (() => {
     system_guide: ['Panduan Alur Sistem & Auto-Docs', 'Dokumentasi Alur Tagihan, Voucher, Reseller, Buku Kas & Log Update Otomatis'],
   };
 
-  async function api(action, { method = 'GET', body = null, params = {}, signal } = {}) {
+  async function api(action, { method = 'GET', body = null, params = {} } = {}) {
     const url = new URL('api.php', window.location.href);
     url.searchParams.set('action', action);
     if (state.selectedPopId && !('pop_id' in params) && !action.startsWith('auth_')) {
@@ -98,16 +98,13 @@ window.App = (() => {
       if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v);
     });
 
-    const opts = { method, headers: {}, signal };
+    const opts = { method, headers: {} };
     if (body !== null) {
       opts.headers['Content-Type'] = 'application/json';
       opts.body = JSON.stringify(body);
     }
 
-    const res = await fetch(url.toString(), opts).catch(error => {
-      if (error.name === 'AbortError') throw error;
-      throw new Error('Tidak dapat terhubung ke server. Periksa koneksi dan coba lagi.');
-    });
+    const res = await fetch(url.toString(), opts);
     const json = await res.json().catch(() => ({ success: false, message: 'Respons server tidak valid.' }));
     if (!res.ok || !json.success) {
       if (res.status === 401 && action !== 'auth_login') {
@@ -157,6 +154,7 @@ window.App = (() => {
       setPill('badgeBkReady', bs.installed_pending_activation ?? 0, Number(bs.installed_pending_activation || 0) > 0);
       setPill('badgeBkCancelled', bs.cancelled ?? 0, Number(bs.cancelled || 0) > 0);
     }
+
     const vOn = Number(b.voucher_online || 0);
     setPill('badgeHotspotHub', vOn > 0 ? `${vOn} ON` : '5 TAB', true, vOn > 0 ? 'gold' : '');
     const tPend = Number(b.topup_pending || 0);
@@ -169,6 +167,7 @@ window.App = (() => {
       true,
       rPend > 0 ? 'gold' : (rUnp > 0 ? 'danger' : '')
     );
+
     if (window.Views && typeof window.Views.syncActiveHubBadges === 'function') {
       try { window.Views.syncActiveHubBadges(); } catch (_) {}
     }
@@ -429,34 +428,16 @@ window.App = (() => {
     document.getElementById('drawerRoot').innerHTML = '';
   }
 
-  let sidebarOpener;
-
-  function setSidebarOpen(isOpen) {
+  function toggleSidebar() {
     const sb = document.getElementById('sidebar');
     const bd = document.getElementById('sidebarBackdrop');
     if (!sb) return;
-    const wasOpen = sb.classList.contains('open');
-    sb.classList.toggle('open', isOpen);
+    const isOpen = sb.classList.toggle('open');
     if (bd) bd.classList.toggle('open', isOpen);
-    document.querySelectorAll('button[aria-controls="sidebar"]').forEach(button => {
-      button.setAttribute('aria-expanded', String(isOpen));
-    });
-    if (isOpen && !wasOpen) {
-      sidebarOpener = document.activeElement;
-      sb.querySelector('.sidebar-header button')?.focus();
-    } else if (!isOpen && wasOpen) {
-      sidebarOpener?.focus();
-      sidebarOpener = null;
-    }
-  }
-
-  function toggleSidebar() {
-    const sidebar = document.getElementById('sidebar');
-    setSidebarOpen(!sidebar?.classList.contains('open'));
   }
 
   let _deferredInstallPrompt = null;
-  function setupPwa(signal) {
+  function setupPwa() {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
@@ -465,13 +446,13 @@ window.App = (() => {
       _deferredInstallPrompt = e;
       const btn = document.getElementById('pwaInstallBtn');
       if (btn) btn.style.display = 'inline-flex';
-    }, { signal });
+    });
     window.addEventListener('appinstalled', () => {
       _deferredInstallPrompt = null;
       const btn = document.getElementById('pwaInstallBtn');
       if (btn) btn.style.display = 'none';
       toast('EXRadius berhasil diinstall sebagai aplikasi!', 'success');
-    }, { signal });
+    });
   }
 
   async function installPwa() {
@@ -549,14 +530,9 @@ window.App = (() => {
   }
 
   function showAuthOverlay() {
-    const overlay = document.getElementById('authOverlay');
-    const shell = document.getElementById('appShell');
-    if (!overlay || !shell) return;
-    navigationRevision++;
     state.user = null;
-    overlay.style.display = 'flex';
-    shell.style.display = 'none';
-    document.getElementById('dashboardMain').replaceChildren();
+    document.getElementById('authOverlay').style.display = 'flex';
+    document.getElementById('appShell').style.display = 'none';
     if (state.telemetryTimer) clearInterval(state.telemetryTimer);
     window.dispatchEvent(new CustomEvent('exradius:auth-state', { detail: { authenticated: false } }));
   }
@@ -564,8 +540,6 @@ window.App = (() => {
   function showAppShell() {
     document.getElementById('authOverlay').style.display = 'none';
     document.getElementById('appShell').style.display = 'flex';
-    const host = document.getElementById('dashboardMain');
-    if (!host.firstElementChild) showViewLoading(host, 'Menyiapkan dashboard…');
     if (state.user) {
       document.getElementById('userFullName').textContent = state.user.full_name;
       document.getElementById('userRoleLabel').textContent = state.user.role;
@@ -847,15 +821,6 @@ window.App = (() => {
     );
   }
 
-  function resolveSidebarRoute(route) {
-    if (route === 'bookings_activated') return 'bookings_ready';
-    if (route === 'network_hub') return state.lastNetworkRoute || 'radius';
-    if (route === 'routers') return 'radius';
-    if (['radius', 'noc', 'ftth', 'radar_tikor', 'remote_ont'].includes(route)) return route;
-    const hubMapping = ROUTE_TO_HUB[route] || null;
-    return hubMapping ? hubMapping[0] : route;
-  }
-
   function filterSidebarMenu(query) {
     const q = String(query || '').trim().toLowerCase();
     const items = document.querySelectorAll('#sidebarNav .nav-item[data-route]');
@@ -872,7 +837,7 @@ window.App = (() => {
       });
       document.querySelectorAll('#sidebarNav .nav-group').forEach(g => { g.style.display = ''; });
       applyNavGroupState();
-      return true;
+      return;
     }
     const trigMatches = new Map();
     submenus.forEach(s => {
@@ -891,7 +856,6 @@ window.App = (() => {
       const anySubVisible = [...s.wrap.querySelectorAll('.nav-subitem')].some(b => b.style.display !== 'none');
       const show = anySubVisible || Boolean(trigMatches.get(s.wrap));
       s.wrap.style.display = show ? '' : 'none';
-      if (s.trig) s.trig.style.display = s.wrap.style.display;
       if (show) s.wrap.classList.add('open');
     });
     document.querySelectorAll('#sidebarNav .nav-group').forEach(grp => {
@@ -899,7 +863,6 @@ window.App = (() => {
       grp.style.display = visible ? '' : 'none';
       if (visible) grp.classList.remove('collapsed');
     });
-    return [...items].some(btn => btn.style.display !== 'none');
   }
 
   const ROUTE_TO_HUB = {
@@ -918,10 +881,6 @@ window.App = (() => {
     routers:      ['network_hub', 'radius'],
     master_data:   ['master_hub',  'master_data'],
     packages:      ['master_hub',  'packages'],
-    pops:          ['master_hub',  'pops'],
-    payroll:       ['master_hub',  'payroll'],
-    billing_cycle: ['master_hub',  'billing_cycle'],
-    gateway:       ['master_hub',  'gateway'],
     intelligence: ['system_hub',  'intelligence'],
     whatsapp:     ['system_hub',  'whatsapp'],
     settings:     ['system_hub',  'settings'],
@@ -929,18 +888,6 @@ window.App = (() => {
     migration:    ['system_hub',  'migration'],
     system_guide: ['reseller_billing_hub', 'voucher_finance'],
   };
-
-  let navigationRevision = 0;
-
-  function showViewLoading(host, message) {
-    host.innerHTML = `<div class="view-loading" role="status"><p>${esc(message)}</p><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span></div>`;
-  }
-
-  function markCurrent(button, active) {
-    button.classList.toggle('active', active);
-    if (active) button.setAttribute('aria-current', 'page');
-    else button.removeAttribute('aria-current');
-  }
 
   const ROUTE_STORAGE_KEY = 'vizbill_active_route';
   const SIDEBAR_SCROLL_KEY = 'vizbill_sidebar_scroll';
@@ -1007,10 +954,16 @@ window.App = (() => {
     }
   }
 
+  function resolveSidebarRoute(route) {
+    if (route === 'bookings_activated') return 'bookings_ready';
+    if (route === 'network_hub') return state.lastNetworkRoute || 'radius';
+    if (route === 'routers') return 'radius';
+    if (['radius', 'noc', 'ftth', 'radar_tikor', 'remote_ont'].includes(route)) return route;
+    const hubMapping = ROUTE_TO_HUB[route] || null;
+    return hubMapping ? hubMapping[0] : route;
+  }
+
   async function navigate(route) {
-    const host = document.getElementById('dashboardMain');
-    if (!host || !state.user) return;
-    const revision = ++navigationRevision;
     if (route === 'bookings') {
       route = state.lastBookingRoute || 'bookings_all';
     }
@@ -1026,7 +979,6 @@ window.App = (() => {
     }
     const sidebarRoute = resolveSidebarRoute(effectiveRoute);
 
-    const changedRoute = state.route !== effectiveRoute;
     state.route = effectiveRoute;
     if (effectiveRoute.startsWith('bookings_')) {
       state.lastBookingRoute = effectiveRoute;
@@ -1035,42 +987,36 @@ window.App = (() => {
     }
     persistRoute(effectiveRoute);
     document.querySelectorAll('.nav-item[data-route]').forEach(btn => {
-      markCurrent(btn, btn.getAttribute('data-route') === sidebarRoute);
+      btn.classList.toggle('active', btn.getAttribute('data-route') === sidebarRoute);
     });
     applyBookingSubmenuState();
     applyNetworkSubmenuState();
     syncSidebarFocusAndScroll({ restoreSaved: false });
-    setSidebarOpen(false);
+    document.getElementById('sidebar').classList.remove('open');
+    const bd = document.getElementById('sidebarBackdrop');
+    if (bd) bd.classList.remove('open');
     document.querySelectorAll('#mobileBottomNav .mbn-item[data-route]').forEach(btn => {
       const r = btn.getAttribute('data-route');
       const match = r === sidebarRoute || (r === 'bookings_all' && String(sidebarRoute).startsWith('bookings'));
-      markCurrent(btn, match);
+      btn.classList.toggle('active', match);
     });
 
     const [title, sub] = ROUTE_META[effectiveRoute] || ROUTE_META[route] || ['VizBill', ''];
     document.getElementById('pageTitle').textContent = title;
     document.getElementById('pageSubtitle').textContent = sub;
 
+    const container = document.getElementById('viewContainer');
     const hubKey = hubMapping ? hubMapping[0] : (isDirectHub ? route : null);
-    let container = document.getElementById('viewContainer');
-    const keepHubShell = hubKey && host.getAttribute('aria-busy') !== 'true'
-      && container?.querySelector(`.hub-shell[data-hub="${hubKey}"]`);
+    const keepHubShell = Boolean(hubKey && container.querySelector(`.hub-shell[data-hub="${hubKey}"]`));
     if (!keepHubShell) {
-      // An older request can only finish rendering into its detached container.
-      container = document.createElement('div');
-      container.id = 'viewContainer';
-      showViewLoading(container, `Memuat ${title}…`);
-      host.replaceChildren(container);
+      container.innerHTML = `<div class="card" style="text-align:center;padding:48px;color:var(--text-secondary);">Memuat modul ${esc(title)}...</div>`;
     }
-    host.setAttribute('aria-busy', 'true');
-    if (changedRoute) window.scrollTo(0, 0);
 
     try {
       if (hubKey) {
         if (window.Views && typeof window.Views.ensureRoute === 'function') {
           await window.Views.ensureRoute(hubKey);
         }
-        if (revision !== navigationRevision || !container.isConnected) return;
         if (window.Views && typeof window.Views[hubKey] === 'function') {
           const activeSub = hubMapping ? hubMapping[1] : null;
           if (!hubMapping && typeof window.Views.getActiveHubTab === 'function') {
@@ -1080,7 +1026,7 @@ window.App = (() => {
               persistRoute(remembered);
               const sbAfter = resolveSidebarRoute(remembered);
               document.querySelectorAll('.nav-item[data-route]').forEach(btn => {
-                markCurrent(btn, btn.getAttribute('data-route') === sbAfter);
+                btn.classList.toggle('active', btn.getAttribute('data-route') === sbAfter);
               });
               applyNetworkSubmenuState();
               const [subTitle, subDesc] = ROUTE_META[remembered] || [title, sub];
@@ -1098,105 +1044,54 @@ window.App = (() => {
       if (window.Views && typeof window.Views.ensureRoute === 'function') {
         await window.Views.ensureRoute(route);
       }
-      if (revision !== navigationRevision || !container.isConnected) return;
       if (window.Views && typeof window.Views[route] === 'function') {
         await window.Views[route](container);
       } else {
         container.innerHTML = `<div class="card">Modul tidak ditemukan.</div>`;
       }
     } catch (err) {
-      if (revision !== navigationRevision || !container.isConnected) return;
-      container.innerHTML = `<div class="card view-error" role="alert"><b>Gagal memuat data</b><p>${esc(err.message)}</p><button class="btn btn-ghost" type="button">Coba lagi</button></div>`;
-      container.querySelector('button').addEventListener('click', () => navigate(route), { once: true });
-    } finally {
-      if (revision === navigationRevision) host.setAttribute('aria-busy', 'false');
+      container.innerHTML = `<div class="card" style="border-color:var(--rose);"><b style="color:var(--rose);">Gagal memuat data:</b> ${esc(err.message)}</div>`;
     }
   }
 
-  let logoutPending = false;
   async function logout() {
-    if (logoutPending) return;
-    logoutPending = true;
+    let clearedPreview = false;
     try {
-      const res = await api('auth_logout', { method: 'POST' });
-      try { sessionStorage.removeItem(ROUTE_STORAGE_KEY); } catch (_) {}
-      try { localStorage.removeItem(ROUTE_STORAGE_KEY); } catch (_) {}
-      try { sessionStorage.removeItem(SIDEBAR_SCROLL_KEY); } catch (_) {}
-      try { sessionStorage.removeItem('vizbill_hub_tabs'); } catch (_) {}
-      try { sessionStorage.removeItem('vizbill_md_tab'); } catch (_) {}
-      if (res?.data?.cleared_preview || state.tenantInfo?.is_preview) {
-        window.location.replace(new URL('?tenant=default', window.location.href).toString());
-        return;
-      }
-      if (window.history && typeof window.history.replaceState === 'function') {
-        try {
-          window.history.replaceState(null, '', window.location.pathname + window.location.search);
-        } catch (_) {}
-      }
-      showAuthOverlay();
-      toast('Anda telah keluar dari sesi.', 'info');
-    } catch (error) {
-      toast(`Gagal keluar. ${error.message}`, 'warning');
-    } finally {
-      logoutPending = false;
-    }
-  }
-
-  async function openWorkspace(signal) {
-    const initialNavigation = navigationRevision;
-    showAppShell();
-    if (state.tenantInfo?.suspended) {
-      toast(state.tenantInfo.suspend_reason || 'Masa sewa berakhir. Perpanjang paket untuk mengaktifkan kembali.', 'warning');
-      await navigate('saas_manager');
+      const r = await api('auth_logout', { method: 'POST' });
+      clearedPreview = Boolean(r?.data?.cleared_preview);
+    } catch (_) {}
+    state.user = null;
+    try { sessionStorage.removeItem(ROUTE_STORAGE_KEY); } catch (_) {}
+    try { localStorage.removeItem(ROUTE_STORAGE_KEY); } catch (_) {}
+    try { sessionStorage.removeItem(SIDEBAR_SCROLL_KEY); } catch (_) {}
+    try { sessionStorage.removeItem('vizbill_hub_tabs'); } catch (_) {}
+    try { sessionStorage.removeItem('vizbill_md_tab'); } catch (_) {}
+    if (clearedPreview || state.tenantInfo?.is_preview) {
+      window.location.replace(new URL('?tenant=default', window.location.href).toString());
       return;
     }
-    const targetRoute = getSavedRoute();
-    const [tTitle, tSub] = ROUTE_META[targetRoute] || ['VizBill', ''];
-    const ptEl = document.getElementById('pageTitle');
-    const psEl = document.getElementById('pageSubtitle');
-    if (ptEl) ptEl.textContent = tTitle;
-    if (psEl) psEl.textContent = tSub;
-    const sidebarRoute = resolveSidebarRoute(targetRoute);
-    document.querySelectorAll('.nav-item[data-route]').forEach(btn => {
-      markCurrent(btn, btn.getAttribute('data-route') === sidebarRoute);
-    });
-    applyBookingSubmenuState();
-    applyNetworkSubmenuState();
-    syncSidebarFocusAndScroll({ restoreSaved: true });
-    const host = document.getElementById('dashboardMain');
-    if (host) showViewLoading(host, `Memuat ${tTitle}…`);
-
-    await prefetchReferenceData();
-    if (signal.aborted) return;
-    refreshNavBadges().catch(() => {});
-    if (!signal.aborted && initialNavigation === navigationRevision) await navigate(targetRoute);
+    if (window.history && typeof window.history.replaceState === 'function') {
+      try {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      } catch (_) {}
+    }
+    showAuthOverlay();
+    toast('Anda telah keluar dari sesi.', 'info');
   }
 
-  async function login(credentials, signal) {
-    const response = await api('auth_login', { method: 'POST', body: credentials, signal });
-    if (signal.aborted) return;
-    state.user = response.data;
-    toast(`Selamat datang kembali, ${state.user.full_name}!`, 'success');
-    await openWorkspace(signal);
-  }
-
-  async function boot(signal, initialAuth = null) {
+  async function boot() {
     setTheme('light', { persist: true });
     applySidebarTheme();
-    setupPwa(signal);
-    signal.addEventListener('abort', () => {
-      navigationRevision++;
-      clearInterval(state.telemetryTimer);
-    }, { once: true });
+    setupPwa();
 
     document.querySelectorAll('.nav-item[data-route]').forEach(btn => {
-      btn.addEventListener('click', () => navigate(btn.getAttribute('data-route')), { signal });
+      btn.addEventListener('click', () => navigate(btn.getAttribute('data-route')));
     });
     const sidebarNavEl = document.getElementById('sidebarNav');
     if (sidebarNavEl) {
       sidebarNavEl.addEventListener('scroll', () => {
         try { sessionStorage.setItem(SIDEBAR_SCROLL_KEY, String(Math.round(sidebarNavEl.scrollTop))); } catch (_) {}
-      }, { signal, passive: true });
+      }, { passive: true });
     }
     applyNavGroupState();
     applyBookingSubmenuState();
@@ -1207,28 +1102,48 @@ window.App = (() => {
       if (e.key === 'Escape') {
         if (document.getElementById('activeModalBackdrop')) closeModal();
         else if (document.getElementById('activeDrawerBackdrop')) closeDrawer();
-        else if (document.getElementById('sidebar')?.classList.contains('open')) setSidebarOpen(false);
       }
-    }, { signal });
+    });
     window.addEventListener('hashchange', () => {
       if (!state.user) return;
       const h = parseRouteFromHash();
       if (h && h !== state.route) navigate(h);
-    }, { signal });
+    });
     window.addEventListener('pageshow', (e) => {
       if (e.persisted && state.user) {
-        api('auth_me', { signal }).then(r => {
+        api('auth_me').then(r => {
           if (!r || !r.data || !r.data.authenticated) showAuthOverlay();
         }).catch(() => {});
       }
-    }, { signal });
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById('loginError');
+      errBox.style.display = 'none';
+      const fd = new FormData(e.target);
+      try {
+        const res = await api('auth_login', {
+          method: 'POST',
+          body: { username: fd.get('username'), password: fd.get('password') },
+        });
+        state.user = res.data;
+        showAppShell();
+        await prefetchReferenceData();
+        refreshNavBadges().catch(() => {});
+        toast(`Selamat datang kembali, ${state.user.full_name}!`, 'success');
+        navigate(state.tenantInfo?.suspended ? 'saas_manager' : getSavedRoute());
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.style.display = 'block';
+      }
+    });
 
     try {
-      const preAuth = (initialAuth && typeof initialAuth === 'object' && 'authenticated' in initialAuth)
-        ? initialAuth
+      const preAuth = (window.__INITIAL_AUTH__ && typeof window.__INITIAL_AUTH__ === 'object' && 'authenticated' in window.__INITIAL_AUTH__)
+        ? window.__INITIAL_AUTH__
         : null;
-      const me = preAuth ? { data: preAuth } : await api('auth_me', { signal });
-      if (signal.aborted) return;
+      const me = preAuth ? { data: preAuth } : await api('auth_me');
       state.ispName = me.data.isp_name || state.ispName;
       state.dbDriver = me.data.db_driver || state.dbDriver;
       if (me.data.branding) applyBranding(me.data.branding);
@@ -1240,6 +1155,17 @@ window.App = (() => {
         suspend_reason: me.data.tenant_suspend_reason || '',
         subscription: me.data.subscription || null,
       };
+      const authTenantEl = document.getElementById('authTenantNotice');
+      if (authTenantEl) {
+        const showTNotice = !state.tenantInfo.is_landlord && state.tenantInfo.slug !== 'default';
+        authTenantEl.style.display = showTNotice ? 'flex' : 'none';
+        if (showTNotice) {
+          const nm = document.getElementById('authTenantName');
+          const sg = document.getElementById('authTenantSlug');
+          if (nm) nm.textContent = state.ispName || state.tenantInfo.slug;
+          if (sg) sg.textContent = state.tenantInfo.slug;
+        }
+      }
       const tBadge = document.getElementById('tenantSubBadge');
       if (tBadge) {
         if (!state.tenantInfo.is_landlord && state.tenantInfo.slug !== 'default') {
@@ -1252,18 +1178,40 @@ window.App = (() => {
       }
       if (me.data.authenticated && me.data.user) {
         state.user = me.data.user;
-        await openWorkspace(signal);
+        showAppShell();
+        if (state.tenantInfo.suspended) {
+          toast(state.tenantInfo.suspend_reason || 'Masa sewa berakhir. Silakan bayar atau perpanjang paket untuk mengaktifkan kembali.', 'warning');
+          navigate('saas_manager');
+        } else {
+          const targetRoute = getSavedRoute();
+          const sbRouteInit = resolveSidebarRoute(targetRoute);
+          state.route = targetRoute;
+          document.querySelectorAll('.nav-item[data-route]').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-route') === sbRouteInit);
+          });
+          applyBookingSubmenuState();
+          applyNetworkSubmenuState();
+          syncSidebarFocusAndScroll({ restoreSaved: true });
+          const [tTitle, tSub] = ROUTE_META[targetRoute] || ['VizBill', ''];
+          document.getElementById('pageTitle').textContent = tTitle;
+          document.getElementById('pageSubtitle').textContent = tSub;
+          const vc = document.getElementById('viewContainer');
+          if (vc) vc.innerHTML = `<div class="card" style="text-align:center;padding:48px;color:var(--text-secondary);">Memuat modul ${esc(tTitle)}...</div>`;
+          await prefetchReferenceData();
+          refreshNavBadges().catch(() => {});
+          navigate(targetRoute);
+        }
       } else {
         showAuthOverlay();
       }
     } catch (_) {
-      if (!signal.aborted) showAuthOverlay();
+      showAuthOverlay();
     }
   }
 
+  document.addEventListener('DOMContentLoaded', boot);
+
   return {
-    boot,
-    login,
     state,
     api,
     uploadFile,
