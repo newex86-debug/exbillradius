@@ -115,11 +115,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.77'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.77'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.78'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.78'),
             ]);
             if (runtime.signal.aborted) return;
-            await import(/* @vite-ignore */ assets + '/views.js?v=11.77');
+            await import(/* @vite-ignore */ assets + '/views.js?v=11.78');
 
             if (!runtime.signal.aborted) {
                 await window.App.boot(runtime.signal, initialAuth);
@@ -323,7 +323,7 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                     <button type="button" className="nav-item nav-submenu-trigger" id="networkSubmenuToggle" onClick={() => window.App.toggleNetworkSubmenu()} data-search="jaringan noc radius nas server aaa coa pod freeradius data router mikrotik winbox backup failover live router traffic sesi pppoe data jaringan odp peta ftth olt socket port fisik vlan redaman optik radar tikor gps pelanggan belum bayar terdekat remote ont ip proxy modem webui tunnel nat">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>
                       <span className="nav-text">Jaringan &amp; NOC</span>
-                      <span className="nav-pill">5 TAB</span>
+                      <span className="nav-pill">5 MENU</span>
                       <svg className="nav-sub-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
                     </button>
                     <div className="nav-submenu-items" id="networkSubmenuItems">

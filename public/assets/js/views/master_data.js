@@ -1,10 +1,14 @@
 /**
  * VizBill — Hub Master Data Referensi (Wilayah/Area, Tipe ONT/CPE, POP, Paket, Karyawan, Perangkat & Akses)
  */
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, state } from './shared.js?v=11.77';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, state } from './shared.js?v=11.78';
 
+const ALLOWED_MD_TABS = ['areas', 'ont', 'ont_stock'];
 let _mdTab = (() => {
-  try { return sessionStorage.getItem('vizbill_md_tab') || 'areas'; } catch (_) { return 'areas'; }
+  try {
+    const t = sessionStorage.getItem('vizbill_md_tab') || 'areas';
+    return ALLOWED_MD_TABS.includes(t) ? t : 'areas';
+  } catch (_) { return 'areas'; }
 })();
 let _mdSearch = '';
 let _mdPopFilter = 'all';
@@ -20,7 +24,7 @@ const VENDOR_BADGE = {
 
 async function master_data(el, forcedTab = null) {
   if (forcedTab) {
-    _mdTab = forcedTab;
+    _mdTab = ALLOWED_MD_TABS.includes(forcedTab) ? forcedTab : 'areas';
     try { sessionStorage.setItem('vizbill_md_tab', _mdTab); } catch (_) {}
   }
   const res = await api('master_overview');
@@ -39,6 +43,7 @@ async function master_data(el, forcedTab = null) {
 }
 
 function renderMasterDataView(el) {
+  if (!ALLOWED_MD_TABS.includes(_mdTab)) _mdTab = 'areas';
   const d = _mdDataCache || {};
   const s = d.summary || {};
   const q = _mdSearch.trim().toLowerCase();
@@ -219,213 +224,30 @@ function renderMasterDataView(el) {
         </table>
       </div>
     `;
-  } else if (_mdTab === 'pops') {
-    bodyHtml = `
-      <div class="toolbar" style="margin-bottom:12px;">
-        <div class="text-secondary" style="font-size:12.5px;">Daftar POP / Cabang operasional ISP.</div>
-        <div class="toolbar-group">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('pops')">Buka Manajemen POP Lengkap →</button>
-          <button type="button" class="btn btn-primary btn-sm" onclick="Views.openPopModal()">+ Tambah POP Baru</button>
-        </div>
-      </div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead><tr><th>Kode</th><th>Nama Cabang / Kota</th><th>PIC / Kontak</th><th>Infrastruktur</th><th>Status</th><th class="text-right">Aksi</th></tr></thead>
-          <tbody>
-            ${pops.map(p => `
-              <tr>
-                <td class="mono" style="font-weight:700;color:var(--accent);">${esc(p.code)}</td>
-                <td><div style="font-weight:700;">${esc(p.name)}</div><div class="text-muted" style="font-size:11px;">${esc(p.city)}</div></td>
-                <td><div>${esc(p.pic_name || '-')}</div><div class="mono text-muted" style="font-size:11px;">${esc(p.pic_phone || '')}</div></td>
-                <td class="mono" style="font-size:11.5px;">${p.customers_count || 0} Plg • ${p.routers_count || 0} NAS • ${p.odps_count || 0} ODP</td>
-                <td>${statusBadge(p.status || 'online')}</td>
-                <td class="text-right"><button type="button" class="btn btn-ghost btn-sm" onclick="Views.openPopModalById(${p.id})">Edit</button></td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      </div>
-    `;
-  } else if (_mdTab === 'packages') {
-    const pkgs = d.packages || [];
-    bodyHtml = `
-      <div class="toolbar" style="margin-bottom:12px;">
-        <div class="text-secondary" style="font-size:12.5px;">Katalog paket internet &amp; profil bandwidth MikroTik.</div>
-        <div class="toolbar-group">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('packages')">Buka Halaman Paket →</button>
-          <button type="button" class="btn btn-primary btn-sm" onclick="Views.openPackageModal()">+ Buat Paket</button>
-        </div>
-      </div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead><tr><th>Kode</th><th>Nama Paket</th><th>Kategori</th><th>Bandwidth</th><th>Tarif</th><th>Pelanggan</th><th>Status</th><th class="text-right">Aksi</th></tr></thead>
-          <tbody>
-            ${pkgs.map(p => `
-              <tr>
-                <td class="mono" style="font-weight:700;">${esc(p.code)}</td>
-                <td><div style="font-weight:700;">${esc(p.name)}</div><div class="mono text-muted" style="font-size:11px;">${esc(p.mikrotik_profile || '-')}</div></td>
-                <td><span class="badge badge-info">${esc(String(p.access_type || p.category).toUpperCase())}</span></td>
-                <td class="mono">${p.speed_down_mbps}M / ${p.speed_up_mbps}M</td>
-                <td class="mono" style="font-weight:700;color:var(--accent);">${fmtRp(p.price)}</td>
-                <td class="mono">${p.subscriber_count || 0}</td>
-                <td><span class="badge ${Number(p.is_active) === 1 ? 'badge-success' : 'badge-muted'}">${Number(p.is_active) === 1 ? 'Aktif' : 'Nonaktif'}</span></td>
-                <td class="text-right"><button type="button" class="btn btn-ghost btn-sm" onclick="Views.openPackageModalById(${p.id})">Edit</button></td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      </div>
-    `;
-  } else if (_mdTab === 'employees') {
-    const emps = d.employees || [];
-    const posList = d.positions || [];
-    bodyHtml = `
-      <div class="toolbar" style="margin-bottom:12px;">
-        <div class="text-secondary" style="font-size:12.5px;">Master SDM (${emps.length} Karyawan) &amp; Struktur Jabatan (${posList.length} Jabatan).</div>
-        <div class="toolbar-group">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('payroll')">Buka HR &amp; Payroll →</button>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openPositionModal()">+ Tambah Jabatan</button>
-          <button type="button" class="btn btn-primary btn-sm" onclick="Views.openEmployeeModal()">+ Tambah Karyawan</button>
-        </div>
-      </div>
-      <div class="grid-2">
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead><tr><th>Karyawan</th><th>Jabatan</th><th>POP</th><th>Status</th><th class="text-right">Aksi</th></tr></thead>
-            <tbody>
-              ${emps.map(e => `
-                <tr>
-                  <td><div style="font-weight:700;">${esc(e.full_name)}</div><div class="mono text-muted" style="font-size:11px;">${esc(e.employee_code)} • ${esc(e.phone || '-')}</div></td>
-                  <td>${esc(e.position)}<div class="text-muted" style="font-size:11px;">${esc(e.department)}</div></td>
-                  <td>${e.pop_code ? `<span class="badge badge-info mono">${esc(e.pop_code)}</span>` : 'Pusat'}</td>
-                  <td><span class="badge ${e.status === 'active' ? 'badge-success' : 'badge-muted'}">${esc(e.status)}</span></td>
-                  <td class="text-right"><button type="button" class="btn btn-ghost btn-sm" onclick="Views.openEmployeeModalById(${e.id})">Edit</button></td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead><tr><th>Jabatan</th><th>Departemen</th><th>Gaji Pokok</th><th>Anggota</th><th class="text-right">Aksi</th></tr></thead>
-            <tbody>
-              ${posList.map(jp => `
-                <tr>
-                  <td style="font-weight:700;">${esc(jp.name || jp.title || '')}</td>
-                  <td><span class="badge badge-muted">${esc(jp.department)}</span></td>
-                  <td class="mono">${fmtRp(jp.default_base_salary ?? jp.base_salary ?? 0)}</td>
-                  <td class="mono">${jp.headcount || 0} org</td>
-                  <td class="text-right"><button type="button" class="btn btn-ghost btn-sm" onclick="Views.openPositionModalById(${jp.id})">Edit</button></td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `;
-  } else if (_mdTab === 'network') {
-    const routers = d.routers || [];
-    const odps = d.odps || [];
-    bodyHtml = `
-      <div class="grid-2">
-        <div>
-          <div class="toolbar" style="margin-bottom:10px;">
-            <b style="font-size:13px;">🛡 Router / NAS Server (${routers.length})</b>
-            <div class="toolbar-group">
-              <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('radius')">RADIUS →</button>
-              <button type="button" class="btn btn-primary btn-sm" onclick="Views.openNasModal()">+ NAS</button>
-            </div>
-          </div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead><tr><th>Nama Router</th><th>Host IP</th><th>POP</th><th>Status</th></tr></thead>
-              <tbody>
-                ${routers.map(r => `<tr><td><b>${esc(r.name)}</b></td><td class="mono">${esc(r.host)}</td><td>${esc(r.pop_code || '-')}</td><td>${statusBadge(r.status || 'online')}</td></tr>`).join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <div>
-          <div class="toolbar" style="margin-bottom:10px;">
-            <b style="font-size:13px;">🌳 Node ODP FTTH (${odps.length})</b>
-            <div class="toolbar-group">
-              <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('ftth')">Peta FTTH →</button>
-              <button type="button" class="btn btn-primary btn-sm" onclick="Views.openOdpModal()">+ Node ODP</button>
-            </div>
-          </div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead><tr><th>Kode</th><th>Nama / Area</th><th>Port</th><th>Status</th></tr></thead>
-              <tbody>
-                ${odps.map(o => `<tr><td class="mono" style="font-weight:700;">${esc(o.code)}</td><td><b>${esc(o.name)}</b><div class="text-muted" style="font-size:11px;">${esc(o.area || '-')}</div></td><td class="mono">${o.used_ports}/${o.total_ports}</td><td>${statusBadge(o.status || 'active')}</td></tr>`).join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    `;
-  } else if (_mdTab === 'partners_users') {
-    const resList = d.resellers || [];
-    const users = d.users || [];
-    bodyHtml = `
-      <div class="grid-2">
-        <div>
-          <div class="toolbar" style="margin-bottom:10px;">
-            <b style="font-size:13px;">🏪 Master Reseller &amp; Mitra (${resList.length})</b>
-            <div class="toolbar-group">
-              <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('reseller_partners')">Kelola Mitra →</button>
-              <button type="button" class="btn btn-primary btn-sm" onclick="Views.openResellerModal()">+ Mitra</button>
-            </div>
-          </div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead><tr><th>Kode</th><th>Nama Mitra</th><th>Wilayah</th><th>Status</th></tr></thead>
-              <tbody>
-                ${resList.map(r => `<tr style="cursor:pointer;" onclick="Views.openResellerModalById(${r.id})" title="Klik untuk edit mitra"><td class="mono" style="font-weight:700;">${esc(r.code)}</td><td><b>${esc(r.name)}</b><div class="text-muted" style="font-size:11px;">${esc(r.phone || '-')}</div></td><td>${esc(r.area || '-')}</td><td>${statusBadge(r.status || 'active')}</td></tr>`).join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <div>
-          <div class="toolbar" style="margin-bottom:10px;">
-            <b style="font-size:13px;">🔑 Akun Staff &amp; Role Login (${users.length})</b>
-            <button type="button" class="btn btn-primary btn-sm" onclick="Views.openUserModal()">+ Tambah Staff</button>
-          </div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead><tr><th>Nama</th><th>Username</th><th>Role</th><th>Status</th></tr></thead>
-              <tbody>
-                ${users.map(u => `<tr><td><b>${esc(u.full_name)}</b><div class="text-muted" style="font-size:11px;">${esc(u.email || '-')}</div></td><td class="mono">${esc(u.username)}</td><td><span class="badge badge-info">${esc(String(u.role || '').toUpperCase())}</span></td><td>${statusBadge(u.status || 'active')}</td></tr>`).join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    `;
   }
 
   el.innerHTML = `
     <div style="display:flex;flex-direction:column;gap:14px;">
       <div class="grid-kpi">
         <div class="kpi-card">
-          <div class="kpi-label">Master Wilayah &amp; Cabang</div>
+          <div class="kpi-label">Master Wilayah &amp; Desa</div>
           <div class="kpi-value" style="color:var(--accent);margin-top:6px;">${s.areas_count || 0} <span style="font-size:13px;color:var(--text-muted);">Area</span></div>
-          <div class="kpi-meta">${s.pops_count || 0} POP / Cabang aktif</div>
+          <div class="kpi-meta">${s.pops_count || 0} POP / Cabang induk tersedia</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Master Perangkat ONT / CPE</div>
-          <div class="kpi-value" style="color:var(--emerald);margin-top:6px;">${s.ont_models_count || 0} <span style="font-size:13px;color:var(--text-muted);">Tipe • ${s.ont_stock_ready_count || 0} Stok Siap Pakai</span></div>
-          <div class="kpi-meta">${s.ont_stock_count || 0} unit tercatat di Stok ONT Cabutan &amp; Gudang</div>
+          <div class="kpi-label">Tipe Perangkat ONT / CPE</div>
+          <div class="kpi-value" style="color:var(--emerald);margin-top:6px;">${s.ont_models_count || 0} <span style="font-size:13px;color:var(--text-muted);">Tipe</span></div>
+          <div class="kpi-meta">Katalog model ONT/Router pelanggan</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Paket &amp; Infrastruktur</div>
-          <div class="kpi-value" style="color:var(--gold);margin-top:6px;">${s.packages_count || 0} <span style="font-size:13px;color:var(--text-muted);">Paket</span></div>
-          <div class="kpi-meta">${s.routers_count || 0} Router NAS • ${s.odps_count || 0} Node ODP</div>
+          <div class="kpi-label">Stok ONT Cabutan &amp; Gudang</div>
+          <div class="kpi-value" style="color:var(--gold);margin-top:6px;">${s.ont_stock_ready_count || 0} <span style="font-size:13px;color:var(--text-muted);">Siap Pakai</span></div>
+          <div class="kpi-meta">${s.ont_stock_count || 0} total unit tercatat di gudang</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">SDM, Mitra &amp; Akses</div>
-          <div class="kpi-value" style="color:var(--purple);margin-top:6px;">${s.employees_count || 0} <span style="font-size:13px;color:var(--text-muted);">Staf</span></div>
-          <div class="kpi-meta">${s.positions_count || 0} Jabatan • ${s.resellers_count || 0} Reseller • ${s.users_count || 0} User</div>
+          <div class="kpi-label">Paket Internet &amp; Profil</div>
+          <div class="kpi-value" style="color:var(--purple);margin-top:6px;">${s.packages_count || 0} <span style="font-size:13px;color:var(--text-muted);">Paket</span></div>
+          <div class="kpi-meta"><a href="javascript:void(0)" onclick="App.navigate('packages')" style="color:var(--accent);font-weight:700;text-decoration:none;">Kelola di Tab Paket Internet →</a></div>
         </div>
       </div>
 
@@ -434,11 +256,6 @@ function renderMasterDataView(el) {
           ${tabBtn('areas', '📍 Wilayah & Desa', s.areas_count || 0)}
           ${tabBtn('ont', '📟 Tipe ONT / CPE', s.ont_models_count || 0)}
           ${tabBtn('ont_stock', '📦 Stok ONT Cabutan', `${s.ont_stock_ready_count || 0}/${s.ont_stock_count || 0}`)}
-          ${tabBtn('pops', '🏢 POP / Cabang', s.pops_count || 0)}
-          ${tabBtn('packages', '⚡ Paket Internet', s.packages_count || 0)}
-          ${tabBtn('employees', '👷 Karyawan & Jabatan', s.employees_count || 0)}
-          ${tabBtn('network', '🛡 Router NAS & ODP', (s.routers_count || 0) + (s.odps_count || 0))}
-          ${tabBtn('partners_users', '🔑 Reseller & Staff', (s.resellers_count || 0) + (s.users_count || 0))}
         </div>
         ${bodyHtml}
       </div>
@@ -460,8 +277,8 @@ function renderMasterDataView(el) {
 }
 
 function switchMasterTab(tab) {
-  _mdTab = tab;
-  try { sessionStorage.setItem('vizbill_md_tab', tab); } catch (_) {}
+  _mdTab = ALLOWED_MD_TABS.includes(tab) ? tab : 'areas';
+  try { sessionStorage.setItem('vizbill_md_tab', _mdTab); } catch (_) {}
   const el = document.getElementById('hubSubContent') || document.getElementById('viewContainer');
   if (el) (_mdDataCache ? renderMasterDataView(el) : master_data(el));
 }
@@ -797,7 +614,7 @@ async function openResellerModal(existing = null) {
       closeModal();
       toast(res.message, 'success');
       const vc = document.getElementById('hubSubContent') || document.getElementById('viewContainer');
-      if (vc) master_data(vc, 'partners_users');
+      if (vc) master_data(vc);
     } catch (err) { toast(err.message, 'error'); }
   });
 }

@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=11.77';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=11.78';
 
 // =========================================================================
 // 4. PAKET INTERNET & LAYANAN (MODERN ISP PACKAGE CONFIGURATION ENGINE)
@@ -511,7 +511,7 @@ function openPackageModal(existing = null, isDuplicate = false) {
                 <input id="pkgRateStr" class="input mono" name="rate_limit_str" value="${esc(p.rate_limit_str || '')}" placeholder="Contoh: 4M/4M 0/0 0/0 0/0 8 0/0" autocomplete="off">
                 <button type="button" id="btnCopyRateStr" class="btn btn-ghost btn-icon" title="Salin Rate Limit">📋</button>
               </div>
-              <div class="text-muted" style="font-size:11px;margin-top:4px;">⚡ Jika dikosongkan, VizBillRadius otomatis menerapkan <b>Default Profil</b> sesuai Kecepatan.</div>
+              <div class="text-muted" style="font-size:11px;margin-top:4px;">⚡ Jika dikosongkan, FreeRADIUS otomatis menerapkan <b>Default Profil</b> sesuai Kecepatan.</div>
             </div>
 
             <!-- Inline Collapsible Advanced Generator -->
@@ -935,7 +935,7 @@ function openPackageModal(existing = null, isDuplicate = false) {
     const sharedBox = document.getElementById('pkgSharedInfoBox');
     if (sharedBox) {
       sharedBox.innerHTML = sharedCnt === 1
-        ? `<span style="font-size:14px;flex-shrink:0;">🔒</span><div><strong style="display:block;color:var(--text-primary);">Batas Simultan 1 Perangkat (Port-Limit &amp; Simultaneous-Use)</strong>Hanya 1 HP/Laptop yang dapat login bersamaan. Perangkat kedua akan ditolak seketika oleh router MikroTik dan VizBillRadius.</div>`
+        ? `<span style="font-size:14px;flex-shrink:0;">🔒</span><div><strong style="display:block;color:var(--text-primary);">Batas Simultan 1 Perangkat (Port-Limit &amp; Simultaneous-Use)</strong>Hanya 1 HP/Laptop yang dapat login bersamaan. Perangkat kedua akan ditolak seketika oleh router MikroTik dan FreeRADIUS.</div>`
         : `<span style="font-size:14px;flex-shrink:0;">👥</span><div><strong style="display:block;color:var(--text-primary);">Multi-Device (${sharedCnt} Perangkat Simultan)</strong>Maksimal <b>${sharedCnt} perangkat</b> dapat terhubung bersamaan menggunakan akun yang sama pada router MikroTik &amp; FreeRADIUS.</div>`;
     }
 

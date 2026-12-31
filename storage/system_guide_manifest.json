@@ -1,19 +1,40 @@
 {
-    "app_version": "11.77",
+    "app_version": "11.78",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-31 20:39:59",
-    "fingerprint": "1e4badb6e0b4",
-    "latest_mtime": "2026-12-31 20:39:56",
+    "generated_at": "2026-12-31 21:01:21",
+    "fingerprint": "3ae23c5dcc4b",
+    "latest_mtime": "2026-12-31 21:01:18",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v11.74",
-        "biller_ppob": "v11.74",
-        "voucher_saldo": "v11.75",
-        "cashbook_audit": "v11.74"
+        "customer_billing": "v11.75",
+        "biller_ppob": "v11.76",
+        "cashbook_audit": "v11.75",
+        "voucher_saldo": "v11.75"
     },
     "commits": [
+        {
+            "hash": "774f05d",
+            "version": "v11.77",
+            "date": "2026-12-31 20:40",
+            "title": "v11.77: cache bump",
+            "modules": [
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js",
+                "assets/js/views/finance.js"
+            ]
+        },
         {
             "hash": "38e4cce",
             "version": "v11.76",
@@ -259,18 +280,6 @@
                 "assets/js/views/bookings.js",
                 "assets/js/views/customer_billing.js",
                 "assets/js/views/customer_monitor.js"
-            ]
-        },
-        {
-            "hash": "8d6af48",
-            "version": "v11.67",
-            "date": "2026-12-30 22:48",
-            "title": "v11.67: Sync local system_guide_manifest.json",
-            "modules": [
-                "system_core"
-            ],
-            "changed_files": [
-                "storage/system_guide_manifest.json"
             ]
         }
     ]
