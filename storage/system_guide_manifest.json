@@ -1,19 +1,38 @@
 {
-    "app_version": "11.84",
+    "app_version": "11.85",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-31 23:23:06",
-    "fingerprint": "ae9e96a27e97",
-    "latest_mtime": "2026-12-31 23:21:46",
+    "generated_at": "2026-12-31 23:35:17",
+    "fingerprint": "248fd4ec7291",
+    "latest_mtime": "2026-12-31 23:32:30",
     "service_count": 25,
     "route_files": 7,
     "view_count": 30,
     "recent_modules": {
-        "system_core": "v11.84",
-        "customer_billing": "v11.82",
-        "biller_ppob": "v11.82",
-        "cashbook_audit": "v11.82"
+        "customer_billing": "v11.83",
+        "biller_ppob": "v11.83",
+        "system_core": "v11.84"
     },
     "commits": [
+        {
+            "hash": "482c0fa",
+            "version": "v11.85",
+            "date": "2026-12-31 23:35",
+            "title": "v11.85: unwrap system_hub routes to remove duplicate top tab bar",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "assets/js/app.js",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "ebcb027",
             "version": "v11.84",
@@ -281,27 +300,6 @@
             ],
             "changed_files": [
                 "storage/system_guide_manifest.json"
-            ]
-        },
-        {
-            "hash": "a70647e",
-            "version": "v11.72",
-            "date": "2026-12-31 02:26",
-            "title": "v11.72: Audit & fix FTTH ODP VLAN badge/cards, cross-ODP port move, area KPI, and POP scope guards",
-            "modules": [
-                "customer_billing",
-                "biller_ppob",
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "app/Controllers/NetworkController.php",
-                "app/Core/Schema.php",
-                "app/Routes/network.php",
-                "assets/css/nexabill.css",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js"
             ]
         }
     ]

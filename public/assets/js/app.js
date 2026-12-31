@@ -915,11 +915,6 @@ window.App = (() => {
     routers:      ['network_hub', 'radius'],
     master_data:   ['master_hub',  'master_data'],
     packages:      ['master_hub',  'packages'],
-    intelligence: ['system_hub',  'intelligence'],
-    whatsapp:     ['system_hub',  'whatsapp'],
-    settings:     ['system_hub',  'settings'],
-    saas_manager: ['system_hub',  'saas_manager'],
-    migration:    ['system_hub',  'migration'],
     system_guide: ['reseller_billing_hub', 'voucher_finance'],
   };
 
@@ -1010,8 +1005,11 @@ window.App = (() => {
     if (route === 'network_hub') {
       route = state.lastNetworkRoute || 'radius';
     }
+    if (route === 'system_hub') {
+      route = state.lastSystemRoute || 'intelligence';
+    }
     const hubMapping = ROUTE_TO_HUB[route] || null;
-    const isDirectHub = ['voucher_hub', 'mitra_hub', 'reseller_billing_hub', 'master_hub', 'system_hub'].includes(route);
+    const isDirectHub = ['voucher_hub', 'mitra_hub', 'reseller_billing_hub', 'master_hub'].includes(route);
     let effectiveRoute = route;
     if (isDirectHub && window.Views && typeof window.Views.getActiveHubTab === 'function') {
       const remembered = window.Views.getActiveHubTab(route);
