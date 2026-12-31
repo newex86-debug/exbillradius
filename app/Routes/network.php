@@ -44,6 +44,7 @@ return static function (Router $router): void {
     $router->authRoute('olt_exec_cli', fn (Container $c, array $actor) => $c->get('netCtrl')->oltExecCli($actor));
     $router->authRoute('olt_onu_reboot', fn (Container $c, array $actor) => $c->get('netCtrl')->oltOnuReboot($actor));
     $router->authRoute('olt_sync_optical', fn (Container $c, array $actor) => $c->get('netCtrl')->oltSyncOptical($actor));
+    $router->authRoute('olt_provision_script', fn (Container $c) => $c->get('netCtrl')->oltProvisionScript());
 
     // FTTH ODP Map, Radar Tikor & Tickets
     $router->authRoute('odps', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->listOdps($popScope));

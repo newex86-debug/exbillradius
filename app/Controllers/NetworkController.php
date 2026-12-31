@@ -987,6 +987,7 @@ class NetworkController
     {
         $filters = [
             'brand' => (string) ($_GET['brand'] ?? 'all'),
+            'pon_tech' => (string) ($_GET['pon_tech'] ?? 'ALL'),
             'q' => (string) ($_GET['q'] ?? ''),
         ];
         Response::ok($this->oltSvc->getOverview($popScope, $filters));
@@ -1083,6 +1084,17 @@ class NetworkController
         try {
             $res = $this->oltSvc->syncOltOpticalToCustomers((int) ($in['olt_id'] ?? 0), $actor);
             Response::ok($res, "Berhasil menyinkronkan {$res['updated_customers']} ONT pelanggan & Peta ODP (Redaman lemah: {$res['weak_signals']}).");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function oltProvisionScript(): never
+    {
+        $in = array_merge($_GET, Response::input());
+        try {
+            $res = $this->oltSvc->generateProvisionScript((int) ($in['olt_id'] ?? 0), $in);
+            Response::ok($res);
         } catch (\Throwable $e) {
             Response::error($e->getMessage(), 422);
         }

@@ -13,12 +13,50 @@ use App\Core\Database;
  */
 class OltRemoteService
 {
+    public const TECH_SPECS = [
+        'EPON' => [
+            'label' => 'EPON (IEEE 802.3ah)',
+            'speed' => '1.25 Gbps Down / 1.25 Gbps Up (Simetris)',
+            'split_ratio' => 'Maks 1:64 per Port PON',
+            'auth_mode' => 'MAC Address / LOID + CTC-OAM',
+            'rx_range' => '-8 s/d -27 dBm',
+            'summary' => 'Efisien biaya, stabil untuk RT/RW Net & FTTH hemat (Hioso, VSOL D-Series, HSGQ E-Series, Hisfocus, C-Data FD12xx).',
+        ],
+        'GPON' => [
+            'label' => 'GPON (ITU-T G.984)',
+            'speed' => '2.5 Gbps Down / 1.25 Gbps Up',
+            'split_ratio' => 'Maks 1:128 per Port PON',
+            'auth_mode' => 'Serial Number (SN) / Password + OMCI + T-CONT/GEM',
+            'rx_range' => '-8 s/d -28 dBm',
+            'summary' => 'Standar enterprise ISP, QoS T-CONT/GEM-Port presisi & kapasitas splitter besar (ZTE C320/C300/C600, C-Data FD16xx, VSOL G-Series, HSGQ G-Series).',
+        ],
+        'XG-PON' => [
+            'label' => 'XG-PON / XGS-PON (10G)',
+            'speed' => '10 Gbps Down / 2.5–10 Gbps Up',
+            'split_ratio' => 'Maks 1:128 / 1:256',
+            'auth_mode' => 'SN / OMCI XGTC Frame',
+            'rx_range' => '-8 s/d -29 dBm',
+            'summary' => 'Backbone berkapasitas tinggi 10G PON untuk pelanggan corporate/dedicated dan area padat.',
+        ],
+        'Combo' => [
+            'label' => 'Combo PON (EPON + GPON / XGS)',
+            'speed' => 'Multi-Rate EPON 1.25G + GPON 2.5G + 10G',
+            'split_ratio' => 'Dual Optical Transceiver per Slot',
+            'auth_mode' => 'Hybrid MAC (EPON) & SN/OMCI (GPON)',
+            'rx_range' => '-8 s/d -28 dBm',
+            'summary' => 'Chassis modular/combo mendukung migrasi bertahap ONT EPON lama ke GPON/XG-PON dalam satu OLT.',
+        ],
+    ];
+
     public const BRANDS = [
         'hioso' => [
             'label' => 'Hioso',
             'badge' => '#ea580c',
             'tech' => ['EPON'],
-            'models' => ['HA7302CS (2-PON)', 'HA7304 (4-PON)', 'HA7308 (8-PON)', 'HA7004T'],
+            'models' => ['HA7302CS (2-PON EPON)', 'HA7304 (4-PON EPON)', 'HA7308 (8-PON EPON)', 'HA7004T'],
+            'tech_models' => [
+                'EPON' => ['HA7302CS (2-PON EPON)', 'HA7304 (4-PON EPON)', 'HA7308 (8-PON EPON)', 'HA7004T'],
+            ],
             'defaults' => ['pon_tech' => 'EPON', 'pon_ports' => 4, 'web_port' => 80, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'admin'],
             'prompt' => 'EPON(config)#',
             'quick_cmds' => [
@@ -28,12 +66,23 @@ class OltRemoteService
                 ['label' => 'MAC Table', 'cmd' => 'show mac-address-table'],
                 ['label' => 'Save Config', 'cmd' => 'save'],
             ],
+            'epon_cmds' => [
+                ['label' => 'EPON ONU Info', 'cmd' => 'show onu info 0/1 all'],
+                ['label' => 'EPON Optical DDM', 'cmd' => 'show onu optical-ddm 0/1/1'],
+                ['label' => 'EPON Unauth MAC', 'cmd' => 'show onu unauth'],
+                ['label' => 'DBA & SLA Queue', 'cmd' => 'show epon dba-profile'],
+                ['label' => 'MAC Table & Save', 'cmd' => 'save'],
+            ],
         ],
         'hisfocus' => [
             'label' => 'Hisfocus',
             'badge' => '#7c3aed',
             'tech' => ['EPON', 'GPON'],
-            'models' => ['HS-GQ4100 (4-PON)', 'HS-G08 (8-PON GPON)', 'HS-E08 (8-PON EPON)', 'HS-E16'],
+            'models' => ['HS-E08 (8-PON EPON)', 'HS-GQ4100 (4-PON EPON)', 'HS-G08 (8-PON GPON)', 'HS-E16 (16-PON)'],
+            'tech_models' => [
+                'EPON' => ['HS-E08 (8-PON EPON)', 'HS-GQ4100 (4-PON EPON)', 'HS-E16 (16-PON EPON)'],
+                'GPON' => ['HS-G08 (8-PON GPON)', 'HS-G16 (16-PON GPON)'],
+            ],
             'defaults' => ['pon_tech' => 'EPON', 'pon_ports' => 8, 'web_port' => 80, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'admin'],
             'prompt' => 'HS-OLT#',
             'quick_cmds' => [
@@ -43,12 +92,30 @@ class OltRemoteService
                 ['label' => 'VLAN List', 'cmd' => 'show vlan all'],
                 ['label' => 'Write Memory', 'cmd' => 'write memory'],
             ],
+            'epon_cmds' => [
+                ['label' => 'EPON ONU Status', 'cmd' => 'show onu status all'],
+                ['label' => 'EPON Optical DDM', 'cmd' => 'show onu optical-info 0/1/1'],
+                ['label' => 'EPON Unauth MAC', 'cmd' => 'show interface epon 0/1'],
+                ['label' => 'VLAN List', 'cmd' => 'show vlan all'],
+                ['label' => 'Write Memory', 'cmd' => 'write memory'],
+            ],
+            'gpon_cmds' => [
+                ['label' => 'GPON ONT Status', 'cmd' => 'show gpon ont state all'],
+                ['label' => 'GPON Optical Info', 'cmd' => 'show gpon ont optical-info 0/1/1'],
+                ['label' => 'GPON Auto-Find SN', 'cmd' => 'show gpon ont autofind'],
+                ['label' => 'T-CONT / DBA Profile', 'cmd' => 'show dba-profile all'],
+                ['label' => 'Write Memory', 'cmd' => 'write memory'],
+            ],
         ],
         'vsol' => [
             'label' => 'VSOL',
             'badge' => '#0284c7',
             'tech' => ['EPON', 'GPON'],
             'models' => ['V1600D4 (4-PON EPON)', 'V1600D8 (8-PON EPON)', 'V1600G1-B (8-PON GPON)', 'V1600G2 (16-PON GPON)'],
+            'tech_models' => [
+                'EPON' => ['V1600D4 (4-PON EPON)', 'V1600D8 (8-PON EPON)', 'V1600D16 (16-PON EPON)'],
+                'GPON' => ['V1600G0 (4-PON GPON)', 'V1600G1-B (8-PON GPON)', 'V1600G2 (16-PON GPON)'],
+            ],
             'defaults' => ['pon_tech' => 'EPON', 'pon_ports' => 8, 'web_port' => 80, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'admin'],
             'prompt' => 'VSOL_OLT(config)#',
             'quick_cmds' => [
@@ -58,12 +125,31 @@ class OltRemoteService
                 ['label' => 'ONU Version', 'cmd' => 'show onu version all'],
                 ['label' => 'Write Config', 'cmd' => 'write'],
             ],
+            'epon_cmds' => [
+                ['label' => 'EPON OPM Diag', 'cmd' => 'show onu opm-diag all'],
+                ['label' => 'EPON ONU Info', 'cmd' => 'show onu info'],
+                ['label' => 'EPON Unauth MAC', 'cmd' => 'show onu unauth'],
+                ['label' => 'CTC Port VLAN', 'cmd' => 'show onu ctc vlan all'],
+                ['label' => 'Write Config', 'cmd' => 'write'],
+            ],
+            'gpon_cmds' => [
+                ['label' => 'GPON ONT Info', 'cmd' => 'show gpon onu info'],
+                ['label' => 'GPON Optical DDM', 'cmd' => 'show gpon onu optical-ddm 0/1'],
+                ['label' => 'GPON Auto-Find SN', 'cmd' => 'show gpon onu autofind'],
+                ['label' => 'T-CONT / GEM Map', 'cmd' => 'show gpon onu tcont'],
+                ['label' => 'Write Config', 'cmd' => 'write'],
+            ],
         ],
         'hsgq' => [
             'label' => 'HSGQ',
             'badge' => '#059669',
             'tech' => ['EPON', 'GPON', 'XG-PON'],
-            'models' => ['HSGQ-E04 (4-PON)', 'HSGQ-E08 (8-PON)', 'HSGQ-E16 (16-PON)', 'HSGQ-G08 (GPON)', 'HSGQ-G16'],
+            'models' => ['HSGQ-E04 (4-PON EPON)', 'HSGQ-E08 (8-PON EPON)', 'HSGQ-E16 (16-PON EPON)', 'HSGQ-G08 (8-PON GPON)', 'HSGQ-G16 (16-PON GPON)'],
+            'tech_models' => [
+                'EPON' => ['HSGQ-E04 (4-PON EPON)', 'HSGQ-E08 (8-PON EPON)', 'HSGQ-E16 (16-PON EPON)'],
+                'GPON' => ['HSGQ-G04 (4-PON GPON)', 'HSGQ-G08 (8-PON GPON)', 'HSGQ-G16 (16-PON GPON)'],
+                'XG-PON' => ['HSGQ-X04 (4-PON XGS-PON)', 'HSGQ-X08 (8-PON XGS-PON)'],
+            ],
             'defaults' => ['pon_tech' => 'EPON', 'pon_ports' => 8, 'web_port' => 80, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'admin'],
             'prompt' => 'HSGQ(config)#',
             'quick_cmds' => [
@@ -73,12 +159,32 @@ class OltRemoteService
                 ['label' => 'ONU Unauth / Scan', 'cmd' => 'show onu autofind'],
                 ['label' => 'Save Config', 'cmd' => 'save config'],
             ],
+            'epon_cmds' => [
+                ['label' => 'EPON ONU Info', 'cmd' => 'show onu info all'],
+                ['label' => 'EPON Optical PON 1', 'cmd' => 'show optical-power pon 1'],
+                ['label' => 'EPON Scan / Unauth', 'cmd' => 'show onu autofind'],
+                ['label' => 'System Resource', 'cmd' => 'show system resource'],
+                ['label' => 'Save Config', 'cmd' => 'save config'],
+            ],
+            'gpon_cmds' => [
+                ['label' => 'GPON ONT Table', 'cmd' => 'show gpon ont info all'],
+                ['label' => 'GPON Optical PON 1', 'cmd' => 'show gpon optical-power pon 1'],
+                ['label' => 'GPON Auto-Find SN', 'cmd' => 'show gpon autofind'],
+                ['label' => 'Line & Service Profile', 'cmd' => 'show gpon line-profile all'],
+                ['label' => 'Save Config', 'cmd' => 'save config'],
+            ],
         ],
         'zte' => [
             'label' => 'ZTE',
             'badge' => '#2563eb',
-            'tech' => ['GPON', 'XG-PON', 'Combo'],
+            'tech' => ['GPON', 'EPON', 'XG-PON', 'Combo'],
             'models' => ['ZXA10 C320', 'ZXA10 C300', 'ZXA10 C600', 'ZXA10 C620', 'ZXA10 C650'],
+            'tech_models' => [
+                'GPON' => ['ZXA10 C320 (GTGH)', 'ZXA10 C300 (GTGO/GTGH)', 'ZXA10 C600', 'ZXA10 C620'],
+                'EPON' => ['ZXA10 C320 (ETTO EPON Card)', 'ZXA10 C300 (ETGO)'],
+                'XG-PON' => ['ZXA10 C600 (XG-PON)', 'ZXA10 C650'],
+                'Combo' => ['ZXA10 C600 (Combo PON)', 'ZXA10 C320 Dual Card'],
+            ],
             'defaults' => ['pon_tech' => 'GPON', 'pon_ports' => 16, 'web_port' => 443, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'zte'],
             'prompt' => 'ZXAN#',
             'quick_cmds' => [
@@ -88,19 +194,51 @@ class OltRemoteService
                 ['label' => 'Show Card Status', 'cmd' => 'show card'],
                 ['label' => 'Save Config', 'cmd' => 'write'],
             ],
+            'gpon_cmds' => [
+                ['label' => 'GPON ONU State', 'cmd' => 'show gpon onu state gpon-olt_1/1/1'],
+                ['label' => 'Optical Attenuation', 'cmd' => 'show pon power attenuation gpon-onu_1/1/1:1'],
+                ['label' => 'Uncanceled / Auto-Find', 'cmd' => 'show gpon onu uncanceled'],
+                ['label' => 'Show Card Status', 'cmd' => 'show card'],
+                ['label' => 'Save Config', 'cmd' => 'write'],
+            ],
+            'epon_cmds' => [
+                ['label' => 'EPON ONU State', 'cmd' => 'show epon onu state epon-olt_1/1/1'],
+                ['label' => 'EPON Power Attenuation', 'cmd' => 'show pon power attenuation epon-onu_1/1/1:1'],
+                ['label' => 'EPON Unregistered', 'cmd' => 'show epon onu unauth'],
+                ['label' => 'Show Card Status', 'cmd' => 'show card'],
+                ['label' => 'Save Config', 'cmd' => 'write'],
+            ],
         ],
         'cdata' => [
             'label' => 'C-Data',
             'badge' => '#d97706',
             'tech' => ['GPON', 'EPON'],
             'models' => ['FD1608S (8-PON GPON)', 'FD1616S (16-PON GPON)', 'FD1208S (8-PON EPON)', 'FD1104S (4-PON EPON)'],
+            'tech_models' => [
+                'GPON' => ['FD1608S (8-PON GPON)', 'FD1616S (16-PON GPON)', 'FD1604S (4-PON GPON)'],
+                'EPON' => ['FD1208S (8-PON EPON)', 'FD1216S (16-PON EPON)', 'FD1104S (4-PON EPON)'],
+            ],
             'defaults' => ['pon_tech' => 'GPON', 'pon_ports' => 8, 'web_port' => 8080, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'root'],
-            'prompt' => 'MA5608T(config)#',
+            'prompt' => 'CDATA(config)#',
             'quick_cmds' => [
                 ['label' => 'Show ONT Info', 'cmd' => 'show ont info 0/0 1 all'],
                 ['label' => 'ONT Optical DDM', 'cmd' => 'show ont optical-info 0/0/1 1'],
                 ['label' => 'ONT Auto-Find', 'cmd' => 'show ont autofind all'],
                 ['label' => 'Board / Temp', 'cmd' => 'show board 0'],
+                ['label' => 'Save Config', 'cmd' => 'save'],
+            ],
+            'gpon_cmds' => [
+                ['label' => 'GPON ONT Info', 'cmd' => 'show ont info 0/0 1 all'],
+                ['label' => 'GPON Optical DDM', 'cmd' => 'show ont optical-info 0/0/1 1'],
+                ['label' => 'GPON Auto-Find SN', 'cmd' => 'show ont autofind all'],
+                ['label' => 'Board Temp & CPU', 'cmd' => 'show board 0'],
+                ['label' => 'Save Config', 'cmd' => 'save'],
+            ],
+            'epon_cmds' => [
+                ['label' => 'EPON ONU Info', 'cmd' => 'show onu info 0/0 1 all'],
+                ['label' => 'EPON Optical DDM', 'cmd' => 'show onu optical-info 0/0/1 1'],
+                ['label' => 'EPON Auto-Find MAC', 'cmd' => 'show onu autofind all'],
+                ['label' => 'Board Temp & CPU', 'cmd' => 'show board 0'],
                 ['label' => 'Save Config', 'cmd' => 'save'],
             ],
         ],
@@ -109,6 +247,12 @@ class OltRemoteService
             'badge' => '#475569',
             'tech' => ['EPON', 'GPON', 'XG-PON', 'Combo'],
             'models' => ['Global OLT Universal', 'BDCOM P3310 / GP3600', 'FiberHome AN5516', 'Huawei MA5608T / MA5800', 'Raisecom ISCOM'],
+            'tech_models' => [
+                'EPON' => ['Global EPON Universal', 'BDCOM P3310 / P3608', 'Raisecom ISCOM5508'],
+                'GPON' => ['Global GPON Universal', 'BDCOM GP3600', 'FiberHome AN5516', 'Huawei MA5608T / MA5800'],
+                'XG-PON' => ['Huawei MA5800 X15', 'FiberHome AN6000'],
+                'Combo' => ['Global Hybrid EPON+GPON Chassis'],
+            ],
             'defaults' => ['pon_tech' => 'EPON', 'pon_ports' => 8, 'web_port' => 80, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'admin'],
             'prompt' => 'OLT-GLOBAL#',
             'quick_cmds' => [
@@ -117,6 +261,20 @@ class OltRemoteService
                 ['label' => 'Optical Transceiver', 'cmd' => 'show optical-transceiver'],
                 ['label' => 'Show Version', 'cmd' => 'show version'],
                 ['label' => 'Save Configuration', 'cmd' => 'write'],
+            ],
+            'epon_cmds' => [
+                ['label' => 'EPON Active ONU', 'cmd' => 'show epon active-onu'],
+                ['label' => 'EPON Optical DDM', 'cmd' => 'show epon optical-transceiver'],
+                ['label' => 'EPON LLID / MAC', 'cmd' => 'show mac address-table'],
+                ['label' => 'Show Version', 'cmd' => 'show version'],
+                ['label' => 'Save Config', 'cmd' => 'write'],
+            ],
+            'gpon_cmds' => [
+                ['label' => 'GPON Active ONT', 'cmd' => 'show gpon onu active-info'],
+                ['label' => 'GPON Optical DDM', 'cmd' => 'show gpon optical-transceiver'],
+                ['label' => 'GPON Unauth / Auto-Find', 'cmd' => 'show gpon autofind'],
+                ['label' => 'Show Version', 'cmd' => 'show version'],
+                ['label' => 'Save Config', 'cmd' => 'write'],
             ],
         ],
     ];
@@ -140,6 +298,7 @@ class OltRemoteService
     public function getOverview(?int $popScope = null, array $filters = []): array
     {
         $brandFilter = strtolower(trim((string) ($filters['brand'] ?? 'all')));
+        $techFilter = strtoupper(trim((string) ($filters['pon_tech'] ?? 'ALL')));
         $q = strtolower(trim((string) ($filters['q'] ?? '')));
 
         $sql = 'SELECT o.*, p.code AS pop_code, p.name AS pop_name, r.name AS router_name, r.host AS router_host, r.vpn_ip AS router_vpn_ip
@@ -170,17 +329,22 @@ class OltRemoteService
         $totalPonPorts = 0;
         $items = [];
         $brandCounts = [];
+        $techCounts = ['EPON' => 0, 'GPON' => 0, 'XG-PON' => 0, 'Combo' => 0];
 
         foreach ($raw as $o) {
             $br = strtolower((string) ($o['brand'] ?? 'global'));
             if (!isset(self::BRANDS[$br])) $br = 'global';
             $brandCounts[$br] = ($brandCounts[$br] ?? 0) + 1;
+            $pTech = strtoupper(trim((string) ($o['pon_tech'] ?? 'GPON')));
+            if ($pTech === 'COMBO') $pTech = 'Combo';
+            $techCounts[$pTech] = ($techCounts[$pTech] ?? 0) + 1;
             $st = (string) ($o['status'] ?? 'offline');
             if ($st === 'online') $online++;
             else $offline++;
             $totalPonPorts += (int) ($o['pon_ports'] ?? 8);
 
             if ($brandFilter !== 'all' && $br !== $brandFilter) continue;
+            if ($techFilter !== 'ALL' && strtoupper($pTech) !== $techFilter) continue;
             if ($q !== '') {
                 $hay = strtolower("{$o['code']} {$o['name']} {$br} {$o['model']} {$o['host']} {$o['local_ip']} {$o['area_name']}");
                 if (!str_contains($hay, $q)) continue;
@@ -228,6 +392,7 @@ class OltRemoteService
         $recentLogs = $this->db->query(
             'SELECT l.*, o.name AS olt_name, o.brand FROM olt_remote_logs l JOIN olt_devices o ON o.id = l.olt_id ORDER BY l.id DESC LIMIT 20'
         );
+        $packages = $this->db->query('SELECT id, name, speed_down_mbps, speed_up_mbps FROM packages WHERE is_active = 1 ORDER BY speed_down_mbps ASC');
 
         return [
             'summary' => [
@@ -236,10 +401,15 @@ class OltRemoteService
                 'offline_olt' => $offline,
                 'total_pon_ports' => $totalPonPorts,
                 'brands_supported' => count(self::BRANDS),
+                'epon_count' => $techCounts['EPON'] ?? 0,
+                'gpon_count' => $techCounts['GPON'] ?? 0,
             ],
             'brand_counts' => $brandCounts,
+            'tech_counts' => $techCounts,
+            'tech_specs' => self::TECH_SPECS,
             'brand_catalog' => self::BRANDS,
             'connection_modes' => self::CONNECTION_MODES,
+            'packages' => $packages,
             'items' => $items,
             'routers' => $routers,
             'pops' => $pops,
@@ -699,6 +869,16 @@ class OltRemoteService
 
         $brand = strtolower((string) ($olt['brand'] ?? 'global'));
         $brandMeta = self::BRANDS[$brand] ?? self::BRANDS['global'];
+        $tech = strtoupper(trim((string) ($olt['pon_tech'] ?? 'GPON')));
+        if ($tech === 'COMBO') $tech = 'Combo';
+        if ($tech === 'EPON' && !empty($brandMeta['epon_cmds'])) {
+            $brandMeta['quick_cmds'] = $brandMeta['epon_cmds'];
+        } elseif (($tech === 'GPON' || $tech === 'XG-PON') && !empty($brandMeta['gpon_cmds'])) {
+            $brandMeta['quick_cmds'] = $brandMeta['gpon_cmds'];
+        } elseif ($tech === 'Combo') {
+            $brandMeta['quick_cmds'] = array_merge($brandMeta['epon_cmds'] ?? [], $brandMeta['gpon_cmds'] ?? $brandMeta['quick_cmds']);
+        }
+        $packages = $this->db->query('SELECT id, name, speed_down_mbps, speed_up_mbps FROM packages WHERE is_active = 1 ORDER BY speed_down_mbps ASC');
 
         $custs = $this->db->query(
             "SELECT c.id, c.customer_code, c.full_name, c.pppoe_username, c.ont_serial, c.ont_name, c.rx_power_dbm,
@@ -752,6 +932,8 @@ class OltRemoteService
         return [
             'olt' => $olt,
             'brand_meta' => $brandMeta,
+            'tech_spec' => self::TECH_SPECS[$tech] ?? self::TECH_SPECS['GPON'],
+            'packages' => $packages,
             'pon_ports' => array_values($ports),
             'onus' => $onus,
             'logs' => $logs,
@@ -836,5 +1018,175 @@ class OltRemoteService
         ]);
 
         return ['updated_customers' => $updated, 'weak_signals' => $weakCount];
+    }
+
+    /**
+     * Generate Brand-Accurate & Technology-Aware (EPON vs GPON) ONT/ONU Provisioning CLI Script.
+     */
+    public function generateProvisionScript(int $oltId, array $opts): array
+    {
+        $olt = $this->db->queryOne('SELECT * FROM olt_devices WHERE id = :id', [':id' => $oltId]);
+        if (!$olt) throw new \RuntimeException('Perangkat OLT tidak ditemukan.');
+
+        $brand = strtolower((string) ($olt['brand'] ?? 'global'));
+        $brandLbl = self::BRANDS[$brand]['label'] ?? strtoupper($brand);
+        $rawTech = strtoupper(trim((string) ($opts['pon_tech'] ?? $olt['pon_tech'] ?? 'GPON')));
+        $tech = in_array($rawTech, ['EPON', 'GPON'], true) ? $rawTech : ($olt['pon_tech'] === 'EPON' ? 'EPON' : 'GPON');
+
+        $pon = max(1, min(64, (int) ($opts['pon_port'] ?? 1)));
+        $onuId = max(1, min(128, (int) ($opts['onu_id'] ?? 1)));
+        $vlan = max(1, min(4094, (int) ($opts['vlan_id'] ?? 100)));
+        $snMac = trim((string) ($opts['sn_or_mac'] ?? ($tech === 'EPON' ? 'a4:be:2b:11:22:33' : 'ZTEG12345678')));
+        $mode = ($opts['line_mode'] ?? 'bridge') === 'router_pppoe' ? 'router_pppoe' : 'bridge';
+        $custName = preg_replace('/[^A-Za-z0-9._-]/', '_', trim((string) ($opts['customer_name'] ?? 'Pelanggan')));
+        $pppoeUser = trim((string) ($opts['pppoe_user'] ?? 'user@isp.id'));
+        $pppoePass = trim((string) ($opts['pppoe_pass'] ?? '123456'));
+        $downMbps = max(1, (int) ($opts['speed_down_mbps'] ?? 50));
+        $upMbps = max(1, (int) ($opts['speed_up_mbps'] ?? 20));
+        $onuType = trim((string) ($opts['onu_type'] ?? ($tech === 'EPON' ? 'ALL-EPON' : 'ALL-ONT')));
+        $macClean = strtolower((string) preg_replace('/[^0-9a-fA-F]/', '', $snMac));
+        $macColon = strlen($macClean) === 12 ? implode(':', str_split($macClean, 2)) : $snMac;
+        $macDot = strlen($macClean) === 12 ? implode('.', str_split($macClean, 4)) : $snMac;
+
+        $lines = [
+            "# ======================================================================",
+            "# EXRADIUS SMART PROVISIONING SCRIPT — {$brandLbl} [{$tech}]",
+            "# OLT Target  : {$olt['name']} ({$olt['pon_tech']}) | PON Port 0/{$pon} : ONU #{$onuId}",
+            "# Pelanggan   : {$custName} | SN/MAC: {$snMac} | VLAN {$vlan} ({$downMbps}M/{$upMbps}M)",
+            "# Mode ONT    : " . ($mode === 'router_pppoe' ? 'Router WAN PPPoE via OMCI/CTC' : 'Bridge Transparent ke Router MikroTik/LAN'),
+            "# ======================================================================",
+        ];
+
+        if ($tech === 'GPON') {
+            if ($brand === 'zte') {
+                $lines[] = "configure terminal";
+                $lines[] = "interface gpon-olt_1/1/{$pon}";
+                $lines[] = "  onu {$onuId} type {$onuType} sn {$snMac}";
+                $lines[] = "  exit";
+                $lines[] = "interface gpon-onu_1/1/{$pon}:{$onuId}";
+                $lines[] = "  name {$custName}";
+                $lines[] = "  description {$custName}-VLAN{$vlan}";
+                $lines[] = "  tcont 1 name TCONT-INT profile UP-{$upMbps}M";
+                $lines[] = "  gemport 1 name GEM-INT tcont 1";
+                $lines[] = "  gemport 1 traffic-limit downstream DOWN-{$downMbps}M";
+                $lines[] = "  service-port 1 vport 1 user-vlan {$vlan} vlan {$vlan}";
+                $lines[] = "  exit";
+                $lines[] = "pon-onu-mng gpon-onu_1/1/{$pon}:{$onuId}";
+                if ($mode === 'router_pppoe') {
+                    $lines[] = "  service PPP-INT gemport 1 vlan {$vlan}";
+                    $lines[] = "  wan-ip 1 mode pppoe username {$pppoeUser} password {$pppoePass} vlan-profile VLAN{$vlan} host 1";
+                    $lines[] = "  wan 1 ethuni 1 ssid 1 service internet host 1";
+                } else {
+                    $lines[] = "  service BRIDGE-INT gemport 1 vlan {$vlan}";
+                    $lines[] = "  vlan port eth_0/1 mode tag vlan {$vlan}";
+                }
+                $lines[] = "  exit";
+                $lines[] = "write";
+            } elseif ($brand === 'cdata') {
+                $lines[] = "enable";
+                $lines[] = "config";
+                $lines[] = "interface gpon 0/0";
+                $lines[] = "  ont add {$pon} {$onuId} sn-auth \"{$snMac}\" omci ont-lineprofile-id 1 ont-srvprofile-id 1 desc \"{$custName}\"";
+                if ($mode === 'bridge') {
+                    $lines[] = "  ont port native-vlan {$pon} {$onuId} eth 1 vlan {$vlan} priority 0";
+                }
+                $lines[] = "  exit";
+                $lines[] = "service-port vlan {$vlan} gpon 0/0 port {$pon} ont {$onuId} gemport 1 multi-service user-vlan {$vlan} tag-action transparent";
+                $lines[] = "save";
+            } elseif ($brand === 'vsol') {
+                $lines[] = "enable";
+                $lines[] = "configure terminal";
+                $lines[] = "interface gpon 0/{$pon}";
+                $lines[] = "  onu add {$onuId} profile {$onuType} sn {$snMac}";
+                $lines[] = "  onu {$onuId} description {$custName}";
+                $lines[] = "  tcont 1 profile DBA-{$upMbps}M onu {$onuId}";
+                $lines[] = "  gemport 1 tcont 1 onu {$onuId}";
+                if ($mode === 'router_pppoe') {
+                    $lines[] = "  onu {$onuId} wan-conn pppoe vlan {$vlan} username {$pppoeUser} password {$pppoePass}";
+                } else {
+                    $lines[] = "  onu {$onuId} port-vlan eth 1 mode tag vlan {$vlan}";
+                }
+                $lines[] = "  exit";
+                $lines[] = "write";
+            } else {
+                // HSGQ / Hisfocus / Global GPON standard OMCI syntax
+                $lines[] = "enable";
+                $lines[] = "configure terminal";
+                $lines[] = "interface gpon 0/{$pon}";
+                $lines[] = "  ont add {$onuId} sn-auth {$snMac} desc {$custName}";
+                $lines[] = "  ont lineprofile {$onuId} bw-down {$downMbps}M bw-up {$upMbps}M";
+                if ($mode === 'router_pppoe') {
+                    $lines[] = "  ont wan-pppoe {$onuId} vlan {$vlan} user {$pppoeUser} pass {$pppoePass}";
+                } else {
+                    $lines[] = "  ont eth 1 vlan {$vlan} mode transparent {$onuId}";
+                }
+                $lines[] = "  exit";
+                $lines[] = "save";
+            }
+        } else {
+            // EPON IEEE 802.3ah MAC / CTC-OAM Provisioning
+            if ($brand === 'hioso') {
+                $lines[] = "enable";
+                $lines[] = "configure terminal";
+                $lines[] = "interface epon 0/{$pon}";
+                $lines[] = "  onu confirm {$onuId} mac {$macColon} desc {$custName}";
+                $lines[] = "  onu {$onuId} sla-profile up-min 1024 up-max " . ($upMbps * 1024) . " down-max " . ($downMbps * 1024);
+                $lines[] = "  onu {$onuId} eth 1 vlan mode tag vlan {$vlan}";
+                $lines[] = "  exit";
+                $lines[] = "save";
+            } elseif ($brand === 'vsol' || $brand === 'hsgq' || $brand === 'hisfocus') {
+                $lines[] = "enable";
+                $lines[] = "configure terminal";
+                $lines[] = "interface epon 0/{$pon}";
+                $lines[] = "  onu add {$onuId} mac-address {$macColon} desc {$custName}";
+                $lines[] = "  onu {$onuId} dba-bandwidth max-up " . ($upMbps * 1024) . " max-down " . ($downMbps * 1024);
+                if ($mode === 'router_pppoe') {
+                    $lines[] = "  onu {$onuId} ctc-wan pppoe vlan {$vlan} username {$pppoeUser} password {$pppoePass}";
+                } else {
+                    $lines[] = "  onu {$onuId} ctc eth 1 vlan mode tag vlan {$vlan}";
+                }
+                $lines[] = "  exit";
+                $lines[] = ($brand === 'vsol') ? "write" : "save config";
+            } elseif ($brand === 'cdata') {
+                $lines[] = "enable";
+                $lines[] = "config";
+                $lines[] = "interface epon 0/0";
+                $lines[] = "  onu add {$pon} {$onuId} mac-auth {$macColon} desc \"{$custName}\"";
+                $lines[] = "  onu port native-vlan {$pon} {$onuId} eth 1 vlan {$vlan}";
+                $lines[] = "  exit";
+                $lines[] = "service-port vlan {$vlan} epon 0/0 port {$pon} onu {$onuId} multi-service user-vlan {$vlan}";
+                $lines[] = "save";
+            } elseif ($brand === 'zte') {
+                $lines[] = "configure terminal";
+                $lines[] = "interface epon-olt_1/1/{$pon}";
+                $lines[] = "  onu {$onuId} type {$onuType} mac {$macDot}";
+                $lines[] = "  exit";
+                $lines[] = "interface epon-onu_1/1/{$pon}:{$onuId}";
+                $lines[] = "  name {$custName}";
+                $lines[] = "  switchport mode trunk vlan {$vlan}";
+                $lines[] = "  exit";
+                $lines[] = "write";
+            } else {
+                // Global / BDCOM / OEM EPON Universal
+                $lines[] = "enable";
+                $lines[] = "configure terminal";
+                $lines[] = "interface epon 0/{$pon}";
+                $lines[] = "  epon bind-onu mac {$macDot} {$onuId}";
+                $lines[] = "  exit";
+                $lines[] = "interface epon 0/{$pon}:{$onuId}";
+                $lines[] = "  epon onu port 1 ctc vlan mode tag {$vlan}";
+                $lines[] = "  epon sla upstream pir " . ($upMbps * 1000) . " cir 1000";
+                $lines[] = "  epon sla downstream pir " . ($downMbps * 1000) . " cir 1000";
+                $lines[] = "  exit";
+                $lines[] = "write all";
+            }
+        }
+
+        return [
+            'olt_id' => $oltId,
+            'brand' => $brandLbl,
+            'pon_tech' => $tech,
+            'script' => implode("\n", $lines),
+        ];
     }
 }

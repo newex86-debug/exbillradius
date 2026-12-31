@@ -1,22 +1,27 @@
-import { api, esc, escJs, opticalBadge, toast, openModal, closeModal, navigate, copyCode } from './shared.js?v=11.92';
+import { api, esc, escJs, opticalBadge, toast, openModal, closeModal, copyCode } from './shared.js?v=11.93';
 
 // =========================================================================
-// REMOTE OLT MULTI-BRAND MANAGER (HIOSO, HISFOCUS, VSOL, HSGQ, ZTE, CDATA, GLOBAL)
+// REMOTE OLT MULTI-BRAND MANAGER (EPON & GPON • HIOSO, HISFOCUS, VSOL, HSGQ, ZTE, CDATA, GLOBAL)
 // =========================================================================
 let _oltState = {
   brand: 'all',
+  pon_tech: 'ALL',
   q: '',
   cache: null,
   activeOltId: 0,
   detailTab: 'console',
   detailCache: null,
   cliHistory: [],
+  provScript: '',
 };
 
 const BRAND_ORDER = ['hioso', 'hisfocus', 'vsol', 'hsgq', 'zte', 'cdata', 'global'];
+const TECH_ORDER = ['EPON', 'GPON', 'XG-PON', 'Combo'];
 
 async function olt_remote(el) {
-  const res = await api('olt_overview', { params: { brand: _oltState.brand, q: _oltState.q } });
+  const res = await api('olt_overview', {
+    params: { brand: _oltState.brand, pon_tech: _oltState.pon_tech, q: _oltState.q },
+  });
   _oltState.cache = res.data || {};
   renderOltView(el);
 }
@@ -26,6 +31,7 @@ function renderOltView(el) {
   const s = d.summary || {};
   const catalog = d.brand_catalog || {};
   const bc = d.brand_counts || {};
+  const tc = d.tech_counts || {};
   const items = d.items || [];
 
   el.innerHTML = `
@@ -33,12 +39,13 @@ function renderOltView(el) {
       <div style="display:flex;align-items:center;gap:12px;">
         <div class="hr-period-ico" style="background:#eff6ff;color:#2563eb;">📡</div>
         <div>
-          <h3 style="margin:0;font-size:17px;font-weight:800;">Remote OLT &amp; Multi-Brand Adapter</h3>
-          <div class="text-muted" style="font-size:12px;">Kelola jarak jauh Hioso, Hisfocus, VSOL, HSGQ, ZTE, C-Data &amp; Global OLT (VPN DST-NAT MikroTik, Direct Public, Telnet/SSH, Web GUI &amp; SNMP)</div>
+          <h3 style="margin:0;font-size:17px;font-weight:800;">Remote OLT &amp; Multi-Brand Adapter (EPON / GPON)</h3>
+          <div class="text-muted" style="font-size:12px;">Kelola jarak jauh EPON &amp; GPON untuk Hioso, Hisfocus, VSOL, HSGQ, ZTE, C-Data &amp; Global OLT via VPN MikroTik NAT, Web GUI, CLI &amp; SNMP</div>
         </div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <button type="button" class="btn btn-primary btn-sm" onclick="Views.openOltModal(0)">+ Tambah OLT Remote</button>
+        <button type="button" class="btn btn-soft-blue btn-sm" onclick="Views.openOltModal(0, 'EPON')">+ Tambah OLT EPON</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="Views.openOltModal(0, 'GPON')">+ Tambah OLT GPON</button>
       </div>
     </div>
 
@@ -46,7 +53,7 @@ function renderOltView(el) {
       <div class="kpi-card">
         <div class="kpi-label">TOTAL OLT TERDAFTAR</div>
         <div class="kpi-value" style="margin-top:6px;">${Number(s.total_olt || 0)}</div>
-        <div class="kpi-meta">${Number(s.brands_supported || 7)} Brand didukung penuh</div>
+        <div class="kpi-meta">🔵 ${Number(s.epon_count || 0)} EPON • 🟢 ${Number(s.gpon_count || 0)} GPON</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label" style="color:#059669;">OLT ONLINE / STANDBY</div>
@@ -61,29 +68,51 @@ function renderOltView(el) {
       <div class="kpi-card">
         <div class="kpi-label" style="color:#4f46e5;">KAPASITAS PORT PON</div>
         <div class="kpi-value" style="color:#4f46e5;margin-top:6px;">${Number(s.total_pon_ports || 0)} <span style="font-size:13px;font-weight:600;color:var(--text-muted);">PON</span></div>
-        <div class="kpi-meta">EPON • GPON • XG-PON</div>
+        <div class="kpi-meta">${Number(s.brands_supported || 7)} Brand • EPON &amp; GPON</div>
       </div>
     </div>
 
     <div class="card" style="margin-top:14px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="hr-tab-btn ${_oltState.brand === 'all' ? 'active' : ''}" onclick="Views.setOltBrandFilter('all')">
-            Semua Brand <span class="hr-tab-count">${Number(s.total_olt || 0)}</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--border);">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <span class="text-muted" style="font-size:11px;font-weight:800;text-transform:uppercase;">Teknologi PON:</span>
+          <button type="button" class="hr-tab-btn ${_oltState.pon_tech === 'ALL' ? 'active' : ''}" onclick="Views.setOltTechFilter('ALL')">
+            Semua <span class="hr-tab-count">${Number(s.total_olt || 0)}</span>
           </button>
-          ${BRAND_ORDER.map(bk => {
-            const meta = catalog[bk] || { label: bk.toUpperCase() };
-            return `
-              <button type="button" class="hr-tab-btn ${_oltState.brand === bk ? 'active' : ''}" onclick="Views.setOltBrandFilter('${bk}')">
-                ${esc(meta.label)} <span class="hr-tab-count">${Number(bc[bk] || 0)}</span>
-              </button>
-            `;
-          }).join('')}
+          <button type="button" class="hr-tab-btn ${_oltState.pon_tech === 'EPON' ? 'active' : ''}" onclick="Views.setOltTechFilter('EPON')">
+            🔵 EPON <span style="font-size:10.5px;opacity:.75;">(1.25G • 1:64)</span> <span class="hr-tab-count">${Number(tc.EPON || 0)}</span>
+          </button>
+          <button type="button" class="hr-tab-btn ${_oltState.pon_tech === 'GPON' ? 'active' : ''}" onclick="Views.setOltTechFilter('GPON')">
+            🟢 GPON <span style="font-size:10.5px;opacity:.75;">(2.5G • 1:128)</span> <span class="hr-tab-count green">${Number(tc.GPON || 0)}</span>
+          </button>
+          ${(Number(tc['XG-PON'] || 0) > 0 || _oltState.pon_tech === 'XG-PON') ? `
+            <button type="button" class="hr-tab-btn ${_oltState.pon_tech === 'XG-PON' ? 'active' : ''}" onclick="Views.setOltTechFilter('XG-PON')">
+              🟣 XG-PON <span class="hr-tab-count">${Number(tc['XG-PON'] || 0)}</span>
+            </button>` : ''}
+          ${(Number(tc.Combo || 0) > 0 || _oltState.pon_tech === 'Combo') ? `
+            <button type="button" class="hr-tab-btn ${_oltState.pon_tech === 'Combo' ? 'active' : ''}" onclick="Views.setOltTechFilter('Combo')">
+              ⚡ Combo <span class="hr-tab-count">${Number(tc.Combo || 0)}</span>
+            </button>` : ''}
         </div>
         <div style="display:flex;gap:6px;align-items:center;">
           <input id="oltSearchInp" class="input input-sm" style="width:220px;" placeholder="🔍 Cari nama, IP, model OLT..." value="${esc(_oltState.q)}" onkeydown="if(event.key==='Enter')Views.applyOltSearch()">
           <button type="button" class="btn btn-ghost btn-sm" onclick="Views.applyOltSearch()">Cari</button>
         </div>
+      </div>
+
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;align-items:center;">
+        <span class="text-muted" style="font-size:11px;font-weight:800;text-transform:uppercase;">Brand OLT:</span>
+        <button type="button" class="hr-tab-btn ${_oltState.brand === 'all' ? 'active' : ''}" onclick="Views.setOltBrandFilter('all')">
+          Semua Brand <span class="hr-tab-count">${Number(s.total_olt || 0)}</span>
+        </button>
+        ${BRAND_ORDER.map(bk => {
+          const meta = catalog[bk] || { label: bk.toUpperCase() };
+          return `
+            <button type="button" class="hr-tab-btn ${_oltState.brand === bk ? 'active' : ''}" onclick="Views.setOltBrandFilter('${bk}')">
+              ${esc(meta.label)} <span class="hr-tab-count">${Number(bc[bk] || 0)}</span>
+            </button>
+          `;
+        }).join('')}
       </div>
 
       <div class="table-wrap">
@@ -105,6 +134,7 @@ function renderOltView(el) {
               const connBadge = o.connection_mode === 'vpn_mikrotik_nat'
                 ? `🔐 VPN MikroTik (${esc(o.router_name || 'Router')})`
                 : (o.connection_mode === 'direct_public' ? '🌐 Direct IP Publik' : (o.connection_mode === 'proxy_web' ? '🛡️ Reverse Proxy' : '📊 SNMP Telemetry'));
+              const techCls = o.pon_tech === 'EPON' ? 'badge-info' : (o.pon_tech === 'GPON' ? 'badge-success' : 'badge-purple');
               return `
                 <tr>
                   <td>
@@ -118,7 +148,7 @@ function renderOltView(el) {
                   </td>
                   <td>
                     <span class="badge" style="background:${esc(o.brand_badge)};color:#fff;">${esc(o.brand_label)}</span>
-                    <span class="badge badge-muted mono" style="margin-left:3px;">${esc(o.pon_tech)} • ${o.pon_ports} PON</span>
+                    <span class="badge ${techCls} mono" style="margin-left:3px;">${esc(o.pon_tech)} • ${o.pon_ports} PON</span>
                     <div class="text-muted" style="font-size:11px;margin-top:3px;">${esc(o.model || '-')}</div>
                   </td>
                   <td>
@@ -140,7 +170,7 @@ function renderOltView(el) {
                     <div class="text-muted mono" style="font-size:10.5px;margin-top:2px;">${o.latency_ms || 0} ms</div>
                   </td>
                   <td class="text-right" style="white-space:nowrap;">
-                    <div class="hr-row-actions" style="max-width:265px;">
+                    <div class="hr-row-actions" style="max-width:275px;">
                       <button type="button" class="btn btn-primary btn-xs" onclick="Views.openOltConsoleModal(${o.id})">🖥️ Console &amp; ONT</button>
                       <button type="button" class="btn btn-soft-green btn-xs" onclick="Views.testOltNow(${o.id})">⚡ Uji</button>
                       <a class="btn btn-soft-blue btn-xs" target="_blank" rel="noopener noreferrer" href="${esc(o.web_url)}">🌐 Web</a>
@@ -164,13 +194,33 @@ async function setOltBrandFilter(brand) {
   if (el) await olt_remote(el);
 }
 
+async function setOltTechFilter(tech) {
+  _oltState.pon_tech = tech;
+  const el = document.getElementById('viewContainer');
+  if (el) await olt_remote(el);
+}
+
 async function applyOltSearch() {
   _oltState.q = document.getElementById('oltSearchInp')?.value || '';
   const el = document.getElementById('viewContainer');
   if (el) await olt_remote(el);
 }
 
-function openOltModal(id = 0) {
+function renderTechInfoNote(tech, brand) {
+  const specs = (_oltState.cache?.tech_specs || {})[tech] || {};
+  const catalog = _oltState.cache?.brand_catalog || {};
+  const bMeta = catalog[brand] || {};
+  const supported = !bMeta.tech || bMeta.tech.includes(tech);
+  return `
+    <div style="margin-top:8px;padding:9px 12px;border-radius:10px;background:${supported ? '#eff6ff' : '#fffbeb'};border:1px solid ${supported ? '#bfdbfe' : '#fde68a'};font-size:11.5px;">
+      <div><b>${esc(specs.label || tech)}:</b> ${esc(specs.speed || '')} • <b>${esc(specs.split_ratio || '')}</b></div>
+      <div class="text-muted" style="margin-top:2px;">Autentikasi: <b>${esc(specs.auth_mode || '')}</b> • Range Optik: <b>${esc(specs.rx_range || '-8 s/d -28 dBm')}</b></div>
+      ${!supported ? `<div style="color:#b45309;font-weight:700;margin-top:4px;">⚠️ Brand ${esc(bMeta.label || brand)} utamanya memakai ${esc((bMeta.tech || []).join('/'))}. Pertimbangkan brand yang mendukung ${esc(tech)} (seperti VSOL, HSGQ, C-Data, Hisfocus, atau Global).</div>` : ''}
+    </div>
+  `;
+}
+
+function openOltModal(id = 0, presetTech = '') {
   const d = _oltState.cache || {};
   const catalog = d.brand_catalog || {};
   const modes = d.connection_modes || {};
@@ -178,62 +228,84 @@ function openOltModal(id = 0) {
   const pops = d.pops || [];
   const existing = id ? (d.items || []).find(x => Number(x.id) === Number(id)) : null;
 
+  const initTech = existing ? existing.pon_tech : (presetTech === 'EPON' || presetTech === 'GPON' ? presetTech : 'GPON');
+  const initBrand = existing ? existing.brand : (initTech === 'EPON' ? 'hsgq' : 'zte');
+  const initModel = existing ? existing.model : ((catalog[initBrand]?.tech_models?.[initTech]?.[0]) || (catalog[initBrand]?.models?.[0]) || '');
+
   const o = existing || {
-    id: 0, name: '', brand: 'zte', model: 'ZXA10 C320', pon_tech: 'GPON', pon_ports: 16,
+    id: 0, name: '', brand: initBrand, model: initModel, pon_tech: initTech, pon_ports: initTech === 'GPON' ? 16 : 8,
     pop_id: pops[0]?.id || 1, router_id: routers[0]?.id || '', area_name: '',
     connection_mode: 'vpn_mikrotik_nat', host: routers[0]?.vpn_ip || routers[0]?.host || '',
-    local_ip: '192.168.100.10', web_protocol: 'http', web_port: 80, telnet_port: 23,
+    local_ip: '192.168.100.10', web_protocol: initBrand === 'zte' ? 'https' : 'http',
+    web_port: catalog[initBrand]?.defaults?.web_port || 80, telnet_port: 23,
     ssh_port: 22, snmp_port: 161, nat_web_port: 8880, nat_telnet_port: 2323, nat_ssh_port: 2222,
-    username: 'admin', password: '', snmp_version: 'v2c', snmp_community: 'public', notes: '',
+    username: catalog[initBrand]?.defaults?.username || 'admin', password: '', snmp_version: 'v2c', snmp_community: 'public', notes: '',
   };
 
-  openModal(o.id ? `✏️ Edit Remote OLT — ${esc(o.name)}` : '+ Tambah Perangkat OLT Remote', `
+  openModal(o.id ? `✏️ Edit Remote OLT (${esc(o.pon_tech)}) — ${esc(o.name)}` : `+ Tambah Perangkat OLT (${esc(o.pon_tech)})`, `
     <form id="oltSaveForm">
       <input type="hidden" name="id" value="${o.id || ''}">
+      <input type="hidden" id="oltTechInp" name="pon_tech" value="${esc(o.pon_tech)}">
+
       <div class="exr-modal-block">
-        <div class="exr-modal-title">1. Identitas &amp; Brand OLT</div>
+        <div class="exr-modal-title">1. Pilih Teknologi PON (Cerdas Otomatis Sesuaikan Protokol &amp; Model)</div>
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;">
+          ${TECH_ORDER.map(t => {
+            const ic = t === 'EPON' ? '🔵' : (t === 'GPON' ? '🟢' : (t === 'XG-PON' ? '🟣' : '⚡'));
+            const sub = t === 'EPON' ? '1.25G • MAC/OAM' : (t === 'GPON' ? '2.5G • SN/OMCI' : (t === 'XG-PON' ? '10G PON' : 'EPON + GPON'));
+            return `
+              <button type="button" data-tech-btn="${t}" class="hr-prov-card ${o.pon_tech === t ? 'selected' : ''}" style="padding:10px;text-align:left;" onclick="Views.selectOltModalTech('${t}')">
+                <div style="font-weight:800;font-size:12.5px;">${ic} ${t}</div>
+                <div class="text-muted" style="font-size:10.5px;margin-top:2px;">${sub}</div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+        <div id="oltTechSpecNote">${renderTechInfoNote(o.pon_tech, o.brand)}</div>
+      </div>
+
+      <div class="exr-modal-block">
+        <div class="exr-modal-title">2. Brand, Tipe &amp; Lokasi OLT</div>
         <div class="form-grid">
           <div class="form-group">
             <label class="form-label">Brand / Vendor OLT *</label>
             <select id="oltBrandSel" class="input" name="brand" onchange="Views.onOltBrandChange(this.value)">
-              ${BRAND_ORDER.map(bk => `<option value="${bk}" ${o.brand === bk ? 'selected' : ''}>${esc(catalog[bk]?.label || bk.toUpperCase())}</option>`).join('')}
+              ${BRAND_ORDER.map(bk => {
+                const m = catalog[bk] || {};
+                const supp = (m.tech || []).join('/');
+                return `<option value="${bk}" ${o.brand === bk ? 'selected' : ''}>${esc(m.label || bk)} (${esc(supp)})</option>`;
+              }).join('')}
             </select>
           </div>
           <div class="form-group">
             <label class="form-label">Nama / Label OLT *</label>
-            <input class="input" name="name" required value="${esc(o.name)}" placeholder="Contoh: OLT Hioso BC1 / ZTE C320 Pusat">
+            <input class="input" name="name" required value="${esc(o.name)}" placeholder="Contoh: OLT Hioso EPON BC1 / ZTE C320 GPON">
           </div>
           <div class="form-group">
-            <label class="form-label">Tipe / Model OLT</label>
-            <input id="oltModelInp" class="input" name="model" list="oltModelDatalist" value="${esc(o.model || '')}" placeholder="HA7308 / HS-GQ / V1600D8 / C320 / FD1608S">
+            <label class="form-label">Tipe / Model OLT (Sesuai Teknologi)</label>
+            <input id="oltModelInp" class="input" name="model" list="oltModelDatalist" value="${esc(o.model || '')}" placeholder="Pilih atau ketik model...">
             <datalist id="oltModelDatalist">
-              ${(catalog[o.brand]?.models || []).map(m => `<option value="${esc(m)}">`).join('')}
+              ${(catalog[o.brand]?.tech_models?.[o.pon_tech] || catalog[o.brand]?.models || []).map(m => `<option value="${esc(m)}">`).join('')}
             </datalist>
           </div>
           <div class="form-group">
-            <label class="form-label">Teknologi &amp; Jumlah Port PON</label>
+            <label class="form-label">Jumlah Port PON &amp; Area</label>
             <div style="display:flex;gap:8px;">
-              <select id="oltTechSel" class="input" name="pon_tech" style="flex:1;">
-                ${['EPON', 'GPON', 'XG-PON', 'Combo'].map(t => `<option value="${t}" ${o.pon_tech === t ? 'selected' : ''}>${t}</option>`).join('')}
-              </select>
-              <input id="oltPortsInp" class="input mono" type="number" min="1" max="64" name="pon_ports" value="${Number(o.pon_ports || 8)}" style="width:90px;">
+              <input id="oltPortsInp" class="input mono" type="number" min="1" max="64" name="pon_ports" value="${Number(o.pon_ports || 8)}" style="width:90px;" title="Jumlah Port PON">
+              <input class="input" name="area_name" value="${esc(o.area_name || '')}" placeholder="Area Coverage (mis. BC 1)">
             </div>
           </div>
-          <div class="form-group">
+          <div class="form-group full">
             <label class="form-label">POP Cabang</label>
             <select class="input" name="pop_id">
               ${pops.map(p => `<option value="${p.id}" ${Number(o.pop_id) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.city)}</option>`).join('')}
             </select>
           </div>
-          <div class="form-group">
-            <label class="form-label">Area Coverage</label>
-            <input class="input" name="area_name" value="${esc(o.area_name || '')}" placeholder="Contoh: BC 1 / Sirnajaya">
-          </div>
         </div>
       </div>
 
       <div class="exr-modal-block">
-        <div class="exr-modal-title">2. Metode Koneksi, Tunnel MikroTik &amp; Port</div>
+        <div class="exr-modal-title">3. Metode Koneksi, Tunnel MikroTik &amp; Port</div>
         <div class="form-grid">
           <div class="form-group full">
             <label class="form-label">Metode Koneksi Remote *</label>
@@ -285,7 +357,7 @@ function openOltModal(id = 0) {
       </div>
 
       <div class="exr-modal-block">
-        <div class="exr-modal-title">3. Kredensial Login &amp; SNMP Telemetry</div>
+        <div class="exr-modal-title">4. Kredensial Login &amp; SNMP Telemetry</div>
         <div class="form-grid">
           <div class="form-group">
             <label class="form-label">Username OLT</label>
@@ -317,7 +389,7 @@ function openOltModal(id = 0) {
         <button type="submit" class="btn btn-primary">💾 Simpan Konfigurasi OLT</button>
       </div>
     </form>
-  `, 700);
+  `, 720);
 
   onOltConnModeChange(o.connection_mode);
   document.getElementById('oltSaveForm')?.addEventListener('submit', async (e) => {
@@ -333,20 +405,64 @@ function openOltModal(id = 0) {
   });
 }
 
-function onOltBrandChange(brand) {
+function selectOltModalTech(tech) {
+  const inp = document.getElementById('oltTechInp');
+  if (inp) inp.value = tech;
+  document.querySelectorAll('[data-tech-btn]').forEach(btn => {
+    btn.classList.toggle('selected', btn.getAttribute('data-tech-btn') === tech);
+  });
+
+  const brandSel = document.getElementById('oltBrandSel');
+  let brand = brandSel?.value || 'zte';
+  const catalog = _oltState.cache?.brand_catalog || {};
+  // Smart compatibility assist: if creating new OLT and current brand does NOT support chosen tech, pick best default brand
+  const isNew = !document.querySelector('#oltSaveForm input[name="id"]')?.value;
+  if (isNew && catalog[brand] && !(catalog[brand].tech || []).includes(tech)) {
+    brand = tech === 'EPON' ? 'hsgq' : 'zte';
+    if (brandSel) brandSel.value = brand;
+    onOltBrandChange(brand, true);
+  }
+
+  const meta = catalog[brand] || {};
+  const tModels = meta.tech_models?.[tech] || meta.models || [];
+  const dl = document.getElementById('oltModelDatalist');
+  if (dl) dl.innerHTML = tModels.map(m => `<option value="${esc(m)}">`).join('');
+  const mInp = document.getElementById('oltModelInp');
+  if (isNew && mInp && tModels[0]) mInp.value = tModels[0];
+  const noteEl = document.getElementById('oltTechSpecNote');
+  if (noteEl) noteEl.innerHTML = renderTechInfoNote(tech, brand);
+}
+
+function onOltBrandChange(brand, keepTech = false) {
   const meta = (_oltState.cache?.brand_catalog || {})[brand];
   if (!meta) return;
   const def = meta.defaults || {};
+  const curTech = document.getElementById('oltTechInp')?.value || def.pon_tech || 'EPON';
+  const effTech = (!keepTech && meta.tech && !meta.tech.includes(curTech)) ? (def.pon_tech || meta.tech[0]) : curTech;
+
+  if (!keepTech && effTech !== curTech) {
+    const inp = document.getElementById('oltTechInp');
+    if (inp) inp.value = effTech;
+    document.querySelectorAll('[data-tech-btn]').forEach(btn => {
+      btn.classList.toggle('selected', btn.getAttribute('data-tech-btn') === effTech);
+    });
+  }
+
   const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.value = v; };
-  setVal('oltTechSel', def.pon_tech);
   setVal('oltPortsInp', def.pon_ports);
   setVal('oltWebPortInp', def.web_port);
   setVal('oltTelnetInp', def.telnet_port);
   setVal('oltSshInp', def.ssh_port);
   setVal('oltSnmpInp', def.snmp_port);
   setVal('oltUserInp', def.username);
+
+  const tModels = meta.tech_models?.[effTech] || meta.models || [];
   const dl = document.getElementById('oltModelDatalist');
-  if (dl) dl.innerHTML = (meta.models || []).map(m => `<option value="${esc(m)}">`).join('');
+  if (dl) dl.innerHTML = tModels.map(m => `<option value="${esc(m)}">`).join('');
+  const mInp = document.getElementById('oltModelInp');
+  if (mInp && tModels[0]) mInp.value = tModels[0];
+  const noteEl = document.getElementById('oltTechSpecNote');
+  if (noteEl) noteEl.innerHTML = renderTechInfoNote(effTech, brand);
 }
 
 function onOltConnModeChange(mode) {
@@ -387,10 +503,11 @@ async function deleteOltNow(id, name) {
 async function openOltConsoleModal(id, tab = 'console') {
   _oltState.activeOltId = Number(id);
   _oltState.detailTab = tab;
+  _oltState.provScript = '';
   try {
     const res = await api('olt_detail', { params: { id } });
     _oltState.detailCache = res.data || {};
-    _oltState.cliHistory = [`# Terhubung ke ${_oltState.detailCache.olt?.name} (${_oltState.detailCache.brand_meta?.label})`];
+    _oltState.cliHistory = [`# Terhubung ke ${_oltState.detailCache.olt?.name} (${_oltState.detailCache.brand_meta?.label} • ${_oltState.detailCache.olt?.pon_tech})`];
     renderOltConsoleModal();
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -399,8 +516,10 @@ function renderOltConsoleModal() {
   const d = _oltState.detailCache || {};
   const o = d.olt || {};
   const meta = d.brand_meta || {};
+  const tSpec = d.tech_spec || {};
   const ports = d.pon_ports || [];
   const onus = d.onus || [];
+  const pkgs = d.packages || [];
   const logs = d.logs || [];
   const tab = _oltState.detailTab;
 
@@ -409,7 +528,7 @@ function renderOltConsoleModal() {
     const qCmds = meta.quick_cmds || [];
     bodyHtml = `
       <div style="margin-bottom:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-        <span class="text-muted" style="font-size:11px;font-weight:700;">Perintah Cepat ${esc(meta.label || 'OLT')}:</span>
+        <span class="text-muted" style="font-size:11px;font-weight:700;">Perintah Cepat ${esc(meta.label || 'OLT')} [${esc(o.pon_tech)}]:</span>
         ${qCmds.map(c => `<button type="button" class="btn btn-soft-blue btn-xs" onclick="Views.runOltCli('${escJs(c.cmd)}')">${esc(c.label)}</button>`).join('')}
       </div>
       <div class="exr-terminal">
@@ -423,12 +542,75 @@ function renderOltConsoleModal() {
             <option value="ssh">SSH</option>
           </select>
         </div>
-        <textarea id="oltCliOutput" class="exr-code-area" readonly style="min-height:260px;">${esc(_oltState.cliHistory.join('\n\n'))}</textarea>
+        <textarea id="oltCliOutput" class="exr-code-area" readonly style="min-height:250px;">${esc(_oltState.cliHistory.join('\n\n'))}</textarea>
       </div>
       <form id="oltCliForm" style="display:flex;gap:8px;margin-top:10px;">
-        <input id="oltCliInp" class="input mono" placeholder="Ketik perintah CLI OLT (mis. show onu info all)..." required>
+        <input id="oltCliInp" class="input mono" placeholder="Ketik perintah CLI OLT (mis. ${esc(qCmds[0]?.cmd || 'show onu info')})..." required>
         <button type="submit" class="btn btn-primary btn-sm">▶ Eksekusi</button>
       </form>
+    `;
+  } else if (tab === 'provision') {
+    const defTech = o.pon_tech === 'EPON' ? 'EPON' : 'GPON';
+    bodyHtml = `
+      <form id="oltProvForm">
+        <input type="hidden" name="olt_id" value="${o.id}">
+        <div class="form-grid" style="margin-bottom:10px;">
+          <div class="form-group">
+            <label class="form-label">Teknologi Provisioning PON</label>
+            <select id="provTechSel" class="input input-sm" name="pon_tech" onchange="Views.onProvTechChange(this.value)">
+              <option value="EPON" ${defTech === 'EPON' ? 'selected' : ''}>🔵 EPON (MAC / CTC-OAM Auth)</option>
+              <option value="GPON" ${defTech === 'GPON' ? 'selected' : ''}>🟢 GPON (SN / OMCI + T-CONT/GEM)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Ambil Data Pelanggan / ONT</label>
+            <select id="provCustSel" class="input input-sm" onchange="Views.prefillProvFromCustomer(this.value)">
+              <option value="">-- Input Manual / Baru --</option>
+              ${onus.map(u => `<option value="${u.customer_id}" data-name="${esc(u.full_name)}" data-sn="${esc(u.ont_serial)}" data-user="${esc(u.pppoe_username)}" data-pon="${u.pon_port}" data-onu="${u.onu_index}">${esc(u.customer_code)} — ${esc(u.full_name)} (${esc(u.ont_serial)})</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" id="provSnLbl">${defTech === 'EPON' ? 'MAC Address ONU *' : 'Serial Number (SN) ONT *'}</label>
+            <input id="provSnInp" class="input input-sm mono" name="sn_or_mac" required value="${defTech === 'EPON' ? 'a4:be:2b:11:22:33' : 'ZTEG88A12F09'}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">PON Port / ONU ID / VLAN</label>
+            <div style="display:flex;gap:6px;">
+              <input id="provPonInp" class="input input-sm mono" type="number" min="1" max="${o.pon_ports || 16}" name="pon_port" value="1" title="PON Port">
+              <input id="provOnuInp" class="input input-sm mono" type="number" min="1" max="128" name="onu_id" value="1" title="ONU ID">
+              <input id="provVlanInp" class="input input-sm mono" type="number" min="1" max="4094" name="vlan_id" value="100" title="VLAN ID">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Mode ONT &amp; Nama Pelanggan</label>
+            <div style="display:flex;gap:6px;">
+              <select class="input input-sm" name="line_mode">
+                <option value="bridge">Bridge (PPPoE via Router)</option>
+                <option value="router_pppoe">Router WAN PPPoE di ONT</option>
+              </select>
+              <input id="provNameInp" class="input input-sm" name="customer_name" placeholder="Nama / Kode" value="Pelanggan_Baru">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Profil Bandwidth Paket</label>
+            <select id="provPkgSel" class="input input-sm" onchange="Views.onProvPkgPick(this)">
+              ${pkgs.length ? pkgs.map(p => `<option value="${p.id}" data-down="${p.speed_down_mbps}" data-up="${p.speed_up_mbps}">${esc(p.name)} (${p.speed_down_mbps}M / ${p.speed_up_mbps}M)</option>`).join('') : '<option value="" data-down="50" data-up="20">Standar 50M / 20M</option>'}
+            </select>
+            <input type="hidden" id="provDownInp" name="speed_down_mbps" value="${pkgs[0]?.speed_down_mbps || 50}">
+            <input type="hidden" id="provUpInp" name="speed_up_mbps" value="${pkgs[0]?.speed_up_mbps || 20}">
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <button type="submit" class="btn btn-primary btn-xs">⚡ Generate Script Provisioning (${esc(meta.label)})</button>
+          <button type="button" class="btn btn-soft-green btn-xs" onclick="Views.copyProvScript()">📋 Salin Script</button>
+        </div>
+      </form>
+      <div class="exr-terminal">
+        <div class="exr-terminal-bar">
+          <span style="color:#e2e8f0;font-size:11.5px;font-weight:700;">Output CLI Provisioning (${esc(meta.label)} • EPON / GPON)</span>
+        </div>
+        <textarea id="oltProvScriptOut" class="exr-code-area" readonly style="min-height:190px;">${esc(_oltState.provScript || '# Klik "Generate Script Provisioning" di atas untuk membuat perintah CLI tepat sesuai Brand & EPON/GPON...')}</textarea>
+      </div>
     `;
   } else if (tab === 'onu') {
     bodyHtml = `
@@ -438,7 +620,7 @@ function renderOltConsoleModal() {
         </div>
         <button type="button" class="btn btn-success btn-xs" onclick="Views.syncOltOptical(${o.id})">⚡ Sync ONT &amp; RX Power ke Pelanggan</button>
       </div>
-      <div class="table-wrap" style="max-height:360px;overflow:auto;">
+      <div class="table-wrap" style="max-height:340px;overflow:auto;">
         <table class="data-table">
           <thead><tr><th>SLOT PON</th><th>SN / TIPE ONT</th><th>PELANGGAN &amp; ODP</th><th>OPTIK (RX)</th><th>STATUS</th><th class="text-right">AKSI</th></tr></thead>
           <tbody>
@@ -512,9 +694,14 @@ function renderOltConsoleModal() {
     `;
   }
 
-  openModal(`🖥️ Remote OLT Workspace — ${esc(o.name)} (${esc(meta.label || o.brand)})`, `
+  openModal(`🖥️ Remote OLT Workspace — ${esc(o.name)} (${esc(meta.label || o.brand)} • ${esc(o.pon_tech)})`, `
+    <div style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:11.5px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+      <span><b>${esc(tSpec.label || o.pon_tech)}</b> • ${esc(tSpec.speed || '')}</span>
+      <span class="text-muted">${esc(tSpec.auth_mode || '')} • Range ${esc(tSpec.rx_range || '-8 s/d -28 dBm')}</span>
+    </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;border-bottom:1px solid var(--border);padding-bottom:10px;">
       <button type="button" class="hr-tab-btn ${tab === 'console' ? 'active' : ''}" onclick="Views.switchOltDetailTab('console')">⌨️ CLI Terminal</button>
+      <button type="button" class="hr-tab-btn ${tab === 'provision' ? 'active' : ''}" onclick="Views.switchOltDetailTab('provision')">⚡ Provisioning ONT (${esc(o.pon_tech)})</button>
       <button type="button" class="hr-tab-btn ${tab === 'onu' ? 'active' : ''}" onclick="Views.switchOltDetailTab('onu')">📶 PON &amp; Daftar ONT (${onus.length})</button>
       <button type="button" class="hr-tab-btn ${tab === 'nat' ? 'active' : ''}" onclick="Views.switchOltDetailTab('nat')">🔐 Tunnel NAT MikroTik</button>
       <button type="button" class="hr-tab-btn ${tab === 'logs' ? 'active' : ''}" onclick="Views.switchOltDetailTab('logs')">📜 Log Remote (${logs.length})</button>
@@ -523,7 +710,7 @@ function renderOltConsoleModal() {
     <div class="modal-footer-bar">
       <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Tutup</button>
     </div>
-  `, 820);
+  `, 840);
 
   if (tab === 'console') {
     document.getElementById('oltCliForm')?.addEventListener('submit', async (e) => {
@@ -531,7 +718,53 @@ function renderOltConsoleModal() {
       const cmd = document.getElementById('oltCliInp')?.value || '';
       await runOltCli(cmd);
     });
+  } else if (tab === 'provision') {
+    document.getElementById('oltProvForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = Object.fromEntries(new FormData(e.target).entries());
+      try {
+        const res = await api('olt_provision_script', { method: 'POST', body });
+        _oltState.provScript = res.data?.script || '';
+        const area = document.getElementById('oltProvScriptOut');
+        if (area) area.value = _oltState.provScript;
+        toast(`Script provisioning ${res.data?.brand} [${res.data?.pon_tech}] siap digunakan!`, 'success');
+      } catch (err) { toast(err.message, 'error'); }
+    });
   }
+}
+
+function onProvTechChange(tech) {
+  const lbl = document.getElementById('provSnLbl');
+  const inp = document.getElementById('provSnInp');
+  if (lbl) lbl.textContent = tech === 'EPON' ? 'MAC Address ONU *' : 'Serial Number (SN) ONT *';
+  if (inp && (inp.value === 'a4:be:2b:11:22:33' || inp.value === 'ZTEG88A12F09')) {
+    inp.value = tech === 'EPON' ? 'a4:be:2b:11:22:33' : 'ZTEG88A12F09';
+  }
+}
+
+function prefillProvFromCustomer(custId) {
+  const sel = document.getElementById('provCustSel');
+  const opt = sel?.selectedOptions?.[0];
+  if (!opt || !custId) return;
+  const setV = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
+  setV('provNameInp', opt.dataset.name);
+  setV('provSnInp', opt.dataset.sn);
+  setV('provPonInp', opt.dataset.pon);
+  setV('provOnuInp', opt.dataset.onu);
+}
+
+function onProvPkgPick(sel) {
+  const opt = sel?.selectedOptions?.[0];
+  if (!opt) return;
+  const dEl = document.getElementById('provDownInp');
+  const uEl = document.getElementById('provUpInp');
+  if (dEl) dEl.value = opt.dataset.down || 50;
+  if (uEl) uEl.value = opt.dataset.up || 20;
+}
+
+function copyProvScript() {
+  const txt = document.getElementById('oltProvScriptOut')?.value || '';
+  copyCode(txt);
 }
 
 function switchOltDetailTab(tab) {
@@ -584,14 +817,20 @@ function copyOltNatScript() {
 export const exportsMap = {
   olt_remote,
   setOltBrandFilter,
+  setOltTechFilter,
   applyOltSearch,
   openOltModal,
+  selectOltModalTech,
   onOltBrandChange,
   onOltConnModeChange,
   onOltRouterPick,
   testOltNow,
   deleteOltNow,
   openOltConsoleModal,
+  onProvTechChange,
+  prefillProvFromCustomer,
+  onProvPkgPick,
+  copyProvScript,
   switchOltDetailTab,
   runOltCli,
   rebootOltOnu,
