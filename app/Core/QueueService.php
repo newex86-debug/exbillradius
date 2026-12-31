@@ -158,7 +158,6 @@ class QueueService
                 (string) ($payload['message'] ?? ''),
                 isset($payload['template_code']) ? (string) $payload['template_code'] : null
             ),
-            'radius_sync_all' => $this->container->get('radius')->syncAll(),
             'billing_cycle_run' => $this->container->get('cycleSvc')->runDailyCycle(
                 (string) ($payload['period'] ?? date('Y-m')),
                 $payload['actor'] ?? ['id' => 1, 'full_name' => 'Queue Worker', 'role' => 'superadmin'],

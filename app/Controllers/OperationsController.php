@@ -6,8 +6,8 @@ use App\Core\Database;
 use App\Core\Response;
 use App\Services\BillingService;
 use App\Services\BrandingService;
+use App\Services\MikroTikService;
 use App\Services\NotificationService;
-use App\Services\RadiusService;
 use App\Services\SystemGuideService;
 use App\Services\VoucherFinanceService;
 use App\Services\VoucherMonitorService;
@@ -19,7 +19,6 @@ class OperationsController
     private Auth $auth;
     private NotificationService $notifier;
     private BillingService $billing;
-    private ?RadiusService $radius;
     private BrandingService $branding;
     private VoucherFinanceService $voucherFinance;
     private VoucherMonitorService $voucherMonitor;
@@ -30,7 +29,6 @@ class OperationsController
         Auth $auth,
         NotificationService $notifier,
         BillingService $billing,
-        ?RadiusService $radius = null,
         ?BrandingService $branding = null,
         ?VoucherFinanceService $voucherFinance = null,
         ?VoucherMonitorService $voucherMonitor = null,
@@ -40,11 +38,10 @@ class OperationsController
         $this->auth = $auth;
         $this->notifier = $notifier;
         $this->billing = $billing;
-        $this->radius = $radius;
         $this->branding = $branding ?? new BrandingService($db);
         $this->voucherFinance = $voucherFinance ?? new VoucherFinanceService($db, $auth);
-        $this->voucherMonitor = $voucherMonitor ?? new VoucherMonitorService($db, $auth, $radius);
-        $this->voucherSales = $voucherSales ?? new VoucherSalesService($db, $auth, $notifier, $radius);
+        $this->voucherMonitor = $voucherMonitor ?? new VoucherMonitorService($db, $auth);
+        $this->voucherSales = $voucherSales ?? new VoucherSalesService($db, $auth, $notifier);
     }
 
     // --- HOTSPOT VOUCHERS (SMART ENGINE) ---
@@ -304,7 +301,7 @@ class OperationsController
         foreach ($profiles as &$pf) {
             $pf['reseller_margin'] = round((float) ($pf['reseller_margin'] ?? 0), 2);
             $pf['reseller_modal'] = max(0.0, round((float) $pf['price'] - $pf['reseller_margin'], 2));
-            $pf['mikrotik_rate_limit'] = RadiusService::buildRateLimitString($pf);
+            $pf['mikrotik_rate_limit'] = MikroTikService::buildRateLimitString($pf);
         }
 
         $kasbonBatches = $this->db->query(
@@ -467,7 +464,7 @@ class OperationsController
             $hours = max(1, min(8760, (int) $in['validity_hours']));
             $validitySeconds = $hours * 3600;
         } else {
-            $parsedSec = $sessDurStr !== '' ? RadiusService::parseMikrotikDurationToSeconds($sessDurStr) : null;
+            $parsedSec = $sessDurStr !== '' ? MikroTikService::parseMikrotikDurationToSeconds($sessDurStr) : null;
             $validitySeconds = ($parsedSec !== null && $parsedSec > 0) ? $parsedSec : ($defaultHours * 3600);
             $hours = max(1, (int) ceil($validitySeconds / 3600));
         }
@@ -651,9 +648,6 @@ class OperationsController
                     'created_at'              => $now,
                 ];
                 $this->db->insert('vouchers', $voucherData);
-                if ($this->radius) {
-                    $this->radius->syncVoucher($voucherData);
-                }
                 $created[] = $code;
                 $createdDetails[] = ['code' => $code, 'password' => $password];
             }
@@ -873,11 +867,6 @@ class OperationsController
             }
         }
 
-        foreach ($unused as $u) {
-            if ($this->radius) {
-                $this->radius->deleteVoucherRadius((string) $u['code']);
-            }
-        }
         $now = date('Y-m-d H:i:s');
         $this->db->execute("DELETE FROM vouchers WHERE batch_code = :b AND status = 'unused'", [':b' => $batch]);
 
@@ -1072,7 +1061,7 @@ class OperationsController
              ORDER BY price ASC"
         );
         foreach ($profiles as &$p) {
-            $p['mikrotik_rate_limit'] = RadiusService::buildRateLimitString($p);
+            $p['mikrotik_rate_limit'] = MikroTikService::buildRateLimitString($p);
         }
         $settings = $this->notifier->getSettings();
         Response::ok([
@@ -1114,7 +1103,7 @@ class OperationsController
         $sessDur = (string) ($pkg['session_duration'] ?? '');
         $valNum = max(1, (int) ($pkg['validity_days'] ?? 1));
         $defHrs = (($pkg['validity_unit'] ?? 'days') === 'hours') ? $valNum : ($valNum * 24);
-        $valSec = $sessDur !== '' ? (RadiusService::parseMikrotikDurationToSeconds($sessDur) ?: ($defHrs * 3600)) : ($defHrs * 3600);
+        $valSec = $sessDur !== '' ? (MikroTikService::parseMikrotikDurationToSeconds($sessDur) ?: ($defHrs * 3600)) : ($defHrs * 3600);
         $hours = max(1, (int) ceil($valSec / 3600));
         $batchCode = 'PORTAL-' . date('Ymd');
         $charset = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1163,9 +1152,6 @@ class OperationsController
             'created_at' => $now,
         ];
         $this->db->insert('vouchers', $vData);
-        if ($this->radius) {
-            $this->radius->syncVoucher($vData);
-        }
         if ($phone !== '') {
             $msg = "Terima kasih telah membeli Voucher WiFi *{$pkg['name']}* (Rp " . number_format((float) $pkg['price'], 0, ',', '.') . ").\n\nKode Login Anda: *{$code}*\nLogin: http://{$dnsName}";
             $this->notifier->sendWhatsApp(null, 'Pembeli Hotspot', $phone, $msg, 'HOTSPOT_PORTAL_BUY');

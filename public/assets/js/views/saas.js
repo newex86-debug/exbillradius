@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=11.85';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=11.86';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE

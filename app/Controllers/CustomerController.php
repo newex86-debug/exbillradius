@@ -6,7 +6,7 @@ use App\Core\Database;
 use App\Core\Response;
 use App\Services\BillingService;
 use App\Services\CustomerMonitorService;
-use App\Services\RadiusService;
+use App\Services\MikroTikService;
 use App\Services\SmartBillingCycleService;
 
 class CustomerController
@@ -14,7 +14,6 @@ class CustomerController
     private Database $db;
     private Auth $auth;
     private BillingService $billing;
-    private ?RadiusService $radius;
     private ?SmartBillingCycleService $cycleSvc;
     private ?CustomerMonitorService $custMonitor;
 
@@ -22,14 +21,12 @@ class CustomerController
         Database $db,
         Auth $auth,
         BillingService $billing,
-        ?RadiusService $radius = null,
         ?SmartBillingCycleService $cycleSvc = null,
         ?CustomerMonitorService $custMonitor = null
     ) {
         $this->db = $db;
         $this->auth = $auth;
         $this->billing = $billing;
-        $this->radius = $radius;
         $this->cycleSvc = $cycleSvc;
         $this->custMonitor = $custMonitor;
     }
@@ -627,8 +624,6 @@ class CustomerController
         };
 
         if ($id) {
-            $oldUsername = (string) ($existing['pppoe_username'] ?? '');
-            $oldBonusUser = (string) ($existing['bonus_hotspot_username'] ?? '');
             $oldOdpId = !empty($existing['odp_id']) ? (int) $existing['odp_id'] : null;
             $this->db->update('customers', $data, 'id = :id', [':id' => $id]);
             if ($oldOdpId !== $odpId) {
@@ -639,26 +634,8 @@ class CustomerController
                     $this->db->execute('UPDATE odp_nodes SET used_ports = used_ports + 1 WHERE id = :oid AND used_ports < total_ports', [':oid' => $odpId]);
                 }
             }
-            $radRes = null;
-            if ($this->radius) {
-                if ($oldUsername !== '' && $oldUsername !== $reqUsername) {
-                    $this->radius->deleteCustomerRadius($oldUsername);
-                }
-                if ($oldBonusUser !== '' && ($bonusEnabled === 0 || strcasecmp($oldBonusUser, $bonusUser) !== 0)) {
-                    $this->radius->sendCoaDisconnect($oldBonusUser, 'Perubahan / Nonaktif Bonus Hotspot');
-                    $this->radius->deleteCustomerRadius($oldBonusUser);
-                }
-                $radRes = $this->radius->syncCustomer($id);
-                $oldStatus = (string) ($existing['status'] ?? 'active');
-                if ($oldStatus !== $targetStatus && in_array($targetStatus, ['isolated', 'suspended', 'terminated'], true)) {
-                    $this->radius->sendCoaDisconnect($reqUsername, "Status pelanggan diubah ke {$targetStatus}");
-                    if ($bonusEnabled === 1 && $bonusUser !== '') {
-                        $this->radius->sendCoaDisconnect($bonusUser, "Status pelanggan diubah ke {$targetStatus}");
-                    }
-                }
-            }
-            $this->auth->audit((int) $actor['id'], $actor['full_name'], 'CUSTOMER_UPDATE', "Update pelanggan {$fullName} [Mode: {$modeLabel}] + sync RADIUS ({$reqUsername})", 'customer', $id);
-            Response::ok(['id' => $id, 'service_type' => $serviceType, 'username' => $reqUsername, 'radius' => $radRes], "Data pelanggan [{$modeLabel}] berhasil diperbarui & disinkronkan ke EXRadius.");
+            $this->auth->audit((int) $actor['id'], $actor['full_name'], 'CUSTOMER_UPDATE', "Update pelanggan {$fullName} [Mode: {$modeLabel}] ({$reqUsername})", 'customer', $id);
+            Response::ok(['id' => $id, 'service_type' => $serviceType, 'username' => $reqUsername], "Data pelanggan [{$modeLabel}] berhasil diperbarui.");
         }
 
         $seq = ((int) ($this->db->queryOne('SELECT COALESCE(MAX(id), 0) AS m FROM customers')['m'] ?? 0)) + 1;
@@ -679,7 +656,6 @@ class CustomerController
         if ($odpId) {
             $this->db->execute('UPDATE odp_nodes SET used_ports = used_ports + 1 WHERE id = :oid AND used_ports < total_ports', [':oid' => $odpId]);
         }
-        $radRes = $this->radius ? $this->radius->syncCustomer($newId) : null;
 
         // Optional: auto-generate First Invoice (Paket + Biaya Pasang Baru) honoring customer cycle & prorata rules
         $firstInvNo = null;
@@ -770,7 +746,6 @@ class CustomerController
             'password' => $reqPassword,
             'installation_fee' => $psbFee,
             'first_invoice_no' => $firstInvNo,
-            'radius' => $radRes,
         ], "Pelanggan [{$modeLabel}] berhasil didaftarkan (User: {$reqUsername} • {$psbSummary})" . ($firstInvNo ? " & Invoice {$firstInvNo} diterbitkan!" : '.'));
     }
 
@@ -783,13 +758,6 @@ class CustomerController
         $this->db->execute('DELETE FROM customers WHERE id = :id', [':id' => $id]);
         if (!empty($c['odp_id'])) {
             $this->db->execute('UPDATE odp_nodes SET used_ports = CASE WHEN used_ports > 0 THEN used_ports - 1 ELSE 0 END WHERE id = :oid', [':oid' => (int) $c['odp_id']]);
-        }
-        if ($this->radius && !empty($c['pppoe_username'])) {
-            $this->radius->deleteCustomerRadius($c['pppoe_username']);
-        }
-        if ($this->radius && !empty($c['bonus_hotspot_username'])) {
-            $this->radius->sendCoaDisconnect((string) $c['bonus_hotspot_username'], 'Pelanggan dihapus');
-            $this->radius->deleteCustomerRadius((string) $c['bonus_hotspot_username']);
         }
         $this->auth->audit((int) $actor['id'], $actor['full_name'], 'CUSTOMER_DELETE', "Menghapus pelanggan {$c['full_name']} ({$c['customer_code']})", 'customer', $id);
         Response::ok(null, 'Pelanggan berhasil dihapus.');
@@ -825,10 +793,9 @@ class CustomerController
             'suspend_reason' => '',
         ], 'id = :id', [':id' => $id]);
 
-        $radRes = $this->radius ? $this->radius->syncCustomer($id) : null;
         $lbl = $prevStatus === 'terminated' ? 'RE-AKTIVASI (DAFTAR ULANG)' : 'SELESAI CUTI / AKTIF KEMBALI';
-        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'CUSTOMER_REACTIVATE', "{$lbl}: {$c['full_name']} ({$c['customer_code']}) — EXRadius disinkronkan ulang", 'customer', $id);
-        Response::ok(['id' => $id, 'status' => 'active', 'radius' => $radRes], "Pelanggan {$c['full_name']} berhasil diaktifkan kembali & disinkronkan ke EXRadius!");
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'CUSTOMER_REACTIVATE', "{$lbl}: {$c['full_name']} ({$c['customer_code']})", 'customer', $id);
+        Response::ok(['id' => $id, 'status' => 'active'], "Pelanggan {$c['full_name']} berhasil diaktifkan kembali!");
     }
 
     public function suspendCustomer(int $id, array $actor): never
@@ -858,17 +825,6 @@ class CustomerController
             'suspended_at' => $now,
             'resume_date' => $resumeDate !== '' ? $resumeDate : null,
         ], 'id = :id', [':id' => $id]);
-
-        $podRes = null;
-        if ($this->radius) {
-            $this->radius->syncCustomer($id); // sets Auth-Type := Reject for main + bonus hotspot
-            if (!empty($c['pppoe_username'])) {
-                $podRes = $this->radius->sendCoaDisconnect((string) $c['pppoe_username'], 'Stop Sementara / Cuti');
-            }
-            if (!empty($c['bonus_hotspot_enabled']) && !empty($c['bonus_hotspot_username'])) {
-                $this->radius->sendCoaDisconnect((string) $c['bonus_hotspot_username'], 'Stop Sementara / Cuti (Mengikuti Paket Utama)');
-            }
-        }
 
         if ($notifyWa && !empty($c['phone'])) {
             $notifier = new \App\Services\NotificationService($this->db);
@@ -1005,7 +961,7 @@ class CustomerController
                     $r['validity_value'] = $rawDays;
                 }
             }
-            $r['mikrotik_rate_limit'] = RadiusService::buildRateLimitString($r);
+            $r['mikrotik_rate_limit'] = MikroTikService::buildRateLimitString($r);
         }
         Response::ok($rows);
     }
@@ -1087,7 +1043,7 @@ class CustomerController
             $clearLegacyBurst = true;
         }
         if ($rateLimitStr !== '') {
-            $parsedRate = RadiusService::parseRateLimitPair($rateLimitStr);
+            $parsedRate = MikroTikService::parseRateLimitPair($rateLimitStr);
             if (!$parsedRate) {
                 Response::error("Format Rate Limit '{$rateLimitStr}' tidak valid. Contoh: 4M/4M atau 4M/4M 0/0 0/0 0/0 8 0/0.", 400);
             }
@@ -1137,7 +1093,7 @@ class CustomerController
             $validityValue = 3650;
             $validityUnit = 'days';
         } elseif ($category === 'hotspot' && $sessionDuration !== '') {
-            $secs = RadiusService::parseMikrotikDurationToSeconds($sessionDuration);
+            $secs = MikroTikService::parseMikrotikDurationToSeconds($sessionDuration);
             if ($secs === null || ($secs <= 0 && !$isFreeCustProfile)) {
                 Response::error("Format Durasi Sesi '{$sessionDuration}' tidak valid. Contoh valid: 30m, 1h, 3h, 1d, 7d, 30d.", 400);
             }
@@ -1234,30 +1190,18 @@ class CustomerController
             'is_active'                 => isset($in['is_active']) ? (!empty($in['is_active']) ? 1 : 0) : 1,
         ];
 
-        $rateLimit = RadiusService::buildRateLimitString($data);
+        $rateLimit = MikroTikService::buildRateLimitString($data);
 
         if ($id) {
-            $old = $this->db->queryOne('SELECT mikrotik_profile FROM packages WHERE id = :id', [':id' => $id]);
             $this->db->update('packages', $data, 'id = :id', [':id' => $id]);
-            if ($this->radius) {
-                $oldProf = trim((string) ($old['mikrotik_profile'] ?? ''));
-                if ($oldProf !== '' && $oldProf !== $profile) {
-                    $this->radius->removePackageGroup($oldProf);
-                    $this->db->execute('UPDATE radusergroup SET groupname = :new WHERE groupname = :old', [':new' => $profile, ':old' => $oldProf]);
-                }
-                $this->radius->syncPackageGroup($data);
-            }
             $this->auth->audit((int) $actor['id'], $actor['full_name'], 'PACKAGE_UPDATE', "Update paket {$name} ({$code}) • Rate: {$rateLimit}", 'package', $id);
-            Response::ok(['id' => $id, 'mikrotik_rate_limit' => $rateLimit], "Paket '{$name}' berhasil diperbarui & disinkronkan ke RADIUS ({$rateLimit}).");
+            Response::ok(['id' => $id, 'mikrotik_rate_limit' => $rateLimit], "Paket '{$name}' berhasil diperbarui ({$rateLimit}).");
         }
 
         $data['created_at'] = date('Y-m-d H:i:s');
         $newId = $this->db->insert('packages', $data);
-        if ($this->radius) {
-            $this->radius->syncPackageGroup($data);
-        }
         $this->auth->audit((int) $actor['id'], $actor['full_name'], 'PACKAGE_CREATE', "Paket baru {$name} ({$code}) • Rate: {$rateLimit}", 'package', $newId);
-        Response::ok(['id' => $newId, 'mikrotik_rate_limit' => $rateLimit], "Paket baru '{$name}' berhasil ditambahkan & disinkronkan ke RADIUS ({$rateLimit}).");
+        Response::ok(['id' => $newId, 'mikrotik_rate_limit' => $rateLimit], "Paket baru '{$name}' berhasil ditambahkan ({$rateLimit}).");
     }
 
     public function deletePackage(int $id, array $actor): never
@@ -1275,11 +1219,8 @@ class CustomerController
             Response::error("Paket '{$pkg['name']}' memiliki {$usedInv} riwayat invoice. Ubah statusnya menjadi Nonaktif agar histori keuangan tetap utuh.", 400);
         }
         $this->db->execute('DELETE FROM packages WHERE id = :id', [':id' => $id]);
-        if ($this->radius && !empty($pkg['mikrotik_profile'])) {
-            $this->radius->removePackageGroup((string) $pkg['mikrotik_profile']);
-        }
         $this->auth->audit((int) $actor['id'], $actor['full_name'], 'PACKAGE_DELETE', "Menghapus paket {$pkg['name']} ({$pkg['code']})", 'package', $id);
-        Response::ok(null, "Paket '{$pkg['name']}' berhasil dihapus beserta grup RADIUS-nya.");
+        Response::ok(null, "Paket '{$pkg['name']}' berhasil dihapus.");
     }
 
     // ================= CUSTOMER ONLINE / OFFLINE MONITOR (PPPoE & HOTSPOT) =================
@@ -1451,10 +1392,10 @@ class CustomerController
         }
         try {
             $svc = new \App\Services\OntStockService($this->db, $this->auth);
-            $res = $svc->replaceCustomerOnt($id, $in, $actor, $popScope, $this->radius);
+            $res = $svc->replaceCustomerOnt($id, $in, $actor, $popScope);
             Response::ok(
                 $res,
-                "ONT {$res['customer_name']} diganti: " . ($res['old_ont_serial'] ?: '-') . " → {$res['new_ont_serial']} & EXRadius tersinkron."
+                "ONT {$res['customer_name']} diganti: " . ($res['old_ont_serial'] ?: '-') . " → {$res['new_ont_serial']}."
             );
         } catch (\Throwable $e) {
             $code = str_contains(strtolower($e->getMessage()), 'tidak ditemukan') ? 404 : 400;

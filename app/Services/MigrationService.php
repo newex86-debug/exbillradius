@@ -23,18 +23,15 @@ class MigrationService
     private Database $db;
     private Auth $auth;
     private MikroTikService $mikrotik;
-    private RadiusService $radius;
 
     public function __construct(
         Database $db,
         Auth $auth,
-        ?MikroTikService $mikrotik = null,
-        ?RadiusService $radius = null
+        ?MikroTikService $mikrotik = null
     ) {
         $this->db = $db;
         $this->auth = $auth;
         $this->mikrotik = $mikrotik ?? new MikroTikService($db);
-        $this->radius = $radius ?? new RadiusService($db);
     }
 
     public function getOverview(?int $popScope = null): array
@@ -305,34 +302,18 @@ class MigrationService
             if (!empty($ids)) {
                 $ph = implode(',', $ids);
                 if ($entity === 'customers') {
-                    $custs = $this->db->query("SELECT id, pppoe_username, bonus_hotspot_username FROM customers WHERE id IN ({$ph})");
-                    foreach ($custs as $c) {
-                        if (!empty($c['pppoe_username'])) {
-                            $this->radius->deleteCustomerRadius((string) $c['pppoe_username']);
-                        }
-                        if (!empty($c['bonus_hotspot_username'])) {
-                            $this->radius->deleteCustomerRadius((string) $c['bonus_hotspot_username']);
-                        }
-                    }
+                    $custs = $this->db->query("SELECT id FROM customers WHERE id IN ({$ph})");
                     $this->db->execute("DELETE FROM customers WHERE id IN ({$ph})");
                     $removedCount = count($custs);
                 } elseif ($entity === 'vouchers') {
-                    $vs = $this->db->query("SELECT id, code FROM vouchers WHERE id IN ({$ph})");
-                    foreach ($vs as $v) {
-                        if (!empty($v['code'])) {
-                            $this->radius->deleteVoucherRadius((string) $v['code']);
-                        }
-                    }
+                    $vs = $this->db->query("SELECT id FROM vouchers WHERE id IN ({$ph})");
                     $this->db->execute("DELETE FROM vouchers WHERE id IN ({$ph})");
                     $removedCount = count($vs);
                 } elseif ($entity === 'packages') {
-                    $ps = $this->db->query("SELECT id, mikrotik_profile FROM packages WHERE id IN ({$ph})");
+                    $ps = $this->db->query("SELECT id FROM packages WHERE id IN ({$ph})");
                     foreach ($ps as $p) {
                         $used = (int) ($this->db->queryOne('SELECT COUNT(*) AS c FROM customers WHERE package_id = :pid', [':pid' => $p['id']])['c'] ?? 0);
                         if ($used === 0) {
-                            if (!empty($p['mikrotik_profile'])) {
-                                $this->radius->removePackageGroup((string) $p['mikrotik_profile']);
-                            }
                             $this->db->execute('DELETE FROM packages WHERE id = :id', [':id' => $p['id']]);
                             $removedCount++;
                         }
@@ -347,10 +328,6 @@ class MigrationService
                 $usedC = (int) ($this->db->queryOne('SELECT COUNT(*) AS c FROM customers WHERE package_id = :pid', [':pid' => $pid])['c'] ?? 0);
                 $usedV = (int) ($this->db->queryOne('SELECT COUNT(*) AS c FROM vouchers WHERE package_id = :pid', [':pid' => $pid])['c'] ?? 0);
                 if ($usedC === 0 && $usedV === 0) {
-                    $pkRow = $this->db->queryOne('SELECT mikrotik_profile FROM packages WHERE id = :id', [':id' => $pid]);
-                    if ($pkRow && !empty($pkRow['mikrotik_profile'])) {
-                        $this->radius->removePackageGroup((string) $pkRow['mikrotik_profile']);
-                    }
                     $this->db->execute('DELETE FROM packages WHERE id = :id', [':id' => $pid]);
                 }
             }
@@ -1239,13 +1216,6 @@ class MigrationService
         $pkgCache[strtolower($code)] = $id;
         $pkgCache[strtolower($prof)] = $id;
         $createdPkgIds[] = $id;
-
-        if ($syncRadius) {
-            $pkgRow = $this->db->queryOne('SELECT * FROM packages WHERE id = :id', [':id' => $id]);
-            if ($pkgRow) {
-                $this->radius->syncPackageGroup($pkgRow);
-            }
-        }
         return $id;
     }
 
@@ -1283,23 +1253,11 @@ class MigrationService
                 return ['action' => 'skip', 'id' => (int) $ex['id']];
             }
             $this->db->update('packages', $payload, 'id = :id', [':id' => (int) $ex['id']]);
-            if ($syncRadius) {
-                $pkgRow = $this->db->queryOne('SELECT * FROM packages WHERE id = :id', [':id' => (int) $ex['id']]);
-                if ($pkgRow) {
-                    $this->radius->syncPackageGroup($pkgRow);
-                }
-            }
             return ['action' => 'update', 'id' => (int) $ex['id']];
         }
         $payload['code'] = $code;
         $payload['created_at'] = $now;
         $newId = $this->db->insert('packages', $payload);
-        if ($syncRadius) {
-            $pkgRow = $this->db->queryOne('SELECT * FROM packages WHERE id = :id', [':id' => $newId]);
-            if ($pkgRow) {
-                $this->radius->syncPackageGroup($pkgRow);
-            }
-        }
         return ['action' => 'insert', 'id' => $newId];
     }
 
@@ -1345,9 +1303,6 @@ class MigrationService
                 return ['action' => 'skip', 'id' => (int) $ex['id']];
             }
             $this->db->update('customers', $payload, 'id = :id', [':id' => (int) $ex['id']]);
-            if ($syncRadius && $user !== '') {
-                $this->radius->syncCustomer((int) $ex['id']);
-            }
             return ['action' => 'update', 'id' => (int) $ex['id']];
         }
 
@@ -1358,9 +1313,6 @@ class MigrationService
         $payload['join_date'] = $today;
         $payload['created_at'] = $now;
         $newId = $this->db->insert('customers', $payload);
-        if ($syncRadius && $user !== '') {
-            $this->radius->syncCustomer($newId);
-        }
         return ['action' => 'insert', 'id' => $newId];
     }
 
@@ -1395,24 +1347,12 @@ class MigrationService
                 return ['action' => 'skip', 'id' => (int) $ex['id']];
             }
             $this->db->update('vouchers', $payload, 'id = :id', [':id' => (int) $ex['id']]);
-            if ($syncRadius) {
-                $vRow = $this->db->queryOne('SELECT * FROM vouchers WHERE id = :id', [':id' => (int) $ex['id']]);
-                if ($vRow) {
-                    $this->radius->syncVoucher($vRow);
-                }
-            }
             return ['action' => 'update', 'id' => (int) $ex['id']];
         }
 
         $payload['code'] = $code;
         $payload['created_at'] = $now;
         $newId = $this->db->insert('vouchers', $payload);
-        if ($syncRadius) {
-            $vRow = $this->db->queryOne('SELECT * FROM vouchers WHERE id = :id', [':id' => $newId]);
-            if ($vRow) {
-                $this->radius->syncVoucher($vRow);
-            }
-        }
         return ['action' => 'insert', 'id' => $newId];
     }
 
@@ -1449,7 +1389,7 @@ class MigrationService
     /** @return array{0: int, 1: int, 2: string} [upMbps, downMbps, normalizedRate] */
     private function extractSpeeds(string $rateLimit, int $defUp = 10, int $defDown = 10): array
     {
-        $parsed = $rateLimit !== '' ? RadiusService::parseRateLimitPair($rateLimit) : null;
+        $parsed = $rateLimit !== '' ? MikroTikService::parseRateLimitPair($rateLimit) : null;
         if ($parsed) {
             $up = max(1, (int) ($parsed['up_mbps'] ?? $defUp));
             $down = max(1, (int) ($parsed['down_mbps'] ?? $defDown));

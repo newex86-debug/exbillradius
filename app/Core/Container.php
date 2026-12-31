@@ -54,7 +54,6 @@ class Container
         $c->singleton('auth', fn (self $c): Auth => new Auth($c->get('db')));
         $c->singleton('mikrotik', fn (self $c): \App\Services\MikroTikService => new \App\Services\MikroTikService($c->get('db')));
         $c->singleton('notifier', fn (self $c): \App\Services\NotificationService => new \App\Services\NotificationService($c->get('db')));
-        $c->singleton('radius', fn (self $c): \App\Services\RadiusService => new \App\Services\RadiusService($c->get('db')));
         $c->singleton('brandingSvc', fn (self $c): \App\Services\BrandingService => new \App\Services\BrandingService($c->get('db')));
         $c->singleton('ai', fn (self $c): \App\Services\SmartIntelligenceService => new \App\Services\SmartIntelligenceService($c->get('db')));
         $c->singleton('ontStockSvc', fn (self $c): \App\Services\OntStockService => new \App\Services\OntStockService($c->get('db'), $c->get('auth')));
@@ -62,14 +61,12 @@ class Container
             $c->get('db'),
             $c->get('mikrotik'),
             $c->get('notifier'),
-            $c->get('auth'),
-            $c->get('radius')
+            $c->get('auth')
         ));
         $c->singleton('resellerSvc', fn (self $c): \App\Services\ResellerService => new \App\Services\ResellerService(
             $c->get('db'),
             $c->get('auth'),
-            $c->get('billing'),
-            $c->get('radius')
+            $c->get('billing')
         ));
         $c->singleton('resellerBillingSvc', fn (self $c): \App\Services\ResellerBillingService => new \App\Services\ResellerBillingService(
             $c->get('db'),
@@ -91,21 +88,18 @@ class Container
         ));
         $c->singleton('voucherMonitorSvc', fn (self $c): \App\Services\VoucherMonitorService => new \App\Services\VoucherMonitorService(
             $c->get('db'),
-            $c->get('auth'),
-            $c->get('radius')
+            $c->get('auth')
         ));
         $c->singleton('voucherSalesSvc', fn (self $c): \App\Services\VoucherSalesService => new \App\Services\VoucherSalesService(
             $c->get('db'),
             $c->get('auth'),
-            $c->get('notifier'),
-            $c->get('radius')
+            $c->get('notifier')
         ));
         $c->singleton('customerMonitorSvc', fn (self $c): \App\Services\CustomerMonitorService => new \App\Services\CustomerMonitorService(
             $c->get('db'),
             $c->get('auth'),
             $c->get('billing'),
-            $c->get('mikrotik'),
-            $c->get('radius')
+            $c->get('mikrotik')
         ));
         $c->singleton('pg', function (self $c): \App\Services\PaymentGatewayService {
             $pg = new \App\Services\PaymentGatewayService($c->get('db'), $c->get('billing'), $c->get('auth'));
@@ -116,7 +110,6 @@ class Container
             $c->get('db'),
             $c->get('billing'),
             $c->get('notifier'),
-            $c->get('radius'),
             $c->get('auth')
         ));
         $c->singleton('payrollSvc', fn (self $c): \App\Services\PayrollService => new \App\Services\PayrollService(
@@ -135,14 +128,12 @@ class Container
             $c->get('billing'),
             $c->get('mikrotik'),
             $c->get('notifier'),
-            $c->get('radius'),
             $c->get('cycleSvc')
         ));
         $c->singleton('migrationSvc', fn (self $c): \App\Services\MigrationService => new \App\Services\MigrationService(
             $c->get('db'),
             $c->get('auth'),
-            $c->get('mikrotik'),
-            $c->get('radius')
+            $c->get('mikrotik')
         ));
         $c->singleton('saasSvc', fn (): \App\Services\SaasService => new \App\Services\SaasService());
         $c->singleton('queue', fn (self $c): QueueService => new QueueService($c));
@@ -157,7 +148,6 @@ class Container
             $c->get('db'),
             $c->get('auth'),
             $c->get('billing'),
-            $c->get('radius'),
             $c->get('cycleSvc'),
             $c->get('customerMonitorSvc')
         ));
@@ -171,24 +161,17 @@ class Container
         $c->singleton('netCtrl', fn (self $c): \App\Controllers\NetworkController => new \App\Controllers\NetworkController(
             $c->get('db'),
             $c->get('auth'),
-            $c->get('mikrotik'),
-            $c->get('radius')
+            $c->get('mikrotik')
         ));
         $c->singleton('opsCtrl', fn (self $c): \App\Controllers\OperationsController => new \App\Controllers\OperationsController(
             $c->get('db'),
             $c->get('auth'),
             $c->get('notifier'),
             $c->get('billing'),
-            $c->get('radius'),
             $c->get('brandingSvc'),
             $c->get('voucherFinanceSvc'),
             $c->get('voucherMonitorSvc'),
             $c->get('voucherSalesSvc')
-        ));
-        $c->singleton('radCtrl', fn (self $c): \App\Controllers\RadiusController => new \App\Controllers\RadiusController(
-            $c->get('db'),
-            $c->get('auth'),
-            $c->get('radius')
         ));
         $c->singleton('pgCtrl', fn (self $c): \App\Controllers\PaymentGatewayController => new \App\Controllers\PaymentGatewayController(
             $c->get('db'),

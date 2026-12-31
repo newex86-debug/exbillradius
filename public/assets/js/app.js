@@ -34,7 +34,6 @@ window.App = (() => {
     voucher_hub:   ['Hotspot & Voucher Terpadu', 'Generator Batch Voucher, Monitor Online/Offline Real-Time, & Penjualan POS Kantor/Reseller'],
     mitra_hub:     ['Mitra Reseller, Master Biller & Isi Saldo', 'Pendaftaran Reseller Voucher/Biller, Master Tarif & POS Loket Biller, serta Riwayat Isi Saldo'],
     reseller_billing_hub: ['Penagihan, Pelunasan & Keuangan Mitra', 'Penagihan Kasbon & Konsinyasi, Validasi Setoran Kolektor & Analisis Profitabilitas Voucher'],
-    network_hub:  ['Jaringan, RADIUS & NOC', 'EXRadius / NAS, MikroTik Live Monitor & Peta FTTH'],
     master_hub:   ['Master Data & Paket Layanan', 'Wilayah/Area, Tipe ONT/CPE, Stok ONT Cabutan & Katalog Paket Internet'],
     system_hub:   ['Komunikasi & Sistem', 'Smart AI Insights, WhatsApp Gateway & Pengaturan Aplikasi, Branding & Audit Log'],
     intelligence: ['Smart AI Intelligence Hub', 'Prediksi Churn Pelanggan, Proyeksi Pendapatan 3 Bulan & Radar Anomali Optik'],
@@ -65,8 +64,6 @@ window.App = (() => {
     finance:      ['Keuangan & Buku Kas Global', 'Saldo Multi-Akun Kas & Bank, Mutasi Keluar-Masuk, Transfer Internal & Laporan Laba Rugi'],
     global_cashbook: ['Keuangan & Buku Kas Global', 'Saldo Multi-Akun Kas & Bank, Mutasi Keluar-Masuk, Transfer Internal & Laporan Laba Rugi'],
     tax_report:   ['Laporan PPN, BHP & USO ISP', 'Rekonsiliasi PPN Keluaran/Masukan, Perhitungan BHP Telekomunikasi 0,5% & Kontribusi USO 1,25% Komdigi'],
-    radius:       ['EXRadius, NAS & Router MikroTik (AAA)', 'Manajemen Data Router MikroTik, NAS Client, radacct Accounting, CoA/PoD 3799, Auth Logs & Script'],
-    routers:      ['Data Router Mikrotik', 'Kelola data router Mikrotik, coverage area, port akses API/Winbox, Backup Secret & integrasi NAS'],
     noc:          ['MikroTik & NOC Live Monitor', 'Integrasi RouterOS API, Live Traffic Oscilloscope & Manajemen Sesi PPPoE'],
     ftth:         ['Data Jaringan ODP (FTTH)', 'Kapasitas Socket Port Fisik, VLAN OLT, Alokasi Pelanggan & Peta Topologi Serat Optik'],
     radar_tikor:  ['Radar Tikor (ODP, Pelanggan & Terdekat)', 'Peta Koordinat GPS ODP FTTH, Pelanggan Aktif, Cluster Belum Bayar & Pencari Radius Terdekat'],
@@ -792,7 +789,7 @@ window.App = (() => {
     saveNavGroupState(map);
   }
 
-  const NETWORK_SUBMENU_ROUTES = ['network_hub', 'radius', 'routers', 'noc', 'ftth', 'radar_tikor'];
+  const NETWORK_SUBMENU_ROUTES = ['noc', 'ftth', 'radar_tikor'];
 
   function applySubmenuState(wrapId, storageKey, isActive) {
     const wrap = document.getElementById(wrapId);
@@ -843,9 +840,8 @@ window.App = (() => {
 
   function resolveSidebarRoute(route) {
     if (route === 'bookings_activated') return 'bookings_ready';
-    if (route === 'network_hub') return state.lastNetworkRoute || 'radius';
-    if (route === 'routers') return 'radius';
-    if (['radius', 'noc', 'ftth', 'radar_tikor'].includes(route)) return route;
+    if (['network_hub', 'radius', 'routers'].includes(route)) return 'noc';
+    if (['noc', 'ftth', 'radar_tikor'].includes(route)) return route;
     if (route === 'system_hub') return state.lastSystemRoute || 'intelligence';
     if (route === 'saas_calculator') return 'saas_manager';
     if (['intelligence', 'whatsapp', 'settings', 'saas_manager', 'migration'].includes(route)) return route;
@@ -911,8 +907,6 @@ window.App = (() => {
     reseller_billing:     ['reseller_billing_hub', 'reseller_billing'],
     reseller_settlements: ['reseller_billing_hub', 'reseller_settlements'],
     voucher_finance:      ['reseller_billing_hub', 'voucher_finance'],
-    radius:       ['network_hub', 'radius'],
-    routers:      ['network_hub', 'radius'],
     master_data:   ['master_hub',  'master_data'],
     packages:      ['master_hub',  'packages'],
     system_guide: ['reseller_billing_hub', 'voucher_finance'],
@@ -1002,8 +996,8 @@ window.App = (() => {
     if (route === 'bookings') {
       route = state.lastBookingRoute || 'bookings_all';
     }
-    if (route === 'network_hub') {
-      route = state.lastNetworkRoute || 'radius';
+    if (['network_hub', 'radius', 'routers'].includes(route)) {
+      route = (state.lastNetworkRoute && ['noc', 'ftth', 'radar_tikor'].includes(state.lastNetworkRoute)) ? state.lastNetworkRoute : 'noc';
     }
     if (route === 'system_hub') {
       route = state.lastSystemRoute || 'intelligence';
@@ -1021,7 +1015,7 @@ window.App = (() => {
     state.route = effectiveRoute;
     if (effectiveRoute.startsWith('bookings_')) {
       state.lastBookingRoute = effectiveRoute;
-    } else if (['radius', 'noc', 'ftth', 'radar_tikor'].includes(sidebarRoute)) {
+    } else if (['noc', 'ftth', 'radar_tikor'].includes(sidebarRoute)) {
       state.lastNetworkRoute = sidebarRoute;
     } else if (['intelligence', 'whatsapp', 'settings', 'saas_manager', 'migration'].includes(sidebarRoute)) {
       state.lastSystemRoute = sidebarRoute;

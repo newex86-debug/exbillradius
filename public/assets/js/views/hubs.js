@@ -1,7 +1,7 @@
 /**
  * VizBill — Unified Tabbed Hub Views (Jaringan & NOC, Master Data, Komunikasi & Sistem)
  */
-import { esc } from './shared.js?v=11.85';
+import { esc } from './shared.js?v=11.86';
 
 const HUB_DEFS = {
   voucher_hub: {
@@ -33,13 +33,6 @@ const HUB_DEFS = {
       { id: 'voucher_finance',      label: 'Keuangan Voucher',    icon: '📊', badge: 'P&L' },
     ],
   },
-  network_hub: {
-    title: 'RADIUS, NAS & Router',
-    subtitle: 'EXRadius, NAS Clients, Data Router MikroTik, Accounting & Script Generator',
-    tabs: [
-      { id: 'radius',      label: 'RADIUS, NAS & Router',   icon: '🛡️', badge: 'AAA' },
-    ],
-  },
   master_hub: {
     title: 'Master Data & Paket Layanan',
     subtitle: 'Wilayah/Area, Tipe ONT/CPE, Stok ONT Cabutan & Katalog Paket Internet',
@@ -67,7 +60,6 @@ const _activeHubTab = (() => {
     voucher_hub: 'vouchers',
     mitra_hub: 'reseller_partners',
     reseller_billing_hub: 'reseller_billing',
-    network_hub: 'radius',
     master_hub: 'master_data',
     system_hub: 'intelligence',
   };
@@ -180,10 +172,6 @@ export async function reseller_billing_hub(el, forcedTab = null) {
   return renderHub(el, 'reseller_billing_hub', forcedTab);
 }
 
-export async function network_hub(el, forcedTab = null) {
-  return renderHub(el, 'network_hub', forcedTab);
-}
-
 export async function master_hub(el, forcedTab = null) {
   return renderHub(el, 'master_hub', forcedTab);
 }
@@ -221,7 +209,6 @@ export const exportsMap = {
   voucher_hub,
   mitra_hub,
   reseller_billing_hub,
-  network_hub,
   master_hub,
   system_hub,
   switchHubTab,

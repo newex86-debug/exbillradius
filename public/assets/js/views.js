@@ -2,16 +2,15 @@
  * VizBill — Modular ES View Loader & Lazy Registry Bridge
  * Splits the 11 domain modules cleanly into assets/js/views/*.js with on-demand browser caching.
  */
-import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.85';
+import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.86';
 
-const VERSION = '11.85';
+const VERSION = '11.86';
 const VIEWS_BASE = new URL('./views/', import.meta.url).href;
 const METHOD_TO_MODULE = {
     "dashboard": "dashboard.js",
     "voucher_hub": "hubs.js",
     "mitra_hub": "hubs.js",
     "reseller_billing_hub": "hubs.js",
-    "network_hub": "hubs.js",
     "master_hub": "hubs.js",
     "system_hub": "hubs.js",
     "switchHubTab": "hubs.js",
@@ -117,7 +116,6 @@ const METHOD_TO_MODULE = {
     "openPromiseModal": "invoices.js",
     "clearPromise": "invoices.js",
     "toggleVipExempt": "invoices.js",
-    "routers": "network.js",
     "noc": "network.js",
     "ftth": "network.js",
     "radar_tikor": "radar_tikor.js",
@@ -134,17 +132,6 @@ const METHOD_TO_MODULE = {
     "tickets": "tickets.js",
     "switchTicketTab": "tickets.js",
     "openOntPickupModal": "tickets.js",
-    "radius": "network.js",
-    "openRouterModal": "network.js",
-    "openRouterModalById": "network.js",
-    "openRouterScriptModal": "network.js",
-    "downloadRouterScript": "network.js",
-    "deleteRouter": "network.js",
-    "testRouter": "network.js",
-    "testAllRouters": "network.js",
-    "syncRouterBackup": "network.js",
-    "toggleRouterLocalFailover": "network.js",
-    "toggleRouterAutoFailover": "network.js",
     "sessionAction": "network.js",
     "openOdpModal": "network.js",
     "openOdpModalById": "network.js",
@@ -160,19 +147,6 @@ const METHOD_TO_MODULE = {
     "openOdpMapCoords": "network.js",
     "openTicketModal": "tickets.js",
     "updateTicketStatus": "tickets.js",
-    "switchRadiusTab": "network.js",
-    "switchRadiusScriptMode": "network.js",
-    "openRadiusConfigModal": "network.js",
-    "toggleRadiusPopLock": "network.js",
-    "syncRadiusAll": "network.js",
-    "openNasModal": "network.js",
-    "openNasModalById": "network.js",
-    "testNasConnection": "network.js",
-    "deleteNas": "network.js",
-    "sendPoD": "network.js",
-    "openCoaRateModal": "network.js",
-    "openRadiusAttrModal": "network.js",
-    "deleteRadiusAttr": "network.js",
     "saas_manager": "saas.js",
     "saas_calculator": "saas.js",
     "switchSaasTab": "saas.js",

@@ -34,7 +34,6 @@ class BookingService
     private BillingService $billing;
     private MikroTikService $mikrotik;
     private NotificationService $notifier;
-    private RadiusService $radius;
     private SmartBillingCycleService $cycleSvc;
 
     public function __construct(
@@ -43,7 +42,6 @@ class BookingService
         BillingService $billing,
         MikroTikService $mikrotik,
         NotificationService $notifier,
-        RadiusService $radius,
         SmartBillingCycleService $cycleSvc
     ) {
         $this->db = $db;
@@ -51,7 +49,6 @@ class BookingService
         $this->billing = $billing;
         $this->mikrotik = $mikrotik;
         $this->notifier = $notifier;
-        $this->radius = $radius;
         $this->cycleSvc = $cycleSvc;
     }
 
@@ -2070,15 +2067,10 @@ class BookingService
             $this->db->update('customers', ['installation_paid' => 1], 'id = :id', [':id' => $customerId]);
         }
 
-        // Provision FreeRADIUS & MikroTik (non-blocking if live router unreachable)
-        $radiusRes = null;
+        // Provision MikroTik profile (non-blocking if live router unreachable)
         $mikrotikRes = null;
         try {
-            $radiusRes = $this->radius->syncCustomer($customerId);
             $defaultProf = $isHotspot ? 'PROF-HS-24H' : 'PROF-HOME-50M';
-            if ($initialCustStatus === 'active') {
-                $this->radius->recordAuthAccept($username, $nasIp, (string) ($b['mikrotik_profile'] ?: $defaultProf));
-            }
             $targetProfile = $initialCustStatus === 'isolated'
                 ? $isolirProfile
                 : (string) ($b['mikrotik_profile'] ?: $defaultProf);

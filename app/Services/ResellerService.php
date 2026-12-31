@@ -9,14 +9,12 @@ class ResellerService
     private Database $db;
     private Auth $auth;
     private BillingService $billing;
-    private ?RadiusService $radius;
 
-    public function __construct(Database $db, Auth $auth, BillingService $billing, ?RadiusService $radius = null)
+    public function __construct(Database $db, Auth $auth, BillingService $billing)
     {
         $this->db = $db;
         $this->auth = $auth;
         $this->billing = $billing;
-        $this->radius = $radius;
     }
 
     public function sanitizeAgent(array $row): array
@@ -800,7 +798,7 @@ class ResellerService
         $valNum = max(1, (int) ($pkg['validity_days'] ?? 1));
         $defaultHours = (($pkg['validity_unit'] ?? 'days') === 'hours') ? $valNum : ($valNum * 24);
         $pkgSec = !empty($pkg['session_duration'])
-            ? (RadiusService::parseMikrotikDurationToSeconds((string) $pkg['session_duration']) ?: ($defaultHours * 3600))
+            ? (MikroTikService::parseMikrotikDurationToSeconds((string) $pkg['session_duration']) ?: ($defaultHours * 3600))
             : ($defaultHours * 3600);
         $hours = ($allowOverride && isset($in['validity_hours']) && (int) $in['validity_hours'] > 0)
             ? max(1, min(8760, (int) $in['validity_hours']))
@@ -900,9 +898,6 @@ class ResellerService
                     'created_at' => $now,
                 ];
                 $this->db->insert('vouchers', $vData);
-                if ($this->radius) {
-                    $this->radius->syncVoucher($vData);
-                }
                 $createdCodes[] = ['code' => $code, 'password' => $password];
             }
 

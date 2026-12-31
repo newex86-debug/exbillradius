@@ -19,7 +19,6 @@ use App\Core\Database;
 use App\Services\BillingService;
 use App\Services\MikroTikService;
 use App\Services\NotificationService;
-use App\Services\RadiusService;
 use App\Services\SmartBillingCycleService;
 
 $dryRun = in_array('--dry-run', $argv ?? [], true);
@@ -41,8 +40,7 @@ $db = Database::getInstance();
 $auth = new Auth($db);
 $mt = new MikroTikService($db);
 $notif = new NotificationService($db);
-$radius = new RadiusService($db);
-$billing = new BillingService($db, $mt, $notif, $auth, $radius);
+$billing = new BillingService($db, $mt, $notif, $auth);
 $cycle = new SmartBillingCycleService($db, $billing, $notif, $radius, $auth);
 
 $cronActor = ['id' => 1, 'full_name' => 'VizBill Cron Scheduler', 'role' => 'superadmin'];

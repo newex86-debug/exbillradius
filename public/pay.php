@@ -15,14 +15,12 @@ use App\Services\BillingService;
 use App\Services\MikroTikService;
 use App\Services\NotificationService;
 use App\Services\PaymentGatewayService;
-use App\Services\RadiusService;
 use App\Services\ResellerService;
 
 $db = Database::getInstance();
 $auth = new Auth($db);
-$radius = new RadiusService($db);
-$billing = new BillingService($db, new MikroTikService($db), new NotificationService($db), $auth, $radius);
-$resellerSvc = new ResellerService($db, $auth, $billing, $radius);
+$billing = new BillingService($db, new MikroTikService($db), new NotificationService($db), $auth);
+$resellerSvc = new ResellerService($db, $auth, $billing);
 $pg = new PaymentGatewayService($db, $billing, $auth, $resellerSvc);
 $st = $pg->getSettings();
 $brand = (new \App\Services\BrandingService($db))->getConfig();
@@ -45,7 +43,6 @@ $cycleSvc = new \App\Services\SmartBillingCycleService(
     $db,
     $billing,
     new \App\Services\NotificationService($db),
-    $radius,
     $auth
 );
 $cycleRules = $cycleSvc->getRules();

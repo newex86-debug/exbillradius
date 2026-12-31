@@ -12,20 +12,17 @@ class CustomerMonitorService
     private Auth $auth;
     private BillingService $billing;
     private MikroTikService $mikrotik;
-    private ?RadiusService $radius;
 
     public function __construct(
         Database $db,
         Auth $auth,
         BillingService $billing,
-        MikroTikService $mikrotik,
-        ?RadiusService $radius = null
+        MikroTikService $mikrotik
     ) {
         $this->db = $db;
         $this->auth = $auth;
         $this->billing = $billing;
         $this->mikrotik = $mikrotik;
-        $this->radius = $radius;
     }
 
     public function getMonitorData(?int $popScope = null, array $filters = []): array
@@ -573,9 +570,6 @@ class CustomerMonitorService
             'SELECT radacctid, acctstarttime FROM radacct WHERE LOWER(username) = LOWER(:u) AND acctstoptime IS NULL',
             [':u' => $username]
         );
-        if ($sendCoa && $this->radius && !empty($openRows)) {
-            $this->radius->sendCoaDisconnect($username, $reason);
-        }
         foreach ($openRows as $or) {
             $startTs = !empty($or['acctstarttime']) ? (strtotime((string) $or['acctstarttime']) ?: time()) : time();
             $sessSecs = max(0, time() - $startTs);
@@ -633,13 +627,6 @@ class CustomerMonitorService
             'framedipaddress'  => $ip,
         ]);
 
-        if ($this->radius) {
-            $group = $isHotspot
-                ? (string) ($c['bonus_profile_name'] ?: ($c['mikrotik_profile'] ?: 'PROF-HS-BONUS'))
-                : (string) ($c['mikrotik_profile'] ?: 'PROF-HOME-50M');
-            $this->radius->recordAuthAccept($username, $nasIp, $group);
-        }
-
         return ['ip' => $ip, 'mac' => $mac, 'created' => true];
     }
 
@@ -656,10 +643,6 @@ class CustomerMonitorService
         $pdo = $this->db->pdo();
         $pdo->beginTransaction();
         try {
-            if ($this->radius && !empty($c['pppoe_username'])) {
-                $this->radius->syncCustomer($customerId);
-            }
-
             $mainSess = ['ip' => (string) ($c['static_ip'] ?? ''), 'mac' => (string) ($c['mac_address'] ?? '')];
             if ($target === 'main' || $target === 'both') {
                 $rx = round(max(4.2, ((float) ($c['speed_down_mbps'] ?? 50)) * (random_int(32, 76) / 100)), 2);
@@ -721,8 +704,8 @@ class CustomerMonitorService
                     [':u' => $uMain]
                 );
                 $closedMain = count($openBefore);
-                // Delegate to MikroTikService (handles RADIUS PoD 3799 + Live RouterOS API session removal)
-                $this->mikrotik->kickSession($customerId, $this->radius);
+                // Disconnect active session via MikroTikService
+                $this->mikrotik->kickSession($customerId);
                 // Ensure acctsessiontime and case-insensitive radacct rows are finalized cleanly
                 foreach ($openBefore as $or) {
                     $row = $this->db->queryOne('SELECT acctstarttime FROM radacct WHERE radacctid = :id', [':id' => (int) $or['radacctid']]);
@@ -811,9 +794,6 @@ class CustomerMonitorService
                 'suspend_reason'  => '',
                 'last_seen_at'    => $now,
             ], 'id = :id', [':id' => $customerId]);
-            if ($this->radius) {
-                $this->radius->syncCustomer($customerId);
-            }
             $this->auth->audit(
                 (int) ($actor['id'] ?? 0),
                 $actor['full_name'] ?? 'Admin',
@@ -866,9 +846,6 @@ class CustomerMonitorService
             'last_seen_at'    => $now,
         ], 'id = :id', [':id' => $customerId]);
 
-        if ($this->radius) {
-            $this->radius->syncCustomer($customerId);
-        }
         if (!empty($c['pppoe_username'])) {
             $this->closeUserRadiusSessions((string) $c['pppoe_username'], 'Suspend: ' . $cleanReason, $now, true);
         }
@@ -899,9 +876,6 @@ class CustomerMonitorService
             if ($uClean !== '') {
                 $this->db->execute("DELETE FROM radcheck WHERE LOWER(username) = LOWER(:u) AND attribute = 'Calling-Station-Id'", [':u' => $uClean]);
             }
-        }
-        if ($this->radius) {
-            $this->radius->syncCustomer($customerId);
         }
 
         $this->auth->audit(
@@ -1000,14 +974,6 @@ class CustomerMonitorService
         $coaRate = trim((string) ($in['coa_rate_limit'] ?? ''));
         $fresh = $this->loadCustomerOrFail($customerId);
 
-        $radRes = null;
-        if ($this->radius && !empty($fresh['pppoe_username'])) {
-            $radRes = $this->radius->syncCustomer($customerId);
-            if ($coaRate !== '') {
-                $this->radius->sendCoaRateChange((string) $fresh['pppoe_username'], mb_substr($coaRate, 0, 60));
-            }
-        }
-
         if (!empty($in['kick_after']) && !empty($fresh['pppoe_username'])) {
             $this->closeUserRadiusSessions((string) $fresh['pppoe_username'], 'Profile/Speed Updated', date('Y-m-d H:i:s'), true);
         }
@@ -1016,12 +982,12 @@ class CustomerMonitorService
             (int) ($actor['id'] ?? 0),
             $actor['full_name'] ?? 'Admin',
             'CUSTOMER_MONITOR_UPDATE',
-            "Update layanan/CoA {$fresh['full_name']} ({$fresh['pppoe_username']})" . ($coaRate ? " • CoA Rate: {$coaRate}" : ''),
+            "Update layanan {$fresh['full_name']} ({$fresh['pppoe_username']})" . ($coaRate ? " • Limit Rate: {$coaRate}" : ''),
             'customer',
             $customerId
         );
 
-        return ['id' => $customerId, 'radius' => $radRes, 'coa_rate_limit' => $coaRate ?: null];
+        return ['id' => $customerId, 'coa_rate_limit' => $coaRate ?: null];
     }
 
     public function cleanupStaleBlockedSessions(array $actor): array
@@ -1043,9 +1009,6 @@ class CustomerMonitorService
             }
             if (!empty($row['bonus_hotspot_username'])) {
                 $this->closeUserRadiusSessions((string) $row['bonus_hotspot_username'], 'Blocked-Session-Cleanup', $now, true);
-            }
-            if ($this->radius) {
-                $this->radius->syncCustomer((int) $row['id']);
             }
             $this->db->update('customers', [
                 'is_online'       => 0,
@@ -1092,7 +1055,6 @@ class CustomerMonitorService
                     'activate'    => $this->activateCustomer($cid, $actor),
                     'suspend'     => $this->suspendCustomer($cid, $reason ?: 'Suspend Massal Admin', '', $actor),
                     'reset_mac'   => $this->resetMacBinding($cid, $actor),
-                    'sync_radius' => $this->radius ? $this->radius->syncCustomer($cid) : ['ok' => true],
                 };
                 $okCount++;
             } catch (\Throwable $e) {

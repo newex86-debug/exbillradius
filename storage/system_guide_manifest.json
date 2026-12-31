@@ -1,18 +1,37 @@
 {
-    "app_version": "11.85",
+    "app_version": "11.86",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-31 23:35:17",
-    "fingerprint": "248fd4ec7291",
-    "latest_mtime": "2026-12-31 23:32:30",
-    "service_count": 25,
+    "generated_at": "2027-01-01 00:11:46",
+    "fingerprint": "a8978ff69576",
+    "latest_mtime": "2026-12-31 23:58:45",
+    "service_count": 23,
     "route_files": 7,
     "view_count": 30,
     "recent_modules": {
-        "customer_billing": "v11.83",
-        "biller_ppob": "v11.83",
+        "customer_billing": "v11.85",
+        "biller_ppob": "v11.85",
         "system_core": "v11.84"
     },
     "commits": [
+        {
+            "hash": "d8702f9",
+            "version": "v11.86",
+            "date": "2027-01-01 00:11",
+            "title": "v11.86: Remove RADIUS, NAS & Data Router MikroTik features cleanly",
+            "modules": [
+                "customer_billing"
+            ],
+            "changed_files": [
+                "app/Controllers/CustomerController.php",
+                "app/Controllers/NetworkController.php",
+                "app/Controllers/OperationsController.php",
+                "app/Controllers/RadiusController.php",
+                "app/Core/Container.php",
+                "app/Core/QueueService.php",
+                "app/Routes/network.php",
+                "app/Services/BillingService.php"
+            ]
+        },
         {
             "hash": "482c0fa",
             "version": "v11.85",
@@ -288,18 +307,6 @@
                 "assets/js/views/biller_master.js",
                 "assets/js/views/bookings.js",
                 "assets/js/views/customer_billing.js"
-            ]
-        },
-        {
-            "hash": "959efb7",
-            "version": "v11.72",
-            "date": "2026-12-31 02:27",
-            "title": "v11.72: Sync local system_guide_manifest.json",
-            "modules": [
-                "system_core"
-            ],
-            "changed_files": [
-                "storage/system_guide_manifest.json"
             ]
         }
     ]

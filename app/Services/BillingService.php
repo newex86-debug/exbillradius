@@ -10,15 +10,13 @@ class BillingService
     private MikroTikService $mikrotik;
     private NotificationService $notifier;
     private Auth $auth;
-    private ?RadiusService $radius;
 
-    public function __construct(Database $db, MikroTikService $mikrotik, NotificationService $notifier, Auth $auth, ?RadiusService $radius = null)
+    public function __construct(Database $db, MikroTikService $mikrotik, NotificationService $notifier, Auth $auth)
     {
         $this->db = $db;
         $this->mikrotik = $mikrotik;
         $this->notifier = $notifier;
         $this->auth = $auth;
-        $this->radius = $radius;
     }
 
     public function generateMonthlyInvoices(string $period, array $actor, bool $notifyWa = false, ?int $popScope = null): array
@@ -28,7 +26,7 @@ class BillingService
         }
 
         $settings = $this->notifier->getSettings();
-        $cycleSvc = new SmartBillingCycleService($this->db, $this, $this->notifier, $this->radius ?? new RadiusService($this->db), $this->auth);
+        $cycleSvc = new SmartBillingCycleService($this->db, $this, $this->notifier, $this->auth);
         $rules = $cycleSvc->getRules();
         $ppnRate = (float) ($rules['ppn_rate'] ?? ($settings['ppn_rate'] ?? 11));
 
@@ -441,26 +439,11 @@ class BillingService
         } catch (\Throwable $e) {
             $msgs[] = 'MikroTik sync tertunda: ' . $e->getMessage();
         }
-        if ($this->radius) {
-            try {
-                $this->radius->syncCustomer($cid);
-                if (!empty($ctx['pppoe_username'])) {
-                    $this->radius->sendCoaDisconnect($ctx['pppoe_username'], 'Auto-Unisolir Payment Received');
-                    $this->radius->recordAuthAccept($ctx['pppoe_username'], (string) ($ctx['nas_ip'] ?? ''), $profile);
-                }
-                if (!empty($ctx['bonus_hotspot_enabled']) && !empty($ctx['bonus_hotspot_username'])) {
-                    $this->radius->sendCoaDisconnect((string) $ctx['bonus_hotspot_username'], 'Auto-Unisolir Payment Received (Mengikuti Paket Utama)');
-                }
-                $this->db->update('customers', [
-                    'is_online'       => 1,
-                    'current_rx_mbps' => $ctx['rx'],
-                    'current_tx_mbps' => $ctx['tx'],
-                ], 'id = :id', [':id' => $cid]);
-                $msgs[] = 'EXRadius Group & CoA PoD synced';
-            } catch (\Throwable $e) {
-                $msgs[] = 'RADIUS sync note: ' . $e->getMessage();
-            }
-        }
+        $this->db->update('customers', [
+            'is_online'       => 1,
+            'current_rx_mbps' => $ctx['rx'],
+            'current_tx_mbps' => $ctx['tx'],
+        ], 'id = :id', [':id' => $cid]);
         $applied['mikrotik_sync'] = implode(' + ', $msgs);
         return $applied;
     }
@@ -1258,15 +1241,6 @@ class BillingService
         ], 'id = :id', [':id' => $customerId]);
 
         $mtRes = $this->mikrotik->setCustomerProfile($customerId, $profile, true);
-        if ($this->radius) {
-            $this->radius->syncCustomer($customerId);
-            if (!empty($customer['pppoe_username'])) {
-                $this->radius->sendCoaDisconnect($customer['pppoe_username'], 'Auto-Isolir: ' . $reason);
-            }
-            if (!empty($customer['bonus_hotspot_enabled']) && !empty($customer['bonus_hotspot_username'])) {
-                $this->radius->sendCoaDisconnect((string) $customer['bonus_hotspot_username'], 'Auto-Isolir Mengikuti Paket Utama: ' . $reason);
-            }
-        }
 
         $latestInv = $this->db->queryOne(
             "SELECT * FROM invoices WHERE customer_id = :cid AND status != 'paid' ORDER BY due_date ASC LIMIT 1",
@@ -1315,22 +1289,6 @@ class BillingService
         ], 'id = :id', [':id' => $customerId]);
 
         $mtRes = $this->mikrotik->setCustomerProfile($customerId, $customer['mikrotik_profile'] ?: 'PROF-HOME-50M', true);
-        if ($this->radius) {
-            $this->radius->syncCustomer($customerId);
-            if (!empty($customer['pppoe_username'])) {
-                $this->radius->sendCoaDisconnect($customer['pppoe_username'], 'Admin Activate / Un-Isolir');
-                $this->radius->recordAuthAccept($customer['pppoe_username'], '103.145.22.1', $customer['mikrotik_profile'] ?: 'PROF-HOME-50M');
-            }
-            if (!empty($customer['bonus_hotspot_enabled']) && !empty($customer['bonus_hotspot_username'])) {
-                $this->radius->sendCoaDisconnect((string) $customer['bonus_hotspot_username'], 'Auto Un-Isolir Mengikuti Paket Utama');
-            }
-            // sendCoaDisconnect() sets is_online=0 while forcing router re-login; restore online state after Access-Accept
-            $this->db->update('customers', [
-                'is_online' => 1,
-                'current_rx_mbps' => $rx,
-                'current_tx_mbps' => $tx,
-            ], 'id = :id', [':id' => $customerId]);
-        }
 
         $this->auth->audit(
             (int) ($actor['id'] ?? 1),
@@ -2003,16 +1961,7 @@ class BillingService
             throw $e;
         }
 
-        // 8. External Network Cut-Off: EXRadius CoA/PoD + delete radcheck/radreply/radusergroup + RouterOS sync
-        $podRes = null;
-        if ($this->radius && !empty($c['pppoe_username'])) {
-            $podRes = $this->radius->sendCoaDisconnect((string) $c['pppoe_username'], 'Stop Permanen / Terminasi');
-            $this->radius->deleteCustomerRadius((string) $c['pppoe_username'], 'Stop Permanen');
-        }
-        if ($this->radius && !empty($c['bonus_hotspot_username'])) {
-            $this->radius->sendCoaDisconnect((string) $c['bonus_hotspot_username'], 'Stop Permanen / Terminasi (Mengikuti Paket Utama)');
-            $this->radius->deleteCustomerRadius((string) $c['bonus_hotspot_username'], 'Stop Permanen');
-        }
+        // 8. External Network Cut-Off: RouterOS sync
         $mtRes = $this->mikrotik->terminateCustomerOnRouter($customerId, $reason);
 
         // 9. WhatsApp Notification

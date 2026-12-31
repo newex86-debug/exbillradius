@@ -380,8 +380,7 @@ class OntStockService
         int $customerId,
         array $in,
         array $actor,
-        ?int $popScope = null,
-        ?RadiusService $radius = null
+        ?int $popScope = null
     ): array {
         $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc', 'cs']);
 
@@ -623,9 +622,7 @@ class OntStockService
             throw $e;
         }
 
-        // 6. Sinkronisasi FreeRADIUS & Reset MAC Binding + CoA Disconnect pasca-commit
-        $radiusSynced = false;
-        $coaTriggered = false;
+        // 6. Reset MAC Binding lokal pasca-commit
         if ($syncRadius) {
             foreach ([$cust['pppoe_username'] ?? '', $cust['bonus_hotspot_username'] ?? ''] as $u) {
                 $uClean = trim((string) $u);
@@ -634,22 +631,6 @@ class OntStockService
                         "DELETE FROM radcheck WHERE LOWER(username) = LOWER(:u) AND attribute = 'Calling-Station-Id'",
                         [':u' => $uClean]
                     );
-                }
-            }
-            if ($radius) {
-                $radius->syncCustomer($customerId);
-                $radiusSynced = true;
-                $pppoeUser = trim((string) ($cust['pppoe_username'] ?? ''));
-                if ($pppoeUser !== '') {
-                    try {
-                        $coaRes = $radius->sendCoaDisconnect($pppoeUser, 'ONT-Replacement-Swap');
-                        $coaTriggered = true;
-                        // Pada mode simulasi non-live, pertahankan status online pelanggan aktif agar tidak tampil offline palsu
-                        if (($cust['status'] ?? '') === 'active' && ($coaRes['mode'] ?? '') !== 'live') {
-                            $this->db->update('customers', ['is_online' => 1], 'id = :id', [':id' => $customerId]);
-                        }
-                    } catch (\Throwable $ignored) {
-                    }
                 }
             }
         }
@@ -681,8 +662,6 @@ class OntStockService
             'rx_power_dbm'    => $newRx ?? (float) ($cust['rx_power_dbm'] ?? -19.8),
             'new_stock_id'    => $newStockId,
             'ticket_resolved' => $ticketResolved,
-            'radius_synced'   => $radiusSynced,
-            'coa_triggered'   => $coaTriggered,
         ];
     }
 }

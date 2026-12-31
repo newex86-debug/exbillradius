@@ -12,16 +12,14 @@ use App\Services\BrandingService;
 use App\Services\MikroTikService;
 use App\Services\NotificationService;
 use App\Services\PaymentGatewayService;
-use App\Services\RadiusService;
 use App\Services\ResellerService;
 
 $db = Database::getInstance();
 $auth = new Auth($db);
 $mikrotik = new MikroTikService($db);
 $notifier = new NotificationService($db);
-$radius = new RadiusService($db);
-$billing = new BillingService($db, $mikrotik, $notifier, $auth, $radius);
-$resellerSvc = new ResellerService($db, $auth, $billing, $radius);
+$billing = new BillingService($db, $mikrotik, $notifier, $auth);
+$resellerSvc = new ResellerService($db, $auth, $billing);
 $pg = new PaymentGatewayService($db, $billing, $auth, $resellerSvc);
 $brand = (new BrandingService($db))->getConfig();
 $settings = $notifier->getSettings();

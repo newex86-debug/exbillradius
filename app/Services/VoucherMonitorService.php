@@ -10,13 +10,11 @@ class VoucherMonitorService
 {
     private Database $db;
     private Auth $auth;
-    private ?RadiusService $radius;
 
-    public function __construct(Database $db, Auth $auth, ?RadiusService $radius = null)
+    public function __construct(Database $db, Auth $auth)
     {
         $this->db = $db;
         $this->auth = $auth;
-        $this->radius = $radius;
     }
 
     public function getMonitorData(?int $popScope = null, array $filters = []): array
@@ -317,7 +315,7 @@ class VoucherMonitorService
             $v['remaining_seconds'] = $remSeconds;
             $effRate = trim((string) ($v['rate_limit_str'] ?: ($v['pkg_rate_limit'] ?: '')));
             if ($effRate === '' && (!empty($v['speed_up_mbps']) || !empty($v['speed_down_mbps']))) {
-                $effRate = RadiusService::buildRateLimitString($v);
+                $effRate = MikroTikService::buildRateLimitString($v);
             }
             $v['eff_rate_limit'] = $effRate !== '' ? $effRate : 'Default Profil';
 
@@ -435,10 +433,6 @@ class VoucherMonitorService
             'SELECT radacctid, acctstarttime FROM radacct WHERE LOWER(username) = LOWER(:u) AND acctstoptime IS NULL',
             [':u' => $code]
         );
-        $coa = null;
-        if ($this->radius && !empty($openRows)) {
-            $coa = $this->radius->sendCoaDisconnect($code, $reason);
-        }
         foreach ($openRows as $or) {
             $startTs = !empty($or['acctstarttime']) ? (strtotime((string) $or['acctstarttime']) ?: time()) : time();
             $sessSecs = max(0, time() - $startTs);
@@ -449,7 +443,7 @@ class VoucherMonitorService
                 'acctterminatecause' => $reason,
             ], 'radacctid = :id', [':id' => (int) $or['radacctid']]);
         }
-        return ['closed_sessions' => count($openRows), 'coa' => $coa];
+        return ['closed_sessions' => count($openRows), 'coa' => null];
     }
 
     public function kickVoucher(int $voucherId, array $actor, string $reason = 'Admin-Kick'): array
@@ -530,11 +524,6 @@ class VoucherMonitorService
                     'framedipaddress'  => $ip,
                 ]);
             }
-            if ($this->radius) {
-                $v['status'] = 'active';
-                $this->radius->syncVoucher($v);
-                $this->radius->recordAuthAccept((string) $v['code'], $nasIp, (string) ($v['profile_name'] ?: 'PROF-HS-24H'));
-            }
             $pdo->commit();
         } catch (\Throwable $e) {
             if ($pdo->inTransaction()) {
@@ -572,9 +561,6 @@ class VoucherMonitorService
         ], 'id = :id', [':id' => $voucherId]);
 
         $v['status'] = 'disabled';
-        if ($this->radius) {
-            $this->radius->syncVoucher($v);
-        }
 
         $this->auth->audit(
             (int) ($actor['id'] ?? 0),
@@ -605,9 +591,6 @@ class VoucherMonitorService
         ], 'id = :id', [':id' => $voucherId]);
 
         $v['status'] = $nextStatus;
-        if ($this->radius) {
-            $this->radius->syncVoucher($v);
-        }
 
         $this->auth->audit(
             (int) ($actor['id'] ?? 0),
@@ -656,7 +639,7 @@ class VoucherMonitorService
             throw new \RuntimeException('Masukkan penambahan waktu, kuota, limit speed, atau opsi Reset MAC.');
         }
         if ($rateLimit !== '') {
-            $parsedRate = RadiusService::parseRateLimitPair($rateLimit);
+            $parsedRate = MikroTikService::parseRateLimitPair($rateLimit);
             if (!$parsedRate) {
                 throw new \RuntimeException("Format Limit Speed '{$rateLimit}' tidak valid. Contoh: 5M/10M atau 512k/1M.");
             }
@@ -693,12 +676,6 @@ class VoucherMonitorService
         }
 
         $fresh = $this->loadVoucherOrFail($voucherId);
-        if ($this->radius) {
-            $this->radius->syncVoucher($fresh);
-            if ($rateLimit !== '') {
-                $this->radius->sendCoaRateChange((string) $fresh['code'], $rateLimit);
-            }
-        }
 
         $this->auth->audit(
             (int) ($actor['id'] ?? 0),
@@ -725,7 +702,7 @@ class VoucherMonitorService
         $defHrs = (($pkg['validity_unit'] ?? 'days') === 'hours') ? $valNum : ($valNum * 24);
         $sessDur = (string) ($pkg['session_duration'] ?? '');
         $valSec = $sessDur !== ''
-            ? (RadiusService::parseMikrotikDurationToSeconds($sessDur) ?: ($defHrs * 3600))
+            ? (MikroTikService::parseMikrotikDurationToSeconds($sessDur) ?: ($defHrs * 3600))
             : ($defHrs * 3600);
         $valHours = $isUnlPkg ? 0 : max(1, (int) ceil($valSec / 3600));
 
@@ -999,9 +976,6 @@ class VoucherMonitorService
         }
 
         $fresh = $this->loadVoucherOrFail($voucherId);
-        if ($this->radius) {
-            $this->radius->syncVoucher($fresh);
-        }
 
         $this->auth->audit(
             (int) ($actor['id'] ?? 0),
@@ -1059,9 +1033,6 @@ class VoucherMonitorService
         }
 
         $this->closeOpenRadiusSessions((string) $v['code'], 'Admin-Delete', $now);
-        if ($this->radius) {
-            $this->radius->deleteVoucherRadius((string) $v['code']);
-        }
         $this->db->execute('DELETE FROM vouchers WHERE id = :id', [':id' => $voucherId]);
 
         if (($v['status'] ?? '') === 'unused' && !empty($v['reseller_id']) && !empty($v['is_kasbon']) && ($v['kasbon_status'] ?? '') === 'unpaid') {

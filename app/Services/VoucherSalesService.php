@@ -11,18 +11,15 @@ class VoucherSalesService
     private Database $db;
     private Auth $auth;
     private NotificationService $notifier;
-    private ?RadiusService $radius;
 
     public function __construct(
         Database $db,
         Auth $auth,
-        NotificationService $notifier,
-        ?RadiusService $radius = null
+        NotificationService $notifier
     ) {
         $this->db = $db;
         $this->auth = $auth;
         $this->notifier = $notifier;
-        $this->radius = $radius;
     }
 
     private function sanitizeDate(string $val): string
@@ -694,9 +691,6 @@ class VoucherSalesService
                         'kasbon_status'=> $kasbonStatus,
                     ];
                     $this->db->update('vouchers', $upd, 'id = :id', [':id' => (int) $cv['id']]);
-                    if ($this->radius) {
-                        $this->radius->syncVoucher(array_merge($cv, $upd));
-                    }
                     $soldRows[] = [
                         'id'       => (int) $cv['id'],
                         'code'     => (string) $cv['code'],
@@ -738,7 +732,7 @@ class VoucherSalesService
                 $valNum = max(1, (int) ($pkg['validity_days'] ?? 1));
                 $defHours = (($pkg['validity_unit'] ?? 'days') === 'hours') ? $valNum : ($valNum * 24);
                 $sessDur = (string) ($pkg['session_duration'] ?? '');
-                $parsedSec = $sessDur !== '' ? RadiusService::parseMikrotikDurationToSeconds($sessDur) : null;
+                $parsedSec = $sessDur !== '' ? MikroTikService::parseMikrotikDurationToSeconds($sessDur) : null;
                 $valSec = ($parsedSec && $parsedSec > 0) ? $parsedSec : ($defHours * 3600);
                 $hours = max(1, (int) ceil($valSec / 3600));
                 $profile = trim((string) ($pkg['mikrotik_profile'] ?? 'PROF-HS-24H')) ?: 'PROF-HS-24H';
@@ -806,9 +800,6 @@ class VoucherSalesService
                         'created_at'       => $now,
                     ];
                     $vid = (int) $this->db->insert('vouchers', $vData);
-                    if ($this->radius) {
-                        $this->radius->syncVoucher($vData);
-                    }
                     $soldRows[] = [
                         'id'       => $vid,
                         'code'     => $code,
@@ -937,7 +928,7 @@ class VoucherSalesService
         $valNum = max(1, (int) ($pkg['validity_days'] ?? 1));
         $defHours = (($pkg['validity_unit'] ?? 'days') === 'hours') ? $valNum : ($valNum * 24);
         $sessDur = (string) ($pkg['session_duration'] ?? '');
-        $parsedSec = $sessDur !== '' ? RadiusService::parseMikrotikDurationToSeconds($sessDur) : null;
+        $parsedSec = $sessDur !== '' ? MikroTikService::parseMikrotikDurationToSeconds($sessDur) : null;
         $valSec = ($parsedSec && $parsedSec > 0) ? $parsedSec : ($defHours * 3600);
         $hours = max(1, (int) ceil($valSec / 3600));
         $profile = trim((string) ($pkg['mikrotik_profile'] ?? 'PROF-HS-24H')) ?: 'PROF-HS-24H';
@@ -1015,9 +1006,6 @@ class VoucherSalesService
                     'created_at'              => $now,
                 ];
                 $this->db->insert('vouchers', $vData);
-                if ($this->radius) {
-                    $this->radius->syncVoucher($vData);
-                }
                 $codes[] = ['code' => $code, 'password' => $pass];
             }
 
@@ -1161,12 +1149,6 @@ class VoucherSalesService
             $upd['kasbon_paid_at'] = $now;
         }
         $this->db->update('vouchers', $upd, 'id = :id', [':id' => $voucherId]);
-        if ($this->radius) {
-            $fresh = $this->db->queryOne('SELECT * FROM vouchers WHERE id = :id', [':id' => $voucherId]);
-            if ($fresh) {
-                $this->radius->syncVoucher($fresh);
-            }
-        }
 
         $this->auth->audit(
             (int) ($actor['id'] ?? 0),
@@ -1214,13 +1196,6 @@ class VoucherSalesService
             'kasbon_status'=> 'none',
             'comment'      => trim(($v['comment'] ? $v['comment'] . ' | ' : '') . "Retur: {$cleanReason}"),
         ], 'id = :id', [':id' => $voucherId]);
-
-        if ($this->radius) {
-            $fresh = $this->db->queryOne('SELECT * FROM vouchers WHERE id = :id', [':id' => $voucherId]);
-            if ($fresh) {
-                $this->radius->syncVoucher($fresh);
-            }
-        }
 
         $this->auth->audit(
             (int) ($actor['id'] ?? 0),

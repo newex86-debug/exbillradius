@@ -19,20 +19,17 @@ class SmartBillingCycleService
     private Database $db;
     private BillingService $billing;
     private NotificationService $notifier;
-    private RadiusService $radius;
     private Auth $auth;
 
     public function __construct(
         Database $db,
         BillingService $billing,
         NotificationService $notifier,
-        RadiusService $radius,
         Auth $auth
     ) {
         $this->db = $db;
         $this->billing = $billing;
         $this->notifier = $notifier;
-        $this->radius = $radius;
         $this->auth = $auth;
     }
 
@@ -807,9 +804,8 @@ class SmartBillingCycleService
                     'resume_date' => null,
                     'suspend_reason' => '',
                 ], 'id = :id', [':id' => $dr['id']]);
-                $this->radius->syncCustomer((int) $dr['id']);
             }
-            $logItems[] = ['stage' => 'STAGE 7B • AUTO-RESUME CUTI', 'msg' => "{$dr['full_name']} otomatis aktif kembali (jadwal cuti selesai {$dr['resume_date']}) + Sync EXRadius"];
+            $logItems[] = ['stage' => 'STAGE 7B • AUTO-RESUME CUTI', 'msg' => "{$dr['full_name']} otomatis aktif kembali (jadwal cuti selesai {$dr['resume_date']})"];
         }
 
         // STAGE 7C: Auto-Expire Masa Gratis Berbatas Waktu (free_until < today -> kembali ke pelanggan berbayar)
@@ -829,7 +825,7 @@ class SmartBillingCycleService
             $logItems[] = ['stage' => 'STAGE 7C • MASA GRATIS SELESAI', 'msg' => "{$ef['full_name']} ({$ef['free_category']}) berakhir masa gratis {$ef['free_until']} → kembali berbayar"];
         }
 
-        // STAGE 7: Auto-Suspend (Isolated >= N days -> Suspended + EXRadius Auth-Type Reject)
+        // STAGE 7: Auto-Suspend (Isolated >= N days -> Suspended)
         if ($rules['cycle_auto_suspend_enabled']) {
             $longIsolated = $this->db->query(
                 "SELECT c.id, c.full_name, c.pppoe_username, c.isolated_at
@@ -840,10 +836,9 @@ class SmartBillingCycleService
             foreach ($longIsolated as $li) {
                 if (!$dryRun) {
                     $this->db->update('customers', ['status' => 'suspended', 'is_online' => 0], 'id = :id', [':id' => $li['id']]);
-                    $this->radius->syncCustomer((int) $li['id']);
                 }
                 $counts['customers_suspended']++;
-                $logItems[] = ['stage' => 'STAGE 7 • AUTO-SUSPEND', 'msg' => "{$li['full_name']} terisolir > {$rules['cycle_suspend_after_days']} hari → Suspended (RADIUS Reject)"];
+                $logItems[] = ['stage' => 'STAGE 7 • AUTO-SUSPEND', 'msg' => "{$li['full_name']} terisolir > {$rules['cycle_suspend_after_days']} hari → Suspended"];
             }
         }
 

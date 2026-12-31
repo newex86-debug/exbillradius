@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=11.85';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=11.86';
 
 // =========================================================================
 // 4. PAKET INTERNET & LAYANAN (MODERN ISP PACKAGE CONFIGURATION ENGINE)
@@ -559,7 +559,6 @@ function openPackageModal(existing = null, isDuplicate = false) {
                 <div id="pkgCustomProfFields" style="display:${useCustomProf ? 'block' : 'none'};margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
                     <span class="form-label" style="margin:0;">Nama Group &amp; IP Pool</span>
-                    <button type="button" id="btnPullMikrotikRes" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:10.5px;color:var(--accent);">⟳ Tarik Router</button>
                   </div>
                   <div id="comboPkgProfile" class="combo-wrap" style="margin-bottom:6px;">
                     <input id="pkgProfile" class="input mono" name="mikrotik_profile" autocomplete="off" value="${esc(p.mikrotik_profile || '')}" placeholder="PROF-CUSTOM-20M" style="font-size:12px;">
@@ -1239,7 +1238,6 @@ function openPackageModal(existing = null, isDuplicate = false) {
   const menuProf = document.getElementById('menuPkgProfile');
   const wrapPool = document.getElementById('comboPkgPool');
   const menuPool = document.getElementById('menuPkgPool');
-  const btnPullRes = document.getElementById('btnPullMikrotikRes');
 
   function renderProfileMenu(filterText = '') {
     const q = String(filterText || '').trim().toLowerCase();
@@ -1296,21 +1294,34 @@ function openPackageModal(existing = null, isDuplicate = false) {
     });
   }
 
-  async function loadRouterResources(notify = false) {
-    if (btnPullRes) { btnPullRes.disabled = true; btnPullRes.textContent = '⟳ Menarik...'; }
-    try {
-      const res = await api('router_resources');
-      const d = res.data || {};
-      _pkgProfilesRes = d.profiles || [];
-      _pkgPoolsRes = d.pools || [];
-      renderProfileMenu('');
-      renderPoolMenu('');
-      if (notify) toast(`Berhasil menarik ${_pkgProfilesRes.length} profil & ${_pkgPoolsRes.length} pool.`, 'success');
-    } catch (err) {
-      if (notify) toast(err.message, 'error');
-    } finally {
-      if (btnPullRes) { btnPullRes.disabled = false; btnPullRes.textContent = '⟳ Tarik Router'; }
-    }
+  function loadLocalPkgResources() {
+    const pkgs = state.cache.packages || [];
+    const profMap = new Map();
+    const poolMap = new Map([
+      ['POOL-PPPOE', { name: 'POOL-PPPOE', ranges: '10.10.0.2-10.10.15.254', category: 'pppoe' }],
+      ['POOL-HOTSPOT', { name: 'POOL-HOTSPOT', ranges: '10.20.0.2-10.20.7.254', category: 'hotspot' }],
+      ['POOL-DEDICATED', { name: 'POOL-DEDICATED', ranges: '103.145.20.2-103.145.20.254', category: 'dedicated' }],
+      ['POOL-ISOLIR', { name: 'POOL-ISOLIR', ranges: '172.16.99.2-172.16.99.254', category: 'isolir' }],
+    ]);
+    pkgs.forEach(pk => {
+      const prof = String(pk.mikrotik_profile || '').trim();
+      if (prof && !profMap.has(prof)) {
+        profMap.set(prof, {
+          name: prof,
+          type: pk.category || 'pppoe',
+          rate_limit: pk.mikrotik_rate_limit || `${pk.speed_up_mbps || 0}M/${pk.speed_down_mbps || 0}M`,
+          pool: pk.ip_pool || '',
+        });
+      }
+      const pl = String(pk.ip_pool || '').trim();
+      if (pl && !poolMap.has(pl)) {
+        poolMap.set(pl, { name: pl, ranges: '-', category: pk.category || 'pppoe' });
+      }
+    });
+    _pkgProfilesRes = Array.from(profMap.values());
+    _pkgPoolsRes = Array.from(poolMap.values());
+    renderProfileMenu('');
+    renderPoolMenu('');
   }
 
   document.getElementById('btnToggleProfCombo').addEventListener('click', (ev) => {
@@ -1333,10 +1344,9 @@ function openPackageModal(existing = null, isDuplicate = false) {
   elPool.addEventListener('focus', () => { wrapProf.classList.remove('open'); renderPoolMenu(elPool.value); wrapPool.classList.add('open'); });
   elPool.addEventListener('input', () => { renderPoolMenu(elPool.value); wrapPool.classList.add('open'); });
   elPool.addEventListener('blur', () => setTimeout(() => wrapPool.classList.remove('open'), 160));
-  btnPullRes.addEventListener('click', () => loadRouterResources(true));
 
   syncPkgUi(false);
-  loadRouterResources(false);
+  loadLocalPkgResources();
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
