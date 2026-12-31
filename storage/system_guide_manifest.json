@@ -1,9 +1,9 @@
 {
-    "app_version": "11.76",
+    "app_version": "11.77",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-31 20:24:39",
-    "fingerprint": "4f327527f671",
-    "latest_mtime": "2026-12-31 20:22:34",
+    "generated_at": "2026-12-31 20:39:59",
+    "fingerprint": "1e4badb6e0b4",
+    "latest_mtime": "2026-12-31 20:39:56",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
