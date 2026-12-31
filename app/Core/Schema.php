@@ -3,7 +3,7 @@ namespace App\Core;
 
 class Schema
 {
-    public const SCHEMA_VERSION = '2026_12_30_006_voucher_cashbook_sync';
+    public const SCHEMA_VERSION = '2027_01_01_001_exradius_multiwan';
     /** @var array<string, bool> */
     private static array $initializedDbs = [];
 
@@ -1191,6 +1191,14 @@ class Schema
         self::ensureColumnExists($db, 'routers', 'backup_last_sync', $isMysql ? 'DATETIME NULL' : 'TEXT NULL');
         self::ensureColumnExists($db, 'routers', 'last_status_note', $isMysql ? "VARCHAR(200) DEFAULT ''" : "TEXT DEFAULT ''");
         self::ensureColumnExists($db, 'routers', 'last_latency_ms', $isMysql ? 'DECIMAL(8,2) DEFAULT 0' : 'REAL DEFAULT 0');
+        self::ensureColumnExists($db, 'routers', 'wan_mode', $isMysql ? "VARCHAR(40) DEFAULT 'single'" : "TEXT DEFAULT 'single'");
+        self::ensureColumnExists($db, 'routers', 'wan_gw_1', $isMysql ? "VARCHAR(80) DEFAULT ''" : "TEXT DEFAULT ''");
+        self::ensureColumnExists($db, 'routers', 'wan_gw_2', $isMysql ? "VARCHAR(80) DEFAULT ''" : "TEXT DEFAULT ''");
+        self::ensureColumnExists($db, 'routers', 'wan_gw_3', $isMysql ? "VARCHAR(80) DEFAULT ''" : "TEXT DEFAULT ''");
+        self::ensureColumnExists($db, 'nas', 'wan_mode', $isMysql ? "VARCHAR(40) DEFAULT 'single'" : "TEXT DEFAULT 'single'");
+        self::ensureColumnExists($db, 'nas', 'wan_gw_1', $isMysql ? "VARCHAR(80) DEFAULT ''" : "TEXT DEFAULT ''");
+        self::ensureColumnExists($db, 'nas', 'wan_gw_2', $isMysql ? "VARCHAR(80) DEFAULT ''" : "TEXT DEFAULT ''");
+        self::ensureColumnExists($db, 'nas', 'wan_gw_3', $isMysql ? "VARCHAR(80) DEFAULT ''" : "TEXT DEFAULT ''");
 
         $count = $db->queryOne('SELECT COUNT(*) AS c FROM users');
         if ((int) ($count['c'] ?? 0) === 0) {

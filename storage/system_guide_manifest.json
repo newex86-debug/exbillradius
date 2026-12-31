@@ -1,12 +1,12 @@
 {
-    "app_version": "11.88",
+    "app_version": "11.90",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2027-01-01 01:34:51",
-    "fingerprint": "eac6a7591b9d",
-    "latest_mtime": "2027-01-01 01:25:53",
-    "service_count": 19,
+    "generated_at": "2027-01-01 01:50:43",
+    "fingerprint": "1f82e1b15e6a",
+    "latest_mtime": "2027-01-01 01:50:41",
+    "service_count": 22,
     "route_files": 7,
-    "view_count": 27,
+    "view_count": 28,
     "recent_modules": {
         "system_core": "v11.88",
         "customer_billing": "v11.86"

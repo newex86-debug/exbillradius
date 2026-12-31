@@ -54,6 +54,12 @@ class Container
         $c->singleton('auth', fn (self $c): Auth => new Auth($c->get('db')));
         $c->singleton('notifier', fn (self $c): \App\Services\NotificationService => new \App\Services\NotificationService($c->get('db')));
         $c->singleton('brandingSvc', fn (self $c): \App\Services\BrandingService => new \App\Services\BrandingService($c->get('db')));
+        $c->singleton('radiusSvc', fn (self $c): \App\Services\RadiusService => new \App\Services\RadiusService($c->get('db')));
+        $c->singleton('routerSvc', fn (self $c): \App\Services\RouterManagementService => new \App\Services\RouterManagementService(
+            $c->get('db'),
+            $c->get('auth'),
+            $c->get('radiusSvc')
+        ));
         $c->singleton('ontStockSvc', fn (self $c): \App\Services\OntStockService => new \App\Services\OntStockService($c->get('db'), $c->get('auth')));
         $c->singleton('billing', fn (self $c): \App\Services\BillingService => new \App\Services\BillingService(
             $c->get('db'),
@@ -138,7 +144,13 @@ class Container
         ));
         $c->singleton('netCtrl', fn (self $c): \App\Controllers\NetworkController => new \App\Controllers\NetworkController(
             $c->get('db'),
-            $c->get('auth')
+            $c->get('auth'),
+            $c->get('routerSvc')
+        ));
+        $c->singleton('radCtrl', fn (self $c): \App\Controllers\RadiusController => new \App\Controllers\RadiusController(
+            $c->get('db'),
+            $c->get('auth'),
+            $c->get('radiusSvc')
         ));
         $c->singleton('opsCtrl', fn (self $c): \App\Controllers\OperationsController => new \App\Controllers\OperationsController(
             $c->get('db'),

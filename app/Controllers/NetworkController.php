@@ -4,18 +4,23 @@ namespace App\Controllers;
 use App\Core\Auth;
 use App\Core\Database;
 use App\Core\Response;
+use App\Services\RadiusService;
+use App\Services\RouterManagementService;
 
 class NetworkController
 {
     private Database $db;
     private Auth $auth;
+    private RouterManagementService $routerSvc;
 
     public function __construct(
         Database $db,
-        Auth $auth
+        Auth $auth,
+        ?RouterManagementService $routerSvc = null
     ) {
         $this->db = $db;
         $this->auth = $auth;
+        $this->routerSvc = $routerSvc ?? new RouterManagementService($db, $auth, new RadiusService($db));
     }
 
     /**
@@ -885,5 +890,90 @@ class NetworkController
             'longitude' => $update['longitude'],
             'maps_url' => !$clear ? "https://maps.google.com/?q={$update['latitude']},{$update['longitude']}" : null,
         ], $clear ? "Koordinat GPS {$label} berhasil direset." : "Koordinat GPS {$label} berhasil disimpan.");
+    }
+
+    // --- DATA ROUTER MIKROTIK & AUTO-FAILOVER BACKUP ---
+    public function routersOverview(?int $popScope = null): never
+    {
+        Response::ok($this->routerSvc->getOverview($popScope));
+    }
+
+    public function routerResources(?int $popScope = null): never
+    {
+        Response::ok($this->routerSvc->listLightResources($popScope));
+    }
+
+    public function saveRouter(array $actor, ?int $popScope = null): never
+    {
+        try {
+            $res = $this->routerSvc->saveRouter(Response::input(), $actor, $popScope);
+            $r = $res['router'] ?? [];
+            $this->auth->audit((int) $actor['id'], (string) $actor['full_name'], 'ROUTER_SAVE', "Simpan Router MikroTik {$r['name']} ({$r['host']})", 'routers', (int) ($res['id'] ?? 0));
+            Response::ok($res, "Data Router '{$r['name']}' berhasil disimpan & disinkronkan ke EXRadius NAS.");
+        } catch (\InvalidArgumentException $e) {
+            Response::error($e->getMessage(), 422);
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 400);
+        }
+    }
+
+    public function deleteRouter(int $id, array $actor): never
+    {
+        try {
+            $this->routerSvc->deleteRouter($id, $actor);
+            $this->auth->audit((int) $actor['id'], (string) $actor['full_name'], 'ROUTER_DELETE', "Menghapus Router MikroTik #{$id}", 'routers', $id);
+            Response::ok(null, 'Data Router MikroTik berhasil dihapus.');
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function testRouter(int $id, array $actor): never
+    {
+        try {
+            $res = $this->routerSvc->testRouter($id);
+            Response::ok($res, $res['message']);
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 404);
+        }
+    }
+
+    public function testAllRouters(array $actor, ?int $popScope = null): never
+    {
+        $res = $this->routerSvc->testAllRouters($popScope);
+        Response::ok($res, "Cek koneksi router selesai ({$res['online']}/{$res['tested']} Online).");
+    }
+
+    public function syncBackupSecrets(int $id, array $actor): never
+    {
+        try {
+            $res = $this->routerSvc->syncBackupSecrets($id, $actor);
+            $this->auth->audit((int) $actor['id'], (string) $actor['full_name'], 'ROUTER_BACKUP_SYNC', $res['message'], 'routers', $id);
+            Response::ok($res, $res['message']);
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 404);
+        }
+    }
+
+    public function toggleLocalFailover(int $id, array $actor): never
+    {
+        try {
+            $res = $this->routerSvc->toggleLocalFailover($id, $actor);
+            $this->auth->audit((int) $actor['id'], (string) $actor['full_name'], 'ROUTER_LOCAL_FAILOVER', $res['message'], 'routers', $id);
+            Response::ok($res, $res['message']);
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 404);
+        }
+    }
+
+    public function toggleAutoFailover(int $id, array $actor): never
+    {
+        try {
+            $res = $this->routerSvc->toggleAutoFailover($id, $actor);
+            $this->auth->audit((int) $actor['id'], (string) $actor['full_name'], 'ROUTER_AUTO_FAILOVER', $res['message'], 'routers', $id);
+            Response::ok($res, $res['message']);
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 404);
+        }
     }
 }

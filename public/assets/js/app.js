@@ -63,6 +63,10 @@ window.App = (() => {
     finance:      ['Keuangan & Buku Kas Global', 'Saldo Multi-Akun Kas & Bank, Mutasi Keluar-Masuk, Transfer Internal & Laporan Laba Rugi'],
     global_cashbook: ['Keuangan & Buku Kas Global', 'Saldo Multi-Akun Kas & Bank, Mutasi Keluar-Masuk, Transfer Internal & Laporan Laba Rugi'],
     tax_report:   ['Laporan PPN, BHP & USO ISP', 'Rekonsiliasi PPN Keluaran/Masukan, Perhitungan BHP Telekomunikasi 0,5% & Kontribusi USO 1,25% Komdigi'],
+    radius:       ['Mikrotik (NAS EXRadius)', 'Generator Script RouterOS v6/v7 & Multi-WAN 2+ ISP, Manajemen Klien NAS & OpenVPN Tunnel'],
+    routers:      ['Data Router MikroTik', 'Inventaris Router, Coverage Area, Port API/Winbox, PIC & Backup Auto-Failover'],
+    radius_online:['Pengguna Online (EXRadius)', 'Monitor Sesi Aktif PPPoE/Hotspot via EXRadius RadAcct, Trafik & CoA Disconnect'],
+    radius_logs:  ['Log Autentikasi (RADIUS)', 'Riwayat Login Access-Accept & Access-Reject Real-Time, Diagnosa & Export CSV'],
     ftth:         ['Data Jaringan ODP (FTTH)', 'Kapasitas Socket Port Fisik, VLAN OLT, Alokasi Pelanggan & Peta Topologi Serat Optik'],
     radar_tikor:  ['Radar Tikor (ODP, Pelanggan & Terdekat)', 'Peta Koordinat GPS ODP FTTH, Pelanggan Aktif, Cluster Belum Bayar & Pencari Radius Terdekat'],
     vouchers:      ['Hotspot & Voucher Generator', 'Cetak Batch Voucher WiFi Hotspot, Manajemen Profil & Laporan Penjualan'],
@@ -572,15 +576,16 @@ window.App = (() => {
 
   async function prefetchReferenceData() {
     try {
-      const [popsRes, pkgs, odps, mRef] = await Promise.all([
+      const [popsRes, pkgs, rtrs, odps, mRef] = await Promise.all([
         api('pops'),
         api('packages'),
+        api('router_resources').catch(() => null),
         api('odps'),
         api('master_references').catch(() => null),
       ]);
       state.cache.pops = (popsRes.data && popsRes.data.items) || [];
       state.cache.packages = pkgs.data || [];
-      state.cache.routers = [];
+      state.cache.routers = (rtrs && rtrs.data) || [];
       state.cache.odps = odps.data || [];
       if (mRef && mRef.data) {
         state.cache.areas = mRef.data.areas || [];
@@ -815,8 +820,8 @@ window.App = (() => {
 
   function resolveSidebarRoute(route) {
     if (route === 'bookings_activated') return 'bookings_ready';
-    if (['network_hub', 'radius', 'routers', 'noc'].includes(route)) return 'ftth';
-    if (['ftth', 'radar_tikor'].includes(route)) return route;
+    if (['network_hub', 'noc'].includes(route)) return 'radius';
+    if (['radius', 'routers', 'radius_online', 'radius_logs', 'ftth', 'radar_tikor'].includes(route)) return route;
     if (['intelligence', 'whatsapp', 'migration'].includes(route)) return 'settings';
     if (['payroll', 'incentives_deductions'].includes(route)) return 'dashboard';
     if (route === 'system_hub') return (state.lastSystemRoute && ['settings', 'saas_manager'].includes(state.lastSystemRoute)) ? state.lastSystemRoute : 'settings';
@@ -969,12 +974,15 @@ window.App = (() => {
   async function navigate(route) {
     const host = document.getElementById('dashboardMain');
     if (!host || !state.user) return;
+    if (window.Views && typeof window.Views.stopRadiusTimers === 'function') {
+      window.Views.stopRadiusTimers();
+    }
     const revision = ++navigationRevision;
     if (route === 'bookings') {
       route = state.lastBookingRoute || 'bookings_all';
     }
-    if (['network_hub', 'radius', 'routers', 'noc'].includes(route)) {
-      route = (state.lastNetworkRoute && ['ftth', 'radar_tikor'].includes(state.lastNetworkRoute)) ? state.lastNetworkRoute : 'ftth';
+    if (['network_hub', 'noc'].includes(route)) {
+      route = (state.lastNetworkRoute && ['radius', 'routers', 'radius_online', 'radius_logs', 'ftth', 'radar_tikor'].includes(state.lastNetworkRoute)) ? state.lastNetworkRoute : 'radius';
     }
     if (['intelligence', 'whatsapp', 'migration'].includes(route)) {
       route = 'settings';
@@ -998,7 +1006,7 @@ window.App = (() => {
     state.route = effectiveRoute;
     if (effectiveRoute.startsWith('bookings_')) {
       state.lastBookingRoute = effectiveRoute;
-    } else if (['ftth', 'radar_tikor'].includes(sidebarRoute)) {
+    } else if (['radius', 'routers', 'radius_online', 'radius_logs', 'ftth', 'radar_tikor'].includes(sidebarRoute)) {
       state.lastNetworkRoute = sidebarRoute;
     } else if (['settings', 'saas_manager'].includes(sidebarRoute)) {
       state.lastSystemRoute = sidebarRoute;

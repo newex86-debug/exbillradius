@@ -63,7 +63,7 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                 vouchers: 'voucher_hub', voucher_monitor: 'voucher_hub', voucher_sales: 'voucher_hub', voucher_expired: 'voucher_hub', free_vouchers: 'voucher_hub',
                 reseller_partners: 'mitra_hub', biller_master: 'mitra_hub', reseller_topups: 'mitra_hub',
                 reseller_billing: 'reseller_billing_hub', reseller_settlements: 'reseller_billing_hub', voucher_finance: 'reseller_billing_hub',
-                  radius: 'ftth', routers: 'ftth', network_hub: 'ftth', noc: 'ftth',
+                  network_hub: 'radius', noc: 'radius',
                   intelligence: 'settings', whatsapp: 'settings', migration: 'settings',
                   payroll: 'dashboard', incentives_deductions: 'dashboard',
                 master_data: 'master_hub', packages: 'master_hub',
@@ -74,12 +74,12 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                 try {
                     const storedTabs = JSON.parse(sessionStorage.getItem('vizbill_hub_tabs') || '{}');
                     if (sbR === 'network_hub') {
-                        sbR = ['ftth', 'radar_tikor'].includes(storedTabs.network_hub) ? storedTabs.network_hub : 'ftth';
+                        sbR = ['radius', 'routers', 'radius_online', 'radius_logs', 'ftth', 'radar_tikor'].includes(storedTabs.network_hub) ? storedTabs.network_hub : 'radius';
                     } else {
                         sbR = ['settings', 'saas_manager'].includes(storedTabs.system_hub) ? storedTabs.system_hub : 'settings';
                     }
                 } catch (_) {
-                    sbR = sbR === 'network_hub' ? 'ftth' : 'settings';
+                    sbR = sbR === 'network_hub' ? 'radius' : 'settings';
                 }
             }
             const nav = document.getElementById('sidebarNav');
@@ -121,11 +121,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.88'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.88'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.90'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.90'),
             ]);
             if (runtime.signal.aborted) return;
-            await import(/* @vite-ignore */ assets + '/views.js?v=11.88');
+            await import(/* @vite-ignore */ assets + '/views.js?v=11.90');
 
             if (!runtime.signal.aborted) {
                 await window.App.boot(runtime.signal, initialAuth);
@@ -315,13 +315,30 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                     </div>
                   </div>
 
-                  {/* Group 4: Jaringan & Peta FTTH */}
+                  {/* Group 4: Jaringan & EXRadius */}
                   <div className="nav-group" data-group="network">
                     <button type="button" className="nav-group-toggle" onClick={() => window.App.toggleNavGroup('network')}>
-                      <span className="nav-group-title"><span className="nav-group-dot"></span>Jaringan &amp; Peta FTTH</span>
+                      <span className="nav-group-title"><span className="nav-group-dot"></span>Jaringan &amp; EXRadius</span>
                       <svg className="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
                     </button>
                     <div className="nav-group-items">
+                      <button className="nav-item" data-route="radius" data-search="mikrotik nas exradius script generator multi wan failover vpn coa">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>
+                        <span className="nav-text">Mikrotik (NAS EXRadius)</span>
+                        <span className="nav-pill">AAA</span>
+                      </button>
+                      <button className="nav-item" data-route="routers" data-search="data router mikrotik winbox api port pic failover mirror backup">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="4" width="20" height="7" rx="2"/><rect x="2" y="13" width="20" height="7" rx="2"/><line x1="6" y1="7.5" x2="6.01" y2="7.5"/><line x1="6" y1="16.5" x2="6.01" y2="16.5"/></svg>
+                        <span className="nav-text">Data Router MikroTik</span>
+                      </button>
+                      <button className="nav-item" data-route="radius_online" data-search="pengguna online exradius pppoe hotspot radacct coa disconnect traffic">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+                        <span className="nav-text">Pengguna Online (EXRadius)</span>
+                      </button>
+                      <button className="nav-item" data-route="radius_logs" data-search="log autentikasi radius radpostauth access accept reject password">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                        <span className="nav-text">Log Autentikasi (RADIUS)</span>
+                      </button>
                       <button className="nav-item" data-route="ftth" data-search="data jaringan odp peta ftth olt socket port fisik vlan redaman optik">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M12 7.5V12l-6 3.5M12 12l6 3.5"/></svg>
                         <span className="nav-text">Data Jaringan ODP</span>

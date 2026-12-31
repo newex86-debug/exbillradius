@@ -2,9 +2,9 @@
  * VizBill — Modular ES View Loader & Lazy Registry Bridge
  * Splits the 11 domain modules cleanly into assets/js/views/*.js with on-demand browser caching.
  */
-import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.88';
+import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.90';
 
-const VERSION = '11.88';
+const VERSION = '11.90';
 const VIEWS_BASE = new URL('./views/', import.meta.url).href;
 const METHOD_TO_MODULE = {
     "dashboard": "dashboard.js",
@@ -117,6 +117,50 @@ const METHOD_TO_MODULE = {
     "toggleVipExempt": "invoices.js",
     "ftth": "network.js",
     "radar_tikor": "radar_tikor.js",
+    "radius": "radius.js",
+    "onScriptControlChange": "radius.js",
+    "setScriptSnippet": "radius.js",
+    "refreshGeneratedScript": "radius.js",
+    "copyActiveRadiusScript": "radius.js",
+    "selectNasForScript": "radius.js",
+    "toggleNasSecret": "radius.js",
+    "syncAllRadius": "radius.js",
+    "applyNasRadius": "radius.js",
+    "testNasOne": "radius.js",
+    "testAllNasRadius": "radius.js",
+    "regenerateNasSecret": "radius.js",
+    "deleteNas": "radius.js",
+    "openNasModal": "radius.js",
+    "openNasModalById": "radius.js",
+    "openRadiusServerModal": "radius.js",
+    "routers": "radius.js",
+    "openRouterModal": "radius.js",
+    "openRouterModalById": "radius.js",
+    "quickCreateAreaForRouter": "radius.js",
+    "openRouterScript": "radius.js",
+    "testRouterOne": "radius.js",
+    "testAllRoutersNow": "radius.js",
+    "syncRouterBackup": "radius.js",
+    "toggleRouterLocalFailover": "radius.js",
+    "toggleRouterAutoFailover": "radius.js",
+    "deleteRouterItem": "radius.js",
+    "radius_online": "radius.js",
+    "applyOnlineFilters": "radius.js",
+    "setOnlineAutoRefresh": "radius.js",
+    "disconnectRadiusUser": "radius.js",
+    "radius_logs": "radius.js",
+    "applyLogsFilters": "radius.js",
+    "goLogsPage": "radius.js",
+    "setLogsAutoRefresh": "radius.js",
+    "toggleAllLogPasswords": "radius.js",
+    "toggleLogPassword": "radius.js",
+    "toggleLogSelect": "radius.js",
+    "toggleAllLogsSelect": "radius.js",
+    "openLogDetailModal": "radius.js",
+    "deleteSingleRadiusLog": "radius.js",
+    "deleteSelectedRadiusLogs": "radius.js",
+    "clearAllRadiusLogs": "radius.js",
+    "stopRadiusTimers": "radius.js",
     "openRadarCoordModal": "radar_tikor.js",
     "radarSetCenter": "radar_tikor.js",
     "radarOpenWaTagih": "radar_tikor.js",
