@@ -8,6 +8,8 @@ use App\Services\MikroTikScriptService;
 use App\Services\MikroTikService;
 use App\Services\RadiusService;
 use App\Services\RemoteOntService;
+use App\Services\VpnAddressService;
+use DomainException;
 
 class NetworkController
 {
@@ -71,6 +73,27 @@ class NetworkController
         ]);
     }
 
+    public function previewVpnIp(array $actor, ?int $popScope = null): never
+    {
+        if (!in_array($actor['role'] ?? '', ['superadmin', 'admin'], true)) {
+            Response::error('Alamat otomatis hanya tersedia untuk admin.', 403);
+        }
+        if (!class_exists(VpnAddressService::class)) {
+            Response::error('Layanan pool IP server VPN belum tersedia di environment ini.', 503);
+        }
+        $id = (int) ($_GET['id'] ?? 0);
+        $router = $id ? $this->db->queryOne('SELECT * FROM routers WHERE id = :id', [':id' => $id]) : null;
+        if ($id && (!$router || ($popScope && (int) $router['pop_id'] !== $popScope))) {
+            Response::error('Router tidak ditemukan.', 404);
+        }
+        try {
+            $ip = (new VpnAddressService($this->db))->propose((string) ($_GET['vpn_type'] ?? ''), $router);
+        } catch (DomainException $e) {
+            Response::error($e->getMessage(), (int) $e->getCode() ?: 422);
+        }
+        Response::ok(['ip' => $ip]);
+    }
+
     public function saveRouter(array $actor, ?int $popScope = null): never
     {
         $in = Response::input();
@@ -96,13 +119,30 @@ class NetworkController
         $host = $connType === 'vpn'
             ? ($vpnIp !== '' ? $vpnIp : $rawHost)
             : ($publicIp !== '' ? $publicIp : $rawHost);
-        if ($name === '' || $host === '') {
+        $managed = $connType === 'vpn' && !empty($in['vpn_ip_auto']);
+        if ($name === '' || ($host === '' && !$managed)) {
             Response::error('Nama router dan alamat IP (' . ($connType === 'vpn' ? 'IP Tunnel VPN' : 'IP Public') . ') wajib diisi.');
         }
 
         $existing = $id ? $this->db->queryOne('SELECT * FROM routers WHERE id = :id', [':id' => $id]) : null;
-        if ($id && !$existing) {
+        if ($id && (!$existing || ($popScope && (int) $existing['pop_id'] !== $popScope))) {
             Response::error('Router tidak ditemukan.', 404);
+        }
+        if ($managed && !in_array($actor['role'] ?? '', ['superadmin', 'admin'], true)) {
+            Response::error('Alamat otomatis hanya tersedia untuk admin.', 403);
+        }
+        $vpnAccount = ($managed && in_array($vpnType, ['sstp', 'openvpn'], true))
+            ? strtolower(trim((string) ($in['vpn_account'] ?? '')))
+            : null;
+        if ($managed && class_exists(VpnAddressService::class)) {
+            try {
+                $vpnIp = (new VpnAddressService($this->db))->propose($vpnType, $existing, (string) ($vpnAccount ?? ''), true);
+                $host = $vpnIp;
+            } catch (DomainException $e) {
+                Response::error($e->getMessage(), (int) $e->getCode() ?: 422);
+            }
+        } elseif ($managed && $host === '') {
+            Response::error('Isi IP Tunnel VPN manual jika pool VPN otomatis tidak aktif.', 422);
         }
         if (!$id) {
             try {
@@ -165,6 +205,8 @@ class NetworkController
             'connection_type' => $connType,
             'vpn_type' => $connType === 'vpn' ? $vpnType : '',
             'vpn_ip' => $vpnIp !== '' ? $vpnIp : null,
+            'vpn_ip_auto' => (int) $managed,
+            'vpn_account' => $vpnAccount,
             'public_ip' => $publicIp !== '' ? $publicIp : null,
             'ros_version' => MikroTikScriptService::normalizeVersionKey($in['ros_version'] ?? 'auto', 'auto'),
             'api_port' => $apiPort,
