@@ -1,18 +1,38 @@
 {
-    "app_version": "11.93",
+    "app_version": "11.94",
     "schema_version": "2027_01_01_003_olt_remote_suite",
-    "generated_at": "2027-01-01 02:38:35",
-    "fingerprint": "25a304fd2efc",
-    "latest_mtime": "2027-01-01 02:38:34",
+    "generated_at": "2027-01-01 02:44:04",
+    "fingerprint": "d4f78f1d3f26",
+    "latest_mtime": "2027-01-01 02:44:02",
     "service_count": 24,
     "route_files": 7,
     "view_count": 30,
     "recent_modules": {
+        "customer_billing": "v11.93",
         "biller_ppob": "v11.92",
-        "cashbook_audit": "v11.91",
-        "system_core": "v11.90"
+        "cashbook_audit": "v11.91"
     },
     "commits": [
+        {
+            "hash": "02e3e0a",
+            "version": "v11.93",
+            "date": "2027-01-01 02:39",
+            "title": "v11.93: Smart EPON & GPON OLT Mode Selector, Tech Specs & ONT Provisioning Engine",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Controllers/NetworkController.php",
+                "app/Routes/network.php",
+                "app/Services/OltRemoteService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js"
+            ]
+        },
         {
             "hash": "6a1f765",
             "version": "v11.92",
@@ -277,27 +297,6 @@
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "31f8a52",
-            "version": "v11.78",
-            "date": "2026-12-31 21:01",
-            "title": "v11.78: deduplicate Master Data sub-tabs & clarify Network & NOC labels",
-            "modules": [
-                "customer_billing",
-                "biller_ppob",
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js",
-                "assets/js/views/finance.js"
             ]
         }
     ]

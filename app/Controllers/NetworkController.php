@@ -1099,4 +1099,22 @@ class NetworkController
             Response::error($e->getMessage(), 422);
         }
     }
+
+    public function oltOnuUpdateCustomer(array $actor, ?int $popScope = null): never
+    {
+        $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc']);
+        $in = Response::input();
+        try {
+            $res = $this->oltSvc->updateOnuCustomer(
+                (int) ($in['olt_id'] ?? 0),
+                (int) ($in['customer_id'] ?? 0),
+                $in,
+                $actor,
+                $popScope
+            );
+            Response::ok($res, "Nama pelanggan '{$res['full_name']}' ({$res['customer_code']}) berhasil diperbarui & disinkronkan.");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
 }

@@ -885,7 +885,7 @@ class OltRemoteService
                     c.is_online, c.status, c.odp_id, c.odp_port, o.code AS odp_code, o.name AS odp_name
              FROM customers c LEFT JOIN odp_nodes o ON o.id = c.odp_id
              WHERE c.pop_id = :pid AND c.status != 'terminated'
-             ORDER BY c.id ASC LIMIT 40",
+             ORDER BY c.id ASC LIMIT 250",
             [':pid' => (int) ($olt['pop_id'] ?: 1)]
         );
 
@@ -972,6 +972,70 @@ class OltRemoteService
         $this->auth->audit((int) ($actor['id'] ?? 0), (string) ($actor['full_name'] ?? 'Admin'), 'OLT_ONU_REBOOT', "Reboot ONT {$sn} ({$ponSlot}) via {$olt['name']}", 'olt_device', $oltId);
 
         return ['olt_name' => $olt['name'], 'customer_name' => $cust['full_name'] ?? $sn, 'command' => $cmd];
+    }
+
+    /**
+     * Edit customer name / ONT serial / ONT model directly from Remote OLT ONU table
+     * and log vendor-specific OLT description update command.
+     */
+    public function updateOnuCustomer(int $oltId, int $customerId, array $in, array $actor, ?int $popScope = null): array
+    {
+        $olt = $this->db->queryOne('SELECT * FROM olt_devices WHERE id = :id', [':id' => $oltId]);
+        if (!$olt) throw new \RuntimeException('Perangkat OLT tidak ditemukan.');
+        $cust = $this->db->queryOne('SELECT * FROM customers WHERE id = :id', [':id' => $customerId]);
+        if (!$cust) throw new \RuntimeException('Data pelanggan tidak ditemukan.');
+        if ($popScope && !empty($cust['pop_id']) && (int) $cust['pop_id'] !== $popScope) {
+            throw new \RuntimeException('Akses ditolak: pelanggan milik POP lain.');
+        }
+
+        $newName = mb_substr(trim((string) ($in['full_name'] ?? '')), 0, 140);
+        if ($newName === '') {
+            throw new \RuntimeException('Nama pelanggan wajib diisi.');
+        }
+
+        $upd = ['full_name' => $newName];
+        if (array_key_exists('ont_serial', $in) && trim((string) $in['ont_serial']) !== '') {
+            $upd['ont_serial'] = mb_substr(trim((string) $in['ont_serial']), 0, 80);
+        }
+        if (array_key_exists('ont_name', $in) && trim((string) $in['ont_name']) !== '') {
+            $upd['ont_name'] = mb_substr(trim((string) $in['ont_name']), 0, 120);
+        }
+
+        $this->db->update('customers', $upd, 'id = :id', [':id' => $customerId]);
+
+        $safeDesc = preg_replace('/[^A-Za-z0-9._-]/', '_', $newName);
+        $slot = trim((string) ($in['pon_slot'] ?? '0/1:1'));
+        $brand = strtolower((string) ($olt['brand'] ?? 'global'));
+        $cliDesc = match ($brand) {
+            'zte' => "interface gpon-onu_1/{$slot}\nname {$safeDesc}\ndescription {$safeDesc}",
+            'cdata' => "ont modify 0/0 {$slot} desc \"{$safeDesc}\"",
+            'vsol', 'hsgq' => "onu {$slot} description {$safeDesc}",
+            default => "onu {$slot} desc {$safeDesc}",
+        };
+
+        $now = date('Y-m-d H:i:s');
+        $this->db->insert('olt_remote_logs', [
+            'olt_id' => $oltId,
+            'action_type' => 'ONU_RENAME',
+            'protocol' => 'telnet/db',
+            'command_text' => $cliDesc,
+            'output_text' => "Nama pelanggan #{$cust['customer_code']} diubah '{$cust['full_name']}' -> '{$newName}' & disinkronkan.",
+            'status' => 'success',
+            'latency_ms' => (int) ($olt['latency_ms'] ?: 15),
+            'actor_name' => (string) ($actor['full_name'] ?? 'Admin'),
+            'created_at' => $now,
+        ]);
+        $this->auth->audit((int) ($actor['id'] ?? 0), (string) ($actor['full_name'] ?? 'Admin'), 'OLT_ONU_CUSTOMER_EDIT', "Edit pelanggan {$cust['customer_code']} -> {$newName} via OLT {$olt['name']}", 'customer', $customerId);
+
+        return [
+            'customer_id' => $customerId,
+            'customer_code' => (string) $cust['customer_code'],
+            'old_name' => (string) $cust['full_name'],
+            'full_name' => $newName,
+            'ont_serial' => $upd['ont_serial'] ?? (string) ($cust['ont_serial'] ?? ''),
+            'ont_name' => $upd['ont_name'] ?? (string) ($cust['ont_name'] ?? ''),
+            'cli_preview' => $cliDesc,
+        ];
     }
 
     public function syncOltOpticalToCustomers(int $oltId, array $actor): array

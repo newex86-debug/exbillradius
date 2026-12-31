@@ -43,6 +43,7 @@ return static function (Router $router): void {
     $router->authRoute('olt_nat_script', fn (Container $c) => $c->get('netCtrl')->oltNatScript());
     $router->authRoute('olt_exec_cli', fn (Container $c, array $actor) => $c->get('netCtrl')->oltExecCli($actor));
     $router->authRoute('olt_onu_reboot', fn (Container $c, array $actor) => $c->get('netCtrl')->oltOnuReboot($actor));
+    $router->authRoute('olt_onu_update_customer', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->oltOnuUpdateCustomer($actor, $popScope));
     $router->authRoute('olt_sync_optical', fn (Container $c, array $actor) => $c->get('netCtrl')->oltSyncOptical($actor));
     $router->authRoute('olt_provision_script', fn (Container $c) => $c->get('netCtrl')->oltProvisionScript());
 

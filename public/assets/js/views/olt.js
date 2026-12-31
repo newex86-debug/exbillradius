@@ -1,4 +1,4 @@
-import { api, esc, escJs, opticalBadge, toast, openModal, closeModal, copyCode } from './shared.js?v=11.93';
+import { api, esc, escJs, opticalBadge, toast, openModal, closeModal, copyCode } from './shared.js?v=11.94';
 
 // =========================================================================
 // REMOTE OLT MULTI-BRAND MANAGER (EPON & GPON • HIOSO, HISFOCUS, VSOL, HSGQ, ZTE, CDATA, GLOBAL)
@@ -13,6 +13,9 @@ let _oltState = {
   detailCache: null,
   cliHistory: [],
   provScript: '',
+  onuPonFilter: 'all',
+  onuSearch: '',
+  onuStatusFilter: 'all',
 };
 
 const BRAND_ORDER = ['hioso', 'hisfocus', 'vsol', 'hsgq', 'zte', 'cdata', 'global'];
@@ -504,12 +507,21 @@ async function openOltConsoleModal(id, tab = 'console') {
   _oltState.activeOltId = Number(id);
   _oltState.detailTab = tab;
   _oltState.provScript = '';
+  _oltState.onuPonFilter = 'all';
+  _oltState.onuSearch = '';
+  _oltState.onuStatusFilter = 'all';
   try {
     const res = await api('olt_detail', { params: { id } });
     _oltState.detailCache = res.data || {};
     _oltState.cliHistory = [`# Terhubung ke ${_oltState.detailCache.olt?.name} (${_oltState.detailCache.brand_meta?.label} • ${_oltState.detailCache.olt?.pon_tech})`];
+    closeModal();
     renderOltConsoleModal();
   } catch (err) { toast(err.message, 'error'); }
+}
+
+function closeOltWorkspace() {
+  const vc = document.getElementById('viewContainer');
+  if (vc) renderOltView(vc);
 }
 
 function renderOltConsoleModal() {
@@ -527,190 +539,286 @@ function renderOltConsoleModal() {
   if (tab === 'console') {
     const qCmds = meta.quick_cmds || [];
     bodyHtml = `
-      <div style="margin-bottom:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-        <span class="text-muted" style="font-size:11px;font-weight:700;">Perintah Cepat ${esc(meta.label || 'OLT')} [${esc(o.pon_tech)}]:</span>
-        ${qCmds.map(c => `<button type="button" class="btn btn-soft-blue btn-xs" onclick="Views.runOltCli('${escJs(c.cmd)}')">${esc(c.label)}</button>`).join('')}
-      </div>
-      <div class="exr-terminal">
-        <div class="exr-terminal-bar">
-          <div style="display:flex;gap:8px;align-items:center;">
-            <span class="badge badge-success">${esc(meta.label)} ${esc(o.pon_tech)}</span>
-            <span class="mono" style="color:#e2e8f0;font-size:11.5px;">${esc(meta.prompt || 'OLT#')}</span>
-          </div>
-          <select id="oltCliProtoSel" class="input input-sm" style="width:120px;background:#0f172a;color:#e2e8f0;border-color:#334155;">
-            <option value="telnet">Telnet</option>
-            <option value="ssh">SSH</option>
-          </select>
+      <div class="card">
+        <div style="margin-bottom:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <span class="text-muted" style="font-size:11px;font-weight:700;">Perintah Cepat ${esc(meta.label || 'OLT')} [${esc(o.pon_tech)}]:</span>
+          ${qCmds.map(c => `<button type="button" class="btn btn-soft-blue btn-xs" onclick="Views.runOltCli('${escJs(c.cmd)}')">${esc(c.label)}</button>`).join('')}
         </div>
-        <textarea id="oltCliOutput" class="exr-code-area" readonly style="min-height:250px;">${esc(_oltState.cliHistory.join('\n\n'))}</textarea>
+        <div class="exr-terminal">
+          <div class="exr-terminal-bar">
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span class="badge badge-success">${esc(meta.label)} ${esc(o.pon_tech)}</span>
+              <span class="mono" style="color:#e2e8f0;font-size:11.5px;">${esc(meta.prompt || 'OLT#')}</span>
+            </div>
+            <select id="oltCliProtoSel" class="input input-sm" style="width:120px;background:#0f172a;color:#e2e8f0;border-color:#334155;">
+              <option value="telnet">Telnet</option>
+              <option value="ssh">SSH</option>
+            </select>
+          </div>
+          <textarea id="oltCliOutput" class="exr-code-area" readonly style="min-height:340px;">${esc(_oltState.cliHistory.join('\n\n'))}</textarea>
+        </div>
+        <form id="oltCliForm" style="display:flex;gap:8px;margin-top:10px;">
+          <input id="oltCliInp" class="input mono" placeholder="Ketik perintah CLI OLT (mis. ${esc(qCmds[0]?.cmd || 'show onu info')})..." required>
+          <button type="submit" class="btn btn-primary btn-sm">▶ Eksekusi</button>
+        </form>
       </div>
-      <form id="oltCliForm" style="display:flex;gap:8px;margin-top:10px;">
-        <input id="oltCliInp" class="input mono" placeholder="Ketik perintah CLI OLT (mis. ${esc(qCmds[0]?.cmd || 'show onu info')})..." required>
-        <button type="submit" class="btn btn-primary btn-sm">▶ Eksekusi</button>
-      </form>
     `;
   } else if (tab === 'provision') {
     const defTech = o.pon_tech === 'EPON' ? 'EPON' : 'GPON';
     bodyHtml = `
-      <form id="oltProvForm">
-        <input type="hidden" name="olt_id" value="${o.id}">
-        <div class="form-grid" style="margin-bottom:10px;">
-          <div class="form-group">
-            <label class="form-label">Teknologi Provisioning PON</label>
-            <select id="provTechSel" class="input input-sm" name="pon_tech" onchange="Views.onProvTechChange(this.value)">
-              <option value="EPON" ${defTech === 'EPON' ? 'selected' : ''}>🔵 EPON (MAC / CTC-OAM Auth)</option>
-              <option value="GPON" ${defTech === 'GPON' ? 'selected' : ''}>🟢 GPON (SN / OMCI + T-CONT/GEM)</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Ambil Data Pelanggan / ONT</label>
-            <select id="provCustSel" class="input input-sm" onchange="Views.prefillProvFromCustomer(this.value)">
-              <option value="">-- Input Manual / Baru --</option>
-              ${onus.map(u => `<option value="${u.customer_id}" data-name="${esc(u.full_name)}" data-sn="${esc(u.ont_serial)}" data-user="${esc(u.pppoe_username)}" data-pon="${u.pon_port}" data-onu="${u.onu_index}">${esc(u.customer_code)} — ${esc(u.full_name)} (${esc(u.ont_serial)})</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label" id="provSnLbl">${defTech === 'EPON' ? 'MAC Address ONU *' : 'Serial Number (SN) ONT *'}</label>
-            <input id="provSnInp" class="input input-sm mono" name="sn_or_mac" required value="${defTech === 'EPON' ? 'a4:be:2b:11:22:33' : 'ZTEG88A12F09'}">
-          </div>
-          <div class="form-group">
-            <label class="form-label">PON Port / ONU ID / VLAN</label>
-            <div style="display:flex;gap:6px;">
-              <input id="provPonInp" class="input input-sm mono" type="number" min="1" max="${o.pon_ports || 16}" name="pon_port" value="1" title="PON Port">
-              <input id="provOnuInp" class="input input-sm mono" type="number" min="1" max="128" name="onu_id" value="1" title="ONU ID">
-              <input id="provVlanInp" class="input input-sm mono" type="number" min="1" max="4094" name="vlan_id" value="100" title="VLAN ID">
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Mode ONT &amp; Nama Pelanggan</label>
-            <div style="display:flex;gap:6px;">
-              <select class="input input-sm" name="line_mode">
-                <option value="bridge">Bridge (PPPoE via Router)</option>
-                <option value="router_pppoe">Router WAN PPPoE di ONT</option>
+      <div class="card">
+        <form id="oltProvForm">
+          <input type="hidden" name="olt_id" value="${o.id}">
+          <div class="form-grid" style="margin-bottom:12px;">
+            <div class="form-group">
+              <label class="form-label">Teknologi Provisioning PON</label>
+              <select id="provTechSel" class="input input-sm" name="pon_tech" onchange="Views.onProvTechChange(this.value)">
+                <option value="EPON" ${defTech === 'EPON' ? 'selected' : ''}>🔵 EPON (MAC / CTC-OAM Auth)</option>
+                <option value="GPON" ${defTech === 'GPON' ? 'selected' : ''}>🟢 GPON (SN / OMCI + T-CONT/GEM)</option>
               </select>
-              <input id="provNameInp" class="input input-sm" name="customer_name" placeholder="Nama / Kode" value="Pelanggan_Baru">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Ambil Data Pelanggan / ONT</label>
+              <select id="provCustSel" class="input input-sm" onchange="Views.prefillProvFromCustomer(this.value)">
+                <option value="">-- Input Manual / Baru --</option>
+                ${onus.map(u => `<option value="${u.customer_id}" data-name="${esc(u.full_name)}" data-sn="${esc(u.ont_serial)}" data-user="${esc(u.pppoe_username)}" data-pon="${u.pon_port}" data-onu="${u.onu_index}">${esc(u.customer_code)} — ${esc(u.full_name)} (${esc(u.ont_serial)})</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" id="provSnLbl">${defTech === 'EPON' ? 'MAC Address ONU *' : 'Serial Number (SN) ONT *'}</label>
+              <input id="provSnInp" class="input input-sm mono" name="sn_or_mac" required value="${defTech === 'EPON' ? 'a4:be:2b:11:22:33' : 'ZTEG88A12F09'}">
+            </div>
+            <div class="form-group">
+              <label class="form-label">PON Port / ONU ID / VLAN</label>
+              <div style="display:flex;gap:6px;">
+                <input id="provPonInp" class="input input-sm mono" type="number" min="1" max="${o.pon_ports || 16}" name="pon_port" value="1" title="PON Port">
+                <input id="provOnuInp" class="input input-sm mono" type="number" min="1" max="128" name="onu_id" value="1" title="ONU ID">
+                <input id="provVlanInp" class="input input-sm mono" type="number" min="1" max="4094" name="vlan_id" value="100" title="VLAN ID">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Mode ONT &amp; Nama Pelanggan</label>
+              <div style="display:flex;gap:6px;">
+                <select class="input input-sm" name="line_mode">
+                  <option value="bridge">Bridge (PPPoE via Router)</option>
+                  <option value="router_pppoe">Router WAN PPPoE di ONT</option>
+                </select>
+                <input id="provNameInp" class="input input-sm" name="customer_name" placeholder="Nama / Kode" value="Pelanggan_Baru">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Profil Bandwidth Paket</label>
+              <select id="provPkgSel" class="input input-sm" onchange="Views.onProvPkgPick(this)">
+                ${pkgs.length ? pkgs.map(p => `<option value="${p.id}" data-down="${p.speed_down_mbps}" data-up="${p.speed_up_mbps}">${esc(p.name)} (${p.speed_down_mbps}M / ${p.speed_up_mbps}M)</option>`).join('') : '<option value="" data-down="50" data-up="20">Standar 50M / 20M</option>'}
+              </select>
+              <input type="hidden" id="provDownInp" name="speed_down_mbps" value="${pkgs[0]?.speed_down_mbps || 50}">
+              <input type="hidden" id="provUpInp" name="speed_up_mbps" value="${pkgs[0]?.speed_up_mbps || 20}">
             </div>
           </div>
-          <div class="form-group">
-            <label class="form-label">Profil Bandwidth Paket</label>
-            <select id="provPkgSel" class="input input-sm" onchange="Views.onProvPkgPick(this)">
-              ${pkgs.length ? pkgs.map(p => `<option value="${p.id}" data-down="${p.speed_down_mbps}" data-up="${p.speed_up_mbps}">${esc(p.name)} (${p.speed_down_mbps}M / ${p.speed_up_mbps}M)</option>`).join('') : '<option value="" data-down="50" data-up="20">Standar 50M / 20M</option>'}
-            </select>
-            <input type="hidden" id="provDownInp" name="speed_down_mbps" value="${pkgs[0]?.speed_down_mbps || 50}">
-            <input type="hidden" id="provUpInp" name="speed_up_mbps" value="${pkgs[0]?.speed_up_mbps || 20}">
+          <div style="display:flex;gap:8px;margin-bottom:10px;">
+            <button type="submit" class="btn btn-primary btn-xs">⚡ Generate Script Provisioning (${esc(meta.label)})</button>
+            <button type="button" class="btn btn-soft-green btn-xs" onclick="Views.copyProvScript()">📋 Salin Script</button>
           </div>
+        </form>
+        <div class="exr-terminal">
+          <div class="exr-terminal-bar">
+            <span style="color:#e2e8f0;font-size:11.5px;font-weight:700;">Output CLI Provisioning (${esc(meta.label)} • EPON / GPON)</span>
+          </div>
+          <textarea id="oltProvScriptOut" class="exr-code-area" readonly style="min-height:260px;">${esc(_oltState.provScript || '# Klik "Generate Script Provisioning" di atas untuk membuat perintah CLI tepat sesuai Brand & EPON/GPON...')}</textarea>
         </div>
-        <div style="display:flex;gap:8px;margin-bottom:10px;">
-          <button type="submit" class="btn btn-primary btn-xs">⚡ Generate Script Provisioning (${esc(meta.label)})</button>
-          <button type="button" class="btn btn-soft-green btn-xs" onclick="Views.copyProvScript()">📋 Salin Script</button>
-        </div>
-      </form>
-      <div class="exr-terminal">
-        <div class="exr-terminal-bar">
-          <span style="color:#e2e8f0;font-size:11.5px;font-weight:700;">Output CLI Provisioning (${esc(meta.label)} • EPON / GPON)</span>
-        </div>
-        <textarea id="oltProvScriptOut" class="exr-code-area" readonly style="min-height:190px;">${esc(_oltState.provScript || '# Klik "Generate Script Provisioning" di atas untuk membuat perintah CLI tepat sesuai Brand & EPON/GPON...')}</textarea>
       </div>
     `;
   } else if (tab === 'onu') {
+    const q = _oltState.onuSearch.trim().toLowerCase();
+    const filteredOnus = onus.filter(u => {
+      if (_oltState.onuPonFilter !== 'all' && Number(u.pon_port) !== Number(_oltState.onuPonFilter)) return false;
+      if (_oltState.onuStatusFilter === 'online' && u.status !== 'online') return false;
+      if (_oltState.onuStatusFilter === 'los' && u.status === 'online') return false;
+      if (_oltState.onuStatusFilter === 'weak' && !u.is_weak) return false;
+      if (q) {
+        const hay = `${u.customer_code} ${u.full_name} ${u.ont_serial} ${u.ont_name} ${u.odp_code} ${u.pon_slot} ${u.pppoe_username}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
     bodyHtml = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          ${ports.slice(0, 8).map(p => `<span class="badge badge-muted mono">${esc(p.label)}: <b>${p.online}/${p.total_onu}</b> (${p.tx_dbm}dBm)</span>`).join('')}
+      <div class="card" style="margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+          <div>
+            <h4 class="card-title" style="margin:0;">📶 Ringkasan Port PON (${ports.length} Port Tersedia)</h4>
+            <div class="text-muted" style="font-size:11.5px;">Klik kartu PON di bawah untuk memfilter daftar ONT pada port tertentu secara penuh.</div>
+          </div>
+          <button type="button" class="btn btn-success btn-sm" onclick="Views.syncOltOptical(${o.id})">⚡ Sync ONT &amp; RX Power ke Pelanggan &amp; ODP</button>
         </div>
-        <button type="button" class="btn btn-success btn-xs" onclick="Views.syncOltOptical(${o.id})">⚡ Sync ONT &amp; RX Power ke Pelanggan</button>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;">
+          <button type="button" class="hr-prov-card ${_oltState.onuPonFilter === 'all' ? 'selected' : ''}" style="padding:10px;text-align:left;" onclick="Views.filterOltOnuPon('all')">
+            <div style="font-weight:800;font-size:12.5px;">🌐 Semua PON</div>
+            <div class="text-muted mono" style="font-size:11px;margin-top:2px;"><b>${onus.length}</b> Total ONT</div>
+          </button>
+          ${ports.map(p => `
+            <button type="button" class="hr-prov-card ${String(_oltState.onuPonFilter) === String(p.pon_port) ? 'selected' : ''}" style="padding:10px;text-align:left;" onclick="Views.filterOltOnuPon(${p.pon_port})">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <b style="font-size:12.5px;">${esc(p.label)}</b>
+                <span class="mono" style="font-size:10.5px;color:#059669;">+${p.tx_dbm}dBm</span>
+              </div>
+              <div class="mono" style="font-size:11px;margin-top:3px;">
+                <span style="color:#059669;font-weight:700;">${p.online} On</span> • <span style="color:${p.los > 0 ? 'var(--rose)' : 'var(--text-muted)'};">${p.los} LOS</span>
+              </div>
+            </button>
+          `).join('')}
+        </div>
       </div>
-      <div class="table-wrap" style="max-height:340px;overflow:auto;">
-        <table class="data-table">
-          <thead><tr><th>SLOT PON</th><th>SN / TIPE ONT</th><th>PELANGGAN &amp; ODP</th><th>OPTIK (RX)</th><th>STATUS</th><th class="text-right">AKSI</th></tr></thead>
-          <tbody>
-            ${onus.length ? onus.map(u => `
+
+      <div class="card">
+        <div class="card-header" style="flex-wrap:wrap;gap:10px;">
+          <div>
+            <h4 class="card-title">📋 Daftar ONT &amp; Pelanggan Terhubung (${filteredOnus.length} / ${onus.length})</h4>
+            <div class="text-muted" style="font-size:11.5px;">Klik <b>✏️ Edit Nama</b> untuk mengubah nama pelanggan atau Serial/Model ONT langsung tersinkron ke CRM &amp; log OLT.</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <select id="oltOnuStatusSel" class="input input-sm" style="width:170px;" onchange="Views.applyOltOnuFilters()">
+              <option value="all" ${_oltState.onuStatusFilter === 'all' ? 'selected' : ''}>Semua Status ONT</option>
+              <option value="online" ${_oltState.onuStatusFilter === 'online' ? 'selected' : ''}>● Online Saja</option>
+              <option value="los" ${_oltState.onuStatusFilter === 'los' ? 'selected' : ''}>● LOS / Offline</option>
+              <option value="weak" ${_oltState.onuStatusFilter === 'weak' ? 'selected' : ''}>⚠️ Redaman Lemah (&le; -27 dBm)</option>
+            </select>
+            <input id="oltOnuSearchInp" class="input input-sm" style="width:240px;" placeholder="🔍 Cari nama, ID, SN ONT, ODP..." value="${esc(_oltState.onuSearch)}" oninput="Views.applyOltOnuFilters()">
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
               <tr>
-                <td class="mono" style="font-weight:700;">${esc(u.pon_slot)}</td>
-                <td>
-                  <div class="mono" style="font-weight:700;font-size:11.5px;">${esc(u.ont_serial)}</div>
-                  <div class="text-muted" style="font-size:11px;">${esc(u.ont_name)}</div>
-                </td>
-                <td>
-                  <div style="font-weight:700;">${esc(u.customer_code)} — ${esc(u.full_name)}</div>
-                  <div class="text-muted" style="font-size:11px;">${esc(u.odp_code)} Port ${u.odp_port || '-'}</div>
-                </td>
-                <td>${opticalBadge(u.rx_power_dbm)}</td>
-                <td><span class="badge ${u.status === 'online' ? 'badge-success' : 'badge-danger'}">${u.status === 'online' ? 'Online' : 'LOS / Off'}</span></td>
-                <td class="text-right" style="white-space:nowrap;">
-                  <button type="button" class="btn btn-ghost btn-xs" onclick="Views.rebootOltOnu(${o.id}, ${u.customer_id}, '${escJs(u.pon_slot)}')">↻ Reboot</button>
-                </td>
+                <th>SLOT PON</th>
+                <th>SN / MAC &amp; MODEL ONT</th>
+                <th>NAMA PELANGGAN &amp; PPPOE</th>
+                <th>ODP / PORT</th>
+                <th>OPTIK (RX POWER)</th>
+                <th>STATUS</th>
+                <th class="text-right">AKSI ONT</th>
               </tr>
-            `).join('') : '<tr><td colspan="6" class="text-center text-muted" style="padding:24px;">Belum ada pelanggan terdaftar pada POP OLT ini.</td></tr>'}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              ${filteredOnus.length ? filteredOnus.map(u => `
+                <tr>
+                  <td class="mono" style="font-weight:800;color:#4f46e5;">${esc(u.pon_slot)}</td>
+                  <td>
+                    <div class="mono" style="font-weight:700;font-size:12px;">${esc(u.ont_serial)}</div>
+                    <div class="text-muted" style="font-size:11px;">${esc(u.ont_name)}</div>
+                  </td>
+                  <td>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <span class="mono badge badge-muted" style="font-size:10px;">${esc(u.customer_code)}</span>
+                      <b style="font-size:13px;">${esc(u.full_name)}</b>
+                      <button type="button" class="hr-icon-edit" title="Edit Nama Pelanggan & ONT" onclick="Views.openEditOnuCustomerModal(${o.id}, ${u.customer_id})">✏️</button>
+                    </div>
+                    ${u.pppoe_username ? `<div class="text-muted mono" style="font-size:11px;margin-top:2px;">PPPoE: ${esc(u.pppoe_username)}</div>` : ''}
+                  </td>
+                  <td style="font-size:12px;">
+                    <div><b>${esc(u.odp_code)}</b></div>
+                    <div class="text-muted" style="font-size:11px;">Port #${u.odp_port || '-'}</div>
+                  </td>
+                  <td>${opticalBadge(u.rx_power_dbm)}</td>
+                  <td><span class="badge ${u.status === 'online' ? 'badge-success' : 'badge-danger'}">${u.status === 'online' ? '● Online' : '● LOS / Off'}</span></td>
+                  <td class="text-right" style="white-space:nowrap;">
+                    <button type="button" class="btn btn-soft-blue btn-xs" onclick="Views.openEditOnuCustomerModal(${o.id}, ${u.customer_id})">✏️ Edit Nama</button>
+                    <button type="button" class="btn btn-ghost btn-xs" onclick="Views.rebootOltOnu(${o.id}, ${u.customer_id}, '${escJs(u.pon_slot)}')">↻ Reboot</button>
+                  </td>
+                </tr>
+              `).join('') : '<tr><td colspan="7" class="text-center text-muted" style="padding:36px;">Belum ada pelanggan ONT yang cocok pada filter ini.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
       </div>
     `;
   } else if (tab === 'nat') {
     const ep = d.nat_endpoints || {};
     bodyHtml = `
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px;">
-        <div style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:10px;">
-          <div class="text-muted" style="font-size:10.5px;font-weight:700;">WEB GUI REMOTE</div>
-          <div class="mono" style="font-size:11.5px;font-weight:700;word-break:break-all;">${esc(ep.web_url || '-')}</div>
+      <div class="card">
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px;">
+          <div style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:12px;">
+            <div class="text-muted" style="font-size:10.5px;font-weight:700;">WEB GUI REMOTE</div>
+            <div class="mono" style="font-size:12px;font-weight:700;word-break:break-all;">${esc(ep.web_url || '-')}</div>
+          </div>
+          <div style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:12px;">
+            <div class="text-muted" style="font-size:10.5px;font-weight:700;">TELNET / SSH</div>
+            <div class="mono" style="font-size:12px;font-weight:700;">${esc(ep.telnet || '-')}</div>
+          </div>
+          <div style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:12px;">
+            <div class="text-muted" style="font-size:10.5px;font-weight:700;">IP LOKAL OLT</div>
+            <div class="mono" style="font-size:12px;font-weight:700;">${esc(ep.local_ip || '-')}</div>
+          </div>
         </div>
-        <div style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:10px;">
-          <div class="text-muted" style="font-size:10.5px;font-weight:700;">TELNET / SSH</div>
-          <div class="mono" style="font-size:11.5px;font-weight:700;">${esc(ep.telnet || '-')}</div>
+        <div class="exr-terminal">
+          <div class="exr-terminal-bar">
+            <span style="color:#e2e8f0;font-size:12px;font-weight:700;">Script NAT Tunnel MikroTik (Paste di New Terminal Winbox)</span>
+            <button type="button" class="btn btn-primary btn-xs" onclick="Views.copyOltNatScript()">📋 Salin Script NAT</button>
+          </div>
+          <textarea id="oltNatScriptTxt" class="exr-code-area" readonly style="min-height:260px;">${esc(d.nat_script || '')}</textarea>
         </div>
-        <div style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:10px;">
-          <div class="text-muted" style="font-size:10.5px;font-weight:700;">IP LOKAL OLT</div>
-          <div class="mono" style="font-size:11.5px;font-weight:700;">${esc(ep.local_ip || '-')}</div>
-        </div>
-      </div>
-      <div class="exr-terminal">
-        <div class="exr-terminal-bar">
-          <span style="color:#e2e8f0;font-size:12px;font-weight:700;">Script NAT Tunnel MikroTik (Paste di New Terminal Winbox)</span>
-          <button type="button" class="btn btn-primary btn-xs" onclick="Views.copyOltNatScript()">📋 Salin Script NAT</button>
-        </div>
-        <textarea id="oltNatScriptTxt" class="exr-code-area" readonly style="min-height:220px;">${esc(d.nat_script || '')}</textarea>
       </div>
     `;
   } else {
     bodyHtml = `
-      <div class="table-wrap" style="max-height:360px;overflow:auto;">
-        <table class="data-table">
-          <thead><tr><th>WAKTU</th><th>AKSI</th><th>PERINTAH / DETAIL</th><th>OPERATOR</th></tr></thead>
-          <tbody>
-            ${logs.length ? logs.map(l => `
-              <tr>
-                <td class="mono" style="font-size:11px;white-space:nowrap;">${esc(l.created_at)}</td>
-                <td><span class="badge ${l.status === 'success' ? 'badge-success' : 'badge-warning'}">${esc(l.action_type)}</span></td>
-                <td>
-                  <div class="mono" style="font-size:11px;font-weight:700;">${esc(l.command_text)}</div>
-                  <div class="text-muted" style="font-size:11px;">${esc(String(l.output_text || '').slice(0, 140))}</div>
-                </td>
-                <td style="font-size:11.5px;">${esc(l.actor_name || 'System')}</td>
-              </tr>
-            `).join('') : '<tr><td colspan="4" class="text-center text-muted" style="padding:24px;">Belum ada riwayat remote log.</td></tr>'}
-          </tbody>
-        </table>
+      <div class="card">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>WAKTU</th><th>AKSI</th><th>PERINTAH / DETAIL</th><th>OPERATOR</th></tr></thead>
+            <tbody>
+              ${logs.length ? logs.map(l => `
+                <tr>
+                  <td class="mono" style="font-size:11px;white-space:nowrap;">${esc(l.created_at)}</td>
+                  <td><span class="badge ${l.status === 'success' ? 'badge-success' : 'badge-warning'}">${esc(l.action_type)}</span></td>
+                  <td>
+                    <div class="mono" style="font-size:11px;font-weight:700;">${esc(l.command_text)}</div>
+                    <div class="text-muted" style="font-size:11.5px;">${esc(String(l.output_text || '').slice(0, 180))}</div>
+                  </td>
+                  <td style="font-size:11.5px;">${esc(l.actor_name || 'System')}</td>
+                </tr>
+              `).join('') : '<tr><td colspan="4" class="text-center text-muted" style="padding:28px;">Belum ada riwayat remote log.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
       </div>
     `;
   }
 
-  openModal(`🖥️ Remote OLT Workspace — ${esc(o.name)} (${esc(meta.label || o.brand)} • ${esc(o.pon_tech)})`, `
-    <div style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:11.5px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
-      <span><b>${esc(tSpec.label || o.pon_tech)}</b> • ${esc(tSpec.speed || '')}</span>
-      <span class="text-muted">${esc(tSpec.auth_mode || '')} • Range ${esc(tSpec.rx_range || '-8 s/d -28 dBm')}</span>
+  const vc = document.getElementById('viewContainer');
+  if (!vc) return;
+  const webUrl = `${o.web_protocol || 'http'}://${d.nat_endpoints?.web_url ? String(d.nat_endpoints.web_url).replace(/^https?:\/\//, '') : (o.host + ':' + (o.web_port || 80) + '/')}`;
+  vc.innerHTML = `
+    <div class="hr-top-bar" style="margin-bottom:12px;">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="Views.closeOltWorkspace()">← Kembali ke Daftar OLT</button>
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge badge-info mono">${esc(o.code)}</span>
+            <h3 style="margin:0;font-size:16.5px;font-weight:800;">${esc(o.name)}</h3>
+            <span class="badge" style="background:${esc(meta.badge || '#2563eb')};color:#fff;">${esc(meta.label || o.brand)}</span>
+            <span class="badge ${o.pon_tech === 'EPON' ? 'badge-info' : 'badge-success'} mono">${esc(o.pon_tech)} • ${o.pon_ports} PON</span>
+          </div>
+          <div class="text-muted" style="font-size:11.5px;margin-top:2px;"><b>${esc(tSpec.label || o.pon_tech)}:</b> ${esc(tSpec.speed || '')} • ${esc(tSpec.auth_mode || '')}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <a class="btn btn-soft-blue btn-sm" target="_blank" rel="noopener noreferrer" href="${esc(webUrl)}">🌐 Buka Web GUI</a>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openOltModal(${o.id})">✏️ Edit OLT</button>
+      </div>
     </div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;border-bottom:1px solid var(--border);padding-bottom:10px;">
-      <button type="button" class="hr-tab-btn ${tab === 'console' ? 'active' : ''}" onclick="Views.switchOltDetailTab('console')">⌨️ CLI Terminal</button>
-      <button type="button" class="hr-tab-btn ${tab === 'provision' ? 'active' : ''}" onclick="Views.switchOltDetailTab('provision')">⚡ Provisioning ONT (${esc(o.pon_tech)})</button>
-      <button type="button" class="hr-tab-btn ${tab === 'onu' ? 'active' : ''}" onclick="Views.switchOltDetailTab('onu')">📶 PON &amp; Daftar ONT (${onus.length})</button>
-      <button type="button" class="hr-tab-btn ${tab === 'nat' ? 'active' : ''}" onclick="Views.switchOltDetailTab('nat')">🔐 Tunnel NAT MikroTik</button>
-      <button type="button" class="hr-tab-btn ${tab === 'logs' ? 'active' : ''}" onclick="Views.switchOltDetailTab('logs')">📜 Log Remote (${logs.length})</button>
+
+    <div class="card" style="padding:10px 14px;margin-bottom:14px;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="hr-tab-btn ${tab === 'console' ? 'active' : ''}" onclick="Views.switchOltDetailTab('console')">⌨️ CLI Terminal</button>
+        <button type="button" class="hr-tab-btn ${tab === 'provision' ? 'active' : ''}" onclick="Views.switchOltDetailTab('provision')">⚡ Provisioning ONT (${esc(o.pon_tech)})</button>
+        <button type="button" class="hr-tab-btn ${tab === 'onu' ? 'active' : ''}" onclick="Views.switchOltDetailTab('onu')">📶 PON &amp; Daftar ONT (${onus.length})</button>
+        <button type="button" class="hr-tab-btn ${tab === 'nat' ? 'active' : ''}" onclick="Views.switchOltDetailTab('nat')">🔐 Tunnel NAT MikroTik</button>
+        <button type="button" class="hr-tab-btn ${tab === 'logs' ? 'active' : ''}" onclick="Views.switchOltDetailTab('logs')">📜 Log Remote (${logs.length})</button>
+      </div>
     </div>
+
     ${bodyHtml}
-    <div class="modal-footer-bar">
-      <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Tutup</button>
-    </div>
-  `, 840);
+  `;
 
   if (tab === 'console') {
     document.getElementById('oltCliForm')?.addEventListener('submit', async (e) => {
@@ -731,6 +839,80 @@ function renderOltConsoleModal() {
       } catch (err) { toast(err.message, 'error'); }
     });
   }
+}
+
+function filterOltOnuPon(pon) {
+  _oltState.onuPonFilter = pon;
+  renderOltConsoleModal();
+}
+
+function applyOltOnuFilters() {
+  _oltState.onuStatusFilter = document.getElementById('oltOnuStatusSel')?.value || 'all';
+  _oltState.onuSearch = document.getElementById('oltOnuSearchInp')?.value || '';
+  const activeId = document.activeElement?.id;
+  const pos = document.activeElement?.selectionStart;
+  renderOltConsoleModal();
+  if (activeId === 'oltOnuSearchInp') {
+    const inp = document.getElementById('oltOnuSearchInp');
+    if (inp) {
+      inp.focus();
+      if (typeof pos === 'number') inp.setSelectionRange(pos, pos);
+    }
+  }
+}
+
+function openEditOnuCustomerModal(oltId, customerId) {
+  const onu = (_oltState.detailCache?.onus || []).find(u => Number(u.customer_id) === Number(customerId));
+  if (!onu) return;
+  openModal(`✏️ Edit Pelanggan ONT (${esc(onu.pon_slot)})`, `
+    <form id="editOnuCustForm">
+      <input type="hidden" name="olt_id" value="${oltId}">
+      <input type="hidden" name="customer_id" value="${onu.customer_id}">
+      <input type="hidden" name="pon_slot" value="${esc(onu.pon_slot)}">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label class="form-label">ID Pelanggan &amp; Slot PON</label>
+          <input class="input mono" disabled value="${esc(onu.customer_code)} • Slot ${esc(onu.pon_slot)} (${esc(onu.odp_code)})">
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Nama Pelanggan *</label>
+          <input class="input" name="full_name" required value="${esc(onu.full_name)}" placeholder="Masukkan nama pelanggan baru...">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Serial Number / MAC ONT</label>
+          <input class="input mono" name="ont_serial" value="${esc(onu.ont_serial)}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tipe / Model ONT</label>
+          <input class="input" name="ont_name" value="${esc(onu.ont_name)}">
+        </div>
+      </div>
+      <div class="modal-footer-bar">
+        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
+        <button type="submit" class="btn btn-primary">💾 Simpan &amp; Sinkronkan</button>
+      </div>
+    </form>
+  `, 520);
+
+  document.getElementById('editOnuCustForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.target).entries());
+    try {
+      const res = await api('olt_onu_update_customer', { method: 'POST', body });
+      closeModal();
+      toast(res.message, 'success');
+      if (res.data) {
+        const list = _oltState.detailCache?.onus || [];
+        const idx = list.findIndex(x => Number(x.customer_id) === Number(customerId));
+        if (idx >= 0) {
+          list[idx].full_name = res.data.full_name;
+          if (res.data.ont_serial) list[idx].ont_serial = res.data.ont_serial;
+          if (res.data.ont_name) list[idx].ont_name = res.data.ont_name;
+        }
+      }
+      renderOltConsoleModal();
+    } catch (err) { toast(err.message, 'error'); }
+  });
 }
 
 function onProvTechChange(tech) {
@@ -827,6 +1009,10 @@ export const exportsMap = {
   testOltNow,
   deleteOltNow,
   openOltConsoleModal,
+  closeOltWorkspace,
+  filterOltOnuPon,
+  applyOltOnuFilters,
+  openEditOnuCustomerModal,
   onProvTechChange,
   prefillProvFromCustomer,
   onProvPkgPick,
