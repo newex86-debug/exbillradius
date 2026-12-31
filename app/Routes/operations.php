@@ -86,10 +86,10 @@ return static function (Router $router): void {
     $router->authRoute('reseller_settlement_cancel', fn (Container $c, array $actor) => $c->get('resBillCtrl')->cancelSettlement($actor));
 
     // WhatsApp, Settings, Branding & Staff Users
-    $router->authRoute('whatsapp', fn (Container $c) => $c->get('opsCtrl')->whatsappOverview());
+    $router->authRoute('whatsapp', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->whatsappOverview($actor, $popScope));
     $router->authRoute('whatsapp_send', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->sendWhatsapp($actor, $popScope));
     $router->authRoute('whatsapp_template_save', fn (Container $c, array $actor) => $c->get('opsCtrl')->saveWaTemplate($actor));
-    $router->authRoute('settings', fn (Container $c) => $c->get('opsCtrl')->getSettings());
+    $router->authRoute('settings', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->getSettings($actor, $popScope));
     $router->authRoute('settings_save', fn (Container $c, array $actor) => $c->get('opsCtrl')->saveSettings($actor));
     $router->authRoute('system_guide', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->systemGuide($popScope));
     $router->authRoute('branding_get', fn (Container $c) => $c->get('opsCtrl')->getBranding());
@@ -98,6 +98,7 @@ return static function (Router $router): void {
     $router->authRoute('branding_delete', fn (Container $c, array $actor) => $c->get('opsCtrl')->deleteBrandingLogo($actor));
     $router->authRoute('branding_copy_to_invoice', fn (Container $c, array $actor) => $c->get('opsCtrl')->copyAppLogoToInvoice($actor));
     $router->authRoute('user_create', fn (Container $c, array $actor) => $c->get('opsCtrl')->createUser($actor));
+    $router->authRoute('user_toggle_active', fn (Container $c, array $actor) => $c->get('opsCtrl')->toggleUserActive($actor));
 
     // Master Data Hub (Wilayah/Area, Tipe ONT/CPE & Referensi Induk)
     $router->authRoute('master_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('masterCtrl')->overview($popScope));

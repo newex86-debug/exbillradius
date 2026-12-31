@@ -1091,7 +1091,7 @@ class SaasService
             IMAGETYPE_GIF => 'gif',
             default => 'jpg',
         };
-        $dir = __DIR__ . '/../../public/uploads/saas_proofs';
+        $dir = __DIR__ . '/../../uploads/saas_proofs';
         if (!is_dir($dir)) {
             mkdir($dir, 0775, true);
         }
@@ -1137,7 +1137,7 @@ NGINX;
 
         $freeradius = <<<FR
 # /etc/freeradius/3.0/mods-available/sql_{$slug}
-# Isolasi FreeRADIUS Tenant: {$t['company_name']} ({$slug})
+# Isolasi EXRadius (FreeRADIUS SQL) Tenant: {$t['company_name']} ({$slug})
 sql sql_{$slug} {
     driver = "rlm_sql_mysql"
     dialect = "mysql"

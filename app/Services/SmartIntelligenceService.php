@@ -16,17 +16,18 @@ class SmartIntelligenceService
         $this->db = $db;
     }
 
-    public function getFullIntelligence(): array
+    public function getFullIntelligence(?int $popScope = null): array
     {
-        $churnAnalysis = $this->analyzeChurnRisk();
-        $forecast = $this->buildRevenueForecast();
-        $anomalies = $this->detectNetworkAnomalies();
-        $collections = $this->buildSmartCollectionQueue();
+        $churnAnalysis = $this->analyzeChurnRisk($popScope);
+        $forecast = $this->buildRevenueForecast($popScope);
+        $anomalies = $this->detectNetworkAnomalies($popScope);
+        $collections = $this->buildSmartCollectionQueue($popScope);
 
         $highRiskCount = count(array_filter($churnAnalysis, fn($c) => $c['risk_score'] >= 65));
         $atRiskMrr = array_sum(array_map(fn($c) => $c['risk_score'] >= 65 ? $c['mrr'] : 0, $churnAnalysis));
 
         return [
+            'pop_scope' => $popScope,
             'summary' => [
                 'high_risk_customers' => $highRiskCount,
                 'at_risk_mrr' => round($atRiskMrr),
@@ -42,8 +43,10 @@ class SmartIntelligenceService
         ];
     }
 
-    public function analyzeChurnRisk(): array
+    public function analyzeChurnRisk(?int $popScope = null): array
     {
+        $where = $popScope ? "c.status != 'terminated' AND c.pop_id = :pid" : "c.status != 'terminated'";
+        $params = $popScope ? [':pid' => $popScope] : [];
         $customers = $this->db->query(
             "SELECT c.*, p.name AS package_name, p.price AS package_price,
                     (SELECT COUNT(*) FROM invoices i WHERE i.customer_id = c.id AND i.status = 'overdue') AS overdue_cnt,
@@ -51,7 +54,8 @@ class SmartIntelligenceService
                     (SELECT COUNT(*) FROM tickets t WHERE t.customer_id = c.id AND t.status IN ('open', 'in_progress')) AS open_tickets
              FROM customers c
              LEFT JOIN packages p ON p.id = c.package_id
-             WHERE c.status != 'terminated'"
+             WHERE {$where}",
+            $params
         );
 
         $results = [];
@@ -131,27 +135,41 @@ class SmartIntelligenceService
         return $results;
     }
 
-    public function buildRevenueForecast(): array
+    public function buildRevenueForecast(?int $popScope = null): array
     {
         $history = [];
         for ($m = 5; $m >= 0; $m--) {
             $period = date('Y-m', strtotime("first day of -{$m} months"));
             $label = date('M Y', strtotime("first day of -{$m} months"));
 
-            $rev = (float) ($this->db->queryOne(
-                "SELECT COALESCE(SUM(total_amount), 0) AS s FROM invoices WHERE billing_period = :p AND status = 'paid'",
-                [':p' => $period]
-            )['s'] ?? 0);
+            if ($popScope) {
+                $rev = (float) ($this->db->queryOne(
+                    "SELECT COALESCE(SUM(i.total_amount), 0) AS s FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.billing_period = :p AND i.status = 'paid' AND c.pop_id = :pid",
+                    [':p' => $period, ':pid' => $popScope]
+                )['s'] ?? 0);
 
-            $billed = (float) ($this->db->queryOne(
-                "SELECT COALESCE(SUM(total_amount), 0) AS s FROM invoices WHERE billing_period = :p",
-                [':p' => $period]
-            )['s'] ?? 0);
+                $billed = (float) ($this->db->queryOne(
+                    "SELECT COALESCE(SUM(i.total_amount), 0) AS s FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.billing_period = :p AND c.pop_id = :pid",
+                    [':p' => $period, ':pid' => $popScope]
+                )['s'] ?? 0);
 
-            $exp = (float) ($this->db->queryOne(
-                "SELECT COALESCE(SUM(amount), 0) AS s FROM expenses WHERE expense_date LIKE :p",
-                [':p' => $period . '%']
-            )['s'] ?? 0);
+                $exp = 0.0;
+            } else {
+                $rev = (float) ($this->db->queryOne(
+                    "SELECT COALESCE(SUM(total_amount), 0) AS s FROM invoices WHERE billing_period = :p AND status = 'paid'",
+                    [':p' => $period]
+                )['s'] ?? 0);
+
+                $billed = (float) ($this->db->queryOne(
+                    "SELECT COALESCE(SUM(total_amount), 0) AS s FROM invoices WHERE billing_period = :p",
+                    [':p' => $period]
+                )['s'] ?? 0);
+
+                $exp = (float) ($this->db->queryOne(
+                    "SELECT COALESCE(SUM(amount), 0) AS s FROM expenses WHERE expense_date LIKE :p",
+                    [':p' => $period . '%']
+                )['s'] ?? 0);
+            }
 
             $history[] = [
                 'period' => $period,
@@ -191,15 +209,17 @@ class SmartIntelligenceService
         ];
     }
 
-    public function detectNetworkAnomalies(): array
+    public function detectNetworkAnomalies(?int $popScope = null): array
     {
         $anomalies = [];
+        $params = $popScope ? [':pid' => $popScope] : [];
 
         // 1. Weak Optical Rx Power
         $weakSignals = $this->db->query(
             "SELECT c.id, c.full_name, c.customer_code, c.area, c.rx_power_dbm, o.code AS odp_code
              FROM customers c LEFT JOIN odp_nodes o ON o.id = c.odp_id
-             WHERE c.rx_power_dbm <= -25.0 ORDER BY c.rx_power_dbm ASC"
+             WHERE c.rx_power_dbm <= -25.0" . ($popScope ? ' AND c.pop_id = :pid' : '') . ' ORDER BY c.rx_power_dbm ASC',
+            $params
         );
         foreach ($weakSignals as $ws) {
             $anomalies[] = [
@@ -212,7 +232,7 @@ class SmartIntelligenceService
         }
 
         // 2. ODP Port Saturation (> 80%)
-        $odps = $this->db->query('SELECT * FROM odp_nodes');
+        $odps = $this->db->query('SELECT * FROM odp_nodes' . ($popScope ? ' WHERE pop_id = :pid' : ''), $params);
         foreach ($odps as $o) {
             $util = $o['total_ports'] > 0 ? ($o['used_ports'] / $o['total_ports']) * 100 : 0;
             if ($util >= 80) {
@@ -229,7 +249,7 @@ class SmartIntelligenceService
         return $anomalies;
     }
 
-    public function buildSmartCollectionQueue(): array
+    public function buildSmartCollectionQueue(?int $popScope = null): array
     {
         $rows = $this->db->query(
             "SELECT i.id AS invoice_id, i.invoice_no, i.billing_period, i.due_date, i.total_amount, COALESCE(i.paid_amount, 0) AS paid_amount, i.status,
@@ -241,9 +261,10 @@ class SmartIntelligenceService
              FROM invoices i
              JOIN customers c ON c.id = i.customer_id
              LEFT JOIN packages p ON p.id = i.package_id
-             WHERE i.status IN ('overdue', 'unpaid', 'partial')
+             WHERE i.status IN ('overdue', 'unpaid', 'partial')" . ($popScope ? ' AND c.pop_id = :pid' : '') . "
              ORDER BY CASE WHEN i.status = 'overdue' THEN 0 ELSE 1 END, i.total_amount DESC
-             LIMIT 12"
+             LIMIT 12",
+            $popScope ? [':pid' => $popScope] : []
         );
 
         foreach ($rows as &$r) {

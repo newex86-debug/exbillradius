@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=11.80';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=11.81';
 
 let _dashTxTab = 'all';
 
@@ -332,7 +332,7 @@ async function intelligence(el) {
                   <td style="max-width:210px;font-size:12px;">${c.factors.map(f => `<div>• ${esc(f)}</div>`).join('')}</td>
                   <td style="max-width:230px;font-size:12px;color:var(--text-secondary);">${esc(c.recommendation)}</td>
                   <td>
-                    <button class="btn btn-primary btn-sm" onclick="Views.quickSendWa(${c.customer_id}, '${escJs(c.full_name)}', '${escJs(c.phone)}', 'Halo ${escJs(c.full_name)}, tim VIP VizBill memantau layanan Anda dan siap membantu memastikan koneksi selalu optimal.')">💬 WA Follow-up</button>
+                    <button class="btn btn-primary btn-sm" onclick="Views.quickSendWa(${c.customer_id}, '${escJs(c.full_name)}', '${escJs(c.phone)}', 'Halo ${escJs(c.full_name)}, tim VIP ${escJs(state?.branding?.isp_name || state?.ispName || 'ISP')} memantau layanan Anda dan siap membantu memastikan koneksi selalu optimal.')">💬 WA Follow-up</button>
                   </td>
                 </tr>`;
             }).join('')}

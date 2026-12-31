@@ -1331,25 +1331,39 @@ class OperationsController
     }
 
     // --- WHATSAPP GATEWAY & BROADCAST ---
-    public function whatsappOverview(): never
+    public function whatsappOverview(array $actor = [], ?int $popScope = null): never
     {
         $templates = $this->db->query('SELECT * FROM wa_templates ORDER BY id ASC');
-        $logs = $this->db->query('SELECT * FROM wa_logs ORDER BY id DESC LIMIT 50');
+        if ($popScope) {
+            $logs = $this->db->query(
+                'SELECT l.* FROM wa_logs l LEFT JOIN customers c ON c.id = l.customer_id
+                 WHERE (c.pop_id = :pid OR l.customer_id IS NULL)
+                 ORDER BY l.id DESC LIMIT 50',
+                [':pid' => $popScope]
+            );
+        } else {
+            $logs = $this->db->query('SELECT * FROM wa_logs ORDER BY id DESC LIMIT 50');
+        }
         $settings = $this->notifier->getSettings();
+        $isAdmin = in_array((string) ($actor['role'] ?? ''), ['superadmin', 'admin'], true);
+        $rawToken = (string) ($settings['wa_gateway_token'] ?? '');
         Response::ok([
             'templates' => $templates,
             'logs' => $logs,
+            'can_configure' => $isAdmin,
             'config' => [
                 'provider' => $settings['wa_gateway_provider'] ?? 'Fonnte Cloud',
                 'url' => $settings['wa_gateway_url'] ?? '',
-                'token' => $settings['wa_gateway_token'] ?? '',
+                'token' => $isAdmin ? $rawToken : ($rawToken !== '' ? '••••••••' : ''),
                 'auto_reminder' => $settings['wa_auto_reminder'] ?? '1',
+                'is_demo' => ($rawToken === '' || str_starts_with(strtoupper($rawToken), 'DEMO-')),
             ],
         ]);
     }
 
     public function sendWhatsapp(array $actor, ?int $popScope = null): never
     {
+        $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc', 'finance', 'collector']);
         $in = Response::input();
         $mode = $in['mode'] ?? 'single';
 
@@ -1438,6 +1452,7 @@ class OperationsController
 
     public function saveWaTemplate(array $actor): never
     {
+        $this->auth->requireRole($actor, ['superadmin', 'admin']);
         $in = Response::input();
         $id = (int) ($in['id'] ?? 0);
         $body = trim((string) ($in['body'] ?? ''));
@@ -1450,21 +1465,43 @@ class OperationsController
     }
 
     // --- SETTINGS, BRANDING, STAFF & AUDIT ---
-    public function getSettings(): never
+    public function getSettings(array $actor = [], ?int $popScope = null): never
     {
         $settings = $this->notifier->getSettings();
+        $isAdmin = in_array((string) ($actor['role'] ?? ''), ['superadmin', 'admin'], true);
+        $isGlobalSuper = (($actor['role'] ?? '') === 'superadmin' && empty($actor['pop_id']));
+        if (!$isAdmin) {
+            foreach (['wa_gateway_token', 'payment_gateway_api_key', 'tripay_private_key', 'tripay_api_key', 'midtrans_server_key', 'xendit_secret_key', 'duitku_api_key'] as $sk) {
+                if (!empty($settings[$sk])) {
+                    $settings[$sk] = '••••••••';
+                }
+            }
+        }
         $branding = $this->branding->getConfig();
         $sampleInv = $this->db->queryOne('SELECT id, invoice_no FROM invoices ORDER BY id DESC LIMIT 1');
         $samplePromise = $this->db->queryOne('SELECT id, letter_no FROM payment_promises ORDER BY id DESC LIMIT 1');
+
+        $uWhere = '';
+        $uParams = [];
+        if (!$isGlobalSuper && !empty($actor['pop_id'])) {
+            $uWhere = ' WHERE u.pop_id = :upid';
+            $uParams[':upid'] = (int) $actor['pop_id'];
+        } elseif ($popScope) {
+            $uWhere = ' WHERE (u.pop_id = :upid OR u.pop_id IS NULL)';
+            $uParams[':upid'] = $popScope;
+        }
         $users = $this->db->query(
-            'SELECT u.id, u.username, u.full_name, u.email, u.role, u.phone, u.avatar_color, u.pop_id, u.is_active, u.last_login, u.created_at,
+            "SELECT u.id, u.username, u.full_name, u.email, u.role, u.phone, u.avatar_color, u.pop_id, u.is_active, u.last_login, u.created_at,
                     p.code AS pop_code, p.name AS pop_name
-             FROM users u LEFT JOIN pops p ON p.id = u.pop_id ORDER BY u.id ASC'
+             FROM users u LEFT JOIN pops p ON p.id = u.pop_id{$uWhere} ORDER BY u.id ASC",
+            $uParams
         );
         $audits = $this->db->query('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 60');
         Response::ok([
             'settings' => $settings,
             'branding' => $branding,
+            'can_edit_settings' => $isAdmin,
+            'can_create_superadmin' => $isGlobalSuper,
             'sample_invoice_id' => (int) ($sampleInv['id'] ?? 0),
             'sample_invoice_no' => $sampleInv['invoice_no'] ?? '',
             'sample_promise_id' => (int) ($samplePromise['id'] ?? 0),
@@ -1492,6 +1529,7 @@ class OperationsController
 
     public function saveBranding(array $actor): never
     {
+        $this->auth->requireRole($actor, ['superadmin', 'admin']);
         $in = Response::input();
         $payload = is_array($in['branding'] ?? null) ? $in['branding'] : $in;
         $cfg = $this->branding->saveStyleSettings($payload);
@@ -1506,6 +1544,7 @@ class OperationsController
 
     public function uploadBrandingLogo(array $actor): never
     {
+        $this->auth->requireRole($actor, ['superadmin', 'admin']);
         $slot = trim((string) ($_POST['slot'] ?? $_GET['slot'] ?? ''));
         $dataUri = null;
         $fileName = null;
@@ -1541,6 +1580,7 @@ class OperationsController
 
     public function deleteBrandingLogo(array $actor): never
     {
+        $this->auth->requireRole($actor, ['superadmin', 'admin']);
         $in = Response::input();
         $slot = trim((string) ($in['slot'] ?? $_GET['slot'] ?? ''));
         try {
@@ -1554,6 +1594,7 @@ class OperationsController
 
     public function copyAppLogoToInvoice(array $actor): never
     {
+        $this->auth->requireRole($actor, ['superadmin', 'admin']);
         try {
             $res = $this->branding->copyAppLogoToInvoice();
         } catch (\Throwable $e) {
@@ -1565,6 +1606,7 @@ class OperationsController
 
     public function saveSettings(array $actor): never
     {
+        $this->auth->requireRole($actor, ['superadmin', 'admin']);
         $in = Response::input();
         $items = $in['settings'] ?? $in;
         if (!is_array($items)) {
@@ -1576,11 +1618,16 @@ class OperationsController
             if (!is_string($k) || is_array($v)) {
                 continue;
             }
+            $val = (string) $v;
+            if ($k === 'ppn_rate') {
+                $val = (string) max(0, min(100, (float) $val));
+            }
             $exists = $this->db->queryOne('SELECT setting_key FROM settings WHERE setting_key = :k', [':k' => $k]);
             if ($exists) {
-                $this->db->update('settings', ['setting_value' => (string) $v, 'updated_at' => $now], 'setting_key = :k', [':k' => $k]);
+                $this->db->update('settings', ['setting_value' => $val, 'updated_at' => $now], 'setting_key = :k', [':k' => $k]);
             } else {
-                $this->db->insert('settings', ['setting_key' => $k, 'setting_value' => (string) $v, 'setting_group' => 'general', 'updated_at' => $now]);
+                $group = str_starts_with($k, 'wa_') ? 'whatsapp' : 'general';
+                $this->db->insert('settings', ['setting_key' => $k, 'setting_value' => $val, 'setting_group' => $group, 'updated_at' => $now]);
             }
         }
         $this->auth->audit((int) $actor['id'], $actor['full_name'], 'SETTINGS_UPDATE', 'Memperbarui konfigurasi sistem & billing ISP');
@@ -1589,6 +1636,7 @@ class OperationsController
 
     public function createUser(array $actor): never
     {
+        $this->auth->requireRole($actor, ['superadmin', 'admin']);
         $in = Response::input();
         $username = trim((string) ($in['username'] ?? ''));
         $fullName = trim((string) ($in['full_name'] ?? ''));
@@ -1606,8 +1654,20 @@ class OperationsController
         } catch (\RuntimeException $e) {
             Response::error($e->getMessage(), 402);
         }
+
+        $isGlobalSuper = (($actor['role'] ?? '') === 'superadmin' && empty($actor['pop_id']));
         $rawRole = (string) ($in['role'] ?? 'admin');
-        $role = in_array($rawRole, ['superadmin', 'admin', 'noc', 'finance', 'technician'], true) ? $rawRole : 'admin';
+        if ($rawRole === 'superadmin' && !$isGlobalSuper) {
+            Response::error('Hanya Superadmin Pusat yang dapat membuat akun Superadmin.', 403);
+        }
+        $allowedRoles = $isGlobalSuper
+            ? ['superadmin', 'admin', 'noc', 'finance', 'technician', 'collector']
+            : ['admin', 'noc', 'finance', 'technician', 'collector'];
+        $role = in_array($rawRole, $allowedRoles, true) ? $rawRole : 'admin';
+
+        $popId = (!empty($actor['pop_id']) && ($actor['role'] ?? '') !== 'superadmin')
+            ? (int) $actor['pop_id']
+            : (!empty($in['pop_id']) ? (int) $in['pop_id'] : null);
 
         $id = $this->db->insert('users', [
             'username' => $username,
@@ -1616,13 +1676,42 @@ class OperationsController
             'password_hash' => password_hash($password, PASSWORD_BCRYPT),
             'role' => $role,
             'phone' => trim((string) ($in['phone'] ?? '')),
-            'pop_id' => !empty($in['pop_id']) ? (int) $in['pop_id'] : null,
+            'pop_id' => $popId,
             'avatar_color' => '#00d4ff',
             'is_active' => 1,
             'created_at' => date('Y-m-d H:i:s'),
         ]);
         $this->auth->audit((int) $actor['id'], $actor['full_name'], 'USER_CREATE', "Menambah akun staff {$username} ({$fullName})", 'user', $id);
         Response::ok(['id' => $id], 'Akun staff baru berhasil dibuat.');
+    }
+
+    public function toggleUserActive(array $actor): never
+    {
+        $this->auth->requireRole($actor, ['superadmin', 'admin']);
+        $in = Response::input();
+        $id = (int) ($in['id'] ?? 0);
+        if ($id <= 0) {
+            Response::error('ID akun staff tidak valid.', 400);
+        }
+        if ($id === (int) $actor['id']) {
+            Response::error('Tidak dapat menonaktifkan akun yang sedang Anda gunakan.', 422);
+        }
+        $target = $this->db->queryOne('SELECT id, username, full_name, role, pop_id, is_active FROM users WHERE id = :id', [':id' => $id]);
+        if (!$target) {
+            Response::error('Akun staff tidak ditemukan.', 404);
+        }
+        $isGlobalSuper = (($actor['role'] ?? '') === 'superadmin' && empty($actor['pop_id']));
+        if (($target['role'] ?? '') === 'superadmin' && !$isGlobalSuper) {
+            Response::error('Hanya Superadmin Pusat yang dapat mengubah status akun Superadmin.', 403);
+        }
+        if (!$isGlobalSuper && !empty($actor['pop_id']) && (int) ($target['pop_id'] ?? 0) !== (int) $actor['pop_id']) {
+            Response::error('Anda hanya dapat mengelola akun staff pada POP Anda.', 403);
+        }
+        $nextActive = ((int) ($target['is_active'] ?? 1)) === 1 ? 0 : 1;
+        $this->db->update('users', ['is_active' => $nextActive], 'id = :id', [':id' => $id]);
+        $statusLabel = $nextActive === 1 ? 'diaktifkan kembali' : 'dinonaktifkan';
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'USER_STATUS', "Akun staff {$target['username']} ({$target['full_name']}) {$statusLabel}", 'user', $id);
+        Response::ok(['id' => $id, 'is_active' => $nextActive], "Akun staff {$target['username']} berhasil {$statusLabel}.");
     }
 
     // --- CUSTOMER SELF-SERVICE PORTAL API ---

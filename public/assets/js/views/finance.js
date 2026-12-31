@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=11.80';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=11.81';
 
 // =========================================================================
 // 10. KEUANGAN, KAS & LAPORAN P&L
@@ -140,18 +140,77 @@ async function openExpenseModal() {
 // =========================================================================
 // 11. WHATSAPP GATEWAY & BROADCAST
 // =========================================================================
+let _waConfigOpen = false;
+
+function toggleWaConfigPanel() {
+  _waConfigOpen = !_waConfigOpen;
+  const panel = document.getElementById('waConfigPanel');
+  if (panel) panel.style.display = _waConfigOpen ? 'block' : 'none';
+}
+
 async function whatsapp(el) {
   const res = await api('whatsapp');
   const d = res.data;
+  const cfg = d.config || {};
+  const canCfg = d.can_configure !== false;
+  const isDemo = Boolean(cfg.is_demo);
 
   el.innerHTML = `
-    <div class="ai-banner">
+    <div class="ai-banner" style="gap:12px;flex-wrap:wrap;">
       <div>
-        <div style="font-weight:700;font-size:15px;">WhatsApp Gateway: <span style="color:var(--emerald);">${esc(d.config.provider)}</span></div>
-        <div class="text-secondary" style="font-size:12.5px;">Kirim pengingat tagihan massal ke seluruh pelanggan yang belum bayar dalam satu klik.</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-weight:700;font-size:15px;">WhatsApp Gateway: <span style="color:var(--emerald);">${esc(cfg.provider || 'Fonnte Cloud')}</span></span>
+          <span class="badge ${isDemo ? 'badge-amber' : 'badge-success'}" style="font-size:10.5px;">${isDemo ? '● Mode Sandbox / Demo' : '✓ Koneksi Aktif'}</span>
+        </div>
+        <div class="text-secondary" style="font-size:12.5px;margin-top:3px;">Kirim pengingat tagihan massal, tunggakan bulan lalu, atau lewat jatuh tempo bulan ini dalam satu klik.</div>
       </div>
-      <button class="btn btn-emerald" onclick="Views.broadcastUnpaidWa()">📢 Broadcast Pengingat Belum Bayar</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        ${canCfg ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.toggleWaConfigPanel()">⚙ Pengaturan Gateway</button>` : ''}
+        <button type="button" class="btn btn-ghost btn-sm" onclick="Views.broadcastUnpaidWa('broadcast_overdue_prev')">📅 Tunggakan Bln Lalu</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="Views.broadcastUnpaidWa('broadcast_overdue_current')">⏰ Lewat JT Bln Ini</button>
+        <button type="button" class="btn btn-emerald btn-sm" onclick="Views.broadcastUnpaidWa('broadcast_unpaid')">📢 Broadcast Belum Bayar</button>
+      </div>
     </div>
+
+    ${canCfg ? `
+      <div id="waConfigPanel" class="card" style="margin-bottom:16px;display:${_waConfigOpen ? 'block' : 'none'};">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">⚙ Konfigurasi Koneksi WhatsApp Gateway</h3>
+            <div class="card-subtitle">Terhubung langsung ke pengirim otomatis notifikasi tagihan, isolir &amp; broadcast</div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="Views.toggleWaConfigPanel()">Tutup</button>
+        </div>
+        <form id="waConfigForm">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Provider WA Gateway</label>
+              <select class="input" name="wa_gateway_provider">
+                ${['Fonnte Cloud', 'Wablas', 'Ultramsg', 'WhatsApp Cloud API', 'Custom Webhook'].map(p => `<option value="${p}" ${(cfg.provider || 'Fonnte Cloud') === p ? 'selected' : ''}>${p}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Pengingat Otomatis Tagihan</label>
+              <select class="input" name="wa_auto_reminder">
+                <option value="1" ${(cfg.auto_reminder ?? '1') === '1' ? 'selected' : ''}>✓ Aktif (Kirim Pengingat &amp; Isolir Otomatis)</option>
+                <option value="0" ${(cfg.auto_reminder ?? '1') === '0' ? 'selected' : ''}>Nonaktif (Kirim Manual Saja)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Endpoint API URL</label>
+              <input class="input mono" name="wa_gateway_url" value="${esc(cfg.url || '')}" placeholder="https://api.fonnte.com/send">
+            </div>
+            <div class="form-group">
+              <label class="form-label">API Token / Secret Key</label>
+              <input class="input mono" name="wa_gateway_token" value="${esc(cfg.token || '')}" placeholder="Masukkan token API gateway...">
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+            <button type="submit" class="btn btn-primary btn-sm">💾 Simpan Konfigurasi WA</button>
+          </div>
+        </form>
+      </div>
+    ` : ''}
 
     <div class="grid-2">
       <div class="card">
@@ -173,10 +232,10 @@ async function whatsapp(el) {
               <b>${esc(t.name)}</b>
               <span class="mono badge badge-muted">${esc(t.code)}</span>
             </div>
-            <textarea id="tpl_${t.id}" class="input" style="font-size:12px;min-height:70px;">${esc(t.body)}</textarea>
-            <div style="text-align:right;margin-top:6px;">
+            <textarea id="tpl_${t.id}" class="input" style="font-size:12px;min-height:70px;" ${canCfg ? '' : 'readonly'}>${esc(t.body)}</textarea>
+            ${canCfg ? `<div style="text-align:right;margin-top:6px;">
               <button class="btn btn-ghost btn-sm" onclick="Views.saveWaTemplate(${t.id})">Simpan Template</button>
-            </div>
+            </div>` : ''}
           </div>
         `).join('')}
       </div>
@@ -187,19 +246,30 @@ async function whatsapp(el) {
           <table class="data-table">
             <thead><tr><th>Penerima</th><th>Template / Pesan</th><th>Status</th></tr></thead>
             <tbody>
-              ${d.logs.map(l => `
+              ${d.logs.length ? d.logs.map(l => `
                 <tr>
                   <td><div style="font-weight:600;">${esc(l.recipient_name)}</div><div class="mono text-muted" style="font-size:11px;">${esc(l.phone)}<br>${esc(l.sent_at)}</div></td>
                   <td style="max-width:260px;font-size:12px;"><span class="badge badge-info" style="margin-bottom:4px;">${esc(l.template_code)}</span><div class="text-secondary">${esc(l.message).slice(0, 120)}...</div></td>
                   <td>${statusBadge(l.status)}</td>
                 </tr>
-              `).join('')}
+              `).join('') : `<tr><td colspan="3" class="text-center text-muted" style="padding:24px;">Belum ada log pengiriman WhatsApp pada cakupan POP ini.</td></tr>`}
             </tbody>
           </table>
         </div>
       </div>
     </div>
   `;
+
+  document.getElementById('waConfigForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const settingsPayload = Object.fromEntries(new FormData(e.target).entries());
+    try {
+      const saveRes = await api('settings_save', { method: 'POST', body: { settings: settingsPayload } });
+      toast(saveRes.message || 'Konfigurasi WhatsApp Gateway tersimpan.', 'success');
+      _waConfigOpen = false;
+      navigate('whatsapp');
+    } catch (err) { toast(err.message, 'error'); }
+  });
 
   document.getElementById('singleWaForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -221,10 +291,15 @@ async function quickSendWa(customerId, name, phone, defaultMsg) {
   } catch (err) { toast(err.message, 'error'); }
 }
 
-async function broadcastUnpaidWa() {
-  if (!confirm('Kirim broadcast pengingat WhatsApp ke semua pelanggan yang memiliki tagihan belum dibayar / jatuh tempo?')) return;
+async function broadcastUnpaidWa(mode = 'broadcast_unpaid') {
+  const labelMap = {
+    broadcast_overdue_prev: 'pelanggan dengan TUNGGAKAN BULAN LALU',
+    broadcast_overdue_current: 'pelanggan yang LEWAT JATUH TEMPO BULAN INI',
+    broadcast_unpaid: 'semua pelanggan yang memiliki tagihan belum dibayar / jatuh tempo',
+  };
+  if (!confirm(`Kirim broadcast pengingat WhatsApp ke ${labelMap[mode] || labelMap.broadcast_unpaid}?`)) return;
   try {
-    const res = await api('whatsapp_send', { method: 'POST', body: { mode: 'broadcast_unpaid' } });
+    const res = await api('whatsapp_send', { method: 'POST', body: { mode } });
     toast(res.message, 'success');
     navigate('whatsapp');
   } catch (err) { toast(err.message, 'error'); }
@@ -776,6 +851,7 @@ export const exportsMap = {
   openExpenseModal,
   quickSendWa,
   broadcastUnpaidWa,
+  toggleWaConfigPanel,
   saveWaTemplate,
   switchPgTab,
   openCreatePgTxModal,

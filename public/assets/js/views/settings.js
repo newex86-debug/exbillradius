@@ -1,9 +1,10 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=11.80';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=11.81';
 
 // =========================================================================
 // 12. PENGATURAN LOGO APLIKASI & INVOICE, SISTEM, ROLE & AUDIT LOG
 // =========================================================================
 let _settingsTab = 'branding';
+let _settingsMeta = { can_edit_settings: true, can_create_superadmin: true };
 let _brandingDraft = {};
 let _brandingPreviewTab = 'invoice';
 let _brandingSampleInvId = 0;
@@ -639,14 +640,19 @@ function bindLogoDropzone(zoneId, inputId, slot) {
 
 async function settings(el) {
   const res = await api('settings');
-  const st = res.data.settings || {};
-  const b = res.data.branding || st;
+  const d = res.data || {};
+  const st = d.settings || {};
+  const b = d.branding || st;
+  _settingsMeta = {
+    can_edit_settings: d.can_edit_settings !== false,
+    can_create_superadmin: Boolean(d.can_create_superadmin),
+  };
   _brandingDraft = { ...b };
-  _brandingSampleInvId = Number(res.data.sample_invoice_id || 0);
-  _brandingSamplePromiseId = Number(res.data.sample_promise_id || 0);
-  const users = res.data.users || [];
-  const audits = res.data.audits || [];
-  const sys = res.data.system || {};
+  _brandingSampleInvId = Number(d.sample_invoice_id || 0);
+  _brandingSamplePromiseId = Number(d.sample_promise_id || 0);
+  const users = d.users || [];
+  const audits = d.audits || [];
+  const sys = d.system || {};
 
   const tabBtn = (id, label) =>
     `<button class="btn ${_settingsTab === id ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchSettingsTab('${id}')">${label}</button>`;
@@ -939,7 +945,7 @@ async function settings(el) {
         </div>
 
         <!-- LIVE INTERACTIVE PREVIEW PANEL -->
-        <div class="card">
+        <div class="card" style="position:sticky;top:16px;align-self:start;">
           <div class="card-header" style="flex-wrap:wrap;gap:8px;">
             <div>
               <h3 class="card-title">👁 Live Real-Time Preview</h3>
@@ -990,34 +996,43 @@ async function settings(el) {
       </div>
     `;
   } else if (_settingsTab === 'general') {
+    const canEdit = _settingsMeta.can_edit_settings !== false;
     tabHtml = `
       <div class="card">
         <div class="card-header">
-          <div><h3 class="card-title">Identitas Perusahaan ISP, Billing &amp; Gateway</h3><div class="card-subtitle">PHP ${esc(sys.php_version)} • Engine Database: ${esc(sys.db_driver)}</div></div>
+          <div>
+            <h3 class="card-title">Profil Perusahaan ISP, Rekening &amp; Pajak</h3>
+            <div class="card-subtitle">PHP ${esc(sys.php_version)} • Engine Database: ${esc(sys.db_driver)}</div>
+          </div>
+          ${canEdit ? '' : '<span class="badge badge-muted">Hanya Baca (Admin / Superadmin)</span>'}
         </div>
         <form id="settingsForm">
           <div class="form-grid">
-            <div class="form-group"><label class="form-label">Nama Brand ISP</label><input class="input" name="isp_name" value="${esc(st.isp_name || '')}"></div>
-            <div class="form-group"><label class="form-label">Nama Badan Hukum (PT/CV)</label><input class="input" name="isp_legal_name" value="${esc(st.isp_legal_name || '')}"></div>
-            <div class="form-group"><label class="form-label">NPWP</label><input class="input mono" name="isp_npwp" value="${esc(st.isp_npwp || '')}"></div>
-            <div class="form-group"><label class="form-label">Telepon NOC / Billing</label><input class="input mono" name="isp_phone" value="${esc(st.isp_phone || '')}"></div>
-            <div class="form-group full"><label class="form-label">Alamat Kantor Pusat</label><input class="input" name="isp_address" value="${esc(st.isp_address || '')}"></div>
-            <div class="form-group full"><label class="form-label">Rekening Bank Utama</label><input class="input" name="bank_primary" value="${esc(st.bank_primary || '')}"></div>
-            <div class="form-group"><label class="form-label">Tarif PPN (%)</label><input class="input" type="number" name="ppn_rate" value="${esc(st.ppn_rate || '11')}"></div>
-            <div class="form-group"><label class="form-label">Grace Period Auto-Isolir (Hari)</label><input class="input" type="number" name="auto_isolir_grace_days" value="${esc(st.auto_isolir_grace_days || '3')}"></div>
-            <div class="form-group"><label class="form-label">WA Gateway URL</label><input class="input mono" name="wa_gateway_url" value="${esc(st.wa_gateway_url || '')}"></div>
-            <div class="form-group"><label class="form-label">WA Gateway Token</label><input class="input mono" name="wa_gateway_token" value="${esc(st.wa_gateway_token || '')}"></div>
-            <div class="form-group"><label class="form-label">Payment Gateway Provider</label><input class="input" name="payment_gateway_provider" value="${esc(st.payment_gateway_provider || '')}"></div>
-            <div class="form-group"><label class="form-label">Payment Gateway API Key</label><input class="input mono" name="payment_gateway_api_key" value="${esc(st.payment_gateway_api_key || '')}"></div>
+            <div class="form-group"><label class="form-label">Nama Brand ISP</label><input class="input" name="isp_name" value="${esc(st.isp_name || '')}" ${canEdit ? '' : 'readonly'}></div>
+            <div class="form-group"><label class="form-label">Nama Badan Hukum (PT/CV)</label><input class="input" name="isp_legal_name" value="${esc(st.isp_legal_name || '')}" ${canEdit ? '' : 'readonly'}></div>
+            <div class="form-group"><label class="form-label">NPWP</label><input class="input mono" name="isp_npwp" value="${esc(st.isp_npwp || '')}" ${canEdit ? '' : 'readonly'}></div>
+            <div class="form-group"><label class="form-label">Telepon NOC / Billing</label><input class="input mono" name="isp_phone" value="${esc(st.isp_phone || '')}" ${canEdit ? '' : 'readonly'}></div>
+            <div class="form-group full"><label class="form-label">Alamat Kantor Pusat</label><input class="input" name="isp_address" value="${esc(st.isp_address || '')}" ${canEdit ? '' : 'readonly'}></div>
+            <div class="form-group"><label class="form-label">Rekening Bank Utama</label><input class="input" name="bank_primary" value="${esc(st.bank_primary || '')}" ${canEdit ? '' : 'readonly'}></div>
+            <div class="form-group">
+              <label class="form-label">Tarif PPN Default (%)</label>
+              <input class="input" type="number" min="0" max="100" step="0.5" name="ppn_rate" value="${esc(st.ppn_rate || '11')}" ${canEdit ? '' : 'readonly'}>
+              <div class="text-muted" style="font-size:11px;margin-top:4px;">Digunakan pada invoice &amp; checkout; aturan jatuh tempo/isolir dikelola di menu Siklus Invoice.</div>
+            </div>
           </div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-            <button class="btn btn-primary" type="submit">Simpan Semua Pengaturan</button>
-            <button class="btn btn-ghost" type="button" onclick="Views.switchCycleTab('rules')">⚙ Pengaturan Invoice &amp; Siklus →</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+            ${canEdit ? '<button class="btn btn-primary" type="submit">💾 Simpan Profil Perusahaan</button>' : ''}
+            <button class="btn btn-ghost" type="button" onclick="App.navigate('billing_cycle')">⚙ Siklus Invoice &amp; Isolir →</button>
+            <button class="btn btn-ghost" type="button" onclick="App.navigate('gateway')">💳 Payment Gateway →</button>
+            <button class="btn btn-ghost" type="button" onclick="App.navigate('whatsapp')">💬 WhatsApp Gateway →</button>
           </div>
         </form>
       </div>
     `;
   } else {
+    const canManageStaff = _settingsMeta.can_edit_settings !== false;
+    const myId = Number(state.user?.id || 0);
+    const isGlobalSuper = Boolean(_settingsMeta.can_create_superadmin);
     tabHtml = `
       <div class="grid-12">
         <div class="card">
@@ -1046,20 +1061,29 @@ async function settings(el) {
         <div class="card">
           <div class="card-header">
             <h3 class="card-title">Manajemen Staff &amp; Role</h3>
-            <button class="btn btn-primary btn-sm" onclick="Views.openUserModal()">+ Staff</button>
+            ${canManageStaff ? `<button class="btn btn-primary btn-sm" onclick="Views.openUserModal()">+ Staff</button>` : ''}
           </div>
-          ${users.map(u => `
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;">
-              <div style="display:flex;align-items:center;gap:10px;">
-                <div style="width:34px;height:34px;border-radius:9px;background:${esc(u.avatar_color || '#00d4ff')};color:#03111f;font-weight:800;display:flex;align-items:center;justify-content:center;">${esc((u.full_name || 'U')[0])}</div>
-                <div>
-                  <div style="font-weight:700;font-size:13px;">${esc(u.full_name)}</div>
+          ${users.map(u => {
+            const active = Number(u.is_active ?? 1) === 1;
+            const canToggle = canManageStaff && Number(u.id) !== myId && (u.role !== 'superadmin' || isGlobalSuper);
+            return `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;${active ? '' : 'opacity:0.62;'}">
+              <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                <div style="width:34px;height:34px;flex-shrink:0;border-radius:9px;background:${esc(u.avatar_color || '#00d4ff')};color:#03111f;font-weight:800;display:flex;align-items:center;justify-content:center;">${esc((u.full_name || 'U')[0])}</div>
+                <div style="min-width:0;">
+                  <div style="font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span>${esc(u.full_name)}</span>
+                    ${active ? '' : '<span class="badge badge-danger" style="font-size:9.5px;padding:1px 6px;">NONAKTIF</span>'}
+                  </div>
                   <div class="mono text-muted" style="font-size:11px;">@${esc(u.username)} • ${esc(u.pop_code ? '🔒 ' + u.pop_code : '🌐 Semua POP')}</div>
                 </div>
               </div>
-              <span class="badge badge-info">${esc(u.role.toUpperCase())}</span>
+              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                <span class="badge badge-info">${esc(u.role.toUpperCase())}</span>
+                ${canToggle ? `<button type="button" class="btn ${active ? 'btn-ghost' : 'btn-emerald'} btn-sm" style="padding:3px 8px;font-size:10.5px;" onclick="Views.toggleUserActive(${u.id}, '${escJs(u.username)}', ${active ? 0 : 1})">${active ? 'Nonaktifkan' : 'Aktifkan'}</button>` : ''}
+              </div>
             </div>
-          `).join('')}
+          `; }).join('')}
         </div>
       </div>
     `;
@@ -1069,7 +1093,7 @@ async function settings(el) {
     <div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         ${tabBtn('branding', '🎨 Logo Aplikasi & Invoice')}
-        ${tabBtn('general', '🏢 Identitas ISP, Billing & Gateway')}
+        ${tabBtn('general', '🏢 Profil Perusahaan & Pajak')}
         ${tabBtn('staff', `👥 Staff (${users.length}) & Audit Log`)}
       </div>
       <div class="mono text-muted" style="font-size:11.5px;">PHP ${esc(sys.php_version)} • ${esc(sys.db_driver)}</div>
@@ -1102,6 +1126,11 @@ async function settings(el) {
 }
 
 function openUserModal() {
+  const canSuper = Boolean(_settingsMeta.can_create_superadmin);
+  const myPopId = state.user?.pop_id ? Number(state.user.pop_id) : 0;
+  const isBranchLocked = Boolean(myPopId && (state.user?.role || '') !== 'superadmin');
+  const pops = state.cache.pops || [];
+
   openModal('Tambah Akun Staff Baru', `
     <form id="userForm">
       <div class="form-grid">
@@ -1114,14 +1143,15 @@ function openUserModal() {
             <option value="admin">Admin Billing</option>
             <option value="noc">NOC Engineer</option>
             <option value="finance">Finance / Kasir</option>
+            <option value="collector">Collector / Penagih</option>
             <option value="technician">Teknisi Lapangan</option>
-            <option value="superadmin">Superadmin</option>
+            ${canSuper ? '<option value="superadmin">Superadmin</option>' : ''}
           </select>
         </div>
         <div class="form-group"><label class="form-label">Cakupan POP / Cabang</label>
-          <select class="input" name="pop_id">
-            <option value="">🌐 Semua POP (Akses Pusat)</option>
-            ${(state.cache.pops || []).map(p => `<option value="${p.id}">🔒 Khusus ${esc(p.code)} — ${esc(p.city)}</option>`).join('')}
+          <select class="input" name="pop_id" ${isBranchLocked ? 'disabled' : ''}>
+            ${isBranchLocked ? '' : '<option value="">🌐 Semua POP (Akses Pusat)</option>'}
+            ${pops.map(p => `<option value="${p.id}" ${isBranchLocked && Number(p.id) === myPopId ? 'selected' : ''}>🔒 Khusus ${esc(p.code)} — ${esc(p.city)}</option>`).join('')}
           </select>
         </div>
         <div class="form-group"><label class="form-label">No HP</label><input class="input" name="phone"></div>
@@ -1135,7 +1165,9 @@ function openUserModal() {
   document.getElementById('userForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
-      const res = await api('user_create', { method: 'POST', body: Object.fromEntries(new FormData(e.target).entries()) });
+      const payload = Object.fromEntries(new FormData(e.target).entries());
+      if (isBranchLocked && myPopId) payload.pop_id = String(myPopId);
+      const res = await api('user_create', { method: 'POST', body: payload });
       closeModal();
       toast(res.message, 'success');
       _settingsTab = 'staff';
@@ -1144,10 +1176,22 @@ function openUserModal() {
   });
 }
 
+async function toggleUserActive(id, username, nextActive) {
+  const actTxt = nextActive ? 'aktifkan kembali' : 'nonaktifkan';
+  if (!confirm(`Yakin ingin ${actTxt} akun staff @${username}?`)) return;
+  try {
+    const res = await api('user_toggle_active', { method: 'POST', body: { id } });
+    toast(res.message, 'success');
+    _settingsTab = 'staff';
+    navigate('settings');
+  } catch (err) { toast(err.message, 'error'); }
+}
+
 
 export const exportsMap = {
   settings,
   openUserModal,
+  toggleUserActive,
   switchSettingsTab,
   setBrandingPreviewTab,
   updateBrandingDraft,

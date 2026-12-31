@@ -1,18 +1,70 @@
 {
-    "app_version": "11.80",
+    "app_version": "11.81",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-31 21:19:30",
-    "fingerprint": "9af98464a409",
-    "latest_mtime": "2026-12-31 21:19:27",
+    "generated_at": "2026-12-31 22:07:51",
+    "fingerprint": "5eac63e58c28",
+    "latest_mtime": "2026-12-31 22:06:53",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v11.77",
-        "biller_ppob": "v11.77",
-        "cashbook_audit": "v11.77"
+        "biller_ppob": "v11.81",
+        "cashbook_audit": "v11.81",
+        "system_core": "v11.80",
+        "customer_billing": "v11.80"
     },
     "commits": [
+        {
+            "hash": "8b45dcc",
+            "version": "v11.81",
+            "date": "2026-12-31 22:07",
+            "title": "v11.81: audit komunikasi & sistem hub (RBAC, POP AI scope, WA gateway config, clean settings)",
+            "modules": [
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Controllers/DashboardController.php",
+                "app/Controllers/OperationsController.php",
+                "app/Routes/crm.php",
+                "app/Routes/operations.php",
+                "app/Services/SaasService.php",
+                "app/Services/SmartIntelligenceService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js"
+            ]
+        },
+        {
+            "hash": "0e374a6",
+            "version": "v11.80",
+            "date": "2026-12-31 21:39",
+            "title": "v11.80: preserve VpnAddressService in NetworkController",
+            "modules": [
+                "system_core"
+            ],
+            "changed_files": [
+                "app/Controllers/NetworkController.php"
+            ]
+        },
+        {
+            "hash": "a61754d",
+            "version": "v11.80",
+            "date": "2026-12-31 21:20",
+            "title": "v11.80: replace UI FreeRADIUS labels with EXRadius",
+            "modules": [
+                "customer_billing"
+            ],
+            "changed_files": [
+                "app/Controllers/BookingController.php",
+                "app/Controllers/CustomerController.php",
+                "app/Controllers/NetworkController.php",
+                "app/Controllers/OperationsController.php",
+                "app/Controllers/RadiusController.php",
+                "app/Core/TenantContext.php",
+                "app/Services/BillingService.php",
+                "app/Services/MikroTikService.php"
+            ]
+        },
         {
             "hash": "c3f90cc",
             "version": "v11.79",
@@ -235,60 +287,6 @@
             ],
             "changed_files": [
                 "storage/system_guide_manifest.json"
-            ]
-        },
-        {
-            "hash": "29ee002",
-            "version": "v11.70",
-            "date": "2026-12-31 02:03",
-            "title": "v11.70: System-wide audit fixes for RADIUS script tab, IncentiveDeductionService PHP 8 guards, and UFW/CoA config",
-            "modules": [
-                "customer_billing",
-                "biller_ppob",
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "app/Services/IncentiveDeductionService.php",
-                "app/Services/MikroTikScriptService.php",
-                "app/Services/RadiusService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js"
-            ]
-        },
-        {
-            "hash": "864d503",
-            "version": "v11.69",
-            "date": "2026-12-31 00:05",
-            "title": "v11.69: Sync local system_guide_manifest.json",
-            "modules": [
-                "system_core"
-            ],
-            "changed_files": [
-                "storage/system_guide_manifest.json"
-            ]
-        },
-        {
-            "hash": "d5d0f03",
-            "version": "v11.69",
-            "date": "2026-12-31 00:03",
-            "title": "v11.69: Audit & harden NAS modal UX, validation, and RouterOS/VPN guards",
-            "modules": [
-                "customer_billing",
-                "biller_ppob",
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "app/Controllers/NetworkController.php",
-                "app/Controllers/RadiusController.php",
-                "app/Services/RadiusService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js"
             ]
         }
     ]

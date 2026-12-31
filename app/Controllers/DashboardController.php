@@ -133,7 +133,7 @@ class DashboardController
             $telemetry['total_rx_mbps'] = round(array_sum(array_column($telemetry['routers'], 'rx_mbps')), 2);
             $telemetry['total_tx_mbps'] = round(array_sum(array_column($telemetry['routers'], 'tx_mbps')), 2);
         }
-        $aiData = $this->ai->getFullIntelligence();
+        $aiData = $this->ai->getFullIntelligence($popId);
 
         $billed = (float) ($invPeriod['billed'] ?? 0);
         $collected = (float) ($invPeriod['collected'] ?? 0);
@@ -268,8 +268,8 @@ class DashboardController
         ]);
     }
 
-    public function intelligence(): never
+    public function intelligence(?int $popScope = null): never
     {
-        Response::ok($this->ai->getFullIntelligence());
+        Response::ok($this->ai->getFullIntelligence($popScope));
     }
 }
