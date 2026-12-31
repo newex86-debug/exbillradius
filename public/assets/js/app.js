@@ -35,8 +35,7 @@ window.App = (() => {
     mitra_hub:     ['Mitra Reseller, Master Biller & Isi Saldo', 'Pendaftaran Reseller Voucher/Biller, Master Tarif & POS Loket Biller, serta Riwayat Isi Saldo'],
     reseller_billing_hub: ['Penagihan, Pelunasan & Keuangan Mitra', 'Penagihan Kasbon & Konsinyasi, Validasi Setoran Kolektor & Analisis Profitabilitas Voucher'],
     master_hub:   ['Master Data & Paket Layanan', 'Wilayah/Area, Tipe ONT/CPE, Stok ONT Cabutan & Katalog Paket Internet'],
-    system_hub:   ['Komunikasi & Sistem', 'Smart AI Insights, WhatsApp Gateway & Pengaturan Aplikasi, Branding & Audit Log'],
-    intelligence: ['Smart AI Intelligence Hub', 'Prediksi Churn Pelanggan, Proyeksi Pendapatan 3 Bulan & Radar Anomali Optik'],
+    system_hub:   ['Sistem & SaaS', 'Pengaturan Aplikasi, Branding, Audit Log & Manajemen Sewa SaaS'],
     pops:         ['Manajemen Multi-POP & Cabang', 'Perbandingan Omzet, Laba Rugi, Bandwidth, Pelanggan & ODP Antar-POP'],
     master_data:  ['Hub Master Data Referensi', 'Pusat manajemen Wilayah/Area, Tipe ONT/CPE, POP, Paket, Karyawan, Perangkat & Hak Akses'],
     customers:      ['Manajemen Pelanggan & CRM', 'Database Pelanggan FTTH/Hotspot/Dedicated & Pelanggan Gratis, Kredensial, Redaman & Kontrol Layanan'],
@@ -72,14 +71,10 @@ window.App = (() => {
     voucher_expired: ['Voucher Expired', 'Daftar voucher yang sudah habis masa aktifnya / kedaluwarsa'],
     free_vouchers:   ['Data Voucher Gratis', 'Kelola voucher gratis, voucher tester & akun hotspot pelanggan ONT gratis'],
     voucher_sales: ['Penjualan Voucher (Kantor/System & Reseller)', 'Kasir POS Penjualan Kantor/Portal System, Distribusi Batch Reseller, Struk & Integrasi Kas Global'],
-    payroll:       ['Data Karyawan, Insentif, Potongan & Smart Payroll', 'Penggajian Otomatis BPJS, PPh 21 TER, Insentif SLA ISP, Slip Gaji A4 & Sync Buku Kas'],
-    incentives_deductions: ['Insentif & Potongan (Manual & Auto)', 'Kelola Bonus, Komisi Kolektor, PSB/SLA, Cicilan Kasbon & Aturan Otomatis Payroll'],
     tickets:       ['Tiket Gangguan & Teknisi SLA', 'Helpdesk Gangguan LOS/Redaman, Target SLA & Penugasan Teknisi Lapangan'],
-    whatsapp:     ['WhatsApp Gateway & Broadcast', 'Automasi Pengingat Tagihan, Template Dinamis & Log Pengiriman'],
     settings:     ['Pengaturan Logo, Sistem, Role & Audit', 'Studio Logo Aplikasi & Invoice, Identitas ISP, Gateway, Staff & Audit Keamanan'],
     saas_manager: ['Manajemen Sewa Billing SaaS & Tenant', 'Kelola ISP Penyewa, Kuota Paket, Masa Aktif & Tagihan Langganan Cloud'],
     saas_calculator: ['Kalkulator Modal & Margin Sewa SaaS', 'Simulasi Biaya Server VPS, Variabel, BEP & Proyeksi Laba Penyewaan Aplikasi'],
-    migration:    ['Migrasi Billing Sebelah & EXRadius', 'Impor Pelanggan, Paket, Voucher & ODP dari RLRadius, MixRadius, Mikhmon, .rsc & SQL'],
     system_guide: ['Panduan Alur Sistem & Auto-Docs', 'Dokumentasi Alur Tagihan, Voucher, Reseller, Buku Kas & Log Update Otomatis'],
   };
 
@@ -822,9 +817,11 @@ window.App = (() => {
     if (route === 'bookings_activated') return 'bookings_ready';
     if (['network_hub', 'radius', 'routers', 'noc'].includes(route)) return 'ftth';
     if (['ftth', 'radar_tikor'].includes(route)) return route;
-    if (route === 'system_hub') return state.lastSystemRoute || 'intelligence';
+    if (['intelligence', 'whatsapp', 'migration'].includes(route)) return 'settings';
+    if (['payroll', 'incentives_deductions'].includes(route)) return 'dashboard';
+    if (route === 'system_hub') return (state.lastSystemRoute && ['settings', 'saas_manager'].includes(state.lastSystemRoute)) ? state.lastSystemRoute : 'settings';
     if (route === 'saas_calculator') return 'saas_manager';
-    if (['intelligence', 'whatsapp', 'settings', 'saas_manager', 'migration'].includes(route)) return route;
+    if (['settings', 'saas_manager'].includes(route)) return route;
     const hubMapping = ROUTE_TO_HUB[route] || null;
     return hubMapping ? hubMapping[0] : route;
   }
@@ -979,8 +976,14 @@ window.App = (() => {
     if (['network_hub', 'radius', 'routers', 'noc'].includes(route)) {
       route = (state.lastNetworkRoute && ['ftth', 'radar_tikor'].includes(state.lastNetworkRoute)) ? state.lastNetworkRoute : 'ftth';
     }
+    if (['intelligence', 'whatsapp', 'migration'].includes(route)) {
+      route = 'settings';
+    }
+    if (['payroll', 'incentives_deductions'].includes(route)) {
+      route = 'dashboard';
+    }
     if (route === 'system_hub') {
-      route = state.lastSystemRoute || 'intelligence';
+      route = (state.lastSystemRoute && ['settings', 'saas_manager'].includes(state.lastSystemRoute)) ? state.lastSystemRoute : 'settings';
     }
     const hubMapping = ROUTE_TO_HUB[route] || null;
     const isDirectHub = ['voucher_hub', 'mitra_hub', 'reseller_billing_hub', 'master_hub'].includes(route);
@@ -997,7 +1000,7 @@ window.App = (() => {
       state.lastBookingRoute = effectiveRoute;
     } else if (['ftth', 'radar_tikor'].includes(sidebarRoute)) {
       state.lastNetworkRoute = sidebarRoute;
-    } else if (['intelligence', 'whatsapp', 'settings', 'saas_manager', 'migration'].includes(sidebarRoute)) {
+    } else if (['settings', 'saas_manager'].includes(sidebarRoute)) {
       state.lastSystemRoute = sidebarRoute;
     }
     persistRoute(effectiveRoute);

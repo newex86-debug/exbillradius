@@ -54,7 +54,6 @@ class Container
         $c->singleton('auth', fn (self $c): Auth => new Auth($c->get('db')));
         $c->singleton('notifier', fn (self $c): \App\Services\NotificationService => new \App\Services\NotificationService($c->get('db')));
         $c->singleton('brandingSvc', fn (self $c): \App\Services\BrandingService => new \App\Services\BrandingService($c->get('db')));
-        $c->singleton('ai', fn (self $c): \App\Services\SmartIntelligenceService => new \App\Services\SmartIntelligenceService($c->get('db')));
         $c->singleton('ontStockSvc', fn (self $c): \App\Services\OntStockService => new \App\Services\OntStockService($c->get('db'), $c->get('auth')));
         $c->singleton('billing', fn (self $c): \App\Services\BillingService => new \App\Services\BillingService(
             $c->get('db'),
@@ -109,16 +108,6 @@ class Container
             $c->get('notifier'),
             $c->get('auth')
         ));
-        $c->singleton('payrollSvc', fn (self $c): \App\Services\PayrollService => new \App\Services\PayrollService(
-            $c->get('db'),
-            $c->get('notifier'),
-            $c->get('auth')
-        ));
-        $c->singleton('incentiveSvc', fn (self $c): \App\Services\IncentiveDeductionService => new \App\Services\IncentiveDeductionService(
-            $c->get('db'),
-            $c->get('auth'),
-            $c->get('payrollSvc')
-        ));
         $c->singleton('bookingSvc', fn (self $c): \App\Services\BookingService => new \App\Services\BookingService(
             $c->get('db'),
             $c->get('auth'),
@@ -126,17 +115,12 @@ class Container
             $c->get('notifier'),
             $c->get('cycleSvc')
         ));
-        $c->singleton('migrationSvc', fn (self $c): \App\Services\MigrationService => new \App\Services\MigrationService(
-            $c->get('db'),
-            $c->get('auth')
-        ));
         $c->singleton('saasSvc', fn (): \App\Services\SaasService => new \App\Services\SaasService());
         $c->singleton('queue', fn (self $c): QueueService => new QueueService($c));
 
         // Controllers
         $c->singleton('dashCtrl', fn (self $c): \App\Controllers\DashboardController => new \App\Controllers\DashboardController(
-            $c->get('db'),
-            $c->get('ai')
+            $c->get('db')
         ));
         $c->singleton('custCtrl', fn (self $c): \App\Controllers\CustomerController => new \App\Controllers\CustomerController(
             $c->get('db'),
@@ -180,12 +164,6 @@ class Container
             $c->get('auth'),
             $c->get('cycleSvc')
         ));
-        $c->singleton('payCtrl', fn (self $c): \App\Controllers\PayrollController => new \App\Controllers\PayrollController(
-            $c->get('db'),
-            $c->get('auth'),
-            $c->get('payrollSvc'),
-            $c->get('incentiveSvc')
-        ));
         $c->singleton('resCtrl', fn (self $c): \App\Controllers\ResellerController => new \App\Controllers\ResellerController(
             $c->get('resellerSvc'),
             $c->get('resellerBillingSvc')
@@ -201,8 +179,7 @@ class Container
         ));
         $c->singleton('masterCtrl', fn (self $c): \App\Controllers\MasterDataController => new \App\Controllers\MasterDataController(
             $c->get('db'),
-            $c->get('auth'),
-            $c->get('migrationSvc')
+            $c->get('auth')
         ));
         $c->singleton('saasCtrl', fn (self $c): \App\Controllers\SaasController => new \App\Controllers\SaasController(
             $c->get('db'),

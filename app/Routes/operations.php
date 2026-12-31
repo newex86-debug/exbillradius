@@ -6,28 +6,6 @@ use App\Core\Response;
 use App\Core\Router;
 
 return static function (Router $router): void {
-    // HR, Karyawan & Smart Payroll
-    $router->authRoute('payroll_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->overview($popScope));
-    $router->authRoute('employee_save', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->saveEmployee($actor, $popScope));
-    $router->authRoute('employee_delete', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->deleteEmployee(Router::idParam(), $actor, $popScope));
-    $router->authRoute('payroll_adj_add', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->addAdjustment($actor, $popScope));
-    $router->authRoute('payroll_adj_delete', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->deleteAdjustment(Router::idParam(), $actor, $popScope));
-    $router->authRoute('payroll_generate', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->generate($actor, $popScope));
-    $router->authRoute('payroll_approve', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->approve($actor, $popScope));
-    $router->authRoute('payroll_pay', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->pay($actor, $popScope));
-    $router->authRoute('payroll_pay_all', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->payAll($actor, $popScope));
-    $router->authRoute('payroll_export_csv', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->exportCsv($popScope));
-    $router->authRoute('position_save', fn (Container $c, array $actor) => $c->get('payCtrl')->savePosition($actor));
-    $router->authRoute('position_delete', fn (Container $c, array $actor) => $c->get('payCtrl')->deletePosition(Router::idParam(), $actor));
-
-    // Insentif & Potongan (Manual & Auto Engine)
-    $router->authRoute('incentives_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->incentivesOverview($popScope));
-    $router->authRoute('adjustment_save', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->saveAdjustment($actor, $popScope));
-    $router->authRoute('payroll_rule_save', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->saveAutoRule($actor, $popScope));
-    $router->authRoute('payroll_rule_toggle', fn (Container $c, array $actor) => $c->get('payCtrl')->toggleAutoRule($actor));
-    $router->authRoute('payroll_rule_delete', fn (Container $c, array $actor) => $c->get('payCtrl')->deleteAutoRule(Router::idParam(), $actor));
-    $router->authRoute('payroll_auto_sync', fn (Container $c, array $actor, ?int $popScope) => $c->get('payCtrl')->syncAutoRules($actor, $popScope));
-
     // Vouchers
     $router->authRoute('vouchers', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->listVouchers($popScope));
     $router->authRoute('vouchers_generate', fn (Container $c, array $actor) => $c->get('opsCtrl')->generateVouchers($actor));
@@ -85,10 +63,8 @@ return static function (Router $router): void {
     $router->authRoute('reseller_settlement_validate_batch', fn (Container $c, array $actor) => $c->get('resBillCtrl')->validateBatchSettlements($actor));
     $router->authRoute('reseller_settlement_cancel', fn (Container $c, array $actor) => $c->get('resBillCtrl')->cancelSettlement($actor));
 
-    // WhatsApp, Settings, Branding & Staff Users
-    $router->authRoute('whatsapp', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->whatsappOverview($actor, $popScope));
+    // WhatsApp Helper, Settings, Branding & Staff Users
     $router->authRoute('whatsapp_send', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->sendWhatsapp($actor, $popScope));
-    $router->authRoute('whatsapp_template_save', fn (Container $c, array $actor) => $c->get('opsCtrl')->saveWaTemplate($actor));
     $router->authRoute('settings', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->getSettings($actor, $popScope));
     $router->authRoute('settings_save', fn (Container $c, array $actor) => $c->get('opsCtrl')->saveSettings($actor));
     $router->authRoute('system_guide', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->systemGuide($popScope));
@@ -109,13 +85,6 @@ return static function (Router $router): void {
     $router->authRoute('master_ont_delete', fn (Container $c, array $actor) => $c->get('masterCtrl')->deleteOntModel(Router::idParam(), $actor));
     $router->authRoute('master_ont_stock_save', fn (Container $c, array $actor, ?int $popScope) => $c->get('masterCtrl')->saveOntStock($actor, $popScope));
     $router->authRoute('master_ont_stock_delete', fn (Container $c, array $actor, ?int $popScope) => $c->get('masterCtrl')->deleteOntStock(Router::idParam(), $actor, $popScope));
-
-    // Billing & FreeRADIUS Migration Wizard
-    $router->authRoute('migration_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('masterCtrl')->migrationOverview($popScope));
-    $router->authRoute('migration_preview', fn (Container $c, array $actor, ?int $popScope) => $c->get('masterCtrl')->migrationPreview($popScope));
-    $router->authRoute('migration_execute', fn (Container $c, array $actor, ?int $popScope) => $c->get('masterCtrl')->migrationExecute($actor, $popScope));
-    $router->authRoute('migration_rollback', fn (Container $c, array $actor) => $c->get('masterCtrl')->migrationRollback($actor));
-    $router->authRoute('migration_template', fn (Container $c) => $c->get('masterCtrl')->migrationTemplate());
 
     // Background Queue Monitor & Manual Worker Trigger (VPS observability)
     $router->authRoute('queue_stats', function (Container $c, array $actor): void {

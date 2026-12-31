@@ -6,21 +6,18 @@ namespace App\Controllers;
 use App\Core\Auth;
 use App\Core\Database;
 use App\Core\Response;
-use App\Services\MigrationService;
 use App\Services\OntStockService;
 
 class MasterDataController
 {
     private Database $db;
     private Auth $auth;
-    private MigrationService $migration;
     private OntStockService $ontStock;
 
-    public function __construct(Database $db, Auth $auth, ?MigrationService $migration = null, ?OntStockService $ontStock = null)
+    public function __construct(Database $db, Auth $auth, ?OntStockService $ontStock = null)
     {
         $this->db = $db;
         $this->auth = $auth;
-        $this->migration = $migration ?? new MigrationService($db, $auth);
         $this->ontStock = $ontStock ?? new OntStockService($db, $auth);
     }
 
@@ -296,52 +293,5 @@ class MasterDataController
         } catch (\Throwable $e) {
             Response::error($e->getMessage(), 422);
         }
-    }
-
-    public function migrationOverview(?int $popScope = null): never
-    {
-        Response::ok($this->migration->getOverview($popScope));
-    }
-
-    public function migrationPreview(?int $popScope = null): never
-    {
-        try {
-            Response::ok($this->migration->preview(Response::input(), $popScope));
-        } catch (\InvalidArgumentException $e) {
-            Response::error($e->getMessage(), 422);
-        } catch (\Throwable $e) {
-            Response::error($e->getMessage(), 400);
-        }
-    }
-
-    public function migrationExecute(array $actor, ?int $popScope = null): never
-    {
-        try {
-            $res = $this->migration->execute(Response::input(), $actor, $popScope);
-            Response::ok($res, "Migrasi {$res['batch_no']} selesai! Masuk: {$res['inserted']} baru, {$res['updated']} update, {$res['skipped']} dilewati.");
-        } catch (\InvalidArgumentException $e) {
-            Response::error($e->getMessage(), 422);
-        } catch (\Throwable $e) {
-            Response::error($e->getMessage(), 400);
-        }
-    }
-
-    public function migrationRollback(array $actor): never
-    {
-        try {
-            $in = Response::input();
-            $id = (int) ($in['id'] ?? ($_GET['id'] ?? 0));
-            $res = $this->migration->rollbackBatch($id, $actor);
-            Response::ok($res, "Batch {$res['batch_no']} berhasil di-rollback ({$res['removed_count']} data & RADIUS dibersihkan).");
-        } catch (\Throwable $e) {
-            Response::error($e->getMessage(), 400);
-        }
-    }
-
-    public function migrationTemplate(): never
-    {
-        $entity = trim((string) ($_GET['entity'] ?? 'customers'));
-        $tpl = MigrationService::getCsvTemplate($entity);
-        Response::csv($tpl['filename'], $tpl['headers'], $tpl['rows']);
     }
 }

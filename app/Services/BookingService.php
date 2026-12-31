@@ -1087,8 +1087,7 @@ class BookingService
         $bookEmpId = array_key_exists('booking_fee_employee_id', $feeOverrides)
             ? (!empty($feeOverrides['booking_fee_employee_id']) ? (int) $feeOverrides['booking_fee_employee_id'] : null)
             : (!empty($b['booking_fee_employee_id']) ? (int) $b['booking_fee_employee_id'] : (!empty($b['sales_employee_id']) ? (int) $b['sales_employee_id'] : null));
-        $rawBookPayoutMode = trim((string) ($feeOverrides['booking_fee_payout_mode'] ?? ($feeOverrides['fee_payout_mode'] ?? ($b['booking_fee_payout_mode'] ?? 'payroll'))));
-        $bookPayoutMode = in_array($rawBookPayoutMode, ['payroll', 'instant'], true) ? $rawBookPayoutMode : 'payroll';
+        $bookPayoutMode = 'instant';
 
         $empTechEnabled = array_key_exists('tech_install_fee_enabled', $feeOverrides) && $feeOverrides['tech_install_fee_enabled'] !== null
             ? (bool) $feeOverrides['tech_install_fee_enabled']
@@ -1100,8 +1099,7 @@ class BookingService
         $techEmpId = array_key_exists('tech_install_fee_employee_id', $feeOverrides)
             ? (!empty($feeOverrides['tech_install_fee_employee_id']) ? (int) $feeOverrides['tech_install_fee_employee_id'] : null)
             : (!empty($b['tech_install_fee_employee_id']) ? (int) $b['tech_install_fee_employee_id'] : (!empty($b['technician_id']) ? (int) $b['technician_id'] : null));
-        $rawTechPayoutMode = trim((string) ($feeOverrides['tech_install_fee_payout_mode'] ?? ($feeOverrides['fee_payout_mode'] ?? ($b['tech_install_fee_payout_mode'] ?? 'payroll'))));
-        $techPayoutMode = in_array($rawTechPayoutMode, ['payroll', 'instant'], true) ? $rawTechPayoutMode : 'payroll';
+        $techPayoutMode = 'instant';
 
         $defaultPayoutMethod = trim((string) ($feeOverrides['fee_payout_method'] ?? '')) ?: 'Transfer Bank';
         $bookPayoutMethod = trim((string) ($feeOverrides['booking_fee_payout_method'] ?? ($b['booking_fee_payout_method'] ?? ''))) ?: $defaultPayoutMethod;
@@ -1610,11 +1608,11 @@ class BookingService
                 ? (string) ($b['installation_fee_mode'] ?? 'normal')
                 : 'custom');
 
-        // Employee incentives (Fee Booking & Fee Instalasi -> Cair Saat Aktif [instant] OR Gabung Gaji [payroll])
+        // Employee incentives (Fee Booking & Fee Instalasi -> Cair Saat Aktif [instant])
         $finalEmpBookEnabled = (bool) ($calc['booking_fee_enabled'] ?? false);
         $finalEmpBookFee = (float) ($calc['booking_fee'] ?? 0);
         $bookEmpId = !empty($calc['booking_fee_employee_id']) ? (int) $calc['booking_fee_employee_id'] : null;
-        $bookPayoutMode = (string) ($calc['booking_fee_payout_mode'] ?? 'payroll');
+        $bookPayoutMode = 'instant';
         $bookPayoutMethod = (string) ($calc['booking_fee_payout_method'] ?? 'Transfer Bank');
         if ($bookEmpId !== null && !$this->db->queryOne('SELECT id FROM employees WHERE id = :id', [':id' => $bookEmpId])) {
             throw new \InvalidArgumentException('Karyawan penerima Fee Booking tidak ditemukan.');
@@ -1626,7 +1624,7 @@ class BookingService
         $finalEmpTechEnabled = (bool) ($calc['tech_install_fee_enabled'] ?? false);
         $finalEmpTechFee = (float) ($calc['tech_install_fee'] ?? 0);
         $techEmpId = !empty($calc['tech_install_fee_employee_id']) ? (int) $calc['tech_install_fee_employee_id'] : null;
-        $techPayoutMode = (string) ($calc['tech_install_fee_payout_mode'] ?? 'payroll');
+        $techPayoutMode = 'instant';
         $techPayoutMethod = (string) ($calc['tech_install_fee_payout_method'] ?? 'Transfer Bank');
         if ($techEmpId !== null && !$this->db->queryOne('SELECT id FROM employees WHERE id = :id', [':id' => $techEmpId])) {
             throw new \InvalidArgumentException('Teknisi/karyawan penerima Fee Instalasi tidak ditemukan.');
@@ -2025,14 +2023,6 @@ class BookingService
             throw $e;
         }
 
-        // Update any existing draft payroll slips ONLY for employees with 'payroll' mode
-        if (!empty($payrollSyncEmpIds)) {
-            $payrollSvc = new PayrollService($this->db, $this->notifier, $this->auth);
-            foreach (array_keys($payrollSyncEmpIds) as $eid) {
-                $payrollSvc->syncEmployeeDraftSlip((int) $eid, $payPeriod);
-            }
-        }
-
         // Notify employees whose fee was immediately disbursed on activation
         if (!empty($instantPayoutWaQueue) && (!isset($in['notify_wa']) || !empty($in['notify_wa']))) {
             foreach ($instantPayoutWaQueue as $wq) {
@@ -2147,8 +2137,6 @@ class BookingService
             'tech_install_fee_expense_id' => $payoutStates['tech_install_fee']['expense_id'],
             'employee_incentives' => $employeeIncentives,
             'payment' => $paymentRes,
-            'radius' => $radiusRes,
-            'mikrotik' => $mikrotikRes,
         ];
     }
 

@@ -1,7 +1,7 @@
 /**
  * VizBill — Hub Master Data Referensi (Wilayah/Area, Tipe ONT/CPE, POP, Paket, Karyawan, Perangkat & Akses)
  */
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, state } from './shared.js?v=11.87';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, state } from './shared.js?v=11.88';
 
 const ALLOWED_MD_TABS = ['areas', 'ont', 'ont_stock'];
 let _mdTab = (() => {
@@ -36,8 +36,6 @@ async function master_data(el, forcedTab = null) {
   if (Array.isArray(d.packages) && (!Array.isArray(state.cache.packages) || !state.cache.packages.length)) {
     state.cache.packages = d.packages;
   }
-  if (Array.isArray(d.employees)) window._payrollEmpCache = d.employees;
-  if (Array.isArray(d.positions)) window._payrollPosCache = d.positions;
 
   renderMasterDataView(el);
 }

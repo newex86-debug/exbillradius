@@ -1,7 +1,7 @@
 /**
  * VizBill — Unified Tabbed Hub Views (Jaringan & NOC, Master Data, Komunikasi & Sistem)
  */
-import { esc } from './shared.js?v=11.87';
+import { esc } from './shared.js?v=11.88';
 
 const HUB_DEFS = {
   voucher_hub: {
@@ -42,14 +42,11 @@ const HUB_DEFS = {
     ],
   },
   system_hub: {
-    title: 'Komunikasi & Sistem',
-    subtitle: 'Smart AI Insights, WhatsApp Gateway, Pengaturan Aplikasi & Manajemen Sewa SaaS',
+    title: 'Sistem & SaaS',
+    subtitle: 'Pengaturan Aplikasi, Branding, Audit Log & Manajemen Sewa SaaS',
     tabs: [
-      { id: 'intelligence', label: 'Smart AI Insights',  icon: '🧠', badge: 'AI' },
-      { id: 'whatsapp',     label: 'WhatsApp Gateway',   icon: '💬' },
       { id: 'settings',     label: 'Pengaturan & Audit',  icon: '⚙️' },
       { id: 'saas_manager', label: 'Sewa SaaS & Tenant',  icon: '💼', badge: 'SAAS' },
-      { id: 'migration',    label: 'Migrasi Billing Lain', icon: '🚚', badge: 'IMPORT' },
     ],
   },
 };
@@ -61,7 +58,7 @@ const _activeHubTab = (() => {
     mitra_hub: 'reseller_partners',
     reseller_billing_hub: 'reseller_billing',
     master_hub: 'master_data',
-    system_hub: 'intelligence',
+    system_hub: 'settings',
   };
   try {
     const raw = sessionStorage.getItem(HUB_TAB_STORAGE_KEY);

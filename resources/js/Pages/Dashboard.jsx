@@ -64,6 +64,8 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                 reseller_partners: 'mitra_hub', biller_master: 'mitra_hub', reseller_topups: 'mitra_hub',
                 reseller_billing: 'reseller_billing_hub', reseller_settlements: 'reseller_billing_hub', voucher_finance: 'reseller_billing_hub',
                   radius: 'ftth', routers: 'ftth', network_hub: 'ftth', noc: 'ftth',
+                  intelligence: 'settings', whatsapp: 'settings', migration: 'settings',
+                  payroll: 'dashboard', incentives_deductions: 'dashboard',
                 master_data: 'master_hub', packages: 'master_hub',
                 saas_calculator: 'saas_manager', system_guide: 'reseller_billing_hub',
             };
@@ -74,10 +76,10 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                     if (sbR === 'network_hub') {
                         sbR = ['ftth', 'radar_tikor'].includes(storedTabs.network_hub) ? storedTabs.network_hub : 'ftth';
                     } else {
-                        sbR = ['intelligence', 'whatsapp', 'settings', 'saas_manager', 'migration'].includes(storedTabs.system_hub) ? storedTabs.system_hub : 'intelligence';
+                        sbR = ['settings', 'saas_manager'].includes(storedTabs.system_hub) ? storedTabs.system_hub : 'settings';
                     }
                 } catch (_) {
-                    sbR = sbR === 'network_hub' ? 'ftth' : 'intelligence';
+                    sbR = sbR === 'network_hub' ? 'ftth' : 'settings';
                 }
             }
             const nav = document.getElementById('sidebarNav');
@@ -119,11 +121,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.87'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.87'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.88'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.88'),
             ]);
             if (runtime.signal.aborted) return;
-            await import(/* @vite-ignore */ assets + '/views.js?v=11.87');
+            await import(/* @vite-ignore */ assets + '/views.js?v=11.88');
 
             if (!runtime.signal.aborted) {
                 await window.App.boot(runtime.signal, initialAuth);
@@ -332,10 +334,10 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                     </div>
                   </div>
 
-                  {/* Group 5: Cabang, SDM & Master */}
+                  {/* Group 5: Cabang & Master */}
                   <div className="nav-group" data-group="master">
                     <button type="button" className="nav-group-toggle" onClick={() => window.App.toggleNavGroup('master')}>
-                      <span className="nav-group-title"><span className="nav-group-dot"></span>Cabang, SDM &amp; Master</span>
+                      <span className="nav-group-title"><span className="nav-group-dot"></span>Cabang &amp; Master</span>
                       <svg className="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
                     </button>
                     <div className="nav-group-items">
@@ -349,34 +351,16 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                         <span className="nav-text">Master Data &amp; Paket</span>
                         <span className="nav-pill">2 TAB</span>
                       </button>
-                      <button className="nav-item" data-route="payroll" data-search="karyawan payroll gaji slip gaji hr bpjs pph 21 ter jabatan tunjangan take home pay">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                        <span className="nav-text">Karyawan &amp; Payroll</span>
-                        <span className="nav-pill">HR</span>
-                      </button>
-                      <button className="nav-item" data-route="incentives_deductions" data-search="insentif potongan manual auto payroll gaji bonus komisi kolektor kasbon cicilan lembur psb sla">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                        <span className="nav-text">Insentif &amp; Potongan</span>
-                      </button>
                     </div>
                   </div>
 
-                  {/* Group 6: Sistem, AI & Komunikasi */}
+                  {/* Group 6: Sistem & SaaS */}
                   <div className="nav-group" data-group="ops">
                     <button type="button" className="nav-group-toggle" onClick={() => window.App.toggleNavGroup('ops')}>
-                      <span className="nav-group-title"><span className="nav-group-dot"></span>Sistem, AI &amp; Komunikasi</span>
+                      <span className="nav-group-title"><span className="nav-group-dot"></span>Sistem &amp; SaaS</span>
                       <svg className="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
                     </button>
                     <div className="nav-group-items">
-                      <button className="nav-item" data-route="intelligence" data-search="smart ai insights churn proyeksi anomali optik prediksi pendapatan">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2a4 4 0 0 1 4 4v1a3 3 0 0 1 2 2.83V11a3 3 0 0 1-2 2.83V15a4 4 0 0 1-8 0v-1.17A3 3 0 0 1 6 11V9.83A3 3 0 0 1 8 7V6a4 4 0 0 1 4-4z"/></svg>
-                        <span className="nav-text">Smart AI Insights</span>
-                        <span className="nav-pill">AI</span>
-                      </button>
-                      <button className="nav-item" data-route="whatsapp" data-search="whatsapp wa gateway broadcast pesan pengingat tagihan template">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-                        <span className="nav-text">WhatsApp Gateway</span>
-                      </button>
                       <button className="nav-item" data-route="settings" data-search="pengaturan audit logo branding profil perusahaan npwp bank ppn staff role user">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                         <span className="nav-text">Pengaturan &amp; Audit</span>
@@ -385,11 +369,6 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
                         <span className="nav-text">Sewa SaaS &amp; Tenant</span>
                         <span className="nav-pill">SAAS</span>
-                      </button>
-                      <button className="nav-item" data-route="migration" data-search="migrasi billing lain import csv rsc sql rlradius mixradius mikhmon freeradius">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                        <span className="nav-text">Migrasi Billing Lain</span>
-                        <span className="nav-pill">IMPORT</span>
                       </button>
                     </div>
                   </div>

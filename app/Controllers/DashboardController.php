@@ -3,17 +3,14 @@ namespace App\Controllers;
 
 use App\Core\Database;
 use App\Core\Response;
-use App\Services\SmartIntelligenceService;
 
 class DashboardController
 {
     private Database $db;
-    private SmartIntelligenceService $ai;
 
-    public function __construct(Database $db, SmartIntelligenceService $ai)
+    public function __construct(Database $db)
     {
         $this->db = $db;
-        $this->ai = $ai;
     }
 
     public function overview(?int $popId = null): never
@@ -136,7 +133,7 @@ class DashboardController
             'total_tx_mbps' => round((float) ($trRow['total_tx'] ?? 0), 2),
             'routers' => [],
         ];
-        $aiData = $this->ai->getFullIntelligence($popId);
+        $aiData = $this->buildDashboardAnalytics($popId);
 
         $billed = (float) ($invPeriod['billed'] ?? 0);
         $collected = (float) ($invPeriod['collected'] ?? 0);
@@ -178,8 +175,6 @@ class DashboardController
             'telemetry' => $telemetry,
             'ai_highlights' => [
                 'summary' => $aiData['summary'],
-                'top_churn' => array_slice($aiData['churn_radar'], 0, 5),
-                'anomalies' => array_slice($aiData['anomalies'], 0, 5),
             ],
         ]);
     }
@@ -271,8 +266,89 @@ class DashboardController
         ]);
     }
 
-    public function intelligence(?int $popScope = null): never
+    /**
+     * Self-contained revenue history, 3-month projection, and network/billing health score
+     * for the Executive Command Center Dashboard.
+     */
+    private function buildDashboardAnalytics(?int $popScope = null): array
     {
-        Response::ok($this->ai->getFullIntelligence($popScope));
+        $history = [];
+        for ($m = 5; $m >= 0; $m--) {
+            $per = date('Y-m', strtotime("first day of -{$m} months"));
+            $label = date('M Y', strtotime("first day of -{$m} months"));
+            if ($popScope) {
+                $rev = (float) ($this->db->queryOne(
+                    "SELECT COALESCE(SUM(i.total_amount), 0) AS s FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.billing_period = :p AND i.status = 'paid' AND c.pop_id = :pid",
+                    [':p' => $per, ':pid' => $popScope]
+                )['s'] ?? 0);
+                $billed = (float) ($this->db->queryOne(
+                    "SELECT COALESCE(SUM(i.total_amount), 0) AS s FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.billing_period = :p AND c.pop_id = :pid",
+                    [':p' => $per, ':pid' => $popScope]
+                )['s'] ?? 0);
+                $exp = (float) ($this->db->queryOne(
+                    'SELECT COALESCE(SUM(amount), 0) AS s FROM expenses WHERE expense_date LIKE :p AND pop_id = :pid',
+                    [':p' => $per . '%', ':pid' => $popScope]
+                )['s'] ?? 0);
+            } else {
+                $rev = (float) ($this->db->queryOne(
+                    "SELECT COALESCE(SUM(total_amount), 0) AS s FROM invoices WHERE billing_period = :p AND status = 'paid'",
+                    [':p' => $per]
+                )['s'] ?? 0);
+                $billed = (float) ($this->db->queryOne(
+                    'SELECT COALESCE(SUM(total_amount), 0) AS s FROM invoices WHERE billing_period = :p',
+                    [':p' => $per]
+                )['s'] ?? 0);
+                $exp = (float) ($this->db->queryOne(
+                    'SELECT COALESCE(SUM(amount), 0) AS s FROM expenses WHERE expense_date LIKE :p',
+                    [':p' => $per . '%']
+                )['s'] ?? 0);
+            }
+            $history[] = [
+                'period' => $per,
+                'label' => $label,
+                'revenue' => round($rev),
+                'billed' => round($billed),
+                'expense' => round($exp),
+                'profit' => round($rev - $exp),
+            ];
+        }
+
+        $recentBilled = array_column(array_slice($history, -3), 'billed');
+        $avgBase = !empty($recentBilled) ? array_sum($recentBilled) / count($recentBilled) : 0;
+        $growthRate = 0.045;
+        $projections = [];
+        for ($f = 1; $f <= 3; $f++) {
+            $ts = strtotime("first day of +{$f} months");
+            $predicted = round($avgBase * pow(1 + $growthRate, $f));
+            $projections[] = [
+                'period' => date('Y-m', $ts),
+                'label' => date('M Y', $ts),
+                'predicted_revenue' => $predicted,
+                'optimistic' => round($predicted * 1.08),
+                'conservative' => round($predicted * 0.94),
+                'confidence' => max(81, 95 - ($f * 4)),
+            ];
+        }
+
+        $pArg = $popScope ? [':pid' => $popScope] : [];
+        $riskCustCnt = (int) ($this->db->queryOne(
+            "SELECT COUNT(*) AS cnt FROM customers WHERE status IN ('isolated', 'suspended')" . ($popScope ? ' AND pop_id = :pid' : ''),
+            $pArg
+        )['cnt'] ?? 0);
+        $weakOpticCnt = (int) ($this->db->queryOne(
+            "SELECT COUNT(*) AS cnt FROM customers WHERE status != 'terminated' AND rx_power_dbm <= -25.0" . ($popScope ? ' AND pop_id = :pid' : ''),
+            $pArg
+        )['cnt'] ?? 0);
+
+        return [
+            'summary' => [
+                'projected_next_month_revenue' => $projections[0]['predicted_revenue'] ?? 0,
+                'health_index' => max(50, min(99, 98 - ($riskCustCnt * 3) - ($weakOpticCnt * 2))),
+            ],
+            'forecast' => [
+                'history' => $history,
+                'projections' => $projections,
+            ],
+        ];
     }
 }

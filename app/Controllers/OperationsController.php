@@ -1316,37 +1316,7 @@ class OperationsController
         }
     }
 
-    // --- WHATSAPP GATEWAY & BROADCAST ---
-    public function whatsappOverview(array $actor = [], ?int $popScope = null): never
-    {
-        $templates = $this->db->query('SELECT * FROM wa_templates ORDER BY id ASC');
-        if ($popScope) {
-            $logs = $this->db->query(
-                'SELECT l.* FROM wa_logs l LEFT JOIN customers c ON c.id = l.customer_id
-                 WHERE (c.pop_id = :pid OR l.customer_id IS NULL)
-                 ORDER BY l.id DESC LIMIT 50',
-                [':pid' => $popScope]
-            );
-        } else {
-            $logs = $this->db->query('SELECT * FROM wa_logs ORDER BY id DESC LIMIT 50');
-        }
-        $settings = $this->notifier->getSettings();
-        $isAdmin = in_array((string) ($actor['role'] ?? ''), ['superadmin', 'admin'], true);
-        $rawToken = (string) ($settings['wa_gateway_token'] ?? '');
-        Response::ok([
-            'templates' => $templates,
-            'logs' => $logs,
-            'can_configure' => $isAdmin,
-            'config' => [
-                'provider' => $settings['wa_gateway_provider'] ?? 'Fonnte Cloud',
-                'url' => $settings['wa_gateway_url'] ?? '',
-                'token' => $isAdmin ? $rawToken : ($rawToken !== '' ? '••••••••' : ''),
-                'auto_reminder' => $settings['wa_auto_reminder'] ?? '1',
-                'is_demo' => ($rawToken === '' || str_starts_with(strtoupper($rawToken), 'DEMO-')),
-            ],
-        ]);
-    }
-
+    // --- WHATSAPP BROADCAST / HELPER ---
     public function sendWhatsapp(array $actor, ?int $popScope = null): never
     {
         $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc', 'finance', 'collector']);
@@ -1434,20 +1404,6 @@ class OperationsController
 
         $res = $this->notifier->sendWhatsApp($customerId, $recipient, $phone, $message, $in['template_code'] ?? 'CUSTOM');
         Response::ok($res, "Pesan WhatsApp berhasil dikirim ke {$res['phone']}.");
-    }
-
-    public function saveWaTemplate(array $actor): never
-    {
-        $this->auth->requireRole($actor, ['superadmin', 'admin']);
-        $in = Response::input();
-        $id = (int) ($in['id'] ?? 0);
-        $body = trim((string) ($in['body'] ?? ''));
-        if ($id <= 0 || $body === '') {
-            Response::error('Template tidak valid.');
-        }
-        $this->db->update('wa_templates', ['body' => $body, 'updated_at' => date('Y-m-d H:i:s')], 'id = :id', [':id' => $id]);
-        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'WA_TEMPLATE_UPDATE', "Memperbarui template WhatsApp #{$id}");
-        Response::ok(null, 'Template WhatsApp berhasil disimpan.');
     }
 
     // --- SETTINGS, BRANDING, STAFF & AUDIT ---

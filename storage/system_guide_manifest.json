@@ -1,17 +1,36 @@
 {
-    "app_version": "11.87",
+    "app_version": "11.88",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2027-01-01 01:10:05",
-    "fingerprint": "dc0db774007e",
-    "latest_mtime": "2027-01-01 01:04:22",
-    "service_count": 23,
+    "generated_at": "2027-01-01 01:34:51",
+    "fingerprint": "eac6a7591b9d",
+    "latest_mtime": "2027-01-01 01:25:53",
+    "service_count": 19,
     "route_files": 7,
-    "view_count": 30,
+    "view_count": 27,
     "recent_modules": {
-        "customer_billing": "v11.85",
-        "biller_ppob": "v11.85"
+        "system_core": "v11.88",
+        "customer_billing": "v11.86"
     },
     "commits": [
+        {
+            "hash": "4a6da78",
+            "version": "v11.88",
+            "date": "2027-01-01 01:29",
+            "title": "v11.88: remove Migration, WhatsApp Gateway, Smart AI, Payroll & Incentives menus cleanly",
+            "modules": [
+                "system_core"
+            ],
+            "changed_files": [
+                "app/Controllers/DashboardController.php",
+                "app/Controllers/MasterDataController.php",
+                "app/Controllers/OperationsController.php",
+                "app/Controllers/PayrollController.php",
+                "app/Core/Container.php",
+                "app/Routes/crm.php",
+                "app/Routes/operations.php",
+                "app/Services/BookingService.php"
+            ]
+        },
         {
             "hash": "70ed555",
             "version": "v11.87",
@@ -283,27 +302,6 @@
                 "app/Routes/operations.php",
                 "app/Services/PaymentGatewayService.php",
                 "assets/js/views.js"
-            ]
-        },
-        {
-            "hash": "f07e726",
-            "version": "v11.74",
-            "date": "2026-12-31 15:17",
-            "title": "v11.74: audit Radar Tikor (fix blank zoom btns, smart POP cluster center, pixel fitBounds, ring label overlap, missing GPS filter)",
-            "modules": [
-                "customer_billing",
-                "biller_ppob",
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "app/Controllers/NetworkController.php",
-                "assets/css/nexabill.css",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js"
             ]
         }
     ]

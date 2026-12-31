@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=11.87';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=11.88';
 
 let _dashTxTab = 'all';
 
@@ -88,7 +88,7 @@ async function dashboard(el) {
           <div class="crm-tile-meta">Bln lalu: <b>${k.overdue_prev_count || 0}</b> (${fmtRp(k.overdue_prev_amount || 0)}) &bull; JT bln ini: <b>${k.overdue_current_count || 0}</b></div>
         </button>
 
-        <button type="button" class="crm-tile dash-kpi-tile" style="--tile-accent:#0f172a;--tile-soft:rgba(15,23,42,0.08);" onclick="App.navigate('intelligence')">
+        <button type="button" class="crm-tile dash-kpi-tile" style="--tile-accent:#0f172a;--tile-soft:rgba(15,23,42,0.08);" onclick="App.navigate('finance')">
           <div class="crm-tile-top">
             <div class="crm-tile-left">
               <div class="crm-tile-icon">${EXEC_ICONS.trendUp}</div>
@@ -250,148 +250,7 @@ function setDashboardTxTab(tab) {
   if (el) dashboard(el);
 }
 
-// =========================================================================
-// 2. SMART AI INTELLIGENCE HUB
-// =========================================================================
-async function intelligence(el) {
-  const res = await api('intelligence');
-  const d = res.data;
-  const s = d.summary;
-
-  el.innerHTML = `
-    <div class="grid-kpi">
-      <div class="kpi-card">
-        <div class="kpi-top"><span class="kpi-label">ISP Health Index</span><div class="kpi-icon">AI</div></div>
-        <div class="kpi-value" style="color:var(--emerald);">${s.health_index} / 100</div>
-        <div class="kpi-meta">Indeks gabungan retensi, billing &amp; optik</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-top"><span class="kpi-label">MRR Berisiko Churn</span><div class="kpi-icon" style="background:var(--rose-soft);color:var(--rose);">!</div></div>
-        <div class="kpi-value" style="color:var(--rose);">${fmtRp(s.at_risk_mrr)}</div>
-        <div class="kpi-meta">${s.high_risk_customers} pelanggan butuh tindakan proaktif</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-top"><span class="kpi-label">Proyeksi Bulan Depan</span><div class="kpi-icon" style="background:var(--gold-soft);color:var(--gold);">↗</div></div>
-        <div class="kpi-value" style="color:var(--gold);">${fmtRp(s.projected_next_month_revenue)}</div>
-        <div class="kpi-meta">Pertumbuhan organik +${d.forecast.monthly_growth_pct}% / bulan</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-top"><span class="kpi-label">Anomali Jaringan</span><div class="kpi-icon" style="background:var(--amber-soft);color:var(--amber);">⚡</div></div>
-        <div class="kpi-value">${s.network_anomalies}</div>
-        <div class="kpi-meta">Deteksi redaman &lt;-25 dBm &amp; ODP penuh</div>
-      </div>
-    </div>
-
-    <div class="grid-3">
-      ${d.forecast.projections.map(p => `
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <span class="badge badge-info">Proyeksi ${esc(p.label)}</span>
-            <span class="badge badge-success">Akurasi ${p.confidence}%</span>
-          </div>
-          <div style="font-size:24px;font-weight:800;color:var(--gold);margin-bottom:8px;">${fmtRp(p.predicted_revenue)}</div>
-          <div class="text-secondary" style="font-size:12px;">
-            Optimis: <b style="color:var(--emerald);">${fmtRp(p.optimistic)}</b> &nbsp;|&nbsp;
-            Konservatif: <b>${fmtRp(p.conservative)}</b>
-          </div>
-        </div>
-      `).join('')}
-    </div>
-
-    <div class="card" style="margin-bottom:20px;">
-      <div class="card-header">
-        <div>
-          <h3 class="card-title">AI Churn Risk Radar (Prediksi Potensi Berhenti Berlangganan)</h3>
-          <div class="card-subtitle">Dihitung otomatis dari pola keterlambatan, status isolir, redaman optik (-dBm), dan tiket gangguan</div>
-        </div>
-      </div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead><tr><th>Pelanggan</th><th>Paket / MRR</th><th>Skor Risiko</th><th>Faktor Pemicu</th><th>Rekomendasi AI</th><th>Aksi</th></tr></thead>
-          <tbody>
-            ${d.churn_radar.map(c => {
-              const barColor = c.risk_score >= 70 ? 'var(--rose)' : (c.risk_score >= 45 ? 'var(--amber)' : 'var(--emerald)');
-              return `
-                <tr>
-                  <td>
-                    <div style="font-weight:700;cursor:pointer;color:var(--accent);" onclick="Views.openCustomerDrawer(${c.customer_id})">${esc(c.full_name)}</div>
-                    <div class="text-muted mono" style="font-size:11px;">${esc(c.customer_code)} • ${esc(c.area)} • ${opticalBadge(c.rx_power_dbm)}</div>
-                  </td>
-                  <td>
-                    <div>${esc(c.package_name)}</div>
-                    <div class="mono text-secondary">${fmtRp(c.mrr)}/bln</div>
-                  </td>
-                  <td style="min-width:130px;">
-                    <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:4px;">
-                      <span style="color:${barColor};">${c.risk_score}%</span>
-                      <span>${c.risk_level.toUpperCase()}</span>
-                    </div>
-                    <div class="progress-track"><div class="progress-fill" style="width:${c.risk_score}%;background:${barColor};"></div></div>
-                  </td>
-                  <td style="max-width:210px;font-size:12px;">${c.factors.map(f => `<div>• ${esc(f)}</div>`).join('')}</td>
-                  <td style="max-width:230px;font-size:12px;color:var(--text-secondary);">${esc(c.recommendation)}</td>
-                  <td>
-                    <button class="btn btn-primary btn-sm" onclick="Views.quickSendWa(${c.customer_id}, '${escJs(c.full_name)}', '${escJs(c.phone)}', 'Halo ${escJs(c.full_name)}, tim VIP ${escJs(state?.branding?.isp_name || state?.ispName || 'ISP')} memantau layanan Anda dan siap membantu memastikan koneksi selalu optimal.')">💬 WA Follow-up</button>
-                  </td>
-                </tr>`;
-            }).join('')}
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h3 class="card-title">Radar Anomali Optik &amp; Kapasitas ODP</h3>
-            <div class="card-subtitle">Peringatan dini sebelum terjadi komplain pelanggan</div>
-          </div>
-        </div>
-        ${d.anomalies.length ? d.anomalies.map(a => `
-          <div style="padding:12px 14px;border-radius:12px;border:1px solid var(--border);margin-bottom:10px;background:var(--bg-elevated);">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-              <b style="font-size:13px;">${esc(a.title)}</b>
-              ${statusBadge(a.severity)}
-            </div>
-            <div class="text-secondary" style="font-size:12px;">${esc(a.detail)}</div>
-          </div>
-        `).join('') : '<div class="text-secondary">Tidak ada anomali jaringan terdeteksi. Semua ODP &amp; redaman optik dalam kondisi prima!</div>'}
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h3 class="card-title">Smart Collection Assistant (Prioritas Penagihan)</h3>
-            <div class="card-subtitle">Diurutkan otomatis berdasarkan nilai tagihan &amp; lama keterlambatan</div>
-          </div>
-        </div>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead><tr><th>Pelanggan</th><th>Tagihan</th><th>Aksi Disarankan</th><th>Proses</th></tr></thead>
-            <tbody>
-              ${d.smart_collections.slice(0, 7).map(sc => `
-                <tr>
-                  <td>
-                    <div style="font-weight:600;">${esc(sc.full_name)}</div>
-                    <div class="text-muted mono" style="font-size:11px;">${esc(sc.invoice_no)} ${sc.days_overdue > 0 ? `• Telat ${sc.days_overdue}h` : ''}</div>
-                  </td>
-                  <td class="mono" style="font-weight:700;">${fmtRp(sc.total_amount)}</td>
-                  <td style="font-size:12px;">${esc(sc.suggested_action)}</td>
-                  <td><button class="btn ${Number(sc.customer_pending_collector_cnt || 0) > 0 || Number(sc.pending_amount || 0) > 0 ? 'btn-ghost' : 'btn-emerald'} btn-sm" onclick="Views.openPayModal(${sc.invoice_id}, '${escJs(sc.invoice_no)}', '${escJs(sc.full_name)}', ${sc.total_amount}, ${sc.paid_amount || 0}, ${sc.pending_amount || 0}, {custPendCnt:${Number(sc.customer_pending_collector_cnt || 0)},custPendAmt:${Number(sc.customer_pending_collector_amount || 0)}})">${Number(sc.customer_pending_collector_cnt || 0) > 0 || Number(sc.pending_amount || 0) > 0 ? '⏳ Antrean' : 'Bayar'}</button></td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-
 export const exportsMap = {
   dashboard,
   setDashboardTxTab,
-  intelligence,
 };

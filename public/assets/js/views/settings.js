@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=11.87';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=11.88';
 
 // =========================================================================
 // 12. PENGATURAN LOGO APLIKASI & INVOICE, SISTEM, ROLE & AUDIT LOG
@@ -1024,7 +1024,6 @@ async function settings(el) {
             ${canEdit ? '<button class="btn btn-primary" type="submit">💾 Simpan Profil Perusahaan</button>' : ''}
             <button class="btn btn-ghost" type="button" onclick="App.navigate('billing_cycle')">⚙ Siklus Invoice &amp; Isolir →</button>
             <button class="btn btn-ghost" type="button" onclick="App.navigate('gateway')">💳 Payment Gateway →</button>
-            <button class="btn btn-ghost" type="button" onclick="App.navigate('whatsapp')">💬 WhatsApp Gateway →</button>
           </div>
         </form>
       </div>

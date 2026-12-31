@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.87';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=11.88';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
@@ -1928,9 +1928,9 @@ async function openBookingActivateModal(id) {
     emps.map(e => `<option value="${e.id}" ${Number(selId) === Number(e.id) ? 'selected' : ''}>${assignedTechSet.has(Number(e.id)) ? '★ ' : ''}${esc(e.full_name)} (${esc(e.position || e.department || 'Karyawan')})</option>`).join('');
   const defBookEmpId = bp.booking_fee_employee_id || b.booking_fee_employee_id || b.sales_employee_id || '';
   const defTechEmpId = bp.tech_install_fee_employee_id || b.tech_install_fee_employee_id || b.technician_id || '';
-  const initBookPayoutMode = bp.booking_fee_payout_mode === 'instant' ? 'instant' : 'payroll';
-  const initTechPayoutMode = bp.tech_install_fee_payout_mode === 'instant' ? 'instant' : 'payroll';
-  const initGlobalPayoutMode = (initBookPayoutMode === 'instant' && initTechPayoutMode === 'instant') ? 'instant' : 'payroll';
+  const initBookPayoutMode = 'instant';
+  const initTechPayoutMode = 'instant';
+  const initGlobalPayoutMode = 'instant';
   const initPayoutMethod = bp.fee_payout_method || 'Transfer Bank';
   const isFree = Number(b.is_free) === 1;
   const isHotspot = b.service_type === 'hotspot' || b.package_access_type === 'hotspot' || b.package_category === 'hotspot';
@@ -2268,29 +2268,13 @@ async function openBookingActivateModal(id) {
           </div>
         </div>
 
-        <!-- 4. FEE KARYAWAN (PILIH CAIR SAAT AKTIF ATAU GABUNG GAJI, BUKAN DITAGIHKAN KE PELANGGAN) -->
+        <!-- 4. FEE KARYAWAN (DICAIRKAN SAAT AKTIF, BUKAN DITAGIHKAN KE PELANGGAN) -->
         <div class="form-group full" style="margin-bottom:4px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
             <div style="font-size:11px;font-weight:800;color:var(--emerald);text-transform:uppercase;letter-spacing:0.06em;">4. Fee Karyawan &amp; Mekanisme Pencairan</div>
             <span class="badge badge-muted" style="font-size:10px;">💼 Tidak Ditagihkan ke Pelanggan</span>
           </div>
-          <input type="hidden" id="actFeePayoutModeHid" value="${initGlobalPayoutMode}">
-          <div class="inv-radio-grid-2" id="actFeePayoutCards" style="margin-bottom:6px;">
-            <button type="button" class="inv-radio-card ${initGlobalPayoutMode === 'instant' ? 'active' : ''}" data-val="instant" style="padding:9px 11px;">
-              <div>
-                <b style="font-size:12px;">💸 Dicairkan Ketika Sudah Aktif</b>
-                <div class="text-muted" style="font-size:10.5px;line-height:1.35;">Langsung cair saat aktivasi sukses &amp; otomatis tercatat ke Buku Kas/Expense POP (tidak masuk gaji).</div>
-              </div>
-              <span class="inv-radio-dot">✓</span>
-            </button>
-            <button type="button" class="inv-radio-card ${initGlobalPayoutMode === 'payroll' ? 'active' : ''}" data-val="payroll" style="padding:9px 11px;">
-              <div>
-                <b style="font-size:12px;">🗓 Digabung dengan Gaji (Payroll)</b>
-                <div class="text-muted" style="font-size:10.5px;line-height:1.35;">Masuk komponen insentif Payroll bulanan karyawan &amp; dibayar bersama slip gaji.</div>
-              </div>
-              <span class="inv-radio-dot">✓</span>
-            </button>
-          </div>
+          <input type="hidden" id="actFeePayoutModeHid" value="instant">
         </div>
 
         <div class="form-group" id="actBookingFeeCard">
@@ -2300,8 +2284,8 @@ async function openBookingActivateModal(id) {
                 <input type="checkbox" id="actBookingFeeChk" ${bp.booking_fee_enabled ? 'checked' : ''}>
                 <span>🎫 Fee Booking (Sales/Admin)</span>
               </span>
-              <span id="actBookingFeeBadge" class="badge ${bp.booking_fee_enabled ? (initBookPayoutMode === 'instant' ? 'badge-warning' : 'badge-success') : 'badge-muted'}" style="font-size:10px;">
-                ${bp.booking_fee_enabled ? (initBookPayoutMode === 'instant' ? 'Cair Aktif' : 'Gabung Gaji') : 'Tidak Ada'}
+              <span id="actBookingFeeBadge" class="badge ${bp.booking_fee_enabled ? 'badge-warning' : 'badge-muted'}" style="font-size:10px;">
+                ${bp.booking_fee_enabled ? 'Cair Aktif' : 'Tidak Ada'}
               </span>
             </label>
             <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
@@ -2316,10 +2300,7 @@ async function openBookingActivateModal(id) {
               <select id="actBookingFeeEmpSel" class="input" style="font-size:11.5px;${bp.booking_fee_enabled ? '' : 'opacity:0.55;'}" ${bp.booking_fee_enabled ? '' : 'disabled'}>
                 ${empOpts(defBookEmpId)}
               </select>
-              <select id="actBookingFeePayoutSel" class="input" style="font-size:11.5px;font-weight:700;${bp.booking_fee_enabled ? '' : 'opacity:0.55;'}" ${bp.booking_fee_enabled ? '' : 'disabled'}>
-                <option value="payroll" ${initBookPayoutMode === 'payroll' ? 'selected' : ''}>🗓 Gabung dengan Gaji (Payroll)</option>
-                <option value="instant" ${initBookPayoutMode === 'instant' ? 'selected' : ''}>💸 Cairkan Saat Sudah Aktif</option>
-              </select>
+              <input type="hidden" id="actBookingFeePayoutSel" value="instant">
             </div>
           </div>
         </div>
@@ -2331,8 +2312,8 @@ async function openBookingActivateModal(id) {
                 <input type="checkbox" id="actTechInstallFeeChk" ${bp.tech_install_fee_enabled ? 'checked' : ''}>
                 <span>🔧 Fee Instalasi (Teknisi)</span>
               </span>
-              <span id="actTechInstallFeeBadge" class="badge ${bp.tech_install_fee_enabled ? (initTechPayoutMode === 'instant' ? 'badge-warning' : 'badge-success') : 'badge-muted'}" style="font-size:10px;">
-                ${bp.tech_install_fee_enabled ? (initTechPayoutMode === 'instant' ? 'Cair Aktif' : 'Gabung Gaji') : 'Tidak Ada'}
+              <span id="actTechInstallFeeBadge" class="badge ${bp.tech_install_fee_enabled ? 'badge-warning' : 'badge-muted'}" style="font-size:10px;">
+                ${bp.tech_install_fee_enabled ? 'Cair Aktif' : 'Tidak Ada'}
               </span>
             </label>
             <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
@@ -2348,10 +2329,7 @@ async function openBookingActivateModal(id) {
                 ${empOpts(defTechEmpId)}
               </select>
               ${assignedTechSet.size > 1 ? `<div class="text-muted" style="font-size:10.5px;">👷 Tim PSB: ${esc(b.technician_name || '-')}</div>` : ''}
-              <select id="actTechInstallFeePayoutSel" class="input" style="font-size:11.5px;font-weight:700;${bp.tech_install_fee_enabled ? '' : 'opacity:0.55;'}" ${bp.tech_install_fee_enabled ? '' : 'disabled'}>
-                <option value="payroll" ${initTechPayoutMode === 'payroll' ? 'selected' : ''}>🗓 Gabung dengan Gaji (Payroll)</option>
-                <option value="instant" ${initTechPayoutMode === 'instant' ? 'selected' : ''}>💸 Cairkan Saat Sudah Aktif</option>
-              </select>
+              <input type="hidden" id="actTechInstallFeePayoutSel" value="instant">
             </div>
           </div>
         </div>
@@ -2780,35 +2758,30 @@ async function openBookingActivateModal(id) {
       policyRuleBadge.textContent = `${mTxt} • ${pTxt}`;
     }
     syncPaidNowFromRule(curPayMeth);
-    const bookMode = payBookSel ? payBookSel.value : 'payroll';
-    const techMode = payTechSel ? payTechSel.value : 'payroll';
-    if (chkBook && amtBook && bdgBook && empBookSel && payBookSel) {
+    const bookMode = 'instant';
+    const techMode = 'instant';
+    if (chkBook && amtBook && bdgBook && empBookSel) {
       const on = chkBook.checked;
       amtBook.readOnly = !on;
       amtBook.style.opacity = on ? '1' : '0.55';
       empBookSel.disabled = !on;
       empBookSel.style.opacity = on ? '1' : '0.55';
-      payBookSel.disabled = !on;
-      payBookSel.style.opacity = on ? '1' : '0.55';
-      bdgBook.textContent = on ? (bookMode === 'instant' ? 'Cair Aktif' : 'Gabung Gaji') : 'Tidak Ada';
-      bdgBook.className = 'badge ' + (on ? (bookMode === 'instant' ? 'badge-warning' : 'badge-success') : 'badge-muted');
+      bdgBook.textContent = on ? 'Cair Aktif' : 'Tidak Ada';
+      bdgBook.className = 'badge ' + (on ? 'badge-warning' : 'badge-muted');
     }
-    if (chkTech && amtTech && bdgTech && empTechSel && payTechSel) {
+    if (chkTech && amtTech && bdgTech && empTechSel) {
       const on = chkTech.checked;
       amtTech.readOnly = !on;
       amtTech.style.opacity = on ? '1' : '0.55';
       empTechSel.disabled = !on;
       empTechSel.style.opacity = on ? '1' : '0.55';
-      payTechSel.disabled = !on;
-      payTechSel.style.opacity = on ? '1' : '0.55';
-      bdgTech.textContent = on ? (techMode === 'instant' ? 'Cair Aktif' : 'Gabung Gaji') : 'Tidak Ada';
-      bdgTech.className = 'badge ' + (on ? (techMode === 'instant' ? 'badge-warning' : 'badge-success') : 'badge-muted');
+      bdgTech.textContent = on ? 'Cair Aktif' : 'Tidak Ada';
+      bdgTech.className = 'badge ' + (on ? 'badge-warning' : 'badge-muted');
     }
     const bookVal = chkBook && chkBook.checked && amtBook ? Math.max(0, Number(amtBook.value || 0)) : 0;
     const techVal = chkTech && chkTech.checked && amtTech ? Math.max(0, Number(amtTech.value || 0)) : 0;
-    const instantVal = (bookMode === 'instant' ? bookVal : 0) + (techMode === 'instant' ? techVal : 0);
-    const payrollVal = (bookMode === 'payroll' ? bookVal : 0) + (techMode === 'payroll' ? techVal : 0);
-    const anyInstant = (chkBook && chkBook.checked && bookMode === 'instant') || (chkTech && chkTech.checked && techMode === 'instant');
+    const instantVal = bookVal + techVal;
+    const anyInstant = (chkBook && chkBook.checked) || (chkTech && chkTech.checked);
     if (instantPayoutWrap) instantPayoutWrap.style.display = anyInstant ? 'block' : 'none';
 
     const empTot = bookVal + techVal;
@@ -2817,10 +2790,7 @@ async function openBookingActivateModal(id) {
     const empTotEl = document.getElementById('bpEmpFeeTot');
     if (empNote && empTotEl && empLbl) {
       empNote.style.display = empTot > 0 ? 'flex' : 'none';
-      const parts = [];
-      if (instantVal > 0) parts.push(`💸 Cair Aktif ${fmtRp(instantVal)}`);
-      if (payrollVal > 0) parts.push(`🗓 Gabung Gaji ${fmtRp(payrollVal)}`);
-      empLbl.textContent = `💼 Fee Karyawan (TIDAK ditagihkan) • ${parts.join(' + ')}`;
+      empLbl.textContent = `💼 Fee Karyawan (TIDAK ditagihkan) • 💸 Cair Aktif ${fmtRp(instantVal)}`;
       empTotEl.textContent = fmtRp(empTot);
     }
     if (actModeSel) {
@@ -2864,11 +2834,11 @@ async function openBookingActivateModal(id) {
         booking_fee_enabled: chkBook && chkBook.checked ? '1' : '0',
         booking_fee: amtBook ? Math.max(0, Number(amtBook.value || 0)) : 0,
         booking_fee_employee_id: empBookSel ? empBookSel.value : '',
-        booking_fee_payout_mode: payBookSel ? payBookSel.value : 'payroll',
+        booking_fee_payout_mode: 'instant',
         tech_install_fee_enabled: chkTech && chkTech.checked ? '1' : '0',
         tech_install_fee: amtTech ? Math.max(0, Number(amtTech.value || 0)) : 0,
         tech_install_fee_employee_id: empTechSel ? empTechSel.value : '',
-        tech_install_fee_payout_mode: payTechSel ? payTechSel.value : 'payroll',
+        tech_install_fee_payout_mode: 'instant',
         fee_payout_method: feePayoutMethodSel ? feePayoutMethodSel.value : 'Transfer Bank',
       };
       if (isCustom) {
@@ -3042,11 +3012,11 @@ async function openBookingActivateModal(id) {
     body.booking_fee_enabled = chkBook && chkBook.checked ? 1 : 0;
     body.booking_fee = amtBook ? Math.max(0, Number(amtBook.value || 0)) : 0;
     body.booking_fee_employee_id = empBookSel && empBookSel.value ? Number(empBookSel.value) : null;
-    body.booking_fee_payout_mode = payBookSel ? payBookSel.value : 'payroll';
+    body.booking_fee_payout_mode = 'instant';
     body.tech_install_fee_enabled = chkTech && chkTech.checked ? 1 : 0;
     body.tech_install_fee = amtTech ? Math.max(0, Number(amtTech.value || 0)) : 0;
     body.tech_install_fee_employee_id = empTechSel && empTechSel.value ? Number(empTechSel.value) : null;
-    body.tech_install_fee_payout_mode = payTechSel ? payTechSel.value : 'payroll';
+    body.tech_install_fee_payout_mode = 'instant';
     body.fee_payout_method = feePayoutMethodSel ? feePayoutMethodSel.value : 'Transfer Bank';
     body.invoice_model_scope = scopeHid ? scopeHid.value : 'inherit';
     if (body.invoice_model_scope === 'custom') {
