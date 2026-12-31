@@ -1,17 +1,36 @@
 {
-    "app_version": "11.91",
-    "schema_version": "2027_01_01_002_payroll_bpjs_incentives",
-    "generated_at": "2027-01-01 02:19:00",
-    "fingerprint": "46951bf2599c",
-    "latest_mtime": "2027-01-01 02:18:57",
-    "service_count": 23,
+    "app_version": "11.92",
+    "schema_version": "2027_01_01_003_olt_remote_suite",
+    "generated_at": "2027-01-01 02:32:15",
+    "fingerprint": "935ab65ee927",
+    "latest_mtime": "2027-01-01 02:32:13",
+    "service_count": 24,
     "route_files": 7,
-    "view_count": 29,
+    "view_count": 30,
     "recent_modules": {
-        "system_core": "v11.88",
-        "customer_billing": "v11.87"
+        "cashbook_audit": "v11.91",
+        "system_core": "v11.88"
     },
     "commits": [
+        {
+            "hash": "7e053f5",
+            "version": "v11.91",
+            "date": "2027-01-01 02:24",
+            "title": "v11.91: add Payroll/BPJS, Incentives/Deductions, Categories & Auto-Transfer Disbursement",
+            "modules": [
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Controllers/PayrollController.php",
+                "app/Core/Container.php",
+                "app/Core/Schema.php",
+                "app/Routes/operations.php",
+                "app/Services/BookingService.php",
+                "app/Services/GlobalCashbookService.php",
+                "app/Services/PayrollService.php",
+                "assets/css/nexabill.css"
+            ]
+        },
         {
             "hash": "822a1fc",
             "version": "v11.90",
@@ -280,26 +299,6 @@
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js",
                 "assets/js/views/finance.js"
-            ]
-        },
-        {
-            "hash": "38e4cce",
-            "version": "v11.76",
-            "date": "2026-12-31 20:22",
-            "title": "v11.76: settlement discount flow & move POP/Payroll/Invoice/Gateway to sidebar",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Controllers/BillingController.php",
-                "app/Services/BillingService.php",
-                "app/Services/SmartIntelligenceService.php",
-                "assets/js/app.js",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js"
             ]
         }
     ]

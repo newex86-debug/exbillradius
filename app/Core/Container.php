@@ -60,6 +60,10 @@ class Container
             $c->get('auth'),
             $c->get('radiusSvc')
         ));
+        $c->singleton('oltSvc', fn (self $c): \App\Services\OltRemoteService => new \App\Services\OltRemoteService(
+            $c->get('db'),
+            $c->get('auth')
+        ));
         $c->singleton('ontStockSvc', fn (self $c): \App\Services\OntStockService => new \App\Services\OntStockService($c->get('db'), $c->get('auth')));
         $c->singleton('billing', fn (self $c): \App\Services\BillingService => new \App\Services\BillingService(
             $c->get('db'),
@@ -150,7 +154,8 @@ class Container
         $c->singleton('netCtrl', fn (self $c): \App\Controllers\NetworkController => new \App\Controllers\NetworkController(
             $c->get('db'),
             $c->get('auth'),
-            $c->get('routerSvc')
+            $c->get('routerSvc'),
+            $c->get('oltSvc')
         ));
         $c->singleton('radCtrl', fn (self $c): \App\Controllers\RadiusController => new \App\Controllers\RadiusController(
             $c->get('db'),

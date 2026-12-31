@@ -4,6 +4,7 @@ namespace App\Controllers;
 use App\Core\Auth;
 use App\Core\Database;
 use App\Core\Response;
+use App\Services\OltRemoteService;
 use App\Services\RadiusService;
 use App\Services\RouterManagementService;
 
@@ -12,15 +13,18 @@ class NetworkController
     private Database $db;
     private Auth $auth;
     private RouterManagementService $routerSvc;
+    private OltRemoteService $oltSvc;
 
     public function __construct(
         Database $db,
         Auth $auth,
-        ?RouterManagementService $routerSvc = null
+        ?RouterManagementService $routerSvc = null,
+        ?OltRemoteService $oltSvc = null
     ) {
         $this->db = $db;
         $this->auth = $auth;
         $this->routerSvc = $routerSvc ?? new RouterManagementService($db, $auth, new RadiusService($db));
+        $this->oltSvc = $oltSvc ?? new OltRemoteService($db, $auth);
     }
 
     /**
@@ -974,6 +978,113 @@ class NetworkController
             Response::ok($res, $res['message']);
         } catch (\Throwable $e) {
             Response::error($e->getMessage(), 404);
+        }
+    }
+
+    // ==================== REMOTE OLT MULTI-BRAND ====================
+
+    public function oltsOverview(?int $popScope = null): never
+    {
+        $filters = [
+            'brand' => (string) ($_GET['brand'] ?? 'all'),
+            'q' => (string) ($_GET['q'] ?? ''),
+        ];
+        Response::ok($this->oltSvc->getOverview($popScope, $filters));
+    }
+
+    public function oltSave(array $actor, ?int $popScope = null): never
+    {
+        $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc']);
+        try {
+            $res = $this->oltSvc->saveOlt(Response::input(), $actor, $popScope);
+            Response::ok($res, "Perangkat OLT '{$res['name']}' berhasil disimpan.");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function oltDelete(int $id, array $actor, ?int $popScope = null): never
+    {
+        $this->auth->requireRole($actor, ['superadmin', 'admin']);
+        try {
+            $this->oltSvc->deleteOlt($id, $actor, $popScope);
+            Response::ok(null, 'Perangkat OLT berhasil dihapus.');
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function oltTest(int $id, array $actor): never
+    {
+        try {
+            $res = $this->oltSvc->testOltConnection($id, $actor);
+            Response::ok($res, $res['note']);
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 404);
+        }
+    }
+
+    public function oltDetail(): never
+    {
+        try {
+            Response::ok($this->oltSvc->getOltDetail((int) ($_GET['id'] ?? 0)));
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 404);
+        }
+    }
+
+    public function oltNatScript(): never
+    {
+        try {
+            Response::ok($this->oltSvc->generateMikrotikNatScript((int) ($_GET['id'] ?? 0)));
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 404);
+        }
+    }
+
+    public function oltExecCli(array $actor): never
+    {
+        $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc']);
+        $in = Response::input();
+        try {
+            $res = $this->oltSvc->executeCliCommand(
+                (int) ($in['olt_id'] ?? 0),
+                (string) ($in['command'] ?? ''),
+                (string) ($in['protocol'] ?? 'telnet'),
+                $actor
+            );
+            Response::ok($res);
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function oltOnuReboot(array $actor): never
+    {
+        $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc']);
+        $in = Response::input();
+        try {
+            $res = $this->oltSvc->rebootOnu(
+                (int) ($in['olt_id'] ?? 0),
+                (int) ($in['customer_id'] ?? 0),
+                (string) ($in['pon_slot'] ?? ''),
+                $actor
+            );
+            Response::ok($res, "Perintah reboot ONT '{$res['customer_name']}' dikirim via {$res['olt_name']}.");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
+    }
+
+    public function oltSyncOptical(array $actor): never
+    {
+        $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc']);
+        $in = Response::input();
+        try {
+            $res = $this->oltSvc->syncOltOpticalToCustomers((int) ($in['olt_id'] ?? 0), $actor);
+            Response::ok($res, "Berhasil menyinkronkan {$res['updated_customers']} ONT pelanggan & Peta ODP (Redaman lemah: {$res['weak_signals']}).");
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
         }
     }
 }

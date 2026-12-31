@@ -74,7 +74,7 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                 try {
                     const storedTabs = JSON.parse(sessionStorage.getItem('vizbill_hub_tabs') || '{}');
                     if (sbR === 'network_hub') {
-                        sbR = ['radius', 'routers', 'radius_online', 'radius_logs', 'ftth', 'radar_tikor'].includes(storedTabs.network_hub) ? storedTabs.network_hub : 'radius';
+                        sbR = ['radius', 'routers', 'radius_online', 'radius_logs', 'olt_remote', 'ftth', 'radar_tikor'].includes(storedTabs.network_hub) ? storedTabs.network_hub : 'radius';
                     } else {
                         sbR = ['settings', 'saas_manager'].includes(storedTabs.system_hub) ? storedTabs.system_hub : 'settings';
                     }
@@ -121,11 +121,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.91'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.91'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.92'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.92'),
             ]);
             if (runtime.signal.aborted) return;
-            await import(/* @vite-ignore */ assets + '/views.js?v=11.91');
+            await import(/* @vite-ignore */ assets + '/views.js?v=11.92');
 
             if (!runtime.signal.aborted) {
                 await window.App.boot(runtime.signal, initialAuth);
@@ -365,6 +365,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                       <button className="nav-item" data-route="radius_logs" data-search="log autentikasi radius radpostauth access accept reject password">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                         <span className="nav-text">Log Autentikasi (RADIUS)</span>
+                      </button>
+                      <button className="nav-item" data-route="olt_remote" data-search="remote olt hioso hisfocus vsol hsgq zte cdata global epon gpon snmp telnet ssh nat vpn mikrotik">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/><path d="M12 9v6"/></svg>
+                        <span className="nav-text">Remote OLT Multi-Brand</span>
+                        <span className="nav-pill">PON</span>
                       </button>
                       <button className="nav-item" data-route="ftth" data-search="data jaringan odp peta ftth olt socket port fisik vlan redaman optik">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M12 7.5V12l-6 3.5M12 12l6 3.5"/></svg>

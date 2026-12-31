@@ -2,9 +2,9 @@
  * VizBill — Modular ES View Loader & Lazy Registry Bridge
  * Splits the 11 domain modules cleanly into assets/js/views/*.js with on-demand browser caching.
  */
-import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.91';
+import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=11.92';
 
-const VERSION = '11.91';
+const VERSION = '11.92';
 const VIEWS_BASE = new URL('./views/', import.meta.url).href;
 const METHOD_TO_MODULE = {
     "dashboard": "dashboard.js",
@@ -477,7 +477,22 @@ const METHOD_TO_MODULE = {
     "switchGatewayConfigTab": "payroll.js",
     "toggleGatewaySecret": "payroll.js",
     "testPayrollProvider": "payroll.js",
-    "copyPayrollWebhook": "payroll.js"
+    "copyPayrollWebhook": "payroll.js",
+    "olt_remote": "olt.js",
+    "setOltBrandFilter": "olt.js",
+    "applyOltSearch": "olt.js",
+    "openOltModal": "olt.js",
+    "onOltBrandChange": "olt.js",
+    "onOltConnModeChange": "olt.js",
+    "onOltRouterPick": "olt.js",
+    "testOltNow": "olt.js",
+    "deleteOltNow": "olt.js",
+    "openOltConsoleModal": "olt.js",
+    "switchOltDetailTab": "olt.js",
+    "runOltCli": "olt.js",
+    "rebootOltOnu": "olt.js",
+    "syncOltOptical": "olt.js",
+    "copyOltNatScript": "olt.js"
 };
 
 const _loadedModules = new Set();

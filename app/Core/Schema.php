@@ -3,7 +3,7 @@ namespace App\Core;
 
 class Schema
 {
-    public const SCHEMA_VERSION = '2027_01_01_002_payroll_bpjs_incentives';
+    public const SCHEMA_VERSION = '2027_01_01_003_olt_remote_suite';
     /** @var array<string, bool> */
     private static array $initializedDbs = [];
 
@@ -93,6 +93,59 @@ class Schema
                 used_ports {$int} DEFAULT 0,
                 avg_rx_dbm {$dec} DEFAULT -19.50,
                 status {$str(30)} DEFAULT 'healthy',
+                created_at {$dt}
+            ){$engine}",
+
+            "CREATE TABLE IF NOT EXISTS olt_devices (
+                id {$pk},
+                code {$str(40)} UNIQUE NOT NULL,
+                name {$str(140)} NOT NULL,
+                brand {$str(40)} NOT NULL DEFAULT 'zte',
+                model {$str(120)} DEFAULT '',
+                pon_tech {$str(20)} NOT NULL DEFAULT 'GPON',
+                pon_ports {$int} NOT NULL DEFAULT 8,
+                pop_id {$int},
+                router_id {$int},
+                area_name {$str(120)} DEFAULT '',
+                connection_mode {$str(30)} NOT NULL DEFAULT 'vpn_mikrotik_nat',
+                host {$str(120)} NOT NULL,
+                local_ip {$str(60)} DEFAULT '',
+                web_protocol {$str(10)} DEFAULT 'http',
+                web_port {$int} DEFAULT 80,
+                telnet_port {$int} DEFAULT 23,
+                ssh_port {$int} DEFAULT 22,
+                snmp_port {$int} DEFAULT 161,
+                api_port {$int} DEFAULT 0,
+                nat_web_port {$int} DEFAULT 8880,
+                nat_telnet_port {$int} DEFAULT 2323,
+                nat_ssh_port {$int} DEFAULT 2222,
+                username {$str(80)} DEFAULT 'admin',
+                password {$str(120)} DEFAULT '',
+                enable_password {$str(120)} DEFAULT '',
+                snmp_version {$str(10)} DEFAULT 'v2c',
+                snmp_community {$str(80)} DEFAULT 'public',
+                status {$str(30)} DEFAULT 'online',
+                latency_ms {$int} DEFAULT 14,
+                board_temp_c {$dec} DEFAULT 42.5,
+                cpu_pct {$int} DEFAULT 24,
+                ram_pct {$int} DEFAULT 38,
+                uptime_str {$str(80)} DEFAULT '32d 08h 15m',
+                last_check_at {$dt},
+                notes {$txt},
+                created_at {$dt},
+                updated_at {$dt}
+            ){$engine}",
+
+            "CREATE TABLE IF NOT EXISTS olt_remote_logs (
+                id {$pk},
+                olt_id {$int} NOT NULL,
+                action_type {$str(40)} NOT NULL,
+                protocol {$str(20)} DEFAULT 'telnet',
+                command_text {$txt},
+                output_text {$txt},
+                status {$str(20)} DEFAULT 'success',
+                latency_ms {$int} DEFAULT 0,
+                actor_name {$str(120)},
                 created_at {$dt}
             ){$engine}",
 
@@ -1345,6 +1398,7 @@ class Schema
         self::ensureCashAccountsSeeded($db);
         self::ensurePayrollAutoRulesSeeded($db);
         self::ensurePayrollCategoriesAndSettingsSeeded($db);
+        self::ensureOltSeeded($db);
         self::ensureMigrationsTracked($db);
 
         // Migrate default demo brand name -> VizBill if still on initial template value
@@ -3541,6 +3595,128 @@ class Schema
                     'updated_at' => $now,
                 ]);
             }
+        }
+    }
+
+    private static function ensureOltSeeded(Database $db): void
+    {
+        $cnt = (int) ($db->queryOne('SELECT COUNT(*) AS c FROM olt_devices')['c'] ?? 0);
+        if ($cnt > 0) {
+            return;
+        }
+        $now = date('Y-m-d H:i:s');
+        $rtr = $db->queryOne('SELECT id, pop_id, vpn_ip, host FROM routers ORDER BY id ASC LIMIT 1');
+        $rtrId = $rtr ? (int) $rtr['id'] : null;
+        $popId = $rtr && !empty($rtr['pop_id']) ? (int) $rtr['pop_id'] : 1;
+        $rtrHost = $rtr ? (string) ($rtr['vpn_ip'] ?: $rtr['host']) : '10.9.0.10';
+
+        $seeds = [
+            [
+                'code' => 'OLT-01',
+                'name' => 'OLT ZTE C320 Pusat',
+                'brand' => 'zte',
+                'model' => 'ZXA10 C320 (GTGH 16-Port)',
+                'pon_tech' => 'GPON',
+                'pon_ports' => 16,
+                'pop_id' => $popId,
+                'router_id' => $rtrId,
+                'area_name' => 'Pusat / DC',
+                'connection_mode' => 'vpn_mikrotik_nat',
+                'host' => $rtrHost,
+                'local_ip' => '192.168.100.2',
+                'web_protocol' => 'https',
+                'web_port' => 443,
+                'telnet_port' => 23,
+                'ssh_port' => 22,
+                'snmp_port' => 161,
+                'nat_web_port' => 8443,
+                'nat_telnet_port' => 2301,
+                'nat_ssh_port' => 2201,
+                'username' => 'zte',
+                'password' => 'zte',
+                'snmp_version' => 'v2c',
+                'snmp_community' => 'exradius-ro',
+                'status' => 'online',
+                'latency_ms' => 12,
+                'board_temp_c' => 41.2,
+                'cpu_pct' => 22,
+                'ram_pct' => 44,
+                'uptime_str' => '48d 11h 20m',
+            ],
+            [
+                'code' => 'OLT-02',
+                'name' => 'OLT HSGQ-E08 BC 1',
+                'brand' => 'hsgq',
+                'model' => 'HSGQ-E08 EPON 8-Port',
+                'pon_tech' => 'EPON',
+                'pon_ports' => 8,
+                'pop_id' => $popId,
+                'router_id' => $rtrId,
+                'area_name' => 'BC 1',
+                'connection_mode' => 'vpn_mikrotik_nat',
+                'host' => $rtrHost,
+                'local_ip' => '192.168.100.10',
+                'web_protocol' => 'http',
+                'web_port' => 80,
+                'telnet_port' => 23,
+                'ssh_port' => 22,
+                'snmp_port' => 161,
+                'nat_web_port' => 8882,
+                'nat_telnet_port' => 2302,
+                'nat_ssh_port' => 2202,
+                'username' => 'admin',
+                'password' => 'admin',
+                'snmp_version' => 'v2c',
+                'snmp_community' => 'public',
+                'status' => 'online',
+                'latency_ms' => 18,
+                'board_temp_c' => 46.8,
+                'cpu_pct' => 31,
+                'ram_pct' => 52,
+                'uptime_str' => '19d 04h 09m',
+            ],
+            [
+                'code' => 'OLT-03',
+                'name' => 'OLT C-Data FD1608S GPON',
+                'brand' => 'cdata',
+                'model' => 'FD1608S-B0 8-Port GPON',
+                'pon_tech' => 'GPON',
+                'pon_ports' => 8,
+                'pop_id' => $popId,
+                'router_id' => $rtrId,
+                'area_name' => 'BC 2',
+                'connection_mode' => 'direct_public',
+                'host' => '103.180.55.12',
+                'local_ip' => '192.168.88.200',
+                'web_protocol' => 'http',
+                'web_port' => 8080,
+                'telnet_port' => 23,
+                'ssh_port' => 22,
+                'snmp_port' => 161,
+                'nat_web_port' => 8080,
+                'nat_telnet_port' => 23,
+                'nat_ssh_port' => 22,
+                'username' => 'root',
+                'password' => 'admin',
+                'snmp_version' => 'v2c',
+                'snmp_community' => 'public',
+                'status' => 'online',
+                'latency_ms' => 15,
+                'board_temp_c' => 43.0,
+                'cpu_pct' => 19,
+                'ram_pct' => 39,
+                'uptime_str' => '62d 18h 45m',
+            ],
+        ];
+        foreach ($seeds as $s) {
+            $db->insert('olt_devices', array_merge($s, [
+                'api_port' => 0,
+                'enable_password' => '',
+                'last_check_at' => $now,
+                'notes' => 'Auto-seeded OLT multi-brand profile',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]));
         }
     }
 }

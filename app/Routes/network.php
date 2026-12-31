@@ -34,6 +34,17 @@ return static function (Router $router): void {
     $router->authRoute('router_toggle_local_failover', fn (Container $c, array $actor) => $c->get('netCtrl')->toggleLocalFailover(Router::idParam(), $actor));
     $router->authRoute('router_toggle_auto_failover', fn (Container $c, array $actor) => $c->get('netCtrl')->toggleAutoFailover(Router::idParam(), $actor));
 
+    // Remote OLT Multi-Brand (Hioso, Hisfocus, VSOL, HSGQ, ZTE, C-Data, Global)
+    $router->authRoute('olt_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->oltsOverview($popScope));
+    $router->authRoute('olt_save', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->oltSave($actor, $popScope));
+    $router->authRoute('olt_delete', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->oltDelete(Router::idParam(), $actor, $popScope));
+    $router->authRoute('olt_test', fn (Container $c, array $actor) => $c->get('netCtrl')->oltTest(Router::idParam(), $actor));
+    $router->authRoute('olt_detail', fn (Container $c) => $c->get('netCtrl')->oltDetail());
+    $router->authRoute('olt_nat_script', fn (Container $c) => $c->get('netCtrl')->oltNatScript());
+    $router->authRoute('olt_exec_cli', fn (Container $c, array $actor) => $c->get('netCtrl')->oltExecCli($actor));
+    $router->authRoute('olt_onu_reboot', fn (Container $c, array $actor) => $c->get('netCtrl')->oltOnuReboot($actor));
+    $router->authRoute('olt_sync_optical', fn (Container $c, array $actor) => $c->get('netCtrl')->oltSyncOptical($actor));
+
     // FTTH ODP Map, Radar Tikor & Tickets
     $router->authRoute('odps', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->listOdps($popScope));
     $router->authRoute('odp_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->odpOverview($popScope));
