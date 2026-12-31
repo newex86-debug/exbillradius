@@ -1,19 +1,38 @@
 {
-    "app_version": "11.82",
+    "app_version": "11.83",
     "schema_version": "2026_12_30_006_voucher_cashbook_sync",
-    "generated_at": "2026-12-31 22:45:36",
-    "fingerprint": "25b7128856e0",
-    "latest_mtime": "2026-12-31 22:43:47",
+    "generated_at": "2026-12-31 23:05:32",
+    "fingerprint": "d85c59e1582b",
+    "latest_mtime": "2026-12-31 23:04:13",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
         "customer_billing": "v11.82",
         "biller_ppob": "v11.81",
-        "cashbook_audit": "v11.81",
-        "system_core": "v11.80"
+        "cashbook_audit": "v11.81"
     },
     "commits": [
+        {
+            "hash": "9fe0bcd",
+            "version": "v11.83",
+            "date": "2026-12-31 23:05",
+            "title": "v11.83: reorganize sidebar into 6 clean functional groups and align SPA/Inertia navigation",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "assets/js/app.js",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "04d6700",
             "version": "v11.82",
@@ -275,27 +294,6 @@
             ],
             "changed_files": [
                 "storage/system_guide_manifest.json"
-            ]
-        },
-        {
-            "hash": "83e0500",
-            "version": "v11.71",
-            "date": "2026-12-31 02:18",
-            "title": "v11.71: Audit & fix NOC idle simulator telemetry, table header right alignment, card balance, and session filters",
-            "modules": [
-                "customer_billing",
-                "biller_ppob",
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "app/Controllers/NetworkController.php",
-                "app/Services/MikroTikService.php",
-                "assets/css/nexabill.css",
-                "assets/js/app.js",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js"
             ]
         }
     ]

@@ -65,15 +65,19 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                 reseller_billing: 'reseller_billing_hub', reseller_settlements: 'reseller_billing_hub', voucher_finance: 'reseller_billing_hub',
                 routers: 'radius',
                 master_data: 'master_hub', packages: 'master_hub',
-                intelligence: 'system_hub', whatsapp: 'system_hub', settings: 'system_hub', saas_manager: 'system_hub', migration: 'system_hub', system_guide: 'reseller_billing_hub',
+                saas_calculator: 'saas_manager', system_guide: 'reseller_billing_hub',
             };
             let sbR = hubMap[savedR] || (savedR === 'bookings_activated' ? 'bookings_ready' : savedR);
-            if (sbR === 'network_hub') {
+            if (sbR === 'network_hub' || sbR === 'system_hub') {
                 try {
                     const storedTabs = JSON.parse(sessionStorage.getItem('vizbill_hub_tabs') || '{}');
-                    sbR = ['radius', 'noc', 'ftth', 'radar_tikor', 'remote_ont'].includes(storedTabs.network_hub) ? storedTabs.network_hub : 'radius';
+                    if (sbR === 'network_hub') {
+                        sbR = ['radius', 'noc', 'ftth', 'radar_tikor', 'remote_ont'].includes(storedTabs.network_hub) ? storedTabs.network_hub : 'radius';
+                    } else {
+                        sbR = ['intelligence', 'whatsapp', 'settings', 'saas_manager', 'migration'].includes(storedTabs.system_hub) ? storedTabs.system_hub : 'intelligence';
+                    }
                 } catch (_) {
-                    sbR = 'radius';
+                    sbR = sbR === 'network_hub' ? 'radius' : 'intelligence';
                 }
             }
             const nav = document.getElementById('sidebarNav');
@@ -115,11 +119,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=11.82'),
-                import(/* @vite-ignore */ assets + '/app.js?v=11.82'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=11.83'),
+                import(/* @vite-ignore */ assets + '/app.js?v=11.83'),
             ]);
             if (runtime.signal.aborted) return;
-            await import(/* @vite-ignore */ assets + '/views.js?v=11.82');
+            await import(/* @vite-ignore */ assets + '/views.js?v=11.83');
 
             if (!runtime.signal.aborted) {
                 await window.App.boot(runtime.signal, initialAuth);
@@ -248,25 +252,20 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                       <svg className="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
                     </button>
                     <div className="nav-group-items">
+                      <button className="nav-item" data-route="invoices" data-search="tagihan invoice auto isolir menunggak janji bayar">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                        <span className="nav-text">Tagihan &amp; Auto-Isolir</span>
+                        <span id="badgeOverdue" className="nav-pill danger" style={{ display: 'none' }}>0</span>
+                      </button>
                       <button className="nav-item" data-route="customer_billing" data-search="terima setoran penagihan pelanggan tagih lapangan terima uang janji bayar nota pdf">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
                         <span className="nav-text">Terima Setoran</span>
                         <span id="badgeCustomerBilling" className="nav-pill gold" style={{ display: 'none' }}>0</span>
                       </button>
                       <button className="nav-item" data-route="customer_settlements" data-search="validasi setoran pelunasan pelanggan bukti transfer client area kas">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.05"/></svg>
                         <span className="nav-text">Validasi Setoran</span>
                         <span id="badgeCustomerSettlements" className="nav-pill gold" style={{ display: 'none' }}>0</span>
-                      </button>
-                      <button className="nav-item" data-route="invoices" data-search="tagihan invoice auto isolir menunggak janji bayar">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                        <span className="nav-text">Tagihan &amp; Auto-Isolir</span>
-                        <span id="badgeOverdue" className="nav-pill danger" style={{ display: 'none' }}>0</span>
-                      </button>
-                      <button className="nav-item" data-route="billing_cycle" data-search="pengaturan invoice siklus penagihan prorata anniversary serentak tanggal terbit jatuh tempo jadwal isolir denda otomatis">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                        <span className="nav-text">Pengaturan Invoice</span>
-                        <span className="nav-pill">AUTO</span>
                       </button>
                       <button className="nav-item" data-route="finance" data-search="keuangan laporan buku kas global bank saldo berjalan mutasi debet kredit transfer internal laba rugi pengeluaran">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
@@ -281,6 +280,88 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 6-6"/><path d="M17 8h4v4"/></svg>
                         <span className="nav-text">Laporan PPN, BHP &amp; USO</span>
                       </button>
+                      <button className="nav-item" data-route="billing_cycle" data-search="pengaturan invoice siklus penagihan prorata anniversary serentak tanggal terbit jatuh tempo jadwal isolir denda otomatis">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                        <span className="nav-text">Pengaturan Invoice</span>
+                        <span className="nav-pill">AUTO</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Group 3: Hotspot & Mitra */}
+                  <div className="nav-group" data-group="reseller">
+                    <button type="button" className="nav-group-toggle" onClick={() => window.App.toggleNavGroup('reseller')}>
+                      <span className="nav-group-title"><span className="nav-group-dot"></span>Hotspot &amp; Mitra</span>
+                      <svg className="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
+                    <div className="nav-group-items">
+                      <button className="nav-item" data-route="voucher_hub" data-search="hotspot voucher wifi batch cetak kartu monitor online offline radius kick blokir penjualan kasir pos transfer qris portal">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
+                        <span className="nav-text">Hotspot &amp; Voucher</span>
+                        <span id="badgeHotspotHub" className="nav-pill">5 TAB</span>
+                      </button>
+                      <button className="nav-item" data-route="mitra_hub" data-search="pendaftaran reseller voucher reseller biller mitra agen master biller pos loket bayar tagihan fee riwayat isi saldo topup deposit mutasi">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+                        <span className="nav-text">Mitra, Biller &amp; Saldo</span>
+                        <span id="badgeMitraHub" className="nav-pill">3 TAB</span>
+                      </button>
+                      <button className="nav-item" data-route="reseller_billing_hub" data-search="penagihan reseller pelunasan validasi setoran kasbon konsinyasi keuangan voucher profitabilitas komisi mitra">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><path d="M7 15h3"/></svg>
+                        <span className="nav-text">Penagihan &amp; Kas Mitra</span>
+                        <span id="badgeResellerFinHub" className="nav-pill">3 TAB</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Group 4: Jaringan & NOC */}
+                  <div className="nav-group" data-group="network">
+                    <button type="button" className="nav-group-toggle" onClick={() => window.App.toggleNavGroup('network')}>
+                      <span className="nav-group-title"><span className="nav-group-dot"></span>Jaringan &amp; NOC</span>
+                      <svg className="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
+                    <div className="nav-group-items">
+                      <button className="nav-item" data-route="radius" data-search="radius nas server aaa coa pod exradius freeradius data router mikrotik winbox backup failover vpn wireguard">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>
+                        <span className="nav-text">RADIUS, NAS &amp; Router</span>
+                        <span className="nav-pill">AAA</span>
+                      </button>
+                      <button className="nav-item" data-route="noc" data-search="mikrotik live noc monitor traffic throughput sesi pppoe hotspot">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                        <span className="nav-text">MikroTik &amp; Live NOC</span>
+                      </button>
+                      <button className="nav-item" data-route="ftth" data-search="data jaringan odp peta ftth olt socket port fisik vlan redaman optik">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M12 7.5V12l-6 3.5M12 12l6 3.5"/></svg>
+                        <span className="nav-text">Data Jaringan ODP</span>
+                      </button>
+                      <button className="nav-item" data-route="radar_tikor" data-search="radar tikor terdekat gps peta koordinat odp pelanggan belum bayar menunggak maps lokasi">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+                        <span className="nav-text">Radar Tikor &amp; Terdekat</span>
+                        <span className="nav-pill">GPS</span>
+                      </button>
+                      <button className="nav-item" data-route="remote_ont" data-search="remote ont ip proxy modem webui tunnel nat acs">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="12" rx="2"/><line x1="8" y1="20" x2="16" y2="20"/><line x1="12" y1="16" x2="12" y2="20"/></svg>
+                        <span className="nav-text">Remote ONT (IP)</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Group 5: Cabang, SDM & Master */}
+                  <div className="nav-group" data-group="master">
+                    <button type="button" className="nav-group-toggle" onClick={() => window.App.toggleNavGroup('master')}>
+                      <span className="nav-group-title"><span className="nav-group-dot"></span>Cabang, SDM &amp; Master</span>
+                      <svg className="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
+                    <div className="nav-group-items">
+                      <button className="nav-item" data-route="pops" data-search="manajemen pop cabang lokasi kota backbone mrr omzet laba cabang fokus pop">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                        <span className="nav-text">Manajemen POP / Cabang</span>
+                        <span className="nav-pill">POP</span>
+                      </button>
+                      <button className="nav-item" data-route="master_hub" data-search="master data wilayah area desa ont cpe stok cabutan paket internet bandwidth speed profil">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 6h16M4 12h16M4 18h7"/><circle cx="17" cy="18" r="3"/></svg>
+                        <span className="nav-text">Master Data &amp; Paket</span>
+                        <span className="nav-pill">2 TAB</span>
+                      </button>
                       <button className="nav-item" data-route="payroll" data-search="karyawan payroll gaji slip gaji hr bpjs pph 21 ter jabatan tunjangan take home pay">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                         <span className="nav-text">Karyawan &amp; Payroll</span>
@@ -293,80 +374,38 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                     </div>
                   </div>
 
-                  {/* Group 3: Hotspot & Reseller */}
-                  <div className="nav-group" data-group="reseller">
-                    <button type="button" className="nav-group-toggle" onClick={() => window.App.toggleNavGroup('reseller')}>
-                      <span className="nav-group-title"><span className="nav-group-dot"></span>Hotspot &amp; Reseller</span>
+                  {/* Group 6: Sistem, AI & Komunikasi */}
+                  <div className="nav-group" data-group="ops">
+                    <button type="button" className="nav-group-toggle" onClick={() => window.App.toggleNavGroup('ops')}>
+                      <span className="nav-group-title"><span className="nav-group-dot"></span>Sistem, AI &amp; Komunikasi</span>
                       <svg className="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
                     </button>
-                              <div className="nav-group-items">
-            <button className="nav-item" data-route="voucher_hub" data-search="hotspot voucher wifi batch cetak kartu monitor online offline radius kick blokir penjualan kasir pos transfer qris portal">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
-              <span className="nav-text">Hotspot &amp; Voucher</span>
-              <span id="badgeHotspotHub" className="nav-pill">5 TAB</span>
-            </button>
-            <button className="nav-item" data-route="mitra_hub" data-search="pendaftaran reseller voucher reseller biller mitra agen master biller pos loket bayar tagihan fee riwayat isi saldo topup deposit mutasi">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
-              <span className="nav-text">Mitra, Biller &amp; Saldo</span>
-              <span id="badgeMitraHub" className="nav-pill">3 TAB</span>
-            </button>
-            <button className="nav-item" data-route="reseller_billing_hub" data-search="penagihan reseller pelunasan validasi setoran kasbon konsinyasi keuangan voucher profitabilitas komisi">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><path d="M7 15h3"/></svg>
-              <span className="nav-text">Penagihan &amp; Keuangan</span>
-              <span id="badgeResellerFinHub" className="nav-pill">3 TAB</span>
-            </button>
-          </div>
-        </div>
-
-                  {/* Unified Tabbed Hubs */}
-                  <div className="nav-submenu" id="networkSubmenuWrap">
-                    <button type="button" className="nav-item nav-submenu-trigger" id="networkSubmenuToggle" onClick={() => window.App.toggleNetworkSubmenu()} data-search="jaringan noc radius nas server aaa coa pod exradius freeradius data router mikrotik winbox backup failover live router traffic sesi pppoe data jaringan odp peta ftth olt socket port fisik vlan redaman optik radar tikor gps pelanggan belum bayar terdekat remote ont ip proxy modem webui tunnel nat">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>
-                      <span className="nav-text">Jaringan &amp; NOC</span>
-                      <span className="nav-pill">5 MENU</span>
-                      <svg className="nav-sub-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="6 9 12 15 18 9"/></svg>
-                    </button>
-                    <div className="nav-submenu-items" id="networkSubmenuItems">
-                      <button className="nav-item nav-subitem" data-route="radius" data-search="radius nas server aaa coa pod exradius freeradius data router mikrotik winbox backup failover vpn wireguard">
-                        <span className="sub-dot"></span>
-                        <span className="nav-text">RADIUS, NAS &amp; Router</span>
+                    <div className="nav-group-items">
+                      <button className="nav-item" data-route="intelligence" data-search="smart ai insights churn proyeksi anomali optik prediksi pendapatan">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2a4 4 0 0 1 4 4v1a3 3 0 0 1 2 2.83V11a3 3 0 0 1-2 2.83V15a4 4 0 0 1-8 0v-1.17A3 3 0 0 1 6 11V9.83A3 3 0 0 1 8 7V6a4 4 0 0 1 4-4z"/></svg>
+                        <span className="nav-text">Smart AI Insights</span>
+                        <span className="nav-pill">AI</span>
                       </button>
-                      <button className="nav-item nav-subitem" data-route="noc" data-search="mikrotik live noc monitor traffic throughput sesi pppoe hotspot">
-                        <span className="sub-dot"></span>
-                        <span className="nav-text">MikroTik &amp; Live NOC</span>
+                      <button className="nav-item" data-route="whatsapp" data-search="whatsapp wa gateway broadcast pesan pengingat tagihan template">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                        <span className="nav-text">WhatsApp Gateway</span>
                       </button>
-                      <button className="nav-item nav-subitem" data-route="ftth" data-search="data jaringan odp peta ftth olt socket port fisik vlan redaman optik">
-                        <span className="sub-dot"></span>
-                        <span className="nav-text">Data Jaringan ODP</span>
+                      <button className="nav-item" data-route="settings" data-search="pengaturan audit logo branding profil perusahaan npwp bank ppn staff role user">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                        <span className="nav-text">Pengaturan &amp; Audit</span>
                       </button>
-                      <button className="nav-item nav-subitem" data-route="radar_tikor" data-search="radar tikor terdekat gps peta koordinat odp pelanggan belum bayar menunggak maps lokasi">
-                        <span className="sub-dot"></span>
-                        <span className="nav-text">Radar Tikor &amp; Terdekat</span>
-                        <span className="nav-pill">GPS</span>
+                      <button className="nav-item" data-route="saas_manager" data-search="sewa saas tenant penyewa langganan siklus penagihan payment gateway domain subdomain kalkulator modal margin bep">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+                        <span className="nav-text">Sewa SaaS &amp; Tenant</span>
+                        <span className="nav-pill">SAAS</span>
                       </button>
-                      <button className="nav-item nav-subitem" data-route="remote_ont" data-search="remote ont ip proxy modem webui tunnel nat acs">
-                        <span className="sub-dot"></span>
-                        <span className="nav-text">Remote ONT (IP)</span>
+                      <button className="nav-item" data-route="migration" data-search="migrasi billing lain import csv rsc sql rlradius mixradius mikhmon freeradius">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        <span className="nav-text">Migrasi Billing Lain</span>
+                        <span className="nav-pill">IMPORT</span>
                       </button>
                     </div>
                   </div>
-
-                  <button className="nav-item" data-route="master_hub" data-search="master data wilayah area desa ont cpe stok cabutan paket internet bandwidth speed profil">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 6h16M4 12h16M4 18h7"/><circle cx="17" cy="18" r="3"/></svg>
-                    <span className="nav-text">Master Data</span>
-                    <span className="nav-pill">2 TAB</span>
-                  </button>
-
-                  <button className="nav-item" data-route="pops" data-search="manajemen pop cabang lokasi kota backbone mrr omzet laba cabang fokus pop">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                    <span className="nav-text">Manajemen POP / Cabang</span>
-                    <span className="nav-pill">POP</span>
-                  </button>
-
-                  <button className="nav-item" data-route="system_hub" data-search="komunikasi sistem smart ai insights churn proyeksi anomali whatsapp wa gateway broadcast template pengaturan audit logo branding tema user saas sewa tenant penyewa langganan siklus penagihan payment gateway tripay midtrans xendit duitku transfer manual kalkulator modal margin bep migrasi import csv rsc sql rlradius mixradius mikhmon freeradius sebelah">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                    <span className="nav-text">Komunikasi &amp; Sistem</span>
-                  </button>
 
                   {/* Compact Portal Shortcuts */}
                   <div className="portal-links-wrap" id="sidebarPortalsWrap">

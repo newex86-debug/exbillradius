@@ -839,12 +839,7 @@ window.App = (() => {
   }
 
   function toggleNetworkSubmenu() {
-    toggleSubmenu(
-      'networkSubmenuWrap',
-      'vizbill_network_submenu_open',
-      NETWORK_SUBMENU_ROUTES.includes(String(state.route || '')),
-      () => state.lastNetworkRoute || 'radius'
-    );
+    toggleNavGroup('network');
   }
 
   function resolveSidebarRoute(route) {
@@ -852,6 +847,9 @@ window.App = (() => {
     if (route === 'network_hub') return state.lastNetworkRoute || 'radius';
     if (route === 'routers') return 'radius';
     if (['radius', 'noc', 'ftth', 'radar_tikor', 'remote_ont'].includes(route)) return route;
+    if (route === 'system_hub') return state.lastSystemRoute || 'intelligence';
+    if (route === 'saas_calculator') return 'saas_manager';
+    if (['intelligence', 'whatsapp', 'settings', 'saas_manager', 'migration'].includes(route)) return route;
     const hubMapping = ROUTE_TO_HUB[route] || null;
     return hubMapping ? hubMapping[0] : route;
   }
@@ -1028,6 +1026,8 @@ window.App = (() => {
       state.lastBookingRoute = effectiveRoute;
     } else if (['radius', 'noc', 'ftth', 'radar_tikor', 'remote_ont'].includes(sidebarRoute)) {
       state.lastNetworkRoute = sidebarRoute;
+    } else if (['intelligence', 'whatsapp', 'settings', 'saas_manager', 'migration'].includes(sidebarRoute)) {
+      state.lastSystemRoute = sidebarRoute;
     }
     persistRoute(effectiveRoute);
     document.querySelectorAll('.nav-item[data-route]').forEach(btn => {
