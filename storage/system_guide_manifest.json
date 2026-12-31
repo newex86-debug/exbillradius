@@ -1,17 +1,36 @@
 {
-    "app_version": "11.95",
-    "schema_version": "2027_01_01_004_ftth_topology_maps",
-    "generated_at": "2027-01-01 03:04:38",
-    "fingerprint": "95a764094dad",
-    "latest_mtime": "2027-01-01 03:04:36",
+    "app_version": "11.96",
+    "schema_version": "2027_01_01_006_staff_user_employee_sync",
+    "generated_at": "2027-01-01 03:29:29",
+    "fingerprint": "1a1b8480fedf",
+    "latest_mtime": "2027-01-01 03:29:26",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v11.93",
-        "biller_ppob": "v11.92"
+        "biller_ppob": "v11.93",
+        "customer_billing": "v11.93"
     },
     "commits": [
+        {
+            "hash": "e544599",
+            "version": "v11.95",
+            "date": "2027-01-01 03:17",
+            "title": "v11.95: add Peta Topologi FTTH (POP -> OLT -> ODP -> Pelanggan)",
+            "modules": [
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Controllers/NetworkController.php",
+                "app/Core/Schema.php",
+                "app/Routes/network.php",
+                "assets/css/nexabill.css",
+                "assets/js/app.js",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js"
+            ]
+        },
         {
             "hash": "47df96f",
             "version": "v11.94",
@@ -276,25 +295,6 @@
             ],
             "changed_files": [
                 "app/Controllers/NetworkController.php"
-            ]
-        },
-        {
-            "hash": "a61754d",
-            "version": "v11.80",
-            "date": "2026-12-31 21:20",
-            "title": "v11.80: replace UI FreeRADIUS labels with EXRadius",
-            "modules": [
-                "customer_billing"
-            ],
-            "changed_files": [
-                "app/Controllers/BookingController.php",
-                "app/Controllers/CustomerController.php",
-                "app/Controllers/NetworkController.php",
-                "app/Controllers/OperationsController.php",
-                "app/Controllers/RadiusController.php",
-                "app/Core/TenantContext.php",
-                "app/Services/BillingService.php",
-                "app/Services/MikroTikService.php"
             ]
         }
     ]

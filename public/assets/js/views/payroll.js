@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate } from './shared.js?v=11.95';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate } from './shared.js?v=11.96';
 
 // =========================================================================
 // HR, GAJI, BPJS, INSENTIF/POTONGAN, MASTER KATEGORI & AUTO TRANSFER SUITE
@@ -113,7 +113,7 @@ function renderPayrollView(el) {
         <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('payroll_settings')">⚙ Setup Auto Transfer</button>
         <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openTarifBpjsModal()">⚙ Tarif BPJS &amp; Jadwal Cair</button>
         <button type="button" class="btn btn-danger-soft btn-sm" onclick="Views.cleanupOrphanPayroll()">🧹 Bersihkan Insentif Tanpa Pelanggan</button>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openEmployeePayrollModal(0)">+ Tambah Staf</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openEmployeePayrollModal(0)">+ Tambah Karyawan</button>
         <button type="button" class="btn btn-success btn-sm" ${waitingCnt === 0 ? 'disabled' : ''} onclick="Views.openPayrollDisburseModal(0)">⚡ Cairkan Semua (${waitingCnt} Staf)</button>
       </div>
     </div>
@@ -203,6 +203,7 @@ function renderPayrollView(el) {
                         <div style="font-weight:700;color:var(--text-primary);">${esc(it.full_name)}</div>
                         <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px;">
                           <span class="badge badge-muted" style="font-size:10px;padding:1px 6px;">${esc(it.position)}</span>
+                          ${it.username ? `<span class="badge ${it.user_active === false ? 'badge-danger' : 'badge-info'}" style="font-size:9.5px;padding:1px 6px;" title="Terhubung ke akun login aplikasi">@${esc(it.username)}${it.user_active === false ? ' • Nonaktif' : ''}</span>` : ''}
                           ${it.bpjs_ks_active ? '<span class="badge badge-success" style="font-size:9.5px;padding:1px 5px;">KS</span>' : ''}
                           ${it.bpjs_tk_active ? '<span class="badge badge-info" style="font-size:9.5px;padding:1px 5px;">TK</span>' : ''}
                         </div>
@@ -317,14 +318,60 @@ function openEmployeePayrollModal(empId) {
   const row = empId ? (d.items || []).find(x => Number(x.employee_id) === Number(empId)) : null;
   const pops = d.pops || [];
   const positions = d.positions || [];
+  const unlinkedUsers = d.unlinked_users || [];
+  const canCreateLogin = ['superadmin', 'admin'].includes(String(state.user?.role || ''));
+  const canSuper = String(state.user?.role || '') === 'superadmin' && !state.user?.pop_id;
   const r = row || {
-    employee_id: 0, full_name: '', position: 'Teknisi', department: 'Teknisi Lapangan', area_name: '',
+    employee_id: 0, user_id: null, username: '', user_role: '', email: '',
+    full_name: '', position: 'Teknisi', department: 'Teknisi Lapangan', area_name: '',
     pop_id: pops[0]?.id || 1, bank_name: 'BCA', bank_account: '', bank_holder: '', phone: '',
     base_salary: 0, allowances_total: 0, bpjs_ks_active: false, bpjs_tk_active: false,
     bpjs_ks_pct: d.settings?.bpjs_ks_emp_pct ?? 1.0, bpjs_tk_pct: d.settings?.bpjs_tk_emp_pct ?? 2.0,
   };
 
-  openModal(r.employee_id ? `Pengaturan Gaji, Rekening & BPJS — ${esc(r.full_name)}` : '+ Tambah Staf / Karyawan Baru', `
+  const loginSectionHtml = r.user_id && r.username
+    ? `<div class="form-group full" style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+         <div style="font-size:12px;color:#065f46;"><strong>✅ Akun Login Terhubung:</strong> <span class="mono">@${esc(r.username)}</span> (${esc(String(r.user_role || '').toUpperCase())})</div>
+         <span class="text-xs muted">Nama &amp; No. WA tersinkron ke akun login</span>
+       </div>`
+    : (canCreateLogin
+      ? `<div class="form-group full" style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:12px;">
+           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+             <div style="font-size:11.5px;font-weight:800;text-transform:uppercase;color:#0284c7;">🔐 Akses Login Aplikasi (Sinkron Staff)</div>
+             <select id="empLoginModeSel" name="login_mode" class="input input-sm" style="width:auto;min-width:230px;">
+               <option value="none">Hanya Data Karyawan (Tanpa Login)</option>
+               <option value="new">Sekaligus Buatkan Akun Login Baru</option>
+               ${unlinkedUsers.length ? `<option value="link">Tautkan ke Akun Login (${unlinkedUsers.length} tersedia)</option>` : ''}
+             </select>
+           </div>
+           <div id="empLoginNewBox" style="display:none;grid-template-columns:1fr 1fr;gap:8px;">
+             <div><label class="form-label" style="font-size:11px;">Username *</label><input class="input input-sm mono" name="login_username" id="empLoginUserInp" placeholder="misal: budi.teknisi"></div>
+             <div><label class="form-label" style="font-size:11px;">Email *</label><input class="input input-sm" type="email" name="login_email" id="empLoginEmailInp" placeholder="budi@isp.id"></div>
+             <div><label class="form-label" style="font-size:11px;">Password * (min 6 karakter)</label><input class="input input-sm" type="password" name="login_password" id="empLoginPassInp" minlength="6" placeholder="••••••"></div>
+             <div>
+               <label class="form-label" style="font-size:11px;">Role Akses</label>
+               <select class="input input-sm" name="login_role">
+                 <option value="technician">Teknisi Lapangan</option>
+                 <option value="collector">Collector / Penagih</option>
+                 <option value="noc">NOC Engineer</option>
+                 <option value="finance">Finance / Kasir</option>
+                 <option value="admin">Admin Billing</option>
+                 ${canSuper ? '<option value="superadmin">Superadmin</option>' : ''}
+               </select>
+             </div>
+           </div>
+           ${unlinkedUsers.length ? `
+             <div id="empLoginLinkBox" style="display:none;">
+               <label class="form-label" style="font-size:11px;">Pilih Akun Login yang Belum Tertaut</label>
+               <select class="input input-sm" name="link_user_id">
+                 <option value="">— Pilih Akun Login —</option>
+                 ${unlinkedUsers.map(u => `<option value="${u.id}">@${esc(u.username)} — ${esc(u.full_name)} (${esc(String(u.role).toUpperCase())})</option>`).join('')}
+               </select>
+             </div>` : ''}
+         </div>`
+      : '');
+
+  openModal(r.employee_id ? `Pengaturan Gaji, Rekening & BPJS — ${esc(r.full_name)}` : '+ Tambah Karyawan & Pengaturan Gaji', `
     <form id="empPayrollForm">
       <input type="hidden" name="employee_id" value="${r.employee_id || ''}">
       <div class="form-grid">
@@ -388,13 +435,31 @@ function openEmployeePayrollModal(empId) {
             </div>
           </div>
         </div>
+        ${loginSectionHtml}
       </div>
       <div class="modal-footer-bar">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
         <button type="submit" class="btn btn-primary">💾 Simpan Data Karyawan</button>
       </div>
     </form>
-  `, 600);
+  `, 620);
+
+  const modeSel = document.getElementById('empLoginModeSel');
+  if (modeSel) {
+    const syncLoginBox = () => {
+      const m = modeSel.value;
+      const newBox = document.getElementById('empLoginNewBox');
+      const linkBox = document.getElementById('empLoginLinkBox');
+      if (newBox) newBox.style.display = m === 'new' ? 'grid' : 'none';
+      if (linkBox) linkBox.style.display = m === 'link' ? 'block' : 'none';
+      ['empLoginUserInp', 'empLoginEmailInp', 'empLoginPassInp'].forEach(fid => {
+        const el = document.getElementById(fid);
+        if (el) el.required = (m === 'new');
+      });
+    };
+    modeSel.addEventListener('change', syncLoginBox);
+    syncLoginBox();
+  }
 
   document.getElementById('empPayrollForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -402,6 +467,15 @@ function openEmployeePayrollModal(empId) {
     const body = Object.fromEntries(fd.entries());
     body.bpjs_ks_active = fd.get('bpjs_ks_active') ? 1 : 0;
     body.bpjs_tk_active = fd.get('bpjs_tk_active') ? 1 : 0;
+    if (body.login_mode === 'new') {
+      body.create_login = 1;
+      delete body.link_user_id;
+    } else if (body.login_mode === 'link') {
+      delete body.create_login;
+    } else {
+      delete body.link_user_id;
+      delete body.create_login;
+    }
     try {
       const res = await api('payroll_employee_save', { method: 'POST', body });
       closeModal();

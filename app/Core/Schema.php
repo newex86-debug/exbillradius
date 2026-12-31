@@ -3,7 +3,7 @@ namespace App\Core;
 
 class Schema
 {
-    public const SCHEMA_VERSION = '2027_01_01_005_ftth_topology_maps_geo';
+    public const SCHEMA_VERSION = '2027_01_01_006_staff_user_employee_sync';
     /** @var array<string, bool> */
     private static array $initializedDbs = [];
 
@@ -1222,6 +1222,7 @@ class Schema
         self::ensureColumnExists($db, 'invoices', 'is_prorata', $isMysql ? 'TINYINT(1) DEFAULT 0' : 'INTEGER DEFAULT 0');
         self::ensureColumnExists($db, 'invoices', 'reminder_stage', 'INTEGER DEFAULT 0');
         self::ensureColumnExists($db, 'employees', 'position_id', 'INTEGER NULL');
+        self::ensureColumnExists($db, 'employees', 'user_id', 'INTEGER NULL');
         self::ensureColumnExists($db, 'employees', 'bpjs_ks_active', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0');
         self::ensureColumnExists($db, 'employees', 'bpjs_tk_active', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0');
         self::ensureColumnExists($db, 'employees', 'bpjs_ks_fixed', $isMysql ? 'DECIMAL(15,2) NOT NULL DEFAULT 0' : 'REAL NOT NULL DEFAULT 0');
@@ -1405,6 +1406,7 @@ class Schema
         self::ensurePayrollCategoriesAndSettingsSeeded($db);
         self::ensureOltSeeded($db);
         self::ensureTopologyGeoSeeded($db);
+        self::ensureStaffUserEmployeeLinks($db);
         self::ensureMigrationsTracked($db);
 
         // Migrate default demo brand name -> VizBill if still on initial template value
@@ -3799,6 +3801,37 @@ class Schema
                 $lat = round((float) $c['odp_lat'] + sin($angle) * $distDeg, 6);
                 $lng = round((float) $c['odp_lng'] + cos($angle) * $distDeg, 6);
                 $db->update('customers', ['latitude' => $lat, 'longitude' => $lng], 'id = :id', [':id' => (int) $c['id']]);
+            }
+        }
+    }
+
+    private static function ensureStaffUserEmployeeLinks(Database $db): void
+    {
+        $unlinkedEmps = $db->query('SELECT id, full_name, email FROM employees WHERE user_id IS NULL OR user_id = 0 ORDER BY id ASC');
+        if (empty($unlinkedEmps)) return;
+
+        $linkedUserIds = [];
+        foreach ($db->query('SELECT user_id FROM employees WHERE user_id IS NOT NULL AND user_id > 0') as $r) {
+            $linkedUserIds[(int) $r['user_id']] = true;
+        }
+        $users = $db->query('SELECT id, full_name, email FROM users ORDER BY id ASC');
+        foreach ($unlinkedEmps as $emp) {
+            $empEmail = strtolower(trim((string) ($emp['email'] ?? '')));
+            $empName = strtolower(trim((string) ($emp['full_name'] ?? '')));
+            $matchedUserId = null;
+            foreach ($users as $u) {
+                $uid = (int) $u['id'];
+                if (isset($linkedUserIds[$uid])) continue;
+                $uEmail = strtolower(trim((string) ($u['email'] ?? '')));
+                $uName = strtolower(trim((string) ($u['full_name'] ?? '')));
+                if (($empEmail !== '' && $uEmail === $empEmail) || ($empName !== '' && $uName === $empName)) {
+                    $matchedUserId = $uid;
+                    break;
+                }
+            }
+            if ($matchedUserId) {
+                $db->update('employees', ['user_id' => $matchedUserId], 'id = :id', [':id' => (int) $emp['id']]);
+                $linkedUserIds[$matchedUserId] = true;
             }
         }
     }

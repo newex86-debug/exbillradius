@@ -512,8 +512,11 @@ class PayrollService
         $ksCap = $settings['bpjs_salary_cap_ks'] > 0 ? $settings['bpjs_salary_cap_ks'] : 12000000.0;
 
         $empsRaw = $this->db->query(
-            'SELECT e.*, p.code AS pop_code, p.name AS pop_name
-             FROM employees e LEFT JOIN pops p ON p.id = e.pop_id
+            'SELECT e.*, p.code AS pop_code, p.name AS pop_name,
+                    u.username AS login_username, u.role AS login_role, u.is_active AS login_active, u.email AS login_email
+             FROM employees e
+             LEFT JOIN pops p ON p.id = e.pop_id
+             LEFT JOIN users u ON u.id = e.user_id
              WHERE COALESCE(e.status, "active") != "terminated"'
             . ($popScope ? ' AND (e.pop_id = :pid OR e.pop_id IS NULL)' : '')
             . ' ORDER BY e.full_name ASC',
@@ -650,6 +653,11 @@ class PayrollService
             $allItems[] = [
                 'employee_id' => $eid,
                 'employee_code' => (string) $e['employee_code'],
+                'user_id' => !empty($e['user_id']) ? (int) $e['user_id'] : null,
+                'username' => (string) ($e['login_username'] ?? ''),
+                'user_role' => (string) ($e['login_role'] ?? ''),
+                'user_active' => isset($e['login_active']) ? ((int) $e['login_active'] === 1) : null,
+                'email' => (string) (($e['email'] ?? '') ?: ($e['login_email'] ?? '')),
                 'full_name' => (string) $e['full_name'],
                 'position' => $pos,
                 'department' => (string) ($e['department'] ?? ''),
@@ -691,6 +699,15 @@ class PayrollService
         $cashAccounts = $this->db->query('SELECT id, name, account_type, bank_name, is_default FROM cash_accounts WHERE is_active = 1 ORDER BY is_default DESC, id ASC');
         $pops = $this->db->query('SELECT id, code, name FROM pops ORDER BY id ASC');
         $positions = $this->db->query('SELECT id, name, department, default_base_salary FROM job_positions ORDER BY hierarchy_rank ASC, name ASC');
+        $unlinkedUsers = $this->db->query(
+            'SELECT u.id, u.username, u.full_name, u.email, u.role, u.pop_id
+             FROM users u
+             LEFT JOIN employees e ON e.user_id = u.id
+             WHERE e.id IS NULL AND u.is_active = 1'
+            . ($popScope ? ' AND (u.pop_id = :pid OR u.pop_id IS NULL)' : '')
+            . ' ORDER BY u.full_name ASC',
+            $popScope ? [':pid' => $popScope] : []
+        );
 
         return [
             'period' => $period,
@@ -711,6 +728,7 @@ class PayrollService
             'cash_accounts' => $cashAccounts,
             'pops' => $pops,
             'positions' => $positions,
+            'unlinked_users' => $unlinkedUsers,
         ];
     }
 
@@ -732,6 +750,57 @@ class PayrollService
         $ksPct = max(0.0, min(10.0, (float) ($in['bpjs_kesehatan_pct'] ?? 1.0)));
         $tkPct = max(0.0, min(15.0, (float) ($in['bpjs_tk_pct'] ?? 2.0)));
         $popId = $popScope ?: (!empty($in['pop_id']) ? (int) $in['pop_id'] : 1);
+
+        // Optional 2-way sync: create new login account or link existing user account
+        $resolvedUserId = null;
+        if (!empty($in['link_user_id'])) {
+            $uId = (int) $in['link_user_id'];
+            $uRow = $this->db->queryOne('SELECT id, pop_id FROM users WHERE id = :id', [':id' => $uId]);
+            $alreadyClaimed = $this->db->queryOne('SELECT id FROM employees WHERE user_id = :uid' . ($id ? ' AND id != :eid' : ''), $id ? [':uid' => $uId, ':eid' => $id] : [':uid' => $uId]);
+            if ($uRow && !$alreadyClaimed) {
+                $resolvedUserId = $uId;
+            }
+        } elseif (!empty($in['create_login'])) {
+            $actorRole = (string) ($actor['role'] ?? '');
+            if (!in_array($actorRole, ['superadmin', 'admin'], true)) {
+                throw new \RuntimeException('Hanya Admin / Superadmin yang dapat membuat akun login aplikasi.');
+            }
+            $uname = trim((string) ($in['login_username'] ?? ''));
+            $uemail = trim((string) ($in['login_email'] ?? ''));
+            $upass = (string) ($in['login_password'] ?? '');
+            if ($uname === '' || $uemail === '' || strlen($upass) < 6) {
+                throw new \RuntimeException('Username, email, dan password minimal 6 karakter wajib diisi untuk membuat akun login.');
+            }
+            $dupU = $this->db->queryOne('SELECT id FROM users WHERE LOWER(username) = LOWER(:u) OR LOWER(email) = LOWER(:e)', [':u' => $uname, ':e' => $uemail]);
+            if ($dupU) {
+                throw new \RuntimeException("Username '{$uname}' atau email '{$uemail}' sudah terdaftar.");
+            }
+            \App\Core\TenantContext::checkQuota($this->db, 'users');
+
+            $isGlobalSuper = ($actorRole === 'superadmin' && empty($actor['pop_id']));
+            $rawRole = (string) ($in['login_role'] ?? 'technician');
+            if ($rawRole === 'superadmin' && !$isGlobalSuper) {
+                throw new \RuntimeException('Hanya Superadmin Pusat yang dapat membuat akun Superadmin.');
+            }
+            $allowedRoles = $isGlobalSuper
+                ? ['superadmin', 'admin', 'noc', 'finance', 'technician', 'collector']
+                : ['admin', 'noc', 'finance', 'technician', 'collector'];
+            $role = in_array($rawRole, $allowedRoles, true) ? $rawRole : 'technician';
+
+            $resolvedUserId = $this->db->insert('users', [
+                'username' => $uname,
+                'full_name' => $fullName !== '' ? $fullName : $uname,
+                'email' => $uemail,
+                'password_hash' => password_hash($upass, PASSWORD_BCRYPT),
+                'role' => $role,
+                'phone' => trim((string) ($in['phone'] ?? '')),
+                'pop_id' => $popScope ?: (!empty($in['pop_id']) ? (int) $in['pop_id'] : null),
+                'avatar_color' => '#00d4ff',
+                'is_active' => 1,
+                'created_at' => $now,
+            ]);
+            $this->auth->audit((int) ($actor['id'] ?? 0), (string) ($actor['full_name'] ?? 'Admin'), 'USER_CREATE', "Membuat akun login {$uname} saat tambah/edit karyawan", 'user', $resolvedUserId);
+        }
 
         if ($id) {
             $ex = $this->db->queryOne('SELECT * FROM employees WHERE id = :id', [':id' => $id]);
@@ -759,7 +828,17 @@ class PayrollService
                 'bpjs_tk_pct' => $tkPct,
                 'ptkp_status' => trim((string) ($in['ptkp_status'] ?? $ex['ptkp_status'] ?? 'TK/0')),
             ];
+            if ($resolvedUserId) {
+                $upd['user_id'] = $resolvedUserId;
+                if (!empty($in['login_email'])) {
+                    $upd['email'] = trim((string) $in['login_email']);
+                }
+            }
             $this->db->update('employees', $upd, 'id = :id', [':id' => $id]);
+            $linkedUid = (int) ($upd['user_id'] ?? $ex['user_id'] ?? 0);
+            if ($linkedUid > 0) {
+                $this->db->update('users', ['full_name' => $upd['full_name'], 'phone' => $upd['phone']], 'id = :uid', [':uid' => $linkedUid]);
+            }
             $this->auth->audit((int) ($actor['id'] ?? 0), (string) ($actor['full_name'] ?? 'Admin'), 'EMP_PAYROLL_UPDATE', "Update gaji/BPJS/rekening {$upd['full_name']}", 'employee', $id);
             return $this->db->queryOne('SELECT * FROM employees WHERE id = :id', [':id' => $id]) ?: [];
         }
@@ -772,7 +851,9 @@ class PayrollService
         }
         $newId = $this->db->insert('employees', [
             'employee_code' => $code,
+            'user_id' => $resolvedUserId,
             'full_name' => $fullName,
+            'email' => trim((string) ($in['login_email'] ?? ($in['email'] ?? ''))),
             'phone' => trim((string) ($in['phone'] ?? '')),
             'department' => trim((string) ($in['department'] ?? 'Teknisi Lapangan')),
             'position' => trim((string) ($in['position'] ?? 'Teknisi')),

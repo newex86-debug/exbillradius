@@ -1434,9 +1434,26 @@ class OperationsController
         }
         $users = $this->db->query(
             "SELECT u.id, u.username, u.full_name, u.email, u.role, u.phone, u.avatar_color, u.pop_id, u.is_active, u.last_login, u.created_at,
-                    p.code AS pop_code, p.name AS pop_name
-             FROM users u LEFT JOIN pops p ON p.id = u.pop_id{$uWhere} ORDER BY u.id ASC",
+                    p.code AS pop_code, p.name AS pop_name,
+                    e.id AS employee_id, e.employee_code, e.position AS employee_position, e.base_salary AS employee_base_salary
+             FROM users u
+             LEFT JOIN pops p ON p.id = u.pop_id
+             LEFT JOIN employees e ON e.user_id = u.id{$uWhere}
+             ORDER BY u.id ASC",
             $uParams
+        );
+        $empWhere = (!$isGlobalSuper && !empty($actor['pop_id']))
+            ? ' AND pop_id = :epid'
+            : ($popScope ? ' AND (pop_id = :epid OR pop_id IS NULL)' : '');
+        $empParams = (!$isGlobalSuper && !empty($actor['pop_id']))
+            ? [':epid' => (int) $actor['pop_id']]
+            : ($popScope ? [':epid' => $popScope] : []);
+        $unlinkedEmployees = $this->db->query(
+            "SELECT id, employee_code, full_name, position, department, phone, email, pop_id
+             FROM employees
+             WHERE (user_id IS NULL OR user_id = 0) AND COALESCE(status, 'active') != 'terminated'{$empWhere}
+             ORDER BY full_name ASC",
+            $empParams
         );
         $audits = $this->db->query('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 60');
         Response::ok([
@@ -1448,6 +1465,7 @@ class OperationsController
             'sample_invoice_no' => $sampleInv['invoice_no'] ?? '',
             'sample_promise_id' => (int) ($samplePromise['id'] ?? 0),
             'users' => $users,
+            'unlinked_employees' => $unlinkedEmployees,
             'audits' => $audits,
             'system' => [
                 'php_version' => PHP_VERSION,
@@ -1611,20 +1629,76 @@ class OperationsController
             ? (int) $actor['pop_id']
             : (!empty($in['pop_id']) ? (int) $in['pop_id'] : null);
 
+        $phone = trim((string) ($in['phone'] ?? ''));
         $id = $this->db->insert('users', [
             'username' => $username,
             'full_name' => $fullName,
             'email' => $email,
             'password_hash' => password_hash($password, PASSWORD_BCRYPT),
             'role' => $role,
-            'phone' => trim((string) ($in['phone'] ?? '')),
+            'phone' => $phone,
             'pop_id' => $popId,
             'avatar_color' => '#00d4ff',
             'is_active' => 1,
             'created_at' => date('Y-m-d H:i:s'),
         ]);
-        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'USER_CREATE', "Menambah akun staff {$username} ({$fullName})", 'user', $id);
-        Response::ok(['id' => $id], 'Akun staff baru berhasil dibuat.');
+
+        // 2-way sync with Payroll (employees table): link existing employee OR auto-register when sync_payroll is set
+        $linkedEmployeeId = null;
+        $linkEmpId = !empty($in['link_employee_id']) ? (int) $in['link_employee_id'] : 0;
+        if ($linkEmpId > 0) {
+            $empRow = $this->db->queryOne('SELECT id, pop_id, user_id FROM employees WHERE id = :id', [':id' => $linkEmpId]);
+            if ($empRow && empty($empRow['user_id'])) {
+                $this->db->update('employees', [
+                    'user_id' => $id,
+                    'email' => $email,
+                    'phone' => $phone !== '' ? $phone : null,
+                ], 'id = :id', [':id' => $linkEmpId]);
+                $linkedEmployeeId = $linkEmpId;
+            }
+        } elseif (!empty($in['sync_payroll'])) {
+            $roleMeta = match ($role) {
+                'superadmin' => ['Pimpinan / Owner', 'Manajemen'],
+                'admin' => ['Admin Billing', 'Administrasi & Billing'],
+                'noc' => ['NOC Engineer', 'Jaringan & NOC'],
+                'finance' => ['Finance / Kasir', 'Keuangan'],
+                'collector' => ['Collector / Penagih', 'Penagihan'],
+                default => ['Teknisi Lapangan', 'Teknisi Lapangan'],
+            };
+            $position = trim((string) ($in['position'] ?? '')) ?: $roleMeta[0];
+            $department = trim((string) ($in['department'] ?? '')) ?: $roleMeta[1];
+            $baseSalary = max(0.0, (float) ($in['base_salary'] ?? 0));
+            $seq = ((int) ($this->db->queryOne('SELECT COALESCE(MAX(id), 0) AS m FROM employees')['m'] ?? 0)) + 1;
+            $empCode = 'EMP-' . date('Y') . '-' . str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
+            while ($this->db->queryOne('SELECT id FROM employees WHERE employee_code = :c', [':c' => $empCode])) {
+                $seq++;
+                $empCode = 'EMP-' . date('Y') . '-' . str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
+            }
+            $linkedEmployeeId = $this->db->insert('employees', [
+                'employee_code' => $empCode,
+                'user_id' => $id,
+                'full_name' => $fullName,
+                'email' => $email,
+                'phone' => $phone,
+                'department' => $department,
+                'position' => $position,
+                'employment_type' => 'Tetap',
+                'pop_id' => $popId ?: 1,
+                'bank_name' => strtoupper(trim((string) ($in['bank_name'] ?? 'BCA'))) ?: 'BCA',
+                'bank_account' => trim((string) ($in['bank_account'] ?? '')),
+                'bank_holder' => $fullName,
+                'base_salary' => $baseSalary,
+                'join_date' => date('Y-m-d'),
+                'status' => 'active',
+                'created_at' => date('Y-m-d H:i:s'),
+            ]);
+        }
+
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'USER_CREATE', "Menambah akun login {$username} ({$fullName})" . ($linkedEmployeeId ? ' + Sinkron Payroll' : ''), 'user', $id);
+        $msg = $linkedEmployeeId
+            ? 'Akun login staff berhasil dibuat dan otomatis tersinkron ke Daftar Gaji.'
+            : 'Akun login staff baru berhasil dibuat.';
+        Response::ok(['id' => $id, 'employee_id' => $linkedEmployeeId], $msg);
     }
 
     public function toggleUserActive(array $actor): never

@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=11.95';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=11.96';
 
 // =========================================================================
 // 12. PENGATURAN LOGO APLIKASI & INVOICE, SISTEM, ROLE & AUDIT LOG
@@ -646,6 +646,7 @@ async function settings(el) {
   _settingsMeta = {
     can_edit_settings: d.can_edit_settings !== false,
     can_create_superadmin: Boolean(d.can_create_superadmin),
+    unlinked_employees: d.unlinked_employees || [],
   };
   _brandingDraft = { ...b };
   _brandingSampleInvId = Number(d.sample_invoice_id || 0);
@@ -1059,8 +1060,8 @@ async function settings(el) {
 
         <div class="card">
           <div class="card-header">
-            <h3 class="card-title">Manajemen Staff &amp; Role</h3>
-            ${canManageStaff ? `<button class="btn btn-primary btn-sm" onclick="Views.openUserModal()">+ Staff</button>` : ''}
+            <h3 class="card-title">Akun Login Staff &amp; Role</h3>
+            ${canManageStaff ? `<button class="btn btn-primary btn-sm" onclick="Views.openUserModal()">+ Buat Akun Login</button>` : ''}
           </div>
           ${users.map(u => {
             const active = Number(u.is_active ?? 1) === 1;
@@ -1073,6 +1074,7 @@ async function settings(el) {
                   <div style="font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                     <span>${esc(u.full_name)}</span>
                     ${active ? '' : '<span class="badge badge-danger" style="font-size:9.5px;padding:1px 6px;">NONAKTIF</span>'}
+                    ${u.employee_id ? `<span class="badge badge-success" style="font-size:9.5px;padding:1px 6px;" title="Tersinkron ke menu Gaji, Insentif & BPJS">💼 ${esc(u.employee_code || 'Payroll')}</span>` : '<span class="badge badge-muted" style="font-size:9.5px;padding:1px 6px;">Login Saja</span>'}
                   </div>
                   <div class="mono text-muted" style="font-size:11px;">@${esc(u.username)} • ${esc(u.pop_code ? '🔒 ' + u.pop_code : '🌐 Semua POP')}</div>
                 </div>
@@ -1126,19 +1128,20 @@ async function settings(el) {
 
 function openUserModal() {
   const canSuper = Boolean(_settingsMeta.can_create_superadmin);
+  const unlinkedEmps = _settingsMeta.unlinked_employees || [];
   const myPopId = state.user?.pop_id ? Number(state.user.pop_id) : 0;
   const isBranchLocked = Boolean(myPopId && (state.user?.role || '') !== 'superadmin');
   const pops = state.cache.pops || [];
 
-  openModal('Tambah Akun Staff Baru', `
+  openModal('Buat Akun Login Staff Baru', `
     <form id="userForm">
       <div class="form-grid">
-        <div class="form-group"><label class="form-label">Nama Lengkap *</label><input class="input" name="full_name" required></div>
+        <div class="form-group"><label class="form-label">Nama Lengkap *</label><input class="input" name="full_name" id="usrFullNameInp" required></div>
         <div class="form-group"><label class="form-label">Username *</label><input class="input mono" name="username" required></div>
-        <div class="form-group"><label class="form-label">Email *</label><input class="input" type="email" name="email" required></div>
+        <div class="form-group"><label class="form-label">Email *</label><input class="input" type="email" name="email" id="usrEmailInp" required></div>
         <div class="form-group"><label class="form-label">Password *</label><input class="input" type="password" name="password" required minlength="6"></div>
         <div class="form-group"><label class="form-label">Role Akses</label>
-          <select class="input" name="role">
+          <select class="input" name="role" id="usrRoleSel">
             <option value="admin">Admin Billing</option>
             <option value="noc">NOC Engineer</option>
             <option value="finance">Finance / Kasir</option>
@@ -1148,24 +1151,82 @@ function openUserModal() {
           </select>
         </div>
         <div class="form-group"><label class="form-label">Cakupan POP / Cabang</label>
-          <select class="input" name="pop_id" ${isBranchLocked ? 'disabled' : ''}>
+          <select class="input" name="pop_id" id="usrPopSel" ${isBranchLocked ? 'disabled' : ''}>
             ${isBranchLocked ? '' : '<option value="">🌐 Semua POP (Akses Pusat)</option>'}
             ${pops.map(p => `<option value="${p.id}" ${isBranchLocked && Number(p.id) === myPopId ? 'selected' : ''}>🔒 Khusus ${esc(p.code)} — ${esc(p.city)}</option>`).join('')}
           </select>
         </div>
-        <div class="form-group"><label class="form-label">No HP</label><input class="input" name="phone"></div>
+        <div class="form-group"><label class="form-label">No HP / WA</label><input class="input" name="phone" id="usrPhoneInp"></div>
+        <div class="form-group full" style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:12px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+            <div style="font-size:11.5px;font-weight:800;text-transform:uppercase;color:#4f46e5;">💼 Integrasi Daftar Gaji (Payroll)</div>
+            <select id="usrPayrollModeSel" name="payroll_sync_mode" class="input input-sm" style="width:auto;min-width:240px;">
+              <option value="new">Sekaligus Daftarkan ke Daftar Gaji</option>
+              ${unlinkedEmps.length ? `<option value="link">Tautkan ke Karyawan yang Ada (${unlinkedEmps.length})</option>` : ''}
+              <option value="none">Hanya Akun Login (Tanpa Daftar Gaji)</option>
+            </select>
+          </div>
+          <div id="usrPayNewBox" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div><label class="form-label" style="font-size:11px;">Jabatan di Payroll (Opsional)</label><input class="input input-sm" name="position" placeholder="Otomatis mengikuti Role"></div>
+            <div><label class="form-label" style="font-size:11px;">Gaji Pokok Awal (Rp)</label><input class="input input-sm mono" type="number" min="0" step="50000" name="base_salary" value="0"></div>
+          </div>
+          ${unlinkedEmps.length ? `
+            <div id="usrPayLinkBox" style="display:none;">
+              <label class="form-label" style="font-size:11px;">Pilih Karyawan di Daftar Gaji</label>
+              <select class="input input-sm" name="link_employee_id" id="usrLinkEmpSel">
+                <option value="">— Pilih Karyawan —</option>
+                ${unlinkedEmps.map(e => `<option value="${e.id}" data-name="${esc(e.full_name)}" data-phone="${esc(e.phone || '')}" data-email="${esc(e.email || '')}" data-pop="${e.pop_id || ''}">${esc(e.employee_code)} — ${esc(e.full_name)} (${esc(e.position)})</option>`).join('')}
+              </select>
+            </div>` : ''}
+        </div>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:10px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
         <button type="submit" class="btn btn-primary">Buat Akun Staff</button>
       </div>
     </form>
-  `, 520);
+  `, 560);
+
+  const pModeSel = document.getElementById('usrPayrollModeSel');
+  const linkEmpSel = document.getElementById('usrLinkEmpSel');
+  if (pModeSel) {
+    const togglePayBox = () => {
+      const m = pModeSel.value;
+      const nb = document.getElementById('usrPayNewBox');
+      const lb = document.getElementById('usrPayLinkBox');
+      if (nb) nb.style.display = m === 'new' ? 'grid' : 'none';
+      if (lb) lb.style.display = m === 'link' ? 'block' : 'none';
+    };
+    pModeSel.addEventListener('change', togglePayBox);
+    togglePayBox();
+  }
+  if (linkEmpSel) {
+    linkEmpSel.addEventListener('change', () => {
+      const opt = linkEmpSel.options[linkEmpSel.selectedIndex];
+      if (!opt || !opt.value) return;
+      const fn = document.getElementById('usrFullNameInp');
+      const ph = document.getElementById('usrPhoneInp');
+      const em = document.getElementById('usrEmailInp');
+      if (fn && !fn.value.trim()) fn.value = opt.getAttribute('data-name') || '';
+      if (ph && !ph.value.trim()) ph.value = opt.getAttribute('data-phone') || '';
+      if (em && !em.value.trim() && opt.getAttribute('data-email')) em.value = opt.getAttribute('data-email') || '';
+    });
+  }
+
   document.getElementById('userForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
       const payload = Object.fromEntries(new FormData(e.target).entries());
       if (isBranchLocked && myPopId) payload.pop_id = String(myPopId);
+      if (payload.payroll_sync_mode === 'new') {
+        payload.sync_payroll = 1;
+        delete payload.link_employee_id;
+      } else if (payload.payroll_sync_mode === 'link') {
+        delete payload.sync_payroll;
+      } else {
+        delete payload.sync_payroll;
+        delete payload.link_employee_id;
+      }
       const res = await api('user_create', { method: 'POST', body: payload });
       closeModal();
       toast(res.message, 'success');
