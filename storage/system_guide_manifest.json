@@ -1,18 +1,38 @@
 {
-    "app_version": "12.25",
+    "app_version": "12.26",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 16:16:40",
-    "fingerprint": "c338bef0732d",
-    "latest_mtime": "2027-01-01 16:16:38",
+    "generated_at": "2027-01-01 16:29:25",
+    "fingerprint": "826ceed51924",
+    "latest_mtime": "2027-01-01 16:29:22",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.25",
-        "biller_ppob": "v12.25",
-        "cashbook_audit": "v12.25"
+        "system_core": "v12.26",
+        "customer_billing": "v12.26",
+        "biller_ppob": "v12.26",
+        "cashbook_audit": "v12.26"
     },
     "commits": [
+        {
+            "hash": "a525708",
+            "version": "",
+            "date": "2027-01-01 16:17",
+            "title": "v12.25: harden backend security headers, RateLimiter, session & CSRF, and frontend resilience",
+            "modules": [
+                "system_core"
+            ],
+            "changed_files": [
+                "api.php",
+                "app/Controllers/OperationsController.php",
+                "app/Controllers/SaasController.php",
+                "app/Core/Auth.php",
+                "app/Core/Bootstrap.php",
+                "app/Core/RateLimiter.php",
+                "app/Core/Response.php",
+                "app/Core/Router.php"
+            ]
+        },
         {
             "hash": "bcdeb18",
             "version": "",
@@ -295,26 +315,6 @@
                 "assets/js/views/customer_billing.js",
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js"
-            ]
-        },
-        {
-            "hash": "1113ad6",
-            "version": "",
-            "date": "2027-01-01 13:07",
-            "title": "v12.10: fix layout checkbox PG & Domain, bersihkan label konfirmasi transfer, perbaiki grafik kosong Keuangan Sewa & rapihkan tab bar",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "assets/css/nexabill.css",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
             ]
         }
     ]

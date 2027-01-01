@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.25';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.26';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE
@@ -2139,9 +2139,17 @@ async function requestTenantPlanSwitch(planId, cycle = 'monthly', billingMode = 
   } catch (err) { toast(err.message, 'error'); }
 }
 
-function openTenantPayModal(invId, initTab = 'pg') {
-  const sub = _tenantSubCache || {};
-  const inv = (sub.invoices || []).find(x => Number(x.id) === Number(invId));
+async function openTenantPayModal(invId, initTab = 'pg') {
+  let sub = _tenantSubCache || {};
+  let inv = (sub.invoices || []).find(x => Number(x.id) === Number(invId));
+  if (!inv || !sub.payment_options) {
+    try {
+      const fresh = await api('saas_subscription_status');
+      sub = fresh?.data || {};
+      _tenantSubCache = sub;
+      inv = (sub.invoices || []).find(x => Number(x.id) === Number(invId));
+    } catch (_) {}
+  }
   if (!inv) {
     toast('Data tagihan tidak ditemukan.', 'error');
     return;
@@ -2283,6 +2291,9 @@ function openTenantPayModal(invId, initTab = 'pg') {
       const res = await api('saas_tenant_manual_transfer', { method: 'POST', body: fd });
       closeModal();
       toast(res.message || 'Konfirmasi transfer dikirim!', 'success');
+      if (typeof window.App?.refreshTenantBillingBanner === 'function') {
+        await window.App.refreshTenantBillingBanner();
+      }
       navigate('saas_manager');
     } catch (err) { toast(err.message, 'error'); }
   });

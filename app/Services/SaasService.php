@@ -814,7 +814,8 @@ class SaasService
         $curPlanPrice = (float) ($t['price_monthly'] ?? 0);
         $today = date('Y-m-d');
         $exp = substr((string) ($t['expires_at'] ?? ''), 0, 10);
-        $daysLeft = $exp !== '' ? max(0, (int) floor((strtotime($exp) - strtotime($today)) / 86400)) : 0;
+        $rawDaysDiff = $exp !== '' ? (int) floor((strtotime($exp) - strtotime($today)) / 86400) : 0;
+        $daysLeft = $exp !== '' ? max(0, $rawDaysDiff) : 0;
 
         foreach ($plans as &$pl) {
             $blockers = $this->checkPlanFit($usage, $pl);
@@ -845,7 +846,100 @@ class SaasService
              LIMIT 25",
             [':tid' => (int) $t['id']]
         );
+        $openUnpaid = array_values(array_filter($invoices, fn ($i) => ($i['status'] ?? '') === 'unpaid'));
+        $pendingVerify = array_values(array_filter($invoices, fn ($i) => ($i['status'] ?? '') === 'pending_verification'));
         $unpaid = array_values(array_filter($invoices, fn ($i) => in_array($i['status'], ['unpaid', 'pending_verification'], true)));
+        $bcCfg = $this->getBillingCycleConfig();
+        $graceDays = (int) ($bcCfg['grace_period_days'] ?? 3);
+
+        $unpaidTotal = array_sum(array_map(fn ($i) => (float) ($i['amount'] ?? 0), $openUnpaid));
+        $primaryUnpaid = $openUnpaid[0] ?? null;
+        $hasOverdueUnpaid = false;
+        foreach ($openUnpaid as $ui) {
+            $uDue = substr((string) ($ui['due_date'] ?? ''), 0, 10);
+            if ($uDue !== '' && $uDue <= $today) {
+                $hasOverdueUnpaid = true;
+                break;
+            }
+        }
+        $isSuspended = !empty($ctx['suspended']);
+        $graceRem = ($exp !== '' && $rawDaysDiff < 0) ? max(0, $graceDays + $rawDaysDiff) : $graceDays;
+        $unpaidCount = count($openUnpaid);
+        $pendingCount = count($pendingVerify);
+
+        $alertSeverity = 'none';
+        $alertTitle = '';
+        $alertMessage = '';
+        $alertCta = 'Lihat Tagihan';
+        $alertDismissible = true;
+
+        if ($isSuspended || $rawDaysDiff < 0 || $hasOverdueUnpaid) {
+            $alertSeverity = 'danger';
+            $alertDismissible = false;
+            if ($isSuspended) {
+                $alertTitle = 'Akses Workspace Ditangguhkan';
+                $alertMessage = (string) ($ctx['suspend_reason'] ?: 'Masa sewa berakhir atau tagihan belum diselesaikan. Lakukan pembayaran untuk mengaktifkan kembali akses.');
+            } elseif ($rawDaysDiff < 0) {
+                $overDays = abs($rawDaysDiff);
+                $alertTitle = "Masa Aktif Berakhir ({$overDays} hari lalu)";
+                $alertMessage = $graceRem > 0
+                    ? "Anda sedang dalam masa toleransi (sisa {$graceRem} hari sebelum auto-suspend)." . ($unpaidCount > 0 ? " Segera lunasi {$unpaidCount} tagihan sebesar Rp " . number_format($unpaidTotal, 0, ',', '.') . '.' : '')
+                    : 'Segera selesaikan perpanjangan sewa agar layanan tidak terhenti otomatis.';
+            } else {
+                $dueStr = substr((string) ($primaryUnpaid['due_date'] ?? $today), 0, 10);
+                $alertTitle = "Tagihan Jatuh Tempo ({$dueStr})";
+                $alertMessage = "Terdapat {$unpaidCount} tagihan sewa belum dibayar total Rp " . number_format($unpaidTotal, 0, ',', '.') . '. Segera bayar agar layanan tetap aktif.';
+            }
+            $alertCta = $unpaidCount > 0 ? 'Bayar & Aktifkan' : 'Perpanjang Sekarang';
+        } elseif ($unpaidCount > 0 || $rawDaysDiff <= 3) {
+            $alertSeverity = 'warning';
+            $alertDismissible = ($unpaidCount === 0);
+            if ($unpaidCount > 0) {
+                $dueStr = substr((string) ($primaryUnpaid['due_date'] ?? $exp), 0, 10);
+                $alertTitle = $unpaidCount === 1
+                    ? "Tagihan Sewa Menunggu Pembayaran ({$primaryUnpaid['invoice_no']})"
+                    : "{$unpaidCount} Tagihan Sewa Belum Dibayar";
+                $alertMessage = "Total tagihan Rp " . number_format($unpaidTotal, 0, ',', '.') . ($dueStr !== '' ? " • Jatuh tempo {$dueStr}" : '') . ($exp !== '' ? " • Masa aktif sisa {$daysLeft} hari." : '.');
+                $alertCta = 'Bayar Sekarang';
+            } else {
+                $dayLbl = $daysLeft === 0 ? 'hari ini' : "{$daysLeft} hari lagi";
+                $alertTitle = "Masa Aktif Paket Berakhir {$dayLbl}";
+                $alertMessage = "Paket {$t['plan_name']} berakhir pada {$exp}. Lakukan perpanjangan lebih awal agar operasional ISP tetap lancar.";
+                $alertCta = 'Perpanjang Paket';
+            }
+        } elseif ($pendingCount > 0) {
+            $alertSeverity = 'pending';
+            $alertDismissible = true;
+            $pendInv = $pendingVerify[0];
+            $alertTitle = "Konfirmasi Transfer Sedang Diverifikasi ({$pendInv['invoice_no']})";
+            $alertMessage = 'Bukti transfer Anda sedang ditinjau oleh Admin Platform SaaS. Paket akan aktif otomatis setelah disetujui.';
+            $alertCta = 'Cek Status';
+        } elseif ($exp !== '' && ($rawDaysDiff <= 7 || (($t['status'] ?? '') === 'trial' && $rawDaysDiff <= 5))) {
+            $alertSeverity = 'info';
+            $alertDismissible = true;
+            $isTrial = (($t['status'] ?? '') === 'trial');
+            $alertTitle = $isTrial
+                ? "Masa Uji Coba Berakhir {$daysLeft} Hari Lagi"
+                : "Pengingat Perpanjangan ({$daysLeft} Hari Lagi)";
+            $alertMessage = "Paket {$t['plan_name']} aktif hingga {$exp}. Anda dapat memperpanjang kapan saja sebelum jatuh tempo.";
+            $alertCta = 'Lihat Paket & Tagihan';
+        }
+
+        $billingAlert = [
+            'show' => $alertSeverity !== 'none',
+            'severity' => $alertSeverity,
+            'title' => $alertTitle,
+            'message' => $alertMessage,
+            'cta_label' => $alertCta,
+            'dismissible' => $alertDismissible,
+            'primary_invoice_id' => $primaryUnpaid ? (int) $primaryUnpaid['id'] : 0,
+            'primary_invoice_no' => $primaryUnpaid ? (string) ($primaryUnpaid['invoice_no'] ?? '') : '',
+            'unpaid_count' => $unpaidCount,
+            'unpaid_total' => round($unpaidTotal, 2),
+            'pending_count' => $pendingCount,
+            'raw_days_diff' => $rawDaysDiff,
+            'grace_remaining_days' => $graceRem,
+        ];
 
         return [
             'is_landlord' => false,
@@ -857,10 +951,11 @@ class SaasService
             'plan_code' => $t['plan_code'],
             'billing_cycle' => $t['billing_cycle'] ?? 'monthly',
             'status' => $t['status'],
-            'suspended' => !empty($ctx['suspended']),
+            'suspended' => $isSuspended,
             'suspend_reason' => (string) ($ctx['suspend_reason'] ?? ''),
             'expires_at' => $t['expires_at'],
             'days_left' => $daysLeft,
+            'billing_alert' => $billingAlert,
             'limits' => [
                 'max_customers' => (int) ($t['max_customers'] ?? 0),
                 'max_pppoe' => (int) ($t['max_pppoe'] ?? 0),
@@ -888,7 +983,7 @@ class SaasService
                     'late_fee_enabled' => !empty($bc['late_fee_enabled']),
                     'late_fee_amount' => (float) ($bc['late_fee_amount'] ?? 0),
                 ];
-            })($this->getBillingCycleConfig()),
+            })($bcCfg),
         ];
     }
 

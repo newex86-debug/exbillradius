@@ -739,6 +739,132 @@ window.App = (() => {
         'Kelola ISP Penyewa, Kuota Paket, Masa Aktif & Tagihan Langganan Cloud',
       ];
     }
+    renderTenantBillingAlert();
+  }
+
+  function renderTenantBillingAlert() {
+    const strip = document.getElementById('tenantBillingAlertStrip');
+    const tBadge = document.getElementById('tenantSubBadge');
+    const info = state.tenantInfo || {};
+    const isTenant = info.is_landlord === false && (info.slug || 'default') !== 'default';
+    if (!isTenant || !state.user) {
+      if (strip) { strip.style.display = 'none'; strip.innerHTML = ''; }
+      if (tBadge) tBadge.style.display = 'none';
+      return;
+    }
+
+    const sub = info.subscription || {};
+    const alertObj = sub.billing_alert || {};
+    const sev = String(alertObj.severity || (info.suspended ? 'danger' : 'none'));
+    const daysLeft = Number(sub.days_left ?? 0);
+
+    if (tBadge) {
+      tBadge.style.display = 'inline-flex';
+      if (sev === 'danger') {
+        tBadge.className = 'badge badge-danger';
+        tBadge.textContent = info.suspended ? '⛔ Workspace Terisolir • Bayar' : `🚨 Expired / Jatuh Tempo (${sub.plan_name || 'SaaS'})`;
+      } else if (sev === 'warning') {
+        tBadge.className = 'badge badge-warning';
+        const cnt = Number(alertObj.unpaid_count || 0);
+        tBadge.textContent = cnt > 0 ? `⚠️ ${cnt} Tagihan Sewa • ${daysLeft} hr lagi` : `⚠️ ${sub.plan_name || 'SaaS'} • ${daysLeft} hr lagi`;
+      } else if (sev === 'pending') {
+        tBadge.className = 'badge badge-gold';
+        tBadge.textContent = `⏳ Verifikasi Pembayaran (${sub.plan_name || 'SaaS'})`;
+      } else {
+        tBadge.className = 'badge badge-info';
+        tBadge.textContent = `🏢 ${sub.slug || info.slug} (${sub.plan_name || 'SaaS'} • s/d ${sub.expires_at || '-'})`;
+      }
+    }
+
+    if (!strip) return;
+    if (!alertObj.show && !info.suspended) {
+      strip.style.display = 'none';
+      strip.innerHTML = '';
+      return;
+    }
+
+    const dismissKey = `exradius_tenant_alert_dismissed_${info.slug || 'default'}_${sev}_${alertObj.primary_invoice_id || 0}_${sub.expires_at || ''}`;
+    let dismissed = false;
+    if (alertObj.dismissible) {
+      try { dismissed = sessionStorage.getItem(dismissKey) === '1'; } catch (_) {}
+    }
+    if (dismissed) {
+      strip.style.display = 'none';
+      strip.innerHTML = '';
+      return;
+    }
+
+    const role = String(state.user?.role || '').toLowerCase();
+    const canPaySaas = role === 'superadmin' || role === 'admin';
+    const invId = Number(alertObj.primary_invoice_id || 0);
+    const icon = sev === 'danger' ? '🚨' : (sev === 'warning' ? '⚠️' : (sev === 'pending' ? '⏳' : '🔔'));
+    const title = alertObj.title || (info.suspended ? 'Akses Workspace Ditangguhkan' : 'Pengingat Pembayaran Langganan');
+    const msg = alertObj.message || info.suspend_reason || '';
+    const ctaLbl = alertObj.cta_label || 'Bayar Sekarang';
+
+    strip.className = `tenant-billing-strip tenant-billing-strip--${sev}`;
+    strip.style.display = 'flex';
+    strip.innerHTML = `
+      <div class="tbs-left">
+        <span class="tbs-icon">${icon}</span>
+        <div style="min-width:0;">
+          <b>${esc(title)}</b>
+          ${msg ? `<span class="text-secondary" style="margin-left:6px;">${esc(msg)}</span>` : ''}
+        </div>
+      </div>
+      <div class="tbs-actions">
+        ${canPaySaas
+          ? (invId > 0
+            ? `<button type="button" class="btn ${sev === 'danger' ? 'btn-danger' : 'btn-primary'} btn-sm" onclick="App.payTenantSubscription(${invId})">💳 ${esc(ctaLbl)}</button>
+               <button type="button" class="btn btn-ghost btn-sm" onclick="App.navigate('saas_manager')">Detail Tagihan</button>`
+            : `<button type="button" class="btn ${sev === 'danger' ? 'btn-danger' : 'btn-primary'} btn-sm" onclick="App.navigate('saas_manager')">💳 ${esc(ctaLbl)}</button>`)
+          : `<span class="badge badge-muted" style="font-size:11px;">Hubungi Admin ISP Anda untuk pelunasan tagihan</span>`
+        }
+        ${alertObj.dismissible
+          ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:3px 8px;" onclick="App.dismissTenantBillingAlert('${escJs(dismissKey)}')" title="Tutup pengingat sementara sesi ini">✕</button>`
+          : ''
+        }
+      </div>
+    `;
+  }
+
+  function dismissTenantBillingAlert(key) {
+    try { if (key) sessionStorage.setItem(key, '1'); } catch (_) {}
+    const strip = document.getElementById('tenantBillingAlertStrip');
+    if (strip) { strip.style.display = 'none'; strip.innerHTML = ''; }
+  }
+
+  async function payTenantSubscription(invId = 0) {
+    try {
+      if (window.Views && typeof window.Views.ensureRoute === 'function') {
+        await window.Views.ensureRoute('saas_manager');
+      }
+      if (invId > 0 && window.Views && typeof window.Views.openTenantPayModal === 'function') {
+        return await window.Views.openTenantPayModal(invId);
+      }
+    } catch (_) {}
+    return navigate('saas_manager');
+  }
+
+  async function refreshTenantBillingBanner() {
+    const info = state.tenantInfo || {};
+    if (info.is_landlord !== false || (info.slug || 'default') === 'default') return null;
+    try {
+      const r = await api('saas_subscription_status');
+      const sub = r?.data || null;
+      if (sub) {
+        state.tenantInfo = {
+          ...info,
+          suspended: Boolean(sub.suspended),
+          suspend_reason: String(sub.suspend_reason || ''),
+          subscription: sub,
+        };
+        applySidebarSaasContext();
+      }
+      return sub;
+    } catch (_) {
+      return null;
+    }
   }
 
   function showAppShell() {
@@ -1491,6 +1617,10 @@ window.App = (() => {
     canAccessRoute,
     applyRoleSidebarAccess,
     refreshRolePermissions,
+    renderTenantBillingAlert,
+    dismissTenantBillingAlert,
+    payTenantSubscription,
+    refreshTenantBillingBanner,
     logout,
     prefetchReferenceData,
     setGlobalPop,
