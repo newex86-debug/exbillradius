@@ -71,13 +71,13 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
 
     /* Sticky Navbar */
     .site-nav { position: sticky; top: 0; z-index: 40; background: rgba(7, 13, 27, 0.94); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(56, 189, 248, 0.16); color: #fff; }
-    .site-nav-inner { max-width: 1180px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
-    .nav-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; font-weight: 800; font-size: 17px; letter-spacing: -0.02em; }
-    .nav-brand img { height: 30px; width: auto; border-radius: 7px; object-fit: contain; }
-    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 13.5px; font-weight: 600; }
+    .site-nav-inner { max-width: 1180px; margin: 0 auto; padding: 11px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: nowrap; }
+    .nav-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; font-weight: 800; font-size: 16.5px; letter-spacing: -0.02em; white-space: nowrap; }
+    .nav-brand img { height: 32px; width: auto; border-radius: 8px; object-fit: contain; background: #ffffff; padding: 3px 8px; }
+    .nav-links { display: flex; align-items: center; gap: 16px; font-size: 13px; font-weight: 600; white-space: nowrap; }
     .nav-links a { color: #cbd5e1; text-decoration: none; transition: color .15s; }
     .nav-links a:hover { color: #38bdf8; }
-    .nav-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .nav-actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; flex-shrink: 0; }
 
     /* Buttons */
     .btn { border: none; border-radius: 10px; padding: 10px 16px; font-weight: 700; font-size: 13.5px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-family: inherit; transition: transform .12s, box-shadow .15s, opacity .15s; }
@@ -92,13 +92,25 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     .btn-sm { padding: 7px 12px; font-size: 12.5px; }
 
     /* Hero */
-    .hero-wrap { background: radial-gradient(circle at 18% 15%, rgba(56, 189, 248, 0.16), transparent 45%), linear-gradient(135deg, #070d1b 0%, #12214b 56%, #1e1b4b 100%); color: #f8fafc; padding: 54px 20px 84px; text-align: center; border-bottom: 1px solid rgba(56, 189, 248, 0.18); }
-    .hero { max-width: 840px; margin: 0 auto; }
-    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 99px; background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 12px; font-weight: 700; margin-bottom: 16px; }
-    .hero h1 { margin: 0 0 14px; font-size: clamp(28px, 4.4vw, 44px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
-    .hero p { color: #cbd5e1; margin: 0 auto 24px; font-size: 15.5px; max-width: 720px; }
-    .hero-cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 34px; }
-    .hero-trust { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; max-width: 920px; margin: 0 auto; text-align: left; }
+    .hero-wrap { background: radial-gradient(circle at 18% 15%, rgba(56, 189, 248, 0.16), transparent 45%), linear-gradient(135deg, #070d1b 0%, #12214b 56%, #1e1b4b 100%); color: #f8fafc; padding: 42px 20px 76px; border-bottom: 1px solid rgba(56, 189, 248, 0.18); }
+    .hero { max-width: 1160px; margin: 0 auto; }
+    .hero-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr); gap: 32px; align-items: center; margin-bottom: 28px; }
+    .hero-copy { text-align: left; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 99px; background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 11.5px; font-weight: 700; margin-bottom: 14px; }
+    .hero h1 { margin: 0 0 14px; font-size: clamp(26px, 3.6vw, 40px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
+    .hero p { color: #cbd5e1; margin: 0 0 22px; font-size: 15px; max-width: 600px; }
+    .hero-cta { display: flex; gap: 12px; justify-content: flex-start; flex-wrap: wrap; }
+    .hero-visual { position: relative; border-radius: 20px; padding: 8px; background: linear-gradient(145deg, rgba(56, 189, 248, 0.25), rgba(99, 102, 241, 0.18)); border: 1px solid rgba(148, 163, 184, 0.28); box-shadow: 0 22px 52px rgba(2, 6, 23, 0.55); }
+    .hero-visual img { display: block; width: 100%; height: auto; border-radius: 14px; object-fit: cover; }
+    .hero-visual-cap { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 6px 2px; font-size: 11.5px; color: #cbd5e1; font-weight: 600; }
+    .hero-trust { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; max-width: 1160px; margin: 0 auto; text-align: left; }
+    @media (max-width: 920px) {
+      .hero-grid { grid-template-columns: 1fr; gap: 22px; }
+      .hero-copy { text-align: center; }
+      .hero p { margin-left: auto; margin-right: auto; }
+      .hero-cta { justify-content: center; }
+      .site-nav-inner { flex-wrap: wrap; }
+    }
     .trust-pill { padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(148, 163, 184, 0.2); }
     .trust-pill b { display: block; font-size: 13px; color: #fff; margin-bottom: 2px; }
     .trust-pill span { font-size: 11.5px; color: #94a3b8; }
@@ -219,12 +231,23 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
 
   <section class="hero-wrap">
     <div class="hero">
-      <span class="pill">✦ FULL FITUR LENGKAP SAMA DI SEMUA PAKET — PEMBEDA HANYA KAPASITAS SKALA</span>
-      <h1>Sewa Aplikasi Billing ISP dengan Database &amp; EXRadius Terisolasi</h1>
-      <p>Kelola PPPoE, Hotspot Voucher, Auto-Isolir MikroTik, Remote OLT Multi-Brand, Peta Topologi FTTH ODP, Payment Gateway QRIS/VA hingga Buku Kas &amp; Payroll Teknisi dalam satu platform cloud siap pakai.</p>
-      <div class="hero-cta">
-        <a class="btn btn-emerald" href="#daftar" style="padding:12px 22px;font-size:14.5px;">🚀 Buat Workspace &amp; Trial Gratis</a>
-        <a class="btn btn-ghost" href="#harga" style="padding:12px 20px;font-size:14.5px;">💎 Lihat 6 Pilihan Paket</a>
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <span class="pill">✦ FULL FITUR LENGKAP SAMA DI SEMUA PAKET — PEMBEDA HANYA KAPASITAS SKALA</span>
+          <h1>Sewa Aplikasi Billing ISP dengan Database &amp; EXRadius Terisolasi</h1>
+          <p>Kelola PPPoE, Hotspot Voucher, Auto-Isolir MikroTik, Remote OLT Multi-Brand, Peta Topologi FTTH ODP, Payment Gateway QRIS/VA hingga Buku Kas &amp; Payroll Teknisi dalam satu platform cloud siap pakai.</p>
+          <div class="hero-cta">
+            <a class="btn btn-emerald" href="#daftar" style="padding:12px 22px;font-size:14.5px;">🚀 Buat Workspace &amp; Trial Gratis</a>
+            <a class="btn btn-ghost" href="#harga" style="padding:12px 20px;font-size:14.5px;">💎 Lihat 6 Pilihan Paket</a>
+          </div>
+        </div>
+        <div class="hero-visual">
+          <img src="assets/img/exradius-hero-team.jpg?v=12.28" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
+          <div class="hero-visual-cap">
+            <span>⚡ Intelligence Behind Your Network</span>
+            <span class="mono" style="color:#38bdf8;">EXRadius Cloud Platform</span>
+          </div>
+        </div>
       </div>
       <div class="hero-trust">
         <div class="trust-pill"><b>🗄️ Isolasi DB-per-Tenant</b><span>Database terpisah &amp; aman tiap penyewa</span></div>
