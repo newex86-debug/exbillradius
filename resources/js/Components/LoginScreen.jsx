@@ -91,7 +91,7 @@ export default function LoginScreen({ authBrand, basePath, status, hidden = fals
                     </form>
 
                     <div className="login-portal-links">
-                        <a href={`${basePath}/saas.php`}>Website SaaS</a>
+                        <a href={`${basePath}/`}>Halaman Utama</a>
                         <a href={`${basePath}/portal.php`}>Portal pelanggan</a>
                         <Link href={`${basePath}/hotspot/beli`}>Beli voucher WiFi <span aria-hidden="true">↗</span></Link>
                     </div>

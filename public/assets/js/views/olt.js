@@ -1,4 +1,4 @@
-import { api, esc, escJs, opticalBadge, toast, openModal, closeModal, copyCode } from './shared.js?v=12.31';
+import { api, esc, escJs, opticalBadge, toast, openModal, closeModal, copyCode } from './shared.js?v=12.32';
 
 // =========================================================================
 // REMOTE OLT MULTI-BRAND MANAGER (EPON & GPON • HIOSO, HISFOCUS, VSOL, HSGQ, ZTE, CDATA, GLOBAL)

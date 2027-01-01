@@ -205,7 +205,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
 
   <header class="site-nav">
     <div class="site-nav-inner">
-      <a class="nav-brand" href="saas.php">
+      <a class="nav-brand" href="#">
         <?php if ($logoUrl !== ''): ?>
           <img src="<?= $h($logoUrl) ?>" alt="<?= $h($brandName) ?>">
         <?php else: ?>
@@ -224,7 +224,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
 
       <div class="nav-actions">
         <button type="button" class="btn btn-ghost btn-sm" id="btnOpenWorkspaceFinder">🔑 Masuk Workspace ISP</button>
-        <a class="btn btn-primary btn-sm" href="./?tenant=default">Panel Owner / Login</a>
+        <a class="btn btn-primary btn-sm" href="./?panel=1">Panel Owner / Login</a>
       </div>
     </div>
   </header>
@@ -242,7 +242,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
           </div>
         </div>
         <div class="hero-visual">
-          <img src="assets/img/exradius-hero-team.jpg?v=12.31" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
+          <img src="assets/img/exradius-hero-team.jpg?v=12.32" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
           <div class="hero-visual-cap">
             <span>⚡ Intelligence Behind Your Network</span>
             <span class="mono" style="color:#38bdf8;">EXRadius Cloud Platform</span>
@@ -493,7 +493,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
       <div class="footer-links">
         <a href="#fitur">Fitur</a>
         <a href="#harga">Harga</a>
-        <a href="./?tenant=default">Panel Owner</a>
+        <a href="./?panel=1">Panel Owner</a>
         <a href="portal.php" target="_blank" rel="noopener">Portal Pelanggan</a>
         <a href="reseller.php" target="_blank" rel="noopener">Portal Mitra</a>
         <?php if ($waHref !== ''): ?>

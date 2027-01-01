@@ -13,12 +13,24 @@ use Inertia\Response;
 
 final class DashboardPageController
 {
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request): Response|\Illuminate\Http\Response
     {
         $database = Database::getInstance();
         $auth = new Auth($database);
         $initialUser = $auth->user();
         $ctx = TenantContext::current();
+        $isPanelPath = in_array(ltrim($request->getPathInfo(), '/'), ['panel', 'login', 'admin'], true)
+            || $request->boolean('panel')
+            || ($request->query('tenant') === 'default');
+        if (!empty($ctx['is_landlord']) && $initialUser === null && !$isPanelPath) {
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_write_close();
+            }
+            ob_start();
+            require app_path('Views/saas_website.php');
+            $html = (string) ob_get_clean();
+            return response($html, 200)->header('Content-Type', 'text/html; charset=UTF-8');
+        }
         $tSub = !empty($ctx['is_landlord']) ? null : (new SaasService())->getTenantSubscriptionStatus($database);
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_write_close();
