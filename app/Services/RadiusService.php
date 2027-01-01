@@ -534,7 +534,7 @@ class RadiusService
 
         // Sync valid vouchers -> radcheck & radusergroup
         $vouchers = $this->db->query(
-            "SELECT v.code, v.status, p.mikrotik_profile, p.code AS pkg_code
+            "SELECT v.code, v.password, v.status, v.profile_name, p.mikrotik_profile, p.code AS pkg_code
              FROM vouchers v LEFT JOIN packages p ON p.id = v.package_id
              WHERE v.status IN ('unused', 'active')"
         );
@@ -542,8 +542,11 @@ class RadiusService
         foreach ($vouchers as $v) {
             $code = trim((string) ($v['code'] ?? ''));
             if ($code === '') continue;
-            $this->upsertRadCheck($code, 'Cleartext-Password', ':=', $code);
-            $this->upsertRadUserGroup($code, (string) ($v['mikrotik_profile'] ?: $v['pkg_code'] ?: 'PROF-VOUCHER'));
+            $pw = trim((string) ($v['password'] ?? ''));
+            if ($pw === '') $pw = $code;
+            $grp = trim((string) ($v['profile_name'] ?? '')) ?: (string) ($v['mikrotik_profile'] ?: $v['pkg_code'] ?: 'PROF-VOUCHER');
+            $this->upsertRadCheck($code, 'Cleartext-Password', ':=', $pw);
+            $this->upsertRadUserGroup($code, $grp);
             $vCnt++;
         }
 

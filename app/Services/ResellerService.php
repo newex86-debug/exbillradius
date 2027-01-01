@@ -787,12 +787,12 @@ class ResellerService
             );
         }
 
-        $prefix = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', trim((string) ($in['prefix'] ?? 'VB'))));
-        $prefix = substr($prefix, 0, 6);
         $rawUserMode = (string) ($in['user_mode'] ?? 'same');
         $userMode = in_array($rawUserMode, ['same', 'separate'], true) ? $rawUserMode : 'same';
         $rawCharMode = (string) ($in['char_mode'] ?? 'alnum_upper');
         $charMode = in_array($rawCharMode, ['alnum_upper', 'digits_only', 'alpha_lower', 'alnum_lower'], true) ? $rawCharMode : 'alnum_upper';
+        $prefixRaw = preg_replace('/[^A-Za-z0-9]/', '', trim((string) ($in['prefix'] ?? 'VB')));
+        $prefix = substr(in_array($charMode, ['alpha_lower', 'alnum_lower'], true) ? strtolower($prefixRaw) : strtoupper($prefixRaw), 0, 6);
         $codeLen = max(4, min(10, (int) ($in['code_length'] ?? 6)));
 
         $valNum = max(1, (int) ($pkg['validity_days'] ?? 1));
@@ -863,7 +863,8 @@ class ResellerService
                     }
                 }
                 if ($code === '') {
-                    $code = $prefix . strtoupper(bin2hex(random_bytes(4)));
+                    $fallbackHex = bin2hex(random_bytes(4));
+                    $code = $prefix . (in_array($charMode, ['alpha_lower', 'alnum_lower'], true) ? strtolower($fallbackHex) : strtoupper($fallbackHex));
                 }
                 $usedCodes[$code] = true;
                 $password = $userMode === 'separate' ? $genRand($passCharset, max(4, min(8, $codeLen))) : $code;
@@ -898,6 +899,7 @@ class ResellerService
                     'created_at' => $now,
                 ];
                 $this->db->insert('vouchers', $vData);
+                $this->syncVoucherRadiusEntry($code, $password, $profile);
                 $createdCodes[] = ['code' => $code, 'password' => $password];
             }
 
@@ -958,6 +960,30 @@ class ResellerService
             'print_url_3' => 'print.php?type=vouchers&batch=' . urlencode($batchCode) . '&cols=3',
             'print_url_4' => 'print.php?type=vouchers&batch=' . urlencode($batchCode) . '&cols=4',
         ];
+    }
+
+    private function syncVoucherRadiusEntry(string $code, string $password, string $profile): void
+    {
+        $rc = $this->db->queryOne(
+            "SELECT id FROM radcheck WHERE username = :u AND attribute = 'Cleartext-Password' LIMIT 1",
+            [':u' => $code]
+        );
+        if ($rc) {
+            $this->db->update('radcheck', ['op' => ':=', 'value' => $password], 'id = :id', [':id' => (int) $rc['id']]);
+        } else {
+            $this->db->insert('radcheck', [
+                'username' => $code,
+                'attribute' => 'Cleartext-Password',
+                'op' => ':=',
+                'value' => $password,
+            ]);
+        }
+        $this->db->execute('DELETE FROM radusergroup WHERE username = :u', [':u' => $code]);
+        $this->db->insert('radusergroup', [
+            'username' => $code,
+            'groupname' => $profile,
+            'priority' => 1,
+        ]);
     }
 
     public function searchPayableInvoices(string $q, ?int $popId = null, bool $requireQuery = false): array

@@ -1,18 +1,40 @@
 {
-    "app_version": "12.00",
+    "app_version": "12.01",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 10:52:15",
-    "fingerprint": "c0b10e8df842",
-    "latest_mtime": "2027-01-01 10:52:13",
+    "generated_at": "2027-01-01 11:11:13",
+    "fingerprint": "6e8bb631d9f0",
+    "latest_mtime": "2027-01-01 11:11:10",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v11.97",
-        "biller_ppob": "v11.97",
+        "voucher_saldo": "v12.01",
+        "customer_billing": "v11.98",
+        "biller_ppob": "v11.98",
         "cashbook_audit": "v11.99"
     },
     "commits": [
+        {
+            "hash": "24411de",
+            "version": "",
+            "date": "2027-01-01 10:53",
+            "title": "v12.00: Require search query in Mitra Loket Biller before listing customer bills",
+            "modules": [
+                "voucher_saldo",
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Services/ResellerService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "9623f4a",
             "version": "v11.99",
@@ -285,25 +307,6 @@
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "ebcb027",
-            "version": "v11.84",
-            "date": "2026-12-31 23:23",
-            "title": "v11.84: remove Remote ONT (IP) menu, routes, controller/service and UI triggers cleanly",
-            "modules": [
-                "system_core"
-            ],
-            "changed_files": [
-                "app/Controllers/NetworkController.php",
-                "app/Core/Container.php",
-                "app/Core/Router.php",
-                "app/Core/TenantContext.php",
-                "app/Routes/network.php",
-                "app/Services/RemoteOntService.php",
-                "assets/js/app.js",
-                "assets/js/views.js"
             ]
         }
     ]

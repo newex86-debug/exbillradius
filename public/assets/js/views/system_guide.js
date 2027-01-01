@@ -1,7 +1,7 @@
 /**
  * VizBill — Panduan Lengkap Alur Sistem & Auto-Update Dokumentasi
  */
-import { api, esc, escJs, toast } from './shared.js?v=12.00';
+import { api, esc, escJs, toast } from './shared.js?v=12.01';
 
 let _sgCat = 'all'; // 'all' | 'Voucher & Reseller' | 'Kas Kantor' | 'Tagihan Pelanggan' | 'Biller PPOB' | 'Audit & Sinkron' | 'changelog'
 let _sgQuery = '';

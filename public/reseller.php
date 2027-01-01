@@ -9,6 +9,7 @@ require_once file_exists(__DIR__ . '/app/Core/Bootstrap.php')
 use App\Core\Auth;
 use App\Core\Database;
 use App\Core\Response;
+use App\Services\BandwidthHelper;
 use App\Services\BillingService;
 use App\Services\BrandingService;
 use App\Services\NotificationService;
@@ -60,6 +61,14 @@ if ($ajax !== '') {
                     $allowedSet = array_flip(array_map('intval', $agent['allowed_package_ids']));
                     $hsPkgs = array_values(array_filter($hsPkgs, static fn (array $p): bool => isset($allowedSet[(int) $p['id']])));
                 }
+                $hsPkgs = array_map(static function (array $p): array {
+                    $valNum = max(1, (int) ($p['validity_days'] ?? 1));
+                    $defaultSec = (($p['validity_unit'] ?? 'days') === 'hours') ? ($valNum * 3600) : ($valNum * 86400);
+                    $p['dur_seconds'] = !empty($p['session_duration'])
+                        ? (BandwidthHelper::parseMikrotikDurationToSeconds((string) $p['session_duration']) ?: $defaultSec)
+                        : $defaultSec;
+                    return $p;
+                }, $hsPkgs);
                 $ledger = $resellerSvc->getLedger(null, ['reseller_id' => $rid, 'limit' => 100]);
                 $topups = $db->query('SELECT * FROM reseller_topup_requests WHERE reseller_id = :id ORDER BY id DESC LIMIT 20', [':id' => $rid]);
                 $pgTopups = $db->query('SELECT * FROM payment_gateway_transactions WHERE reseller_id = :id ORDER BY id DESC LIMIT 15', [':id' => $rid]);
@@ -315,6 +324,17 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
     const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
     const escJs = s => String(s ?? '').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r?\n/g,' ').replace(/&/g,'&amp;').replace(/"/g,'&quot;');
     const fmtDur = h => { const n = Number(h || 0); return n <= 0 ? '-' : (n % 720 === 0 ? `${n/720} Bulan` : (n % 24 === 0 ? `${n/24} Hari` : `${n} Jam`)); };
+    const fmtDurSec = sec => {
+      const s = Number(sec || 0);
+      if (s <= 0) return '-';
+      if (s < 3600) return `${Math.max(1, Math.round(s / 60))} Menit`;
+      if (s % 3600 !== 0) {
+        const hrs = Math.floor(s / 3600);
+        const mins = Math.round((s % 3600) / 60);
+        return `${hrs} Jam ${mins} Menit`;
+      }
+      return fmtDur(s / 3600);
+    };
 
     const POS_THEMES = [
       ['dark', 'Obsidian Cyber', '#00d4ff'],
@@ -825,7 +845,7 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
               <div class="form-group" style="grid-column:1/-1;">
                 <label class="form-label">Pilih Paket Voucher Hotspot</label>
                 <select class="input" name="package_id" id="pvPkg">
-                  ${pkgs.map(p => `<option value="${p.id}" data-price="${p.price}" data-margin="${p.reseller_margin || 0}" data-name="${esc(p.name)}" data-dur="${p.validity_unit === 'hours' ? (p.validity_days || 1) : ((p.validity_days || 1) * 24)}">${esc(p.name)} — Jual ${fmtRp(p.price)}${Number(p.reseller_margin || 0) > 0 ? ` (Margin ${fmtRp(p.reseller_margin)})` : ''}</option>`).join('')}
+                  ${pkgs.map(p => `<option value="${p.id}" data-price="${p.price}" data-margin="${p.reseller_margin || 0}" data-name="${esc(p.name)}" data-dursec="${p.dur_seconds || (p.validity_unit === 'hours' ? ((p.validity_days || 1) * 3600) : ((p.validity_days || 1) * 86400))}">${esc(p.name)} — Jual ${fmtRp(p.price)}${Number(p.reseller_margin || 0) > 0 ? ` (Margin ${fmtRp(p.reseller_margin)})` : ''}</option>`).join('')}
                 </select>
               </div>
               <div class="form-group" style="grid-column:1/-1;">
@@ -909,7 +929,7 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
         const price = Number(opt ? opt.dataset.price : firstPkg.price || 5000);
         const flatMargin = Number(opt ? (opt.dataset.margin || 0) : (firstPkg.reseller_margin || 0));
         const pkgName = opt ? opt.dataset.name : (firstPkg.name || 'Hotspot');
-        const durH = Number(opt ? opt.dataset.dur : 24);
+        const durSec = Number(opt ? opt.dataset.dursec : (firstPkg.dur_seconds || 86400));
         const qty = Math.max(1, Math.min(200, Number(elQty.value || 1)));
         const gross = Math.round(qty * price);
         const profit = flatMargin > 0
@@ -918,7 +938,8 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
         const profitLbl = flatMargin > 0 ? `Margin Mitra (${fmtRp(flatMargin)}/lbr)` : `Diskon (${a.voucher_discount_pct}%)`;
         const net = Math.max(0, gross - profit);
         const ok = net <= Number(a.available_funds || 0) + 0.01;
-        const pfx = String(elPrefix.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+        const rawPfx = String(elPrefix.value || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 6);
+        const pfx = elChar.value === 'alpha_lower' ? rawPfx.toLowerCase() : rawPfx.toUpperCase();
         const len = Math.max(4, Math.min(10, Number(elLen.value || 6)));
         const code = pfx + genSample(elChar.value, len);
         const pass = genSample('alnum_upper', Math.max(4, Math.min(8, len)));
@@ -932,17 +953,18 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
             ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;text-align:center;"><div style="background:rgba(56,189,248,0.1);padding:4px;border-radius:6px;"><div style="font-size:9px;color:var(--text-secondary);">USER</div><div class="mono" style="font-weight:800;color:var(--accent);">${esc(code)}</div></div><div style="background:rgba(245,158,11,0.12);padding:4px;border-radius:6px;"><div style="font-size:9px;color:var(--text-secondary);">PASS</div><div class="mono" style="font-weight:800;color:var(--gold);">${esc(pass)}</div></div></div>`
             : `<div style="text-align:center;background:rgba(56,189,248,0.1);padding:6px;border-radius:6px;"><div style="font-size:9px;color:var(--text-secondary);">KODE LOGIN VOUCHER</div><div class="mono" style="font-weight:900;font-size:16px;color:var(--accent);letter-spacing:0.1em;">${esc(code)}</div></div>`
           }
-          <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-secondary);margin-top:6px;"><span>⏱ ${fmtDur(durH)}</span><span>Agen: ${esc(a.name)}</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-secondary);margin-top:6px;"><span>⏱ ${fmtDurSec(durSec)}</span><span>Agen: ${esc(a.name)}</span></div>
         `;
 
         elSum.innerHTML = `
           <div style="display:flex;justify-content:space-between;"><span>Total Harga Jual (${qty} lbr):</span><b class="mono">${fmtRp(gross)}</b></div>
           <div style="display:flex;justify-content:space-between;"><span>Keuntungan / ${profitLbl}:</span><b class="mono" style="color:var(--gold);">+ ${fmtRp(profit)}</b></div>
           <div style="border-top:1px dashed var(--border);margin:6px 0;"></div>
-          <div style="display:flex;justify-content:space-between;font-size:15px;"><span><b>${isKonsinyasiOnly ? 'Setoran Konsinyasi (Saat Terjual):' : 'Modal Potong Saldo:'}</b></span><b class="mono" style="color:${(ok && !isKonsinyasiOnly) ? 'var(--emerald)' : 'var(--rose)'};">${fmtRp(net)}</b></div>
+          <div style="display:flex;justify-content:space-between;font-size:15px;"><span><b>${isKonsinyasiOnly ? 'Setoran Konsinyasi (Saat Terjual):' : 'Modal Potong Saldo:'}</b></span><b class="mono" style="color:${isKonsinyasiOnly ? 'var(--accent)' : (ok ? 'var(--emerald)' : 'var(--rose)')};">${fmtRp(net)}</b></div>
           ${isKonsinyasiOnly ? '<div style="color:var(--accent);font-weight:700;margin-top:6px;">🤝 Order mandiri via Potong Saldo dinonaktifkan karena akun berstatus Wajib Konsinyasi.</div>' : (!ok ? '<div style="color:var(--rose);font-weight:700;margin-top:6px;">⚠ Saldo tidak cukup! Ajukan Top-up Deposit terlebih dahulu.</div>' : '')}
         `;
         elBtn.disabled = !ok || isKonsinyasiOnly || !pkgs.length;
+        elBtn.textContent = isKonsinyasiOnly ? '🤝 Akun Wajib Konsinyasi (Diterbitkan Admin)' : '⚡ Beli & Generate Voucher Sekarang';
       };
       form.querySelectorAll('input, select').forEach(el => { el.addEventListener('input', recalc); el.addEventListener('change', recalc); });
       form.querySelectorAll('[data-pvq]').forEach(b => b.addEventListener('click', () => { elQty.value = b.dataset.pvq; recalc(); }));
@@ -961,7 +983,7 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
         } catch (err) {
           posToast(err.message, 'error');
           elBtn.disabled = false;
-          elBtn.textContent = '⚡ Beli & Generate Voucher Sekarang';
+          elBtn.textContent = isKonsinyasiOnly ? '🤝 Akun Wajib Konsinyasi (Diterbitkan Admin)' : '⚡ Beli & Generate Voucher Sekarang';
         }
       });
     }
