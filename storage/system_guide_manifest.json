@@ -1,17 +1,37 @@
 {
-    "app_version": "12.46",
+    "app_version": "12.47",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-02 02:04:17",
-    "fingerprint": "c5c52be73b06",
-    "latest_mtime": "2027-01-02 02:04:12",
+    "generated_at": "2027-01-02 02:09:19",
+    "fingerprint": "be04f7defe17",
+    "latest_mtime": "2027-01-02 02:09:13",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.46",
-        "biller_ppob": "v12.46"
+        "customer_billing": "v12.47",
+        "biller_ppob": "v12.47"
     },
     "commits": [
+        {
+            "hash": "8ef981c",
+            "version": "",
+            "date": "2027-01-02 02:05",
+            "title": "v12.46: replace hero team cartoon with isometric SaaS billing Carbon & Orange illustration",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Views/saas_website.php",
+                "assets/img/exradius-hero-billing.jpg",
+                "assets/img/exradius-hero-team.jpg",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js"
+            ]
+        },
         {
             "hash": "d150d03",
             "version": "",
@@ -276,26 +296,6 @@
             "version": "",
             "date": "2027-01-02 00:21",
             "title": "v12.32: set EXRadius SaaS website as root homepage with /?panel=1 and /panel owner login",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "a7a35dc",
-            "version": "",
-            "date": "2027-01-01 23:43",
-            "title": "v12.31: remove duplicate EXRadius SaaS Cloud text next to navbar logo",
             "modules": [
                 "customer_billing",
                 "biller_ppob"

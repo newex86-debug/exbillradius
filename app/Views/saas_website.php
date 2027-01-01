@@ -160,7 +160,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     .plan-card.selected { border-color: var(--accent); box-shadow: 0 16px 36px rgba(249, 115, 22, 0.18); transform: translateY(-3px); }
     .plan-card.selected::before { opacity: 1; height: 4px; }
     .plan-card.selected .select-plan-btn { background: linear-gradient(135deg, #f97316, #ea580c); border-color: #f97316; color: #fff; box-shadow: 0 8px 20px rgba(249, 115, 22, 0.28); }
-    .plan-quota-box { padding: 12px 14px; border-radius: 12px; background: #f8fafc; border: 1px solid #e5e7eb; margin-bottom: 12px; }
+    .plan-quota-box { padding: 12px 14px; border-radius: 12px; background: #f8fafc; border: 1px solid #e5e7eb; margin-bottom: 18px; }
     .price { font-size: 24px; font-weight: 800; color: var(--text); margin: 10px 0 4px; letter-spacing: -0.02em; }
 
     /* Spotlight Executive Tier (PRO) */
@@ -296,7 +296,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         </div>
         <div class="hero-visual">
           <div class="hero-visual-stage">
-            <img src="assets/img/exradius-hero-billing.jpg?v=12.46" alt="EXRadius — Platform Billing ISP &amp; EXRadius Terintegrasi" loading="eager">
+            <img src="assets/img/exradius-hero-billing.jpg?v=12.47" alt="EXRadius — Platform Billing ISP &amp; EXRadius Terintegrasi" loading="eager">
           </div>
         </div>
       </div>
@@ -436,11 +436,6 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
                   <div class="plan-quota-online" style="font-weight:800;color:#11141c;"><span style="color:#f97316;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_online_users'] ?? 0) === 0 ? '&gt; 6.000 User Online' : (number_format((int) $p['max_online_users'], 0, ',', '.') . ' User Online') ?></div>
                 </div>
               </div>
-              <ul style="padding-left:18px;margin:0 0 16px;font-size:12.5px;color:#475569;line-height:1.6;">
-                <?php foreach (($p['features'] ?? []) as $feat): ?>
-                  <li><?= $h($feat) ?></li>
-                <?php endforeach; ?>
-              </ul>
             </div>
             <button type="button" class="btn <?= $isPopular ? 'btn-primary' : 'btn-carbon' ?> select-plan-btn" data-plan-id="<?= (int) $p['id'] ?>">Pilih Paket <?= $h($p['name']) ?></button>
           </div>
