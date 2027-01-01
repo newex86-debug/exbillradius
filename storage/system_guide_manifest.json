@@ -1,18 +1,37 @@
 {
-    "app_version": "12.06",
+    "app_version": "12.07",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 12:17:20",
-    "fingerprint": "611cd30f05a2",
-    "latest_mtime": "2027-01-01 12:17:18",
+    "generated_at": "2027-01-01 12:26:09",
+    "fingerprint": "537503a164dd",
+    "latest_mtime": "2027-01-01 12:26:07",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.06",
-        "biller_ppob": "v12.06",
-        "voucher_saldo": "v12.06"
+        "customer_billing": "v12.07",
+        "biller_ppob": "v12.07"
     },
     "commits": [
+        {
+            "hash": "202b3a3",
+            "version": "",
+            "date": "2027-01-01 12:18",
+            "title": "v12.06: Sinkronkan Kalkulator/Penentu Kuota & perbaiki kontras Light Mode Paket Sewa SaaS",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Services/SaasService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "35d67b2",
             "version": "",
@@ -293,25 +312,6 @@
                 "assets/js/app.js",
                 "assets/js/views.js",
                 "assets/js/views/biller_master.js"
-            ]
-        },
-        {
-            "hash": "7e053f5",
-            "version": "v11.91",
-            "date": "2027-01-01 02:24",
-            "title": "v11.91: add Payroll/BPJS, Incentives/Deductions, Categories & Auto-Transfer Disbursement",
-            "modules": [
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "app/Controllers/PayrollController.php",
-                "app/Core/Container.php",
-                "app/Core/Schema.php",
-                "app/Routes/operations.php",
-                "app/Services/BookingService.php",
-                "app/Services/GlobalCashbookService.php",
-                "app/Services/PayrollService.php",
-                "assets/css/nexabill.css"
             ]
         }
     ]

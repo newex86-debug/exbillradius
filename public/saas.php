@@ -20,23 +20,26 @@ $h = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
   <title>Sewa Aplikasi Billing ISP &amp; EXRadius — Daftar Instan</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <style>
-    :root { --bg:#f4f7fb; --card:#ffffff; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --accent:#4f46e5; --emerald:#059669; }
+    :root { --bg:#0b1120; --card:#ffffff; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --accent:#4f46e5; --emerald:#059669; }
     * { box-sizing:border-box; }
-    body { margin:0; font-family:'Inter',system-ui,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+    body { margin:0; font-family:'Inter',system-ui,sans-serif; background:#f3f6fb; color:var(--text); line-height:1.5; }
     .mono { font-family:'JetBrains Mono',monospace; }
-    .nav { background:#fff; border-bottom:1px solid var(--border); padding:14px 24px; display:flex; align-items:center; justify-content:space-between; }
-    .wrap { max-width:1120px; margin:0 auto; padding:28px 20px 60px; }
-    .hero { text-align:center; max-width:740px; margin:0 auto 32px; }
-    .pill { display:inline-block; padding:4px 12px; border-radius:99px; background:rgba(79,70,229,0.1); color:var(--accent); font-size:12px; font-weight:700; margin-bottom:10px; }
-    h1 { margin:0 0 10px; font-size:32px; font-weight:800; letter-spacing:-0.02em; }
-    .plans { display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:18px; margin-bottom:34px; }
-    .plan-card { background:var(--card); border:1.5px solid var(--border); border-radius:16px; padding:22px; display:flex; flex-direction:column; justify-content:space-between; transition:transform .15s, border-color .15s; cursor:pointer; }
-    .plan-card.selected { border-color:var(--accent); box-shadow:0 12px 30px rgba(79,70,229,0.12); transform:translateY(-2px); }
+    .nav { background:#0b1120; border-bottom:1px solid rgba(56,189,248,0.2); padding:14px 28px; display:flex; align-items:center; justify-content:space-between; color:#fff; }
+    .hero-wrap { background:linear-gradient(135deg, #0b1120 0%, #172554 55%, #1e1b4b 100%); color:#f8fafc; padding:44px 20px 64px; text-align:center; border-bottom:1px solid rgba(56,189,248,0.2); }
+    .wrap { max-width:1160px; margin:-36px auto 0; padding:0 20px 64px; }
+    .hero { max-width:780px; margin:0 auto; }
+    .pill { display:inline-block; padding:5px 14px; border-radius:99px; background:rgba(16,185,129,0.16); color:#6ee7b7; border:1px solid rgba(16,185,129,0.35); font-size:12px; font-weight:700; margin-bottom:12px; }
+    h1 { margin:0 0 10px; font-size:34px; font-weight:800; letter-spacing:-0.025em; }
+    .plans { display:grid; grid-template-columns:repeat(auto-fit,minmax(310px,1fr)); gap:18px; margin-bottom:36px; }
+    .plan-card { position:relative; overflow:hidden; background:var(--card); border:1.5px solid var(--border); border-radius:18px; padding:22px; display:flex; flex-direction:column; justify-content:space-between; transition:transform .16s, border-color .16s, box-shadow .16s; cursor:pointer; box-shadow:0 6px 22px rgba(15,23,42,0.05); }
+    .plan-card::before { content:''; position:absolute; left:0; right:0; top:0; height:4px; background:linear-gradient(90deg, #38bdf8, #6366f1); }
+    .plan-card:hover { transform:translateY(-3px); box-shadow:0 16px 34px rgba(15,23,42,0.10); }
+    .plan-card.selected { border-color:var(--accent); box-shadow:0 16px 36px rgba(79,70,229,0.18); transform:translateY(-3px); }
     .price { font-size:26px; font-weight:800; color:var(--accent); margin:10px 0 4px; }
     .btn { border:none; border-radius:10px; padding:10px 16px; font-weight:700; font-size:13.5px; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
-    .btn-primary { background:var(--accent); color:#fff; }
-    .btn-ghost { background:#fff; border:1px solid var(--border); color:var(--text); }
-    .form-card { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:24px; max-width:720px; margin:0 auto; box-shadow:0 10px 25px rgba(15,23,42,0.05); }
+    .btn-primary { background:linear-gradient(135deg,#4f46e5,#2563eb); color:#fff; }
+    .btn-ghost { background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.22); color:#fff; }
+    .form-card { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:26px; max-width:760px; margin:0 auto; box-shadow:0 14px 30px rgba(15,23,42,0.06); }
     .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
     label { display:block; font-size:12px; font-weight:700; margin-bottom:5px; color:#334155; }
     input, select { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border); font-size:13.5px; font-family:inherit; }
@@ -45,18 +48,21 @@ $h = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 </head>
 <body>
   <header class="nav">
-    <div style="font-weight:800;font-size:17px;">💼 VizBill <span style="color:var(--accent);">SaaS Cloud</span></div>
+    <div style="font-weight:800;font-size:17px;">💼 EXRadius <span style="color:#38bdf8;">SaaS Cloud</span></div>
     <div style="display:flex;gap:10px;">
       <a class="btn btn-ghost" href="./?tenant=default">Panel Owner / Login</a>
     </div>
   </header>
 
-  <main class="wrap">
+  <div class="hero-wrap">
     <section class="hero">
-      <span class="pill">✦ FULL FITUR LENGKAP SAMA DI SEMUA PAKET — PEMBEDA HANYA KAPASITAS KUOTA</span>
-      <h1>Sewa Aplikasi Billing ISP dengan Database &amp; RADIUS Terisolasi</h1>
-      <p style="color:var(--muted);margin:0;">Semua paket mendapatkan 100% fitur lengkap yang sama (FTTH, EXRadius VPN/IP Public, Remote OLT, POS Voucher, QRIS/VA &amp; Buku Kas Global). Yang membedakan hanya kapasitas <b>Router / NAS</b>, <b>Storage Username</b>, dan <b>User Online HS/PPP</b>.</p>
+      <span class="pill">✦ FULL FITUR LENGKAP SAMA DI SEMUA PAKET — PEMBEDA HANYA KAPASITAS SKALA</span>
+      <h1>Sewa Aplikasi Billing ISP dengan Database &amp; EXRadius Terisolasi</h1>
+      <p style="color:#cbd5e1;margin:0;font-size:15px;">Semua paket mendapatkan 100% fitur lengkap yang sama (FTTH, EXRadius VPN/IP Public, Remote OLT, POS Voucher, QRIS/VA &amp; Buku Kas Global). Yang membedakan hanya kapasitas <b>Router / NAS</b>, <b>Storage Username</b>, dan <b>User Online HS/PPP</b>.</p>
     </section>
+  </div>
+
+  <main class="wrap">
 
     <section class="plans" id="plansGrid">
       <?php foreach ($plans as $idx => $p): ?>

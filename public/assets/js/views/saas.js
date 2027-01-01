@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.06';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.07';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE
@@ -161,22 +161,56 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
             </div>
             <a class="btn btn-ghost btn-sm" href="./?tenant=default">↩ Panel Owner SaaS</a>
           </div>
-          <div class="grid-3" style="gap:10px;">
-            <div style="padding:12px 14px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);">
-              <div class="text-muted" style="font-size:11px;font-weight:700;">ROUTER / NAS</div>
-              <div class="mono" style="font-size:19px;font-weight:800;margin-top:4px;color:var(--emerald);">${usg.routers || 0} <span style="font-size:12px;color:var(--text-muted);">/ ${Number(lim.max_routers || 0) === 0 ? 'Unlimited' : `${fmtLim(lim.max_routers)} Slot MIKROTIK(NAS)`}</span></div>
-            </div>
-            <div style="padding:12px 14px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);">
-              <div class="text-muted" style="font-size:11px;font-weight:700;">STORAGE AKUN (USERNAME)</div>
-              <div class="mono" style="font-size:19px;font-weight:800;margin-top:4px;color:var(--accent);">${Number(usg.storage_accounts || 0).toLocaleString('id-ID')} <span style="font-size:12px;color:var(--text-muted);">/ ${Number(lim.max_storage_accounts || 0) === 0 ? 'Unlimited' : `${fmtLim(lim.max_storage_accounts)} Storage Username`}</span></div>
-              <div class="text-muted" style="font-size:10.5px;margin-top:2px;">PPPoE ${usg.pppoe || 0} • Hotspot ${usg.hotspot || 0} • Voucher ${usg.vouchers || 0}</div>
-            </div>
-            <div style="padding:12px 14px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);">
-              <div class="text-muted" style="font-size:11px;font-weight:700;">USER ONLINE HS / PPP</div>
-              <div class="mono" style="font-size:19px;font-weight:800;margin-top:4px;color:var(--gold);">${Number(usg.online_users || 0).toLocaleString('id-ID')} <span style="font-size:12px;color:var(--text-muted);">/ ${Number(lim.max_online_users || 0) === 0 ? 'Unlimited' : `${fmtLim(lim.max_online_users)} Online HS/PPP`}</span></div>
-            </div>
+          <div class="grid-3" style="gap:12px;">
+            ${[
+              {
+                lbl: 'ROUTER / NAS',
+                icon: '📡',
+                used: Number(usg.routers || 0),
+                max: Number(lim.max_routers || 0),
+                fmtUsed: Number(usg.routers || 0).toLocaleString('id-ID'),
+                maxLabel: Number(lim.max_routers || 0) === 0 ? 'Lebih dari 30 NAS (Unlimited)' : `${fmtLim(lim.max_routers)} Slot MIKROTIK(NAS)`,
+                color: 'var(--emerald)',
+                sub: 'Router & Tunnel VPN/Public aktif',
+              },
+              {
+                lbl: 'STORAGE AKUN (USERNAME)',
+                icon: '🗂️',
+                used: Number(usg.storage_accounts || 0),
+                max: Number(lim.max_storage_accounts || 0),
+                fmtUsed: Number(usg.storage_accounts || 0).toLocaleString('id-ID'),
+                maxLabel: Number(lim.max_storage_accounts || 0) === 0 ? 'Lebih dari 100.000 username' : `${fmtLim(lim.max_storage_accounts)} Storage Username`,
+                color: 'var(--accent)',
+                sub: `PPPoE ${usg.pppoe || 0} • Hotspot ${usg.hotspot || 0} • Voucher ${usg.vouchers || 0}`,
+              },
+              {
+                lbl: 'USER ONLINE HS / PPP',
+                icon: '⚡',
+                used: Number(usg.online_users || 0),
+                max: Number(lim.max_online_users || 0),
+                fmtUsed: Number(usg.online_users || 0).toLocaleString('id-ID'),
+                maxLabel: Number(lim.max_online_users || 0) === 0 ? 'Lebih dari 7.200 online' : `${fmtLim(lim.max_online_users)} Online HS/PPP`,
+                color: 'var(--gold)',
+                sub: 'Sesi aktif bersamaan di EXRadius',
+              },
+            ].map(qm => {
+              const pct = qm.max > 0 ? Math.min(100, Math.round((qm.used / qm.max) * 100)) : 12;
+              const barTone = qm.max > 0 && pct >= 90 ? 'var(--rose)' : (qm.max > 0 && pct >= 70 ? 'var(--gold)' : qm.color);
+              return `
+              <div class="saas-kpi-card" style="--kpi-tone:${barTone};">
+                <div class="saas-kpi-top">
+                  <div class="text-muted" style="font-size:11px;font-weight:800;letter-spacing:0.03em;">${qm.lbl}</div>
+                  <span class="saas-kpi-icon">${qm.icon}</span>
+                </div>
+                <div class="mono" style="font-size:20px;font-weight:800;margin-top:6px;color:${qm.color};">
+                  ${qm.fmtUsed} <span style="font-size:12px;color:var(--text-muted);font-weight:600;">/ ${qm.maxLabel}</span>
+                </div>
+                <div class="saas-meter-track"><div class="saas-meter-fill" style="width:${pct}%;background:${barTone};"></div></div>
+                <div class="text-muted" style="font-size:11px;margin-top:6px;">${qm.sub}${qm.max > 0 ? ` • <b>${pct}%</b>` : ''}</div>
+              </div>`;
+            }).join('')}
           </div>
-          ${lim.has_custom_limits ? '<div style="margin-top:8px;font-size:11px;color:var(--accent);font-weight:700;">✦ Workspace ini menggunakan kuota khusus (Custom Override) yang disesuaikan untuk Anda.</div>' : ''}
+          ${lim.has_custom_limits ? '<div style="margin-top:10px;font-size:11.5px;color:var(--accent);font-weight:700;">✦ Workspace ini menggunakan kuota khusus (Custom Override) yang disesuaikan untuk Anda.</div>' : ''}
         </div>
 
         <!-- TAGIHAN AKTIF / MENUNGGU PEMBAYARAN -->
@@ -221,30 +255,37 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
             </div>
           </div>
 
-          <div class="grid-3" style="gap:14px;">
+          <div class="saas-tier-grid">
             ${availPlans.map(p => {
               const price = isYr ? Number(p.price_yearly || 0) : Number(p.price_monthly || 0);
               const isCur = Boolean(p.is_current);
               const rel = p.relation || 'upgrade';
               const isActivePaid = (sub.status === 'active' && Number(sub.days_left || 0) > 0);
+              const tierStripe = {
+                STARTER: 'linear-gradient(90deg, #0ea5e9, #38bdf8)',
+                PRO: 'linear-gradient(90deg, #4f46e5, #06b6d4)',
+                BUSINESS: 'linear-gradient(90deg, #10b981, #14b8a6)',
+                SCALE: 'linear-gradient(90deg, #f59e0b, #f97316)',
+                ISP_30: 'linear-gradient(90deg, #8b5cf6, #ec4899)',
+                ENTERPRISE: 'linear-gradient(90deg, #f59e0b, #eab308)',
+              }[String(p.code || '').toUpperCase()] || 'linear-gradient(90deg, #38bdf8, #6366f1)';
               return `
-              <div style="padding:16px;border-radius:14px;background:var(--bg-elevated);border:${isCur ? '2px solid var(--accent)' : '1px solid var(--border)'};display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+              <div class="saas-tier-card ${isCur ? 'featured' : ''}" style="--tier-stripe:${tierStripe};">
                 <div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
-                    <span class="mono" style="font-weight:800;color:var(--accent);">${esc(p.code)}</span>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
+                    <span class="badge badge-muted mono" style="font-weight:800;">${esc(p.code)}</span>
                     ${isCur ? '<span class="badge badge-success">✓ PAKET AKTIF</span>' : (rel === 'upgrade' ? '<span class="badge badge-info">⬆ UPGRADE</span>' : '<span class="badge badge-gold">⬇ DOWNGRADE</span>')}
                   </div>
-                  <div style="font-weight:800;font-size:16px;">${esc(p.name)}</div>
-                  <div class="text-muted" style="font-size:11.5px;margin-bottom:10px;">${esc(p.tagline || '')}</div>
-                  <div class="mono" style="font-size:20px;font-weight:800;color:var(--accent);margin-bottom:8px;">
-                    ${fmtRp(price)} <span class="text-muted" style="font-size:11px;font-weight:500;">/ ${isYr ? 'tahun' : 'bulan'}</span>
+                  <div style="font-weight:800;font-size:17px;">${esc(p.name)}</div>
+                  <div class="text-muted" style="font-size:11.5px;margin-bottom:12px;">${esc(p.tagline || '')}</div>
+                  <div class="saas-tier-pricebox" style="margin-bottom:10px;">
+                    <div class="mono" style="font-size:21px;font-weight:800;color:var(--accent);">${fmtRp(price)} <span class="text-muted" style="font-size:11.5px;font-weight:500;">/ ${isYr ? 'tahun' : 'bulan'}</span></div>
                   </div>
-                  <div style="padding:10px 12px;border-radius:10px;background:var(--bg-card);border:1px solid var(--border);margin-bottom:8px;font-size:12px;">
-                    <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span class="text-muted">Router / NAS</span><b class="mono" style="color:var(--emerald);">${fmtRouterSpec(p.max_routers)}</b></div>
-                    <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span class="text-muted">Storage akun</span><b class="mono" style="color:var(--emerald);">${fmtStorageSpec(p.max_storage_accounts)}</b></div>
-                    <div style="display:flex;justify-content:space-between;"><span class="text-muted">User online</span><b class="mono" style="color:var(--emerald);">${fmtOnlineSpec(p.max_online_users)}</b></div>
+                  <div class="saas-spec-list" style="margin-bottom:8px;">
+                    <div class="saas-spec-row"><span class="saas-spec-lbl">📡 Router / NAS</span><span class="saas-spec-val mono">${fmtRouterSpec(p.max_routers)}</span></div>
+                    <div class="saas-spec-row"><span class="saas-spec-lbl">🗂️ Storage akun</span><span class="saas-spec-val mono">${fmtStorageSpec(p.max_storage_accounts)}</span></div>
+                    <div class="saas-spec-row"><span class="saas-spec-lbl">⚡ User online</span><span class="saas-spec-val mono">${fmtOnlineSpec(p.max_online_users)}</span></div>
                   </div>
-                  <div class="text-muted" style="font-size:11px;margin-bottom:6px;">✓ Full Fitur Lengkap Sama + Unlimited Staff</div>
                   ${!p.can_fit ? `
                     <div style="padding:8px 10px;border-radius:8px;background:rgba(244,63,94,0.1);border:1px solid rgba(244,63,94,0.3);color:var(--rose);font-size:11px;">
                       ⚠ Pemakaian melebihi kuota: <b>${esc((p.blockers || []).join(', '))}</b>
@@ -325,7 +366,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
   });
 
   const tabBtn = (id, label) =>
-    `<button type="button" class="btn ${_saasTab === id ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="Views.switchSaasTab('${id}')">${label}</button>`;
+    `<button type="button" class="saas-tab-btn ${_saasTab === id ? 'active' : ''}" onclick="Views.switchSaasTab('${id}')">${label}</button>`;
 
   const fmtLim = (v) => Number(v || 0) === 0 ? '∞' : v;
   let tabBody = '';
@@ -426,50 +467,83 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
       </div>
     `;
   } else if (_saasTab === 'plans') {
+    const sharedFeats = (plans[0]?.features && plans[0].features.length)
+      ? plans[0].features
+      : ['Full Billing ISP & FTTH', 'EXRadius VPN & Failover', 'Hotspot & POS Kasbon', 'QRIS/VA & WA Reminder', 'Payroll & AI Insights'];
+    const tierAccentMap = {
+      STARTER: { stripe: 'linear-gradient(90deg, #0ea5e9, #38bdf8)', icon: '🌱' },
+      PRO: { stripe: 'linear-gradient(90deg, #4f46e5, #06b6d4)', icon: '🚀' },
+      BUSINESS: { stripe: 'linear-gradient(90deg, #10b981, #14b8a6)', icon: '🏢' },
+      SCALE: { stripe: 'linear-gradient(90deg, #f59e0b, #f97316)', icon: '⚡' },
+      ISP_30: { stripe: 'linear-gradient(90deg, #8b5cf6, #ec4899)', icon: '🛰️' },
+      ENTERPRISE: { stripe: 'linear-gradient(90deg, #f59e0b, #eab308)', icon: '👑' },
+    };
     tabBody = `
-      <div class="toolbar" style="margin-bottom:12px;">
-        <div class="text-secondary">Semua paket memiliki <b>fitur lengkap yang sama</b> — atur fleksibel kapasitas <b>Router / NAS</b>, <b>Storage Username</b>, dan <b>User Online HS/PPP</b> di sini.</div>
+      <div class="saas-unified-bar">
+        <div style="flex:1;min-width:260px;">
+          <div style="font-size:13px;font-weight:800;margin-bottom:6px;">✦ Semua Paket Mendapatkan 100% Fitur Lengkap Sama — Pembeda Hanya Kapasitas Skala Jaringan</div>
+          <div class="saas-feat-chips">
+            ${sharedFeats.map(f => `<span class="saas-feat-chip"><span style="color:var(--emerald);font-weight:900;">✓</span> ${esc(f)}</span>`).join('')}
+          </div>
+        </div>
         <button type="button" class="btn btn-primary btn-sm" onclick="Views.openSaasPlanModal()">+ Tambah Paket Sewa</button>
       </div>
-      <div class="grid-3">
-        ${plans.map(p => `
-          <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;${Number(p.is_active ?? 1) === 0 ? 'opacity:0.62;' : ''}">
+      <div class="saas-tier-grid">
+        ${plans.map(p => {
+          const codeKey = String(p.code || '').toUpperCase();
+          const meta = tierAccentMap[codeKey] || { stripe: 'linear-gradient(90deg, #38bdf8, #6366f1)', icon: '📦' };
+          const isFeatured = codeKey === 'PRO' || String(p.badge_label || '').toLowerCase().includes('terlaris');
+          return `
+          <div class="saas-tier-card ${isFeatured ? 'featured' : ''}" style="--tier-stripe:${meta.stripe};${Number(p.is_active ?? 1) === 0 ? 'opacity:0.6;' : ''}">
             <div>
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
-                <span class="mono" style="font-weight:800;color:var(--accent);">${esc(p.code)}</span>
-                <div style="display:flex;gap:4px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:6px;">
+                <span class="badge badge-muted mono" style="font-weight:800;letter-spacing:0.04em;">${meta.icon} ${esc(p.code)}</span>
+                <div style="display:flex;gap:4px;align-items:center;">
                   ${Number(p.is_active ?? 1) === 0 ? '<span class="badge badge-danger">Nonaktif</span>' : ''}
-                  ${p.badge_label ? `<span class="badge badge-info">${esc(p.badge_label)}</span>` : ''}
+                  ${p.badge_label ? `<span class="badge ${isFeatured ? 'badge-primary' : 'badge-info'}" style="font-weight:700;">${esc(p.badge_label)}</span>` : ''}
                 </div>
               </div>
-              <h3 style="margin:0 0 4px;font-size:16px;">${esc(p.name)}</h3>
-              <div class="text-muted" style="font-size:12px;margin-bottom:10px;">${esc(p.tagline || '')}</div>
-              <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);margin-bottom:10px;">
-                <div class="mono" style="font-size:18px;font-weight:800;color:var(--accent);">${fmtRp(p.price_monthly)} <span class="text-muted" style="font-size:11px;font-weight:500;">/ bulan</span></div>
-                <div class="mono text-muted" style="font-size:11px;margin-top:2px;">Tahunan: ${fmtRp(p.price_yearly)} • Trial ${p.trial_days} hari</div>
+              <h3 style="margin:0 0 4px;font-size:17.5px;font-weight:800;">${esc(p.name)}</h3>
+              <div class="text-muted" style="font-size:11.5px;margin-bottom:12px;min-height:32px;">${esc(p.tagline || '')}</div>
+
+              <div class="saas-tier-pricebox" style="margin-bottom:12px;">
+                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <div class="mono" style="font-size:21px;font-weight:800;color:var(--accent);">${fmtRp(p.price_monthly)} <span class="text-muted" style="font-size:11.5px;font-weight:500;">/ bln</span></div>
+                  <span class="badge badge-success" style="font-size:10px;">Trial ${p.trial_days} Hr</span>
+                </div>
+                <div class="mono text-muted" style="font-size:11px;margin-top:4px;">Tahunan: <b>${fmtRp(p.price_yearly)}</b></div>
               </div>
-              <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:10px;font-size:12px;">
-                <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;"><span class="text-muted">Router / NAS</span><b class="mono" style="color:var(--emerald);">${fmtRouterSpec(p.max_routers)}</b></div>
-                <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;"><span class="text-muted">Storage akun</span><b class="mono" style="color:var(--emerald);">${fmtStorageSpec(p.max_storage_accounts)}</b></div>
-                <div style="display:flex;justify-content:space-between;gap:8px;"><span class="text-muted">User online</span><b class="mono" style="color:var(--emerald);">${fmtOnlineSpec(p.max_online_users)}</b></div>
+
+              <div class="saas-spec-list">
+                <div class="saas-spec-row">
+                  <span class="saas-spec-lbl">📡 Router / NAS</span>
+                  <span class="saas-spec-val mono">${fmtRouterSpec(p.max_routers)}</span>
+                </div>
+                <div class="saas-spec-row">
+                  <span class="saas-spec-lbl">🗂️ Storage akun</span>
+                  <span class="saas-spec-val mono">${fmtStorageSpec(p.max_storage_accounts)}</span>
+                </div>
+                <div class="saas-spec-row">
+                  <span class="saas-spec-lbl">⚡ User online</span>
+                  <span class="saas-spec-val mono">${fmtOnlineSpec(p.max_online_users)}</span>
+                </div>
               </div>
+
               ${(Number(p.max_pppoe || 0) > 0 || Number(p.max_hotspot || 0) > 0 || Number(p.max_vouchers || 0) > 0) ? `
-                <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;">
+                <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:10px;">
                   ${Number(p.max_pppoe || 0) > 0 ? `<span class="badge badge-info mono">Cap PPPoE: ${fmtLim(p.max_pppoe)}</span>` : ''}
                   ${Number(p.max_hotspot || 0) > 0 ? `<span class="badge badge-success mono">Cap Hotspot: ${fmtLim(p.max_hotspot)}</span>` : ''}
                   ${Number(p.max_vouchers || 0) > 0 ? `<span class="badge badge-gold mono">Cap Voucher: ${fmtLim(p.max_vouchers)}</span>` : ''}
                 </div>
               ` : ''}
-              <ul style="margin:0 0 12px;padding-left:18px;font-size:12px;color:var(--text-secondary);line-height:1.55;">
-                ${(p.features || []).map(f => `<li>${esc(f)}</li>`).join('')}
-              </ul>
             </div>
-            <div style="display:flex;gap:6px;">
-              <button type="button" class="btn btn-ghost btn-sm" style="flex:1;" onclick="Views.openSaasPlanModalById(${p.id})">✎ Edit Paket &amp; Kuota</button>
+            <div style="display:flex;gap:8px;padding-top:4px;">
+              <button type="button" class="btn ${isFeatured ? 'btn-primary' : 'btn-ghost'} btn-sm" style="flex:1;font-weight:700;" onclick="Views.openSaasPlanModalById(${p.id})">✎ Edit Paket &amp; Kuota</button>
               <button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteSaasPlan(${p.id}, '${escJs(p.name)}')" title="Hapus Paket">✕</button>
             </div>
           </div>
-        `).join('')}
+          `;
+        }).join('')}
       </div>
     `;
   } else if (_saasTab === 'calculator') {
@@ -1418,55 +1492,67 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
   }
 
   el.innerHTML = `
-    <div class="ai-banner">
-      <div>
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
-          <span class="badge badge-success">💼 PLATFORM PENYEWAAN BILLING ISP (SAAS)</span>
-          <span class="badge badge-info mono">Isolasi DB-per-Tenant • EXRadius Terpisah</span>
+    <div class="saas-hero-banner">
+      <div style="position:relative;z-index:1;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+          <span class="saas-hero-pill">💼 EXRADIUS SAAS CLOUD PLATFORM</span>
+          <span class="saas-hero-chip mono">Isolasi DB-per-Tenant</span>
+          <span class="saas-hero-chip mono">Dedicated RADIUS &amp; VPN</span>
         </div>
-        <div style="font-size:13px;font-weight:700;">Kelola ISP penyewa, batas kuota paket, auto-suspend masa aktif, &amp; portal pendaftaran mandiri.</div>
+        <div style="font-size:16.5px;font-weight:800;letter-spacing:-0.01em;margin-bottom:3px;">Pusat Kendali Bisnis Penyewaan Billing ISP &amp; EXRadius</div>
+        <div style="font-size:12.5px;color:#cbd5e1;">Kelola penyewa ISP, batas Router/Storage/Online, penagihan otomatis &amp; portal registrasi instan dalam satu panel.</div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <a class="btn btn-gold btn-sm" href="saas.php" target="_blank">🌐 Portal Daftar Sewa (saas.php) ↗</a>
-        <button type="button" class="btn btn-primary btn-sm" onclick="Views.openSaasTenantModal()">+ Provision Penyewa Baru</button>
+      <div style="position:relative;z-index:1;display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="btn btn-gold btn-sm" href="saas.php" target="_blank" style="font-weight:700;">🌐 Portal Daftar Sewa (saas.php) ↗</a>
+        <button type="button" class="btn btn-primary btn-sm" onclick="Views.openSaasTenantModal()" style="font-weight:700;box-shadow:0 4px 14px rgba(56,189,248,0.28);">+ Provision Penyewa Baru</button>
       </div>
     </div>
 
-    <div class="grid-kpi">
-      <div class="kpi-card">
-        <div class="kpi-label">Total ISP Penyewa</div>
-        <div class="kpi-value" style="margin-top:6px;">${st.total_tenants || 0}</div>
-        <div class="kpi-meta">Database &amp; RADIUS terisolasi</div>
+    <div class="saas-kpi-strip">
+      <div class="saas-kpi-card" style="--kpi-tone:#38bdf8;">
+        <div class="saas-kpi-top">
+          <div class="kpi-label">Total ISP Penyewa</div>
+          <span class="saas-kpi-icon">🏢</span>
+        </div>
+        <div class="kpi-value mono" style="margin-top:6px;">${st.total_tenants || 0}</div>
+        <div class="kpi-meta">Database &amp; EXRadius terisolasi</div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Aktif &amp; Masa Trial</div>
-        <div class="kpi-value" style="color:var(--emerald);margin-top:6px;">${(st.active_tenants || 0) + (st.trial_tenants || 0)}</div>
+      <div class="saas-kpi-card" style="--kpi-tone:#10b981;">
+        <div class="saas-kpi-top">
+          <div class="kpi-label">Aktif &amp; Masa Trial</div>
+          <span class="saas-kpi-icon">✅</span>
+        </div>
+        <div class="kpi-value mono" style="color:var(--emerald);margin-top:6px;">${(st.active_tenants || 0) + (st.trial_tenants || 0)}</div>
         <div class="kpi-meta">${st.active_tenants || 0} Berbayar • ${st.trial_tenants || 0} Trial</div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Suspended / Expired</div>
-        <div class="kpi-value" style="color:${Number(st.suspended_tenants || 0) > 0 ? 'var(--rose)' : 'var(--text-primary)'};margin-top:6px;">${st.suspended_tenants || 0}</div>
+      <div class="saas-kpi-card" style="--kpi-tone:#f43f5e;">
+        <div class="saas-kpi-top">
+          <div class="kpi-label">Suspended / Expired</div>
+          <span class="saas-kpi-icon">🔒</span>
+        </div>
+        <div class="kpi-value mono" style="color:${Number(st.suspended_tenants || 0) > 0 ? 'var(--rose)' : 'var(--text-primary)'};margin-top:6px;">${st.suspended_tenants || 0}</div>
         <div class="kpi-meta">Akses terkunci otomatis</div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Estimasi MRR Sewa</div>
-        <div class="kpi-value" style="color:var(--accent);margin-top:6px;">${fmtRp(st.mrr_amount || 0)}</div>
+      <div class="saas-kpi-card" style="--kpi-tone:#6366f1;">
+        <div class="saas-kpi-top">
+          <div class="kpi-label">Estimasi MRR Sewa</div>
+          <span class="saas-kpi-icon">💎</span>
+        </div>
+        <div class="kpi-value mono" style="color:var(--accent);margin-top:6px;">${fmtRp(st.mrr_amount || 0)}</div>
         <div class="kpi-meta">Masuk bln ini: <b>${fmtRp(st.paid_this_month || 0)}</b></div>
       </div>
     </div>
 
     <div class="card">
-      <div class="toolbar" style="border-bottom:1px solid var(--border);padding-bottom:12px;">
-        <div class="toolbar-group">
-          ${tabBtn('tenants', `🏢 Daftar Penyewa (${tenants.length})`)}
-          ${tabBtn('plans', `📦 Paket Sewa (${plans.length})`)}
-          ${tabBtn('invoices', `🧾 Tagihan Sewa (${invoices.length})`)}
-          ${tabBtn('billing_cycle', `⏳ Siklus Tagih`)}
-          ${tabBtn('payment_gateway', `💳 Payment Gateway`)}
-          ${tabBtn('finance', `💰 Keuangan Sewa`)}
-          ${tabBtn('domain', `🌐 Domain &amp; Auto-Subdomain`)}
-          ${tabBtn('calculator', `🧮 Kalkulator Modal &amp; Margin`)}
-        </div>
+      <div class="saas-nav-bar">
+        ${tabBtn('tenants', `🏢 Daftar Penyewa (${tenants.length})`)}
+        ${tabBtn('plans', `📦 Paket Sewa (${plans.length})`)}
+        ${tabBtn('invoices', `🧾 Tagihan Sewa (${invoices.length})`)}
+        ${tabBtn('billing_cycle', `⏳ Siklus Tagih`)}
+        ${tabBtn('payment_gateway', `💳 Payment Gateway`)}
+        ${tabBtn('finance', `💰 Keuangan Sewa`)}
+        ${tabBtn('domain', `🌐 Domain &amp; Auto-Subdomain`)}
+        ${tabBtn('calculator', `🧮 Kalkulator Modal &amp; Margin`)}
       </div>
       ${tabBody}
     </div>
