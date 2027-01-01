@@ -1,17 +1,37 @@
 {
-    "app_version": "12.33",
+    "app_version": "12.34",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-02 00:29:16",
-    "fingerprint": "de705c5b639f",
-    "latest_mtime": "2027-01-02 00:29:12",
+    "generated_at": "2027-01-02 00:33:35",
+    "fingerprint": "f961fbf73e08",
+    "latest_mtime": "2027-01-02 00:33:31",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.33",
-        "biller_ppob": "v12.33"
+        "customer_billing": "v12.34",
+        "biller_ppob": "v12.34"
     },
     "commits": [
+        {
+            "hash": "7b543e5",
+            "version": "",
+            "date": "2027-01-02 00:29",
+            "title": "v12.33: remove EXRadius SaaS Cloud tagline line from website footer",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "8a7ef21",
             "version": "",
@@ -290,25 +310,6 @@
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "57b3f6d",
-            "version": "",
-            "date": "2027-01-01 15:06",
-            "title": "v12.18: 7 default access roles (RBAC), customizable role permission matrix, user role switcher & sidebar/API route guards",
-            "modules": [
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Controllers/OperationsController.php",
-                "app/Core/Auth.php",
-                "app/Core/Router.php",
-                "app/Routes/operations.php",
-                "assets/js/app.js",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js"
             ]
         }
     ]

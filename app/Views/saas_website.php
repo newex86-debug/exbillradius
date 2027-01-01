@@ -53,14 +53,15 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #070d1b;
-      --surface: #f4f7fb;
+      --bg: #0b0d13;
+      --surface: #f7f8fb;
       --card: #ffffff;
-      --text: #0f172a;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --accent: #4f46e5;
-      --accent-2: #0284c7;
+      --text: #11141c;
+      --muted: #5b6475;
+      --border: #e5e7eb;
+      --accent: #f97316;
+      --accent-dark: #ea580c;
+      --accent-2: #fb923c;
       --emerald: #059669;
     }
     * { box-sizing: border-box; }
@@ -70,39 +71,39 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     .container { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
 
     /* Sticky Navbar */
-    .site-nav { position: sticky; top: 0; z-index: 40; background: rgba(7, 13, 27, 0.94); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(56, 189, 248, 0.16); color: #fff; }
+    .site-nav { position: sticky; top: 0; z-index: 40; background: rgba(11, 13, 19, 0.96); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(249, 115, 22, 0.28); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.28); color: #fff; }
     .site-nav-inner { max-width: 1180px; margin: 0 auto; padding: 11px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: nowrap; }
     .nav-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; font-weight: 800; font-size: 16.5px; letter-spacing: -0.02em; white-space: nowrap; }
-    .nav-brand img { height: 32px; width: auto; border-radius: 8px; object-fit: contain; background: #ffffff; padding: 3px 8px; }
+    .nav-brand img { height: 36px; width: auto; border-radius: 10px; object-fit: contain; background: #ffffff; padding: 4px 10px; border: 1px solid rgba(249, 115, 22, 0.28); box-shadow: 0 2px 12px rgba(249, 115, 22, 0.16); }
     .nav-links { display: flex; align-items: center; gap: 16px; font-size: 13px; font-weight: 600; white-space: nowrap; }
     .nav-links a { color: #cbd5e1; text-decoration: none; transition: color .15s; }
-    .nav-links a:hover { color: #38bdf8; }
+    .nav-links a:hover { color: #fb923c; }
     .nav-actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; flex-shrink: 0; }
 
     /* Buttons */
-    .btn { border: none; border-radius: 10px; padding: 10px 16px; font-weight: 700; font-size: 13.5px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-family: inherit; transition: transform .12s, box-shadow .15s, opacity .15s; }
+    .btn { border: none; border-radius: 10px; padding: 10px 16px; font-weight: 700; font-size: 13.5px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-family: inherit; transition: transform .12s, box-shadow .15s, opacity .15s, border-color .15s; }
     .btn:active { transform: translateY(1px); }
-    .btn-primary { background: linear-gradient(135deg, #4f46e5, #2563eb); color: #fff; box-shadow: 0 6px 18px rgba(37, 99, 235, 0.28); }
-    .btn-primary:hover { opacity: 0.95; }
+    .btn-primary { background: linear-gradient(135deg, #f97316, #ea580c); color: #fff; box-shadow: 0 6px 18px rgba(249, 115, 22, 0.30); }
+    .btn-primary:hover { opacity: 0.96; box-shadow: 0 8px 22px rgba(249, 115, 22, 0.42); }
     .btn-emerald { background: linear-gradient(135deg, #059669, #10b981); color: #fff; box-shadow: 0 6px 18px rgba(5, 150, 105, 0.24); }
-    .btn-ghost { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.22); color: #fff; }
-    .btn-ghost:hover { background: rgba(255, 255, 255, 0.14); }
-    .btn-outline-dark { background: #fff; border: 1px solid var(--border); color: #0f172a; }
-    .btn-outline-dark:hover { background: #f8fafc; border-color: #cbd5e1; }
+    .btn-ghost { background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.22); color: #fff; }
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.13); border-color: rgba(249, 115, 22, 0.55); }
+    .btn-outline-dark { background: #fff; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline-dark:hover { background: #fff7ed; border-color: rgba(249, 115, 22, 0.45); }
     .btn-sm { padding: 7px 12px; font-size: 12.5px; }
 
     /* Hero */
-    .hero-wrap { background: radial-gradient(circle at 18% 15%, rgba(56, 189, 248, 0.16), transparent 45%), linear-gradient(135deg, #070d1b 0%, #12214b 56%, #1e1b4b 100%); color: #f8fafc; padding: 42px 20px 76px; border-bottom: 1px solid rgba(56, 189, 248, 0.18); }
+    .hero-wrap { background: radial-gradient(circle at 78% 24%, rgba(249, 115, 22, 0.22), transparent 48%), radial-gradient(circle at 12% 15%, rgba(251, 146, 60, 0.10), transparent 42%), linear-gradient(135deg, #0b0d13 0%, #141824 56%, #1a1d29 100%); color: #f8fafc; padding: 44px 20px 76px; border-bottom: 2px solid rgba(249, 115, 22, 0.32); }
     .hero { max-width: 1160px; margin: 0 auto; }
     .hero-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr); gap: 32px; align-items: center; margin-bottom: 28px; }
     .hero-copy { text-align: left; }
-    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 99px; background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 11.5px; font-weight: 700; margin-bottom: 14px; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 99px; background: rgba(249, 115, 22, 0.14); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.40); font-size: 11.5px; font-weight: 700; margin-bottom: 14px; }
     .hero h1 { margin: 0 0 14px; font-size: clamp(26px, 3.6vw, 40px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
     .hero p { color: #cbd5e1; margin: 0 0 22px; font-size: 15px; max-width: 600px; }
     .hero-cta { display: flex; gap: 12px; justify-content: flex-start; flex-wrap: wrap; }
-    .hero-visual { position: relative; border-radius: 20px; padding: 8px; background: linear-gradient(145deg, rgba(56, 189, 248, 0.25), rgba(99, 102, 241, 0.18)); border: 1px solid rgba(148, 163, 184, 0.28); box-shadow: 0 22px 52px rgba(2, 6, 23, 0.55); }
+    .hero-visual { position: relative; border-radius: 20px; padding: 8px; background: linear-gradient(145deg, rgba(249, 115, 22, 0.42), rgba(255, 255, 255, 0.08)); border: 1px solid rgba(249, 115, 22, 0.38); box-shadow: 0 24px 56px rgba(0, 0, 0, 0.58); }
     .hero-visual img { display: block; width: 100%; height: auto; border-radius: 14px; object-fit: cover; }
-    .hero-visual-cap { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 6px 2px; font-size: 11.5px; color: #cbd5e1; font-weight: 600; }
+    .hero-visual-cap { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 6px 2px; font-size: 11.5px; color: #e2e8f0; font-weight: 600; }
     .hero-trust { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; max-width: 1160px; margin: 0 auto; text-align: left; }
     @media (max-width: 920px) {
       .hero-grid { grid-template-columns: 1fr; gap: 22px; }
@@ -111,50 +112,53 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
       .hero-cta { justify-content: center; }
       .site-nav-inner { flex-wrap: wrap; }
     }
-    .trust-pill { padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(148, 163, 184, 0.2); }
+    .trust-pill { padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(249, 115, 22, 0.22); transition: border-color .15s, background .15s; }
+    .trust-pill:hover { border-color: rgba(249, 115, 22, 0.52); background: rgba(249, 115, 22, 0.07); }
     .trust-pill b { display: block; font-size: 13px; color: #fff; margin-bottom: 2px; }
     .trust-pill span { font-size: 11.5px; color: #94a3b8; }
 
     /* Main Content Overlap */
     .main-flow { margin-top: -38px; padding-bottom: 64px; }
     .sec-head { text-align: center; max-width: 700px; margin: 0 auto 28px; }
-    .sec-kicker { font-size: 11.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+    .sec-kicker { font-size: 11.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-dark); margin-bottom: 6px; }
     .sec-head h2 { margin: 0 0 8px; font-size: clamp(22px, 3vw, 30px); font-weight: 800; letter-spacing: -0.02em; }
     .sec-head p { margin: 0; color: var(--muted); font-size: 14px; }
 
     /* Features Grid */
     .feat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; margin-bottom: 56px; }
-    .feat-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05); }
-    .feat-icon { width: 40px; height: 40px; border-radius: 11px; background: rgba(79, 70, 229, 0.1); color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 20px; margin-bottom: 12px; }
+    .feat-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 8px 24px rgba(17, 20, 28, 0.05); transition: transform .15s, border-color .15s, box-shadow .15s; }
+    .feat-card:hover { transform: translateY(-2px); border-color: rgba(249, 115, 22, 0.45); box-shadow: 0 14px 28px rgba(17, 20, 28, 0.08); }
+    .feat-icon { width: 42px; height: 42px; border-radius: 11px; background: rgba(249, 115, 22, 0.10); border: 1px solid rgba(249, 115, 22, 0.22); color: var(--accent-dark); display: flex; align-items: center; justify-content: center; font-size: 20px; margin-bottom: 12px; }
     .feat-card h3 { margin: 0 0 6px; font-size: 15.5px; font-weight: 800; }
     .feat-card p { margin: 0; font-size: 13px; color: var(--muted); }
 
     /* Billing Toggle */
     .cycle-switch-wrap { display: flex; justify-content: center; margin-bottom: 24px; }
-    .cycle-switch { display: inline-flex; padding: 4px; background: #e2e8f0; border-radius: 12px; gap: 4px; }
+    .cycle-switch { display: inline-flex; padding: 4px; background: #e5e7eb; border-radius: 12px; gap: 4px; }
     .cycle-btn { border: none; border-radius: 9px; padding: 8px 16px; font-size: 13px; font-weight: 700; cursor: pointer; background: transparent; color: #475569; font-family: inherit; }
-    .cycle-btn.active { background: #fff; color: var(--text); box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08); }
-    .save-tag { display: inline-block; margin-left: 4px; padding: 2px 7px; border-radius: 99px; background: rgba(5, 150, 105, 0.14); color: var(--emerald); font-size: 10.5px; font-weight: 800; }
+    .cycle-btn.active { background: #fff; color: var(--text); box-shadow: 0 2px 8px rgba(17, 20, 28, 0.10); }
+    .save-tag { display: inline-block; margin-left: 4px; padding: 2px 7px; border-radius: 99px; background: rgba(249, 115, 22, 0.14); color: var(--accent-dark); font-size: 10.5px; font-weight: 800; }
 
     /* Plans Grid */
     .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 18px; margin-bottom: 56px; }
-    .plan-card { position: relative; overflow: hidden; background: var(--card); border: 1.5px solid var(--border); border-radius: 18px; padding: 22px; display: flex; flex-direction: column; justify-content: space-between; transition: transform .16s, border-color .16s, box-shadow .16s; cursor: pointer; box-shadow: 0 6px 22px rgba(15, 23, 42, 0.05); }
-    .plan-card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, #38bdf8, #6366f1); }
-    .plan-card:hover { transform: translateY(-3px); box-shadow: 0 16px 34px rgba(15, 23, 42, 0.10); }
-    .plan-card.selected { border-color: var(--accent); box-shadow: 0 16px 36px rgba(79, 70, 229, 0.18); transform: translateY(-3px); }
-    .price { font-size: 26px; font-weight: 800; color: var(--accent); margin: 10px 0 4px; }
+    .plan-card { position: relative; overflow: hidden; background: var(--card); border: 1.5px solid var(--border); border-radius: 18px; padding: 22px; display: flex; flex-direction: column; justify-content: space-between; transition: transform .16s, border-color .16s, box-shadow .16s; cursor: pointer; box-shadow: 0 6px 22px rgba(17, 20, 28, 0.05); }
+    .plan-card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, #11141c 0%, #f97316 55%, #fb923c 100%); }
+    .plan-card:hover { transform: translateY(-3px); border-color: rgba(249, 115, 22, 0.55); box-shadow: 0 16px 34px rgba(17, 20, 28, 0.10); }
+    .plan-card.selected { border-color: var(--accent); box-shadow: 0 16px 36px rgba(249, 115, 22, 0.20); transform: translateY(-3px); }
+    .price { font-size: 26px; font-weight: 800; color: var(--text); margin: 10px 0 4px; }
 
     /* Steps */
     .steps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 52px; }
-    .step-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
-    .step-num { display: inline-flex; width: 30px; height: 30px; border-radius: 99px; background: #0f172a; color: #fff; font-weight: 800; font-size: 13px; align-items: center; justify-content: center; margin-bottom: 10px; }
+    .step-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; transition: border-color .15s; }
+    .step-card:hover { border-color: rgba(249, 115, 22, 0.45); }
+    .step-num { display: inline-flex; width: 32px; height: 32px; border-radius: 99px; background: #11141c; color: #fb923c; border: 1.5px solid var(--accent); box-shadow: 0 4px 12px rgba(249, 115, 22, 0.18); font-weight: 800; font-size: 13px; align-items: center; justify-content: center; margin-bottom: 10px; }
 
     /* Form */
-    .form-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 20px; padding: 28px; max-width: 820px; margin: 0 auto 56px; box-shadow: 0 16px 34px rgba(15, 23, 42, 0.07); }
+    .form-card { background: var(--card); border: 1.5px solid var(--border); border-top: 3px solid var(--accent); border-radius: 20px; padding: 28px; max-width: 820px; margin: 0 auto 56px; box-shadow: 0 16px 34px rgba(17, 20, 28, 0.08); }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
     label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 5px; color: #334155; }
     input, select { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); font-size: 13.5px; font-family: inherit; background: #fff; color: var(--text); }
-    input:focus, select:focus { outline: 2px solid rgba(79, 70, 229, 0.25); border-color: var(--accent); }
+    input:focus, select:focus { outline: 2px solid rgba(249, 115, 22, 0.24); border-color: var(--accent); }
     .ok-box { padding: 20px; border-radius: 14px; background: rgba(5, 150, 105, 0.08); border: 1.5px solid rgba(5, 150, 105, 0.35); margin-top: 18px; }
 
     /* FAQ */
@@ -167,11 +171,11 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     .faq-item p { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
 
     /* Footer */
-    .site-footer { background: #070d1b; color: #cbd5e1; border-top: 1px solid rgba(56, 189, 248, 0.16); padding: 34px 20px; }
+    .site-footer { background: #0b0d13; color: #cbd5e1; border-top: 2px solid rgba(249, 115, 22, 0.28); padding: 34px 20px; }
     .footer-inner { max-width: 1180px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; font-size: 13px; }
     .footer-links { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
-    .footer-links a { color: #94a3b8; text-decoration: none; font-weight: 600; }
-    .footer-links a:hover { color: #38bdf8; }
+    .footer-links a { color: #94a3b8; text-decoration: none; font-weight: 600; transition: color .15s; }
+    .footer-links a:hover { color: #fb923c; }
 
     /* Workspace Lookup Modal */
     .ws-modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 18px; z-index: 90; }
@@ -186,7 +190,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
 </head>
 <body>
 <?php if ($isTenantHost): ?>
-  <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#070d1b;">
+  <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#0b0d13;">
     <div style="background:#fff;border-radius:20px;padding:28px;max-width:480px;width:100%;text-align:center;box-shadow:0 24px 48px rgba(0,0,0,0.3);">
       <div style="font-size:34px;margin-bottom:8px;">🏢</div>
       <h2 style="margin:0 0 8px;font-size:20px;">Anda Berada di Workspace Penyewa</h2>
@@ -209,8 +213,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         <?php if ($logoUrl !== ''): ?>
           <img src="<?= $h($logoUrl) ?>" alt="<?= $h($brandName) ?>">
         <?php else: ?>
-          <span>💼</span>
-          <span>EXRadius <span style="color:#38bdf8;">SaaS Cloud</span></span>
+          <span>EX<span style="color:#f97316;">Radius</span></span>
         <?php endif; ?>
       </a>
 
@@ -234,18 +237,18 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
       <div class="hero-grid">
         <div class="hero-copy">
           <span class="pill">✦ FULL FITUR LENGKAP SAMA DI SEMUA PAKET — PEMBEDA HANYA KAPASITAS SKALA</span>
-          <h1>Sewa Aplikasi Billing ISP dengan Database &amp; EXRadius Terisolasi</h1>
+          <h1>Sewa Aplikasi Billing ISP dengan Database &amp; <span style="color:#fb923c;">EXRadius</span> Terisolasi</h1>
           <p>Kelola PPPoE, Hotspot Voucher, Auto-Isolir MikroTik, Remote OLT Multi-Brand, Peta Topologi FTTH ODP, Payment Gateway QRIS/VA hingga Buku Kas &amp; Payroll Teknisi dalam satu platform cloud siap pakai.</p>
           <div class="hero-cta">
-            <a class="btn btn-emerald" href="#daftar" style="padding:12px 22px;font-size:14.5px;">🚀 Buat Workspace &amp; Trial Gratis</a>
+            <a class="btn btn-primary" href="#daftar" style="padding:12px 22px;font-size:14.5px;">🚀 Buat Workspace &amp; Trial Gratis</a>
             <a class="btn btn-ghost" href="#harga" style="padding:12px 20px;font-size:14.5px;">💎 Lihat 6 Pilihan Paket</a>
           </div>
         </div>
         <div class="hero-visual">
-          <img src="assets/img/exradius-hero-team.jpg?v=12.33" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
+          <img src="assets/img/exradius-hero-team.jpg?v=12.34" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
           <div class="hero-visual-cap">
             <span>⚡ Intelligence Behind Your Network</span>
-            <span class="mono" style="color:#38bdf8;">EXRadius Cloud Platform</span>
+            <span class="mono" style="color:#fb923c;">EXRadius Cloud Platform</span>
           </div>
         </div>
       </div>
@@ -332,9 +335,9 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
                data-price-yearly="<?= (int) round($pYr) ?>">
             <div>
               <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span class="mono" style="font-size:12px;font-weight:700;color:var(--accent);"><?= $h($p['code']) ?></span>
+                <span class="mono" style="font-size:12px;font-weight:700;color:var(--accent-dark);"><?= $h($p['code']) ?></span>
                 <?php if (!empty($p['badge_label'])): ?>
-                  <span style="padding:2px 8px;border-radius:99px;background:rgba(79,70,229,0.12);color:var(--accent);font-size:11px;font-weight:700;"><?= $h($p['badge_label']) ?></span>
+                  <span style="padding:2px 9px;border-radius:99px;background:rgba(249,115,22,0.12);color:var(--accent-dark);border:1px solid rgba(249,115,22,0.22);font-size:11px;font-weight:700;"><?= $h($p['badge_label']) ?></span>
                 <?php endif; ?>
               </div>
               <h3 style="margin:6px 0 4px;font-size:19px;"><?= $h($p['name']) ?></h3>
@@ -343,15 +346,15 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
                 <span class="js-plan-price">Rp <?= number_format($pMo, 0, ',', '.') ?></span>
                 <span class="js-plan-unit" style="font-size:12px;color:var(--muted);font-weight:500;">/ bln</span>
               </div>
-              <div class="js-plan-yr-save" style="display:none;font-size:11.5px;color:var(--accent-2);font-weight:700;margin-bottom:2px;">Hemat Rp <?= number_format($saveYr, 0, ',', '.') ?> per tahun dibanding bayar bulanan</div>
+              <div class="js-plan-yr-save" style="display:none;font-size:11.5px;color:var(--accent-dark);font-weight:700;margin-bottom:2px;">Hemat Rp <?= number_format($saveYr, 0, ',', '.') ?> per tahun dibanding bayar bulanan</div>
               <div style="font-size:12px;color:var(--emerald);font-weight:700;margin-bottom:10px;">Gratis Uji Coba <?= (int) $p['trial_days'] ?> Hari • Full Fitur Lengkap</div>
-              <div style="padding:12px 14px;border-radius:10px;background:#f8fafc;border:1px solid var(--border);margin-bottom:12px;">
-                <div style="font-size:11px;font-weight:800;letter-spacing:0.04em;color:var(--accent);text-transform:uppercase;margin-bottom:8px;">FITUR UTAMA:</div>
+              <div style="padding:12px 14px;border-radius:10px;background:#fffaf5;border:1px solid #fed7aa;margin-bottom:12px;">
+                <div style="font-size:11px;font-weight:800;letter-spacing:0.04em;color:var(--accent-dark);text-transform:uppercase;margin-bottom:8px;">FITUR UTAMA:</div>
                 <div style="display:flex;flex-direction:column;gap:6px;font-size:13px;color:#334155;">
-                  <div><span style="color:#4f46e5;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_routers'] ?? 0) === 0 ? '&gt; 30 Router MikroTik' : ((int) $p['max_routers'] . ' Router MikroTik') ?></div>
-                  <div><span style="color:#4f46e5;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_pppoe'] ?? 0) === 0 ? '&gt; 5.000 PPPoE/DHCP' : (number_format((int) $p['max_pppoe'], 0, ',', '.') . ' PPPoE/DHCP') ?></div>
-                  <div><span style="color:#4f46e5;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_vouchers'] ?? 0) === 0 ? '&gt; 100.000 Voucher' : (number_format((int) $p['max_vouchers'], 0, ',', '.') . ' Voucher') ?></div>
-                  <div style="font-weight:800;color:#0f172a;"><span style="color:#4f46e5;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_online_users'] ?? 0) === 0 ? '&gt; 6.000 User Online' : (number_format((int) $p['max_online_users'], 0, ',', '.') . ' User Online') ?></div>
+                  <div><span style="color:#f97316;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_routers'] ?? 0) === 0 ? '&gt; 30 Router MikroTik' : ((int) $p['max_routers'] . ' Router MikroTik') ?></div>
+                  <div><span style="color:#f97316;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_pppoe'] ?? 0) === 0 ? '&gt; 5.000 PPPoE/DHCP' : (number_format((int) $p['max_pppoe'], 0, ',', '.') . ' PPPoE/DHCP') ?></div>
+                  <div><span style="color:#f97316;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_vouchers'] ?? 0) === 0 ? '&gt; 100.000 Voucher' : (number_format((int) $p['max_vouchers'], 0, ',', '.') . ' Voucher') ?></div>
+                  <div style="font-weight:800;color:#11141c;"><span style="color:#f97316;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_online_users'] ?? 0) === 0 ? '&gt; 6.000 User Online' : (number_format((int) $p['max_online_users'], 0, ',', '.') . ' User Online') ?></div>
                 </div>
               </div>
               <ul style="padding-left:18px;margin:0 0 16px;font-size:12.5px;color:#334155;">
@@ -425,7 +428,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
           <div>
             <label for="slugInput">Subdomain / Slug Akses *</label>
             <input id="slugInput" class="mono" name="slug" required placeholder="sirnajaya" pattern="[a-zA-Z0-9_-]{3,32}" title="3-32 karakter huruf, angka, garis bawah, atau strip">
-            <div id="slugDomainPreview" class="mono" style="font-size:11.5px;color:var(--accent);margin-top:4px;">
+            <div id="slugDomainPreview" class="mono" style="font-size:11.5px;color:var(--accent-dark);margin-top:4px;">
               <?= $effectiveDomain !== '' ? "🌐 Alamat akses: {$proto}://[subdomain]." . $h($effectiveDomain) : '🔗 Mode uji lokal: ./?tenant=[subdomain]' ?>
             </div>
           </div>
@@ -513,7 +516,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
       <form id="wsFinderForm">
         <label for="wsSlugInput">Subdomain / Slug ISP *</label>
         <input id="wsSlugInput" class="mono" required placeholder="Contoh: sirnajaya" pattern="[a-zA-Z0-9_-]{3,32}">
-        <div id="wsTargetPreview" class="mono" style="font-size:11.5px;color:var(--accent);margin:6px 0 14px;">-</div>
+        <div id="wsTargetPreview" class="mono" style="font-size:11.5px;color:var(--accent-dark);margin:6px 0 14px;">-</div>
         <div style="display:flex;gap:8px;justify-content:flex-end;">
           <button type="button" class="btn btn-outline-dark" id="btnCancelWsModal">Batal</button>
           <button type="submit" class="btn btn-primary">Buka Workspace →</button>
