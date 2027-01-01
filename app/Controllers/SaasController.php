@@ -112,6 +112,20 @@ class SaasController
         }
     }
 
+    public function deletePlan(array $actor): never
+    {
+        $this->requireLandlordOwner($actor);
+        try {
+            $in = Response::input();
+            $id = (int) ($in['id'] ?? 0);
+            $this->saas->deletePlan($id);
+            $this->auth->audit((int) $actor['id'], $actor['full_name'], 'SAAS_PLAN_DELETE', "Menghapus paket sewa SaaS #{$id}", 'saas_plan', $id);
+            Response::ok(null, 'Paket sewa SaaS berhasil dihapus.');
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 400);
+        }
+    }
+
     public function createInvoice(array $actor): never
     {
         $this->requireLandlordOwner($actor);

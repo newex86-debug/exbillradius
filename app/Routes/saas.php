@@ -23,6 +23,7 @@ return static function (Router $router): void {
     $router->authRoute('saas_tenant_status', fn (Container $c, array $actor) => $c->get('saasCtrl')->setTenantStatus($actor));
     $router->authRoute('saas_tenant_delete', fn (Container $c, array $actor) => $c->get('saasCtrl')->deleteTenant(Router::idParam(), $actor));
     $router->authRoute('saas_plan_save', fn (Container $c, array $actor) => $c->get('saasCtrl')->savePlan($actor));
+    $router->authRoute('saas_plan_delete', fn (Container $c, array $actor) => $c->get('saasCtrl')->deletePlan($actor));
     $router->authRoute('saas_invoice_create', fn (Container $c, array $actor) => $c->get('saasCtrl')->createInvoice($actor));
     $router->authRoute('saas_invoice_pay', fn (Container $c, array $actor) => $c->get('saasCtrl')->payInvoice($actor));
     $router->authRoute('saas_invoice_reject', fn (Container $c, array $actor) => $c->get('saasCtrl')->rejectInvoice($actor));

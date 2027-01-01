@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.03';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.04';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE
@@ -17,6 +17,10 @@ let _saasFinFilters = {
 };
 let _saasFinCache = null;
 let _saasCache = { stats: {}, tenants: [], plans: [], invoices: [], calc_config: {}, domain_config: {}, billing_cycle_config: {}, payment_gateway_config: {}, context: {} };
+
+const fmtRouterSpec = (v) => Number(v || 0) === 0 ? 'Lebih dari 30 NAS' : `${Number(v).toLocaleString('id-ID')} Slot MIKROTIK(NAS)`;
+const fmtStorageSpec = (v) => Number(v || 0) === 0 ? 'Lebih dari 100.000 username' : `${Number(v).toLocaleString('id-ID')} Storage Username`;
+const fmtOnlineSpec = (v) => Number(v || 0) === 0 ? 'Lebih dari 7.200 online' : `${Number(v).toLocaleString('id-ID')} Online HS/PPP`;
 
 function buildSaasFinUrl(base) {
   const sp = new URLSearchParams({
@@ -236,9 +240,9 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                     ${fmtRp(price)} <span class="text-muted" style="font-size:11px;font-weight:500;">/ ${isYr ? 'tahun' : 'bulan'}</span>
                   </div>
                   <div style="padding:10px 12px;border-radius:10px;background:var(--bg-card);border:1px solid var(--border);margin-bottom:8px;font-size:12px;">
-                    <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span class="text-muted">Router / NAS</span><b class="mono" style="color:var(--emerald);">${Number(p.max_routers || 0) === 0 ? 'Unlimited' : `${fmtLim(p.max_routers)} Slot MIKROTIK(NAS)`}</b></div>
-                    <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span class="text-muted">Storage akun</span><b class="mono" style="color:var(--emerald);">${Number(p.max_storage_accounts || 0) === 0 ? 'Unlimited' : `${fmtLim(p.max_storage_accounts)} Storage Username`}</b></div>
-                    <div style="display:flex;justify-content:space-between;"><span class="text-muted">User online</span><b class="mono" style="color:var(--emerald);">${Number(p.max_online_users || 0) === 0 ? 'Unlimited' : `${fmtLim(p.max_online_users)} Online HS/PPP`}</b></div>
+                    <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span class="text-muted">Router / NAS</span><b class="mono" style="color:var(--emerald);">${fmtRouterSpec(p.max_routers)}</b></div>
+                    <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span class="text-muted">Storage akun</span><b class="mono" style="color:var(--emerald);">${fmtStorageSpec(p.max_storage_accounts)}</b></div>
+                    <div style="display:flex;justify-content:space-between;"><span class="text-muted">User online</span><b class="mono" style="color:var(--emerald);">${fmtOnlineSpec(p.max_online_users)}</b></div>
                   </div>
                   <div class="text-muted" style="font-size:11px;margin-bottom:6px;">✓ Full Fitur Lengkap Sama + Unlimited Staff</div>
                   ${!p.can_fit ? `
@@ -445,9 +449,9 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                 <div class="mono text-muted" style="font-size:11px;margin-top:2px;">Tahunan: ${fmtRp(p.price_yearly)} • Trial ${p.trial_days} hari</div>
               </div>
               <div style="padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.45);border:1px solid var(--border);margin-bottom:10px;font-size:12px;">
-                <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;"><span class="text-muted">Router / NAS</span><b class="mono" style="color:var(--emerald);">${Number(p.max_routers || 0) === 0 ? 'Unlimited' : `${fmtLim(p.max_routers)} Slot MIKROTIK(NAS)`}</b></div>
-                <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;"><span class="text-muted">Storage akun</span><b class="mono" style="color:var(--emerald);">${Number(p.max_storage_accounts || 0) === 0 ? 'Unlimited' : `${fmtLim(p.max_storage_accounts)} Storage Username`}</b></div>
-                <div style="display:flex;justify-content:space-between;gap:8px;"><span class="text-muted">User online</span><b class="mono" style="color:var(--emerald);">${Number(p.max_online_users || 0) === 0 ? 'Unlimited' : `${fmtLim(p.max_online_users)} Online HS/PPP`}</b></div>
+                <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;"><span class="text-muted">Router / NAS</span><b class="mono" style="color:var(--emerald);">${fmtRouterSpec(p.max_routers)}</b></div>
+                <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;"><span class="text-muted">Storage akun</span><b class="mono" style="color:var(--emerald);">${fmtStorageSpec(p.max_storage_accounts)}</b></div>
+                <div style="display:flex;justify-content:space-between;gap:8px;"><span class="text-muted">User online</span><b class="mono" style="color:var(--emerald);">${fmtOnlineSpec(p.max_online_users)}</b></div>
               </div>
               ${(Number(p.max_pppoe || 0) > 0 || Number(p.max_hotspot || 0) > 0 || Number(p.max_vouchers || 0) > 0) ? `
                 <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;">
@@ -460,7 +464,10 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                 ${(p.features || []).map(f => `<li>${esc(f)}</li>`).join('')}
               </ul>
             </div>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openSaasPlanModalById(${p.id})">✎ Edit Paket &amp; Kuota</button>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-ghost btn-sm" style="flex:1;" onclick="Views.openSaasPlanModalById(${p.id})">✎ Edit Paket &amp; Kuota</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteSaasPlan(${p.id}, '${escJs(p.name)}')" title="Hapus Paket">✕</button>
+            </div>
           </div>
         `).join('')}
       </div>
@@ -2649,6 +2656,15 @@ function openSaasPlanModalById(id) {
   if (p) openSaasPlanModal(p);
 }
 
+async function deleteSaasPlan(id, name) {
+  if (!confirm(`Hapus paket sewa "${name}"?`)) return;
+  try {
+    const res = await api('saas_plan_delete', { method: 'POST', body: { id } });
+    toast(res.message || 'Paket dihapus.', 'warning');
+    navigate('saas_manager');
+  } catch (err) { toast(err.message, 'error'); }
+}
+
 function openSaasInvoiceModal(preselectTenantId = null) {
   const tenants = _saasCache.tenants || [];
   openModal('Terbitkan Tagihan Sewa Tenant SaaS', `
@@ -2804,6 +2820,7 @@ export const exportsMap = {
   deleteSaasTenant,
   openSaasPlanModal,
   openSaasPlanModalById,
+  deleteSaasPlan,
   openSaasInvoiceModal,
   paySaasInvoice,
   cancelSaasInvoice,

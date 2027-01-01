@@ -195,9 +195,9 @@ class SaasService
 
         $tagline = trim((string) ($in['tagline'] ?? ''));
         if ($tagline === '') {
-            $rTxt = $maxRouters === 0 ? 'Unlimited Slot MIKROTIK(NAS)' : ($maxRouters . ' Slot MIKROTIK(NAS)');
-            $sTxt = $maxStorage === 0 ? 'Unlimited Storage Username' : (number_format($maxStorage, 0, ',', '.') . ' Storage Username');
-            $oTxt = $maxOnline === 0 ? 'Unlimited Online HS/PPP' : (number_format($maxOnline, 0, ',', '.') . ' Online HS/PPP');
+            $rTxt = $maxRouters === 0 ? 'Lebih dari 30 NAS' : ($maxRouters . ' Slot MIKROTIK(NAS)');
+            $sTxt = $maxStorage === 0 ? 'Lebih dari 100.000 username' : (number_format($maxStorage, 0, ',', '.') . ' Storage Username');
+            $oTxt = $maxOnline === 0 ? 'Lebih dari 7.200 online' : (number_format($maxOnline, 0, ',', '.') . ' Online HS/PPP');
             $tagline = "{$rTxt} • {$sTxt} • {$oTxt}";
         }
 
@@ -232,6 +232,23 @@ class SaasService
         $data['created_at'] = date('Y-m-d H:i:s');
         $newId = $this->landlord->insert('saas_plans', $data);
         return ['id' => $newId];
+    }
+
+    public function deletePlan(int $id): void
+    {
+        $plan = $this->landlord->queryOne('SELECT id, code, name FROM saas_plans WHERE id = :id', [':id' => $id]);
+        if (!$plan) {
+            throw new \RuntimeException('Paket sewa SaaS tidak ditemukan.');
+        }
+        $totalPlans = (int) ($this->landlord->queryOne('SELECT COUNT(*) AS c FROM saas_plans')['c'] ?? 0);
+        if ($totalPlans <= 1) {
+            throw new \RuntimeException('Minimal 1 paket sewa SaaS harus tetap tersedia.');
+        }
+        $usedTenants = (int) ($this->landlord->queryOne('SELECT COUNT(*) AS c FROM saas_tenants WHERE plan_id = :pid', [':pid' => $id])['c'] ?? 0);
+        if ($usedTenants > 0) {
+            throw new \RuntimeException("Paket '{$plan['name']}' sedang digunakan oleh {$usedTenants} penyewa. Pindahkan penyewa ke paket lain terlebih dahulu atau nonaktifkan tampilannya.");
+        }
+        $this->landlord->execute('DELETE FROM saas_plans WHERE id = :id', [':id' => $id]);
     }
 
     public function saveTenant(array $in): array
