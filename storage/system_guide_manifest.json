@@ -1,17 +1,37 @@
 {
-    "app_version": "12.21",
+    "app_version": "12.22",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 15:40:49",
-    "fingerprint": "866cbf0cad89",
-    "latest_mtime": "2027-01-01 15:40:47",
+    "generated_at": "2027-01-01 15:45:49",
+    "fingerprint": "e5079f0d41e9",
+    "latest_mtime": "2027-01-01 15:45:47",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.21",
-        "biller_ppob": "v12.21"
+        "customer_billing": "v12.22",
+        "biller_ppob": "v12.22"
     },
     "commits": [
+        {
+            "hash": "e1c7bbe",
+            "version": "",
+            "date": "2027-01-01 15:42",
+            "title": "v12.21: add default Sales / Marketing RBAC role and sync across staff, payroll & PSB",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Controllers/OperationsController.php",
+                "app/Core/Auth.php",
+                "app/Core/Schema.php",
+                "app/Services/PayrollService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js"
+            ]
+        },
         {
             "hash": "e444b19",
             "version": "",
@@ -287,26 +307,6 @@
             ],
             "changed_files": [
                 "assets/css/nexabill.css",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "202b3a3",
-            "version": "",
-            "date": "2027-01-01 12:18",
-            "title": "v12.06: Sinkronkan Kalkulator/Penentu Kuota & perbaiki kontras Light Mode Paket Sewa SaaS",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Services/SaasService.php",
                 "assets/js/views.js",
                 "assets/js/views/biller_master.js",
                 "assets/js/views/bookings.js",

@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.21';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.22';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE
@@ -160,10 +160,12 @@ function computeSaasVpsCapacity(spec = {}, opts = {}) {
   const diskMaxTenants = Math.max(2, Math.floor((usableDiskGb * 1024) / 450));
 
   const safeOnline = Math.max(200, Math.min(cpuMaxOnline, ramMaxOnline));
-  const safeTenants = Math.max(2, Math.min(cpuMaxTenants, ramMaxTenants, diskMaxTenants));
+  const onlineMaxTenants = Math.max(1, Math.floor(safeOnline / avgConcurrentPerTenant));
+  const safeTenants = Math.max(1, Math.min(cpuMaxTenants, ramMaxTenants, diskMaxTenants, onlineMaxTenants));
 
   let bottleneck = 'RAM';
-  if (cpuMaxTenants <= ramMaxTenants && cpuMaxTenants <= diskMaxTenants) bottleneck = 'CPU';
+  if (onlineMaxTenants <= ramMaxTenants && onlineMaxTenants <= cpuMaxTenants && onlineMaxTenants <= diskMaxTenants) bottleneck = 'User Online';
+  else if (cpuMaxTenants <= ramMaxTenants && cpuMaxTenants <= diskMaxTenants) bottleneck = 'CPU';
   else if (diskMaxTenants <= ramMaxTenants && diskMaxTenants <= cpuMaxTenants) bottleneck = 'Storage NVMe';
 
   const cpuUsedPct = Math.round(((simTenants / Math.max(1, cpuMaxTenants)) * 55 + (simConcurrent / Math.max(1, cpuMaxOnline)) * 45));
@@ -712,6 +714,40 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
           <div id="calcBarProfit" style="width:0%;background:#10b981;transition:width .25s;"></div>
         </div>
         <div id="calcAdvisorBox" style="font-size:12.5px;line-height:1.55;"></div>
+      </div>
+
+      <!-- TABEL RINGKASAN ALA EXCEL: MODAL, SEWA, MARGIN & KAPASITAS VPS -->
+      <div class="card" style="padding:14px 16px;margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+          <div>
+            <b style="font-size:14.5px;">📊 Tabel Ringkasan Bisnis per Paket (Modal, Harga Sewa, Margin &amp; Kapasitas VPS)</b>
+            <div class="text-muted mono" id="calcExcelSpecStrip" style="font-size:11.5px;margin-top:2px;">Memuat spesifikasi VPS...</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-ghost btn-sm" id="btnCalcCopyTsv" title="Salin tabel agar bisa langsung Ctrl+V ke Microsoft Excel / Google Sheets">📋 Salin ke Excel</button>
+            <button type="button" class="btn btn-emerald btn-sm" id="btnCalcExportCsv" title="Unduh tabel dalam format file Excel (.csv)">📥 Download Excel (.csv)</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="saas-excel-tbl" id="calcExcelTable">
+            <thead>
+              <tr>
+                <th>NO</th>
+                <th>PAKET SEWA</th>
+                <th class="text-center">KAPASITAS 1× VPS</th>
+                <th class="text-right">MODAL / PENYEWA</th>
+                <th class="text-right">HARGA SEWA / BLN</th>
+                <th class="text-right">MARGIN / PENYEWA</th>
+                <th class="text-center">QTY</th>
+                <th class="text-right">TOTAL MODAL / BLN</th>
+                <th class="text-right">TOTAL SEWA / BLN</th>
+                <th class="text-right">UNTUNG BERSIH / BLN</th>
+              </tr>
+            </thead>
+            <tbody id="calcExcelTbody"></tbody>
+            <tfoot id="calcExcelTfoot"></tfoot>
+          </table>
+        </div>
       </div>
 
       <div class="saas-calc-grid">
@@ -2491,8 +2527,9 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
       }
     }
 
-    // Per-tier HPP & margin badge synced directly in Langkah 2 table
-    plans.forEach(p => {
+    // Per-tier HPP, margin badge & Excel summary rows synced directly
+    const excelRows = [];
+    plans.forEach((p, idx) => {
       const code = p.code;
       const qty = c.counts_by_code[code] || 0;
       const pr = c.price_by_code[code] || 0;
@@ -2510,7 +2547,88 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
         const prefix = tierUnitNet < 0 ? '✕' : (tierMargin < 50 ? '▲' : '✓');
         mEl.innerHTML = `<span class="badge ${bCls} mono" title="Estimasi HPP modal ±${fmtRp(tierUnitCost)}/unit • Untung ±${fmtRp(tierUnitNet)}/unit">${prefix} ${tierMargin.toFixed(0)}%</span><div class="text-muted" style="font-size:10px;margin-top:2px;">HPP ${fmtRp(tierUnitCost)}</div>`;
       }
+      const tierConc = Math.max(50, Math.round(w * (c.online_concurrency_pct / 100)));
+      const tierVps = computeSaasVpsCapacity(c.vps_spec, {
+        hasDedicatedRadius: c.vps_radius_cost > 0,
+        avgConcurrentPerTenant: tierConc,
+      });
+      excelRows.push({
+        no: idx + 1,
+        name: p.name,
+        code,
+        rShort: Number(p.max_routers || 0) === 0 ? '>30' : p.max_routers,
+        ppShort: Number(p.max_pppoe || 0) === 0 ? '>5rb' : fmtNumId(p.max_pppoe),
+        vShort: Number(p.max_vouchers || 0) === 0 ? '>100rb' : `${Math.round(Number(p.max_vouchers) / 1000)}rb`,
+        oShort: Number(p.max_online_users || 0) === 0 ? '>6rb' : fmtNumId(p.max_online_users),
+        capPerVps: tierVps.safeTenants,
+        capBottleneck: tierVps.bottleneck,
+        unitCost: tierUnitCost,
+        unitPrice: effPr,
+        unitNet: tierUnitNet,
+        marginPctRow: tierMargin,
+        qty,
+        rowCostTotal: qty * tierUnitCost,
+        rowRevTotal: qty * effPr,
+        rowNetTotal: qty * tierUnitNet,
+      });
     });
+
+    const totalVpsNeeded = 1 + scaleNodes;
+    const exSpecEl = document.getElementById('calcExcelSpecStrip');
+    if (exSpecEl) {
+      exSpecEl.textContent = `Spec Aktif: ${vpsCap.cpu} vCPU • ${vpsCap.ram} GB RAM • ${vpsCap.disk} GB NVMe (Biaya VPS ${fmtRp(c.vps_app_cost)}/bln) → 1× VPS muat ±${vpsCap.safeTenants} penyewa campuran / ${fmtNumId(vpsCap.safeOnline)} online (Kebutuhan simulasi: ${totalVpsNeeded}× VPS)`;
+    }
+    const exBody = document.getElementById('calcExcelTbody');
+    if (exBody) {
+      exBody.innerHTML = excelRows.map(rw => {
+        const mCls = rw.unitNet < 0 ? 'badge-danger' : (rw.marginPctRow < 50 ? 'badge-warning' : 'badge-success');
+        const netColor = rw.rowNetTotal >= 0 ? 'var(--emerald)' : 'var(--rose)';
+        const unitNetColor = rw.unitNet >= 0 ? 'var(--emerald)' : 'var(--rose)';
+        return `
+          <tr>
+            <td class="mono text-center text-muted">${rw.no}</td>
+            <td>
+              <b>${esc(rw.name)}</b>
+              <div class="mono text-muted" style="font-size:10px;">${rw.rShort} Rtr • ${rw.ppShort} PPP • ${rw.vShort} Vcr • ${rw.oShort} Onl</div>
+            </td>
+            <td class="text-center mono">
+              <span class="badge badge-info">±${rw.capPerVps} penyewa</span>
+              <div class="text-muted" style="font-size:9.5px;margin-top:2px;">Batas: ${esc(rw.capBottleneck)}</div>
+            </td>
+            <td class="text-right mono">${fmtRp(rw.unitCost)}</td>
+            <td class="text-right mono" style="font-weight:700;">${fmtRp(rw.unitPrice)}</td>
+            <td class="text-right mono">
+              <span style="font-weight:700;color:${unitNetColor};">${fmtRp(rw.unitNet)}</span>
+              <span class="badge ${mCls}" style="font-size:9.5px;padding:1px 5px;margin-left:4px;">${rw.marginPctRow.toFixed(0)}%</span>
+            </td>
+            <td class="text-center mono"><b>${rw.qty}</b></td>
+            <td class="text-right mono text-muted">${fmtRp(rw.rowCostTotal)}</td>
+            <td class="text-right mono" style="font-weight:700;color:var(--accent);">${fmtRp(rw.rowRevTotal)}</td>
+            <td class="text-right mono" style="font-weight:800;color:${netColor};">${fmtRp(rw.rowNetTotal)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+    const exFoot = document.getElementById('calcExcelTfoot');
+    if (exFoot) {
+      const totNetColor = netProfit >= 0 ? 'var(--emerald)' : 'var(--rose)';
+      const avgNetUnit = totalTenants > 0 ? (netProfit / totalTenants) : 0;
+      exFoot.innerHTML = `
+        <tr>
+          <td class="text-center mono">∑</td>
+          <td>TOTAL / RATA-RATA (${totalTenants} penyewa)</td>
+          <td class="text-center mono">${scaleNodes > 0 ? `±${vpsCap.safeTenants}/VPS (Perlu ${totalVpsNeeded}×)` : `±${vpsCap.safeTenants} penyewa / 1× VPS`}</td>
+          <td class="text-right mono">${fmtRp(unitCost)} <span class="text-muted" style="font-size:9.5px;font-weight:500;">(avg)</span></td>
+          <td class="text-right mono">${fmtRp(arpu)} <span class="text-muted" style="font-size:9.5px;font-weight:500;">(avg)</span></td>
+          <td class="text-right mono" style="color:${totNetColor};">${fmtRp(avgNetUnit)} (${marginPct.toFixed(1)}%)</td>
+          <td class="text-center mono">${totalTenants}</td>
+          <td class="text-right mono" style="color:var(--gold);">${fmtRp(totalOpex)}</td>
+          <td class="text-right mono" style="color:var(--accent);">${fmtRp(rawRevenue)}</td>
+          <td class="text-right mono" style="color:${totNetColor};">${fmtRp(netProfit)}</td>
+        </tr>
+      `;
+    }
+    rootEl._lastExcelSheet = { vpsCap, totalVpsNeeded, c, rows: excelRows, totals: { totalTenants, unitCost, arpu, marginPct, totalOpex, rawRevenue, netProfit } };
 
     const lrEl = document.getElementById('calcLoadRouters');
     const lpEl = document.getElementById('calcLoadPppoe');
@@ -2521,7 +2639,6 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     if (lpEl) lpEl.textContent = `${fmtNumId(totalPppoeSold)}${hasUnlimitedTenant ? '+' : ''}`;
     if (lvEl) lvEl.textContent = `${fmtNumId(totalVouchersSold)}${hasUnlimitedTenant ? '+' : ''}`;
     if (loEl) loEl.textContent = `${fmtNumId(scaleInfo.effConcurrent)} (~${c.online_concurrency_pct}% dr ${fmtNumId(totalOnlineSold)}${hasUnlimitedTenant ? '+' : ''})`;
-    const totalVpsNeeded = 1 + scaleNodes;
     if (lnEl) lnEl.textContent = scaleNodes > 0 ? `${totalVpsNeeded}× VPS (+${scaleNodes} tambahan / ${scaleInfo.trigger})` : '1× VPS Utama (Cukup)';
 
     const vpsVerEl = document.getElementById('calcVpsVerdict');
@@ -2642,6 +2759,48 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
   };
 
   renderExtraExpenses();
+  const buildCalcSpreadsheetLines = (sep = '\t') => {
+    const sh = rootEl._lastExcelSheet;
+    if (!sh) return '';
+    const q = (v) => sep === ',' ? `"${String(v ?? '').replace(/"/g, '""')}"` : String(v ?? '').replace(/\t|\n/g, ' ');
+    const header = ['No', 'Paket Sewa', 'Kapasitas 1x VPS (Penyewa)', 'Modal / Penyewa', 'Harga Sewa / Bln', 'Untung / Penyewa', 'Margin (%)', 'Qty', 'Total Modal / Bln', 'Total Sewa / Bln', 'Total Untung / Bln'];
+    const lines = [
+      [`Spec VPS: ${sh.vpsCap.cpu} vCPU / ${sh.vpsCap.ram} GB RAM / ${sh.vpsCap.disk} GB NVMe (Muat ±${sh.vpsCap.safeTenants} penyewa campuran / ${sh.vpsCap.safeOnline} online | Butuh ${sh.totalVpsNeeded}x VPS)`].map(q).join(sep),
+      header.map(q).join(sep),
+      ...sh.rows.map(rw => [
+        rw.no, rw.name, rw.capPerVps, Math.round(rw.unitCost), Math.round(rw.unitPrice),
+        Math.round(rw.unitNet), rw.marginPctRow.toFixed(1), rw.qty,
+        Math.round(rw.rowCostTotal), Math.round(rw.rowRevTotal), Math.round(rw.rowNetTotal),
+      ].map(q).join(sep)),
+      [
+        'TOTAL', 'Semua Paket', sh.vpsCap.safeTenants, Math.round(sh.totals.unitCost), Math.round(sh.totals.arpu),
+        Math.round(sh.totals.totalTenants > 0 ? sh.totals.netProfit / sh.totals.totalTenants : 0),
+        sh.totals.marginPct.toFixed(1), sh.totals.totalTenants,
+        Math.round(sh.totals.totalOpex), Math.round(sh.totals.rawRevenue), Math.round(sh.totals.netProfit),
+      ].map(q).join(sep),
+    ];
+    return lines.join('\n');
+  };
+  document.getElementById('btnCalcCopyTsv')?.addEventListener('click', async () => {
+    const txt = buildCalcSpreadsheetLines('\t');
+    if (!txt) return;
+    try {
+      await navigator.clipboard.writeText(txt);
+      toast('Tabel disalin! Langsung tempel (Ctrl+V) di Microsoft Excel atau Google Sheets.', 'success');
+    } catch (_) {
+      copyCode(txt);
+    }
+  });
+  document.getElementById('btnCalcExportCsv')?.addEventListener('click', () => {
+    const csv = '\uFEFF' + buildCalcSpreadsheetLines(',');
+    if (!csv) return;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `kalkulator-margin-saas-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  });
   document.getElementById('btnCalcAddExpense')?.addEventListener('click', () => {
     extraExpenses.push({ name: 'Biaya Lainnya', type: 'fixed_monthly', amount: 100000 });
     renderExtraExpenses();

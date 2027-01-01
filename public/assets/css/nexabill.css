@@ -6473,6 +6473,38 @@ table.psb-table .psb-addr {
 .saas-calc-tbl td {
   padding: 7px 6px !important;
 }
+.saas-excel-tbl {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+  border: 1px solid var(--border-strong);
+}
+.saas-excel-tbl th,
+.saas-excel-tbl td {
+  border: 1px solid var(--border);
+  padding: 8px 10px !important;
+  vertical-align: middle;
+}
+.saas-excel-tbl thead th {
+  background: var(--bg-elevated);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.saas-excel-tbl tbody tr:nth-child(even) {
+  background: rgba(148, 163, 184, 0.04);
+}
+.saas-excel-tbl tbody tr:hover {
+  background: rgba(59, 130, 246, 0.06);
+}
+.saas-excel-tbl tfoot td {
+  background: var(--bg-elevated);
+  border-top: 2px solid var(--border-strong);
+  font-weight: 800;
+}
 .saas-tab-btn:hover {
   background: var(--bg-card);
   color: var(--text-primary);
