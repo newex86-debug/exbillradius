@@ -1,18 +1,37 @@
 {
-    "app_version": "12.28",
+    "app_version": "12.29",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 22:51:44",
-    "fingerprint": "ea1f9bafeec8",
-    "latest_mtime": "2027-01-01 22:51:42",
+    "generated_at": "2027-01-01 22:56:04",
+    "fingerprint": "630e46ebc870",
+    "latest_mtime": "2027-01-01 22:56:01",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.28",
-        "biller_ppob": "v12.28",
-        "system_core": "v12.28"
+        "customer_billing": "v12.29",
+        "biller_ppob": "v12.29"
     },
     "commits": [
+        {
+            "hash": "387ff80",
+            "version": "",
+            "date": "2027-01-01 22:52",
+            "title": "v12.28: add EXRadius team illustration to Hero section and polish navbar contrast & layout",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Views/saas_website.php",
+                "assets/img/exradius-hero-team.jpg",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js"
+            ]
+        },
         {
             "hash": "d937df2",
             "version": "",
@@ -293,26 +312,6 @@
                 "assets/js/views/bookings.js",
                 "assets/js/views/customer_billing.js",
                 "assets/js/views/customer_monitor.js"
-            ]
-        },
-        {
-            "hash": "29c328d",
-            "version": "",
-            "date": "2027-01-01 13:31",
-            "title": "v12.13: tambahkan Kalkulator Spesifikasi VPS Sewa (vCPU, RAM, NVMe, BW) & kapasitas penyewa otomatis",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Services/SaasService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
             ]
         }
     ]
