@@ -1,17 +1,37 @@
 {
-    "app_version": "12.35",
+    "app_version": "12.36",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-02 00:41:46",
-    "fingerprint": "bed203e9c83d",
-    "latest_mtime": "2027-01-02 00:41:43",
+    "generated_at": "2027-01-02 00:47:56",
+    "fingerprint": "0cbee5420a37",
+    "latest_mtime": "2027-01-02 00:47:49",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.35",
-        "biller_ppob": "v12.35"
+        "customer_billing": "v12.36",
+        "biller_ppob": "v12.36"
     },
     "commits": [
+        {
+            "hash": "c8d3164",
+            "version": "",
+            "date": "2027-01-02 00:41",
+            "title": "v12.35: refine hero title and tighten website typography scale",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "6b6911f",
             "version": "",
@@ -290,26 +310,6 @@
                 "assets/js/views/biller_master.js",
                 "assets/js/views/bookings.js",
                 "assets/js/views/customer_billing.js"
-            ]
-        },
-        {
-            "hash": "e444b19",
-            "version": "",
-            "date": "2027-01-01 15:28",
-            "title": "v12.20: sync SaaS VPS capacity calculator and simplify UI",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Services/SaasService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
             ]
         }
     ]

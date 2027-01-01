@@ -227,7 +227,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
 
       <div class="nav-actions">
         <button type="button" class="btn btn-ghost btn-sm" id="btnOpenWorkspaceFinder">🔑 Masuk Workspace ISP</button>
-        <a class="btn btn-primary btn-sm" href="./?panel=1">Panel Owner / Login</a>
+        <a class="btn btn-primary btn-sm" href="./?panel=1">Login</a>
       </div>
     </div>
   </header>
@@ -245,7 +245,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
           </div>
         </div>
         <div class="hero-visual">
-          <img src="assets/img/exradius-hero-team.jpg?v=12.35" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
+          <img src="assets/img/exradius-hero-team.jpg?v=12.36" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
           <div class="hero-visual-cap">
             <span>⚡ Intelligence Behind Your Network</span>
             <span class="mono" style="color:#fb923c;">EXRadius Cloud Platform</span>
@@ -495,7 +495,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
       <div class="footer-links">
         <a href="#fitur">Fitur</a>
         <a href="#harga">Harga</a>
-        <a href="./?panel=1">Panel Owner</a>
+        <a href="./?panel=1">Login</a>
         <a href="portal.php" target="_blank" rel="noopener">Portal Pelanggan</a>
         <a href="reseller.php" target="_blank" rel="noopener">Portal Mitra</a>
         <?php if ($waHref !== ''): ?>
