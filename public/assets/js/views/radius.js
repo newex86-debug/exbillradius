@@ -1,4 +1,4 @@
-import { api, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=12.13';
+import { api, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=12.14';
 
 // =========================================================================
 // EXRADIUS & MIKROTIK MANAGEMENT SUITE (NAS, SCRIPT, ROUTERS, ONLINE, LOGS)

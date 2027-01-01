@@ -427,12 +427,13 @@ class BillingService
             return $applied;
         }
         $cid = (int) $ctx['customer_id'];
+        $radInfo = $this->syncCustomerRadiusState($cid, 'active', 'Lunas / Auto Un-Isolir', true);
         $this->db->update('customers', [
             'is_online'       => 1,
             'current_rx_mbps' => $ctx['rx'],
             'current_tx_mbps' => $ctx['tx'],
         ], 'id = :id', [':id' => $cid]);
-        $applied['mikrotik_sync'] = 'Status layanan diaktifkan kembali (DB)';
+        $applied['mikrotik_sync'] = $radInfo['note'] ?? 'Status layanan & EXRadius diaktifkan kembali';
         return $applied;
     }
 
@@ -1227,6 +1228,8 @@ class BillingService
             'isolated_at' => date('Y-m-d H:i:s'),
         ], 'id = :id', [':id' => $customerId]);
 
+        $radInfo = $this->syncCustomerRadiusState($customerId, 'isolated', $reason, true);
+
         $latestInv = $this->db->queryOne(
             "SELECT * FROM invoices WHERE customer_id = :cid AND status != 'paid' ORDER BY due_date ASC LIMIT 1",
             [':cid' => $customerId]
@@ -1250,7 +1253,7 @@ class BillingService
             $customerId
         );
 
-        return ['ok' => true, 'customer' => $customer['full_name'], 'mikrotik' => 'Status pelanggan diubah ke Isolir'];
+        return ['ok' => true, 'customer' => $customer['full_name'], 'mikrotik' => $radInfo['note'] ?? 'Status & EXRadius diubah ke Isolir'];
     }
 
     public function activateCustomer(int $customerId, array $actor): array
@@ -1262,6 +1265,8 @@ class BillingService
         if (!$customer) {
             throw new \RuntimeException('Pelanggan tidak ditemukan.');
         }
+
+        $radInfo = $this->syncCustomerRadiusState($customerId, 'active', 'Aktivasi / Un-Isolir Layanan', true);
 
         $rx = round(max(8, ((float) ($customer['speed_down_mbps'] ?? 50)) * 0.52), 2);
         $tx = round(max(3, ((float) ($customer['speed_up_mbps'] ?? 20)) * 0.38), 2);
@@ -1282,7 +1287,75 @@ class BillingService
             $customerId
         );
 
-        return ['ok' => true, 'customer' => $customer['full_name'], 'mikrotik' => 'Status pelanggan diaktifkan'];
+        return ['ok' => true, 'customer' => $customer['full_name'], 'mikrotik' => $radInfo['note'] ?? 'Status & EXRadius pelanggan diaktifkan'];
+    }
+
+    /**
+     * Synchronize customer isolation/suspension/active state to FreeRADIUS SQL tables and fire CoA PoD UDP 3799.
+     */
+    public function syncCustomerRadiusState(int $customerId, string $targetState, string $reason = '', bool $sendCoa = true): array
+    {
+        $c = $this->db->queryOne(
+            'SELECT c.id, c.pppoe_username, c.pppoe_password, c.bonus_hotspot_enabled, c.bonus_hotspot_username, c.bonus_hotspot_password,
+                    p.mikrotik_profile, p.code AS pkg_code, r.isolir_profile
+             FROM customers c
+             LEFT JOIN packages p ON p.id = c.package_id
+             LEFT JOIN routers r ON r.id = c.router_id
+             WHERE c.id = :id',
+            [':id' => $customerId]
+        );
+        if (!$c) {
+            return ['ok' => false, 'note' => 'Pelanggan tidak ditemukan'];
+        }
+
+        $activeGrp = trim((string) ($c['mikrotik_profile'] ?? '')) ?: (trim((string) ($c['pkg_code'] ?? '')) ?: 'PROF-HOME-50M');
+        $isolirGrp = trim((string) ($c['isolir_profile'] ?? '')) ?: 'ISOLIR-EXPIRED';
+        $accounts = [];
+        if (!empty($c['pppoe_username'])) {
+            $accounts[] = ['user' => trim((string) $c['pppoe_username']), 'pass' => (string) ($c['pppoe_password'] ?? ''), 'grp' => $activeGrp];
+        }
+        if (!empty($c['bonus_hotspot_enabled']) && !empty($c['bonus_hotspot_username'])) {
+            $accounts[] = ['user' => trim((string) $c['bonus_hotspot_username']), 'pass' => (string) ($c['bonus_hotspot_password'] ?? ''), 'grp' => 'PROF-HS-BONUS'];
+        }
+
+        $radSvc = new RadiusService($this->db);
+        $coaNotes = [];
+        foreach ($accounts as $acc) {
+            $u = $acc['user'];
+            if ($u === '') continue;
+
+            if ($targetState === 'isolated') {
+                $this->db->execute("DELETE FROM radcheck WHERE LOWER(username) = LOWER(:u) AND attribute = 'Auth-Type'", [':u' => $u]);
+                $this->db->execute('DELETE FROM radusergroup WHERE LOWER(username) = LOWER(:u)', [':u' => $u]);
+                $this->db->insert('radusergroup', ['username' => $u, 'groupname' => $isolirGrp, 'priority' => 1]);
+            } elseif (in_array($targetState, ['suspended', 'terminated'], true)) {
+                $this->db->execute("DELETE FROM radcheck WHERE LOWER(username) = LOWER(:u) AND attribute = 'Auth-Type'", [':u' => $u]);
+                $this->db->insert('radcheck', ['username' => $u, 'attribute' => 'Auth-Type', 'op' => ':=', 'value' => 'Reject']);
+            } else {
+                $this->db->execute("DELETE FROM radcheck WHERE LOWER(username) = LOWER(:u) AND attribute = 'Auth-Type'", [':u' => $u]);
+                if ($acc['pass'] !== '') {
+                    $pwRow = $this->db->queryOne("SELECT id FROM radcheck WHERE LOWER(username) = LOWER(:u) AND attribute = 'Cleartext-Password' LIMIT 1", [':u' => $u]);
+                    if (!$pwRow) {
+                        $this->db->insert('radcheck', ['username' => $u, 'attribute' => 'Cleartext-Password', 'op' => ':=', 'value' => $acc['pass']]);
+                    }
+                }
+                $this->db->execute('DELETE FROM radusergroup WHERE LOWER(username) = LOWER(:u)', [':u' => $u]);
+                $this->db->insert('radusergroup', ['username' => $u, 'groupname' => $acc['grp'], 'priority' => 1]);
+            }
+
+            if ($sendCoa) {
+                try {
+                    $dRes = $radSvc->disconnectSession(0, $u, ['id' => 1, 'full_name' => 'EXRadius Sync']);
+                    if (!empty($dRes['note'])) $coaNotes[] = $dRes['note'];
+                } catch (\Throwable $e) {
+                    $coaNotes[] = $e->getMessage();
+                }
+            }
+        }
+
+        $note = ($targetState === 'isolated' ? "Group {$isolirGrp}" : ($targetState === 'active' ? "Group {$activeGrp}" : 'Auth-Type Reject'))
+            . (!empty($coaNotes) ? ' • ' . $coaNotes[0] : '');
+        return ['ok' => true, 'note' => $note];
     }
 
     public function createPaymentPromise(int $invoiceId, string $promisedDate, string $reason, bool $autoUnisolir, array $actor, ?int $popScope = null, ?string $serviceAction = null): array

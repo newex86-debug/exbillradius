@@ -1,18 +1,38 @@
 {
-    "app_version": "12.13",
+    "app_version": "12.14",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 13:31:21",
-    "fingerprint": "bcbd61552098",
-    "latest_mtime": "2027-01-01 13:31:19",
+    "generated_at": "2027-01-01 14:18:09",
+    "fingerprint": "15378d6fd983",
+    "latest_mtime": "2027-01-01 14:18:07",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.13",
-        "biller_ppob": "v12.13",
-        "cashbook_audit": "v12.13"
+        "customer_billing": "v12.14",
+        "biller_ppob": "v12.14",
+        "cashbook_audit": "v12.14"
     },
     "commits": [
+        {
+            "hash": "29c328d",
+            "version": "",
+            "date": "2027-01-01 13:31",
+            "title": "v12.13: tambahkan Kalkulator Spesifikasi VPS Sewa (vCPU, RAM, NVMe, BW) & kapasitas penyewa otomatis",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Services/SaasService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "77fd62a",
             "version": "",
@@ -297,26 +317,6 @@
                 "assets/js/views/bookings.js",
                 "assets/js/views/customer_billing.js",
                 "assets/js/views/customer_monitor.js"
-            ]
-        },
-        {
-            "hash": "bc24ac9",
-            "version": "v11.98",
-            "date": "2027-01-01 03:55",
-            "title": "v11.98: Separate Pengaturan Sistem from Platform SaaS / Langganan Saya",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "assets/js/app.js",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
             ]
         }
     ]

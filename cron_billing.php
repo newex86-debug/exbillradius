@@ -1,6 +1,6 @@
 <?php
 /**
- * VizBill — Automated Daily Smart Billing Cycle Cron Runner
+ * VizBill — Automated Multi-Tenant Smart Billing Cycle, Voucher Expiry & SaaS Cron Runner
  * Usage:
  *   php c:\xampp\htdocs\billing\cron_billing.php
  *   php c:\xampp\htdocs\billing\cron_billing.php --dry-run
@@ -16,9 +16,13 @@ require_once __DIR__ . '/app/Core/Bootstrap.php';
 
 use App\Core\Auth;
 use App\Core\Database;
+use App\Core\Schema;
+use App\Core\TenantContext;
 use App\Services\BillingService;
 use App\Services\NotificationService;
+use App\Services\SaasService;
 use App\Services\SmartBillingCycleService;
+use App\Services\VoucherMonitorService;
 
 $dryRun = in_array('--dry-run', $argv ?? [], true);
 $period = date('Y-m');
@@ -44,6 +48,61 @@ $cycle = new SmartBillingCycleService($db, $billing, $notif, $auth);
 $cronActor = ['id' => 1, 'full_name' => 'VizBill Cron Scheduler', 'role' => 'superadmin'];
 $res = $cycle->runDailyCycle($period, $cronActor, $dryRun, null, 'cron');
 
+$vouchCleaned = 0;
+if (!$dryRun) {
+    try {
+        $vm = new VoucherMonitorService($db, $auth);
+        $vRes = $vm->cleanupExpiredSessions($cronActor);
+        $vouchCleaned = (int) ($vRes['cleaned_count'] ?? 0);
+    } catch (\Throwable $e) {
+        echo "[VOUCHER_CLEANUP_ERR] {$e->getMessage()}\n";
+    }
+}
+
+$saasSummary = 'skipped';
+if (!$dryRun) {
+    try {
+        $saasSvc = new SaasService();
+        $sRes = $saasSvc->runBillingCycleAutomation();
+        $saasSummary = "{$sRes['invoices_generated']} inv, {$sRes['late_fees_applied']} denda, {$sRes['tenants_suspended']} auto-suspend";
+    } catch (\Throwable $e) {
+        $saasSummary = 'err: ' . $e->getMessage();
+    }
+}
+
+// Multi-tenant isolated databases: execute billing cycle & expired voucher cleanup for every active/trial tenant
+$tenantStats = ['tenants_run' => 0, 'isolated' => 0, 'vouchers_expired' => 0];
+if (!$dryRun) {
+    try {
+        $cfg = require __DIR__ . '/config/config.php';
+        $landlord = TenantContext::landlordDb($cfg['db']);
+        Schema::ensureLandlordTables($landlord, $cfg['db']);
+        $tenants = $landlord->query("SELECT id, slug, status FROM saas_tenants WHERE status IN ('active', 'trial', 'suspended')");
+        foreach ($tenants as $t) {
+            $slug = (string) ($t['slug'] ?? '');
+            if ($slug === '' || $slug === 'default') continue;
+            try {
+                $tDbCfg = TenantContext::buildTenantDbConfig($cfg['db'], $slug);
+                $tDb = Database::createIsolatedConnection($tDbCfg, false);
+                $tAuth = new Auth($tDb);
+                $tNotif = new NotificationService($tDb);
+                $tBill = new BillingService($tDb, $tNotif, $tAuth);
+                $tCyc = new SmartBillingCycleService($tDb, $tBill, $tNotif, $tAuth);
+                $tRes = $tCyc->runDailyCycle($period, $cronActor, false, null, 'cron');
+                $tVm = new VoucherMonitorService($tDb, $tAuth);
+                $tVRes = $tVm->cleanupExpiredSessions($cronActor);
+                $tenantStats['tenants_run']++;
+                $tenantStats['isolated'] += (int) ($tRes['customers_isolated'] ?? 0);
+                $tenantStats['vouchers_expired'] += (int) ($tVRes['cleaned_count'] ?? 0);
+            } catch (\Throwable $te) {
+                echo "[TENANT:{$slug}] ERR: {$te->getMessage()}\n";
+            }
+        }
+    } catch (\Throwable $e) {
+        echo "[SAAS_TENANT_LOOP_ERR] {$e->getMessage()}\n";
+    }
+}
+
 echo "======================================================\n";
 echo " VizBill Smart Billing Cycle — " . ($dryRun ? 'DRY-RUN SIMULATION' : 'LIVE EXECUTION') . "\n";
 echo "======================================================\n";
@@ -56,6 +115,9 @@ echo "Late Fees Applied  : {$res['late_fees_applied']}\n";
 echo "Customers Isolated : {$res['customers_isolated']}\n";
 echo "Skipped (VIP/P2P)  : {$res['skipped_promise_vip']}\n";
 echo "Auto-Suspended     : {$res['customers_suspended']}\n";
+echo "Vouchers Expired   : {$vouchCleaned}\n";
+echo "SaaS Cycle         : {$saasSummary}\n";
+echo "Tenant DBs Synced  : {$tenantStats['tenants_run']} (isolir={$tenantStats['isolated']}, vch={$tenantStats['vouchers_expired']})\n";
 echo "------------------------------------------------------\n";
 foreach ($res['details'] ?? [] as $d) {
     echo "[{$d['stage']}] {$d['msg']}\n";

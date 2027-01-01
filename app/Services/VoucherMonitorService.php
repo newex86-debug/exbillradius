@@ -426,9 +426,19 @@ class VoucherMonitorService
         return $v;
     }
 
-    private function closeOpenRadiusSessions(string $code, string $reason = 'Admin-Reset', string $now = ''): array
+    private function closeOpenRadiusSessions(string $code, string $reason = 'Admin-Reset', string $now = '', bool $sendCoa = true): array
     {
         $now = $now ?: date('Y-m-d H:i:s');
+        $coaNote = null;
+        if ($sendCoa && $code !== '') {
+            try {
+                $radSvc = new RadiusService($this->db);
+                $dRes = $radSvc->disconnectSession(0, $code, ['id' => 1, 'full_name' => 'Voucher Monitor']);
+                $coaNote = $dRes['note'] ?? null;
+            } catch (\Throwable $e) {
+                $coaNote = $e->getMessage();
+            }
+        }
         $openRows = $this->db->query(
             'SELECT radacctid, acctstarttime FROM radacct WHERE LOWER(username) = LOWER(:u) AND acctstoptime IS NULL',
             [':u' => $code]
@@ -443,7 +453,31 @@ class VoucherMonitorService
                 'acctterminatecause' => $reason,
             ], 'radacctid = :id', [':id' => (int) $or['radacctid']]);
         }
-        return ['closed_sessions' => count($openRows), 'coa' => null];
+        return ['closed_sessions' => count($openRows), 'coa' => $coaNote];
+    }
+
+    private function syncVoucherRadiusState(string $code, string $targetState, array $v = []): void
+    {
+        $u = trim($code);
+        if ($u === '') return;
+
+        if (in_array($targetState, ['expired', 'disabled'], true)) {
+            $this->db->execute("DELETE FROM radcheck WHERE LOWER(username) = LOWER(:u) AND attribute = 'Auth-Type'", [':u' => $u]);
+            $this->db->insert('radcheck', ['username' => $u, 'attribute' => 'Auth-Type', 'op' => ':=', 'value' => 'Reject']);
+            return;
+        }
+
+        $this->db->execute("DELETE FROM radcheck WHERE LOWER(username) = LOWER(:u) AND attribute = 'Auth-Type'", [':u' => $u]);
+        $pw = trim((string) ($v['password'] ?? '')) ?: $u;
+        $pwRow = $this->db->queryOne("SELECT id FROM radcheck WHERE LOWER(username) = LOWER(:u) AND attribute = 'Cleartext-Password' LIMIT 1", [':u' => $u]);
+        if ($pwRow) {
+            $this->db->update('radcheck', ['value' => $pw], 'id = :id', [':id' => (int) $pwRow['id']]);
+        } else {
+            $this->db->insert('radcheck', ['username' => $u, 'attribute' => 'Cleartext-Password', 'op' => ':=', 'value' => $pw]);
+        }
+        $grp = trim((string) ($v['profile_name'] ?? '')) ?: 'PROF-HS-24H';
+        $this->db->execute('DELETE FROM radusergroup WHERE LOWER(username) = LOWER(:u)', [':u' => $u]);
+        $this->db->insert('radusergroup', ['username' => $u, 'groupname' => $grp, 'priority' => 1]);
     }
 
     public function kickVoucher(int $voucherId, array $actor, string $reason = 'Admin-Kick'): array
@@ -555,6 +589,7 @@ class VoucherMonitorService
         $now = date('Y-m-d H:i:s');
 
         $this->closeOpenRadiusSessions((string) $v['code'], 'Admin-Block', $now);
+        $this->syncVoucherRadiusState((string) $v['code'], 'disabled', $v);
         $this->db->update('vouchers', [
             'status'          => 'disabled',
             'disabled_reason' => $cleanReason,
@@ -592,6 +627,7 @@ class VoucherMonitorService
         ], 'id = :id', [':id' => $voucherId]);
 
         $v['status'] = $nextStatus;
+        $this->syncVoucherRadiusState((string) $v['code'], $nextStatus, $v);
 
         $this->auth->audit(
             (int) ($actor['id'] ?? 0),
@@ -677,6 +713,7 @@ class VoucherMonitorService
         }
 
         $fresh = $this->loadVoucherOrFail($voucherId);
+        $this->syncVoucherRadiusState((string) $v['code'], (string) ($fresh['status'] ?? 'active'), $fresh);
 
         $this->auth->audit(
             (int) ($actor['id'] ?? 0),
@@ -977,6 +1014,7 @@ class VoucherMonitorService
         }
 
         $fresh = $this->loadVoucherOrFail($voucherId);
+        $this->syncVoucherRadiusState((string) $v['code'], 'active', $fresh);
 
         $this->auth->audit(
             (int) ($actor['id'] ?? 0),
@@ -1117,7 +1155,8 @@ class VoucherMonitorService
         );
         $cleaned = 0;
         foreach ($stale as $row) {
-            $this->closeOpenRadiusSessions((string) $row['code'], 'Session-Timeout', $now);
+            $this->closeOpenRadiusSessions((string) $row['code'], 'Session-Timeout', $now, true);
+            $this->syncVoucherRadiusState((string) $row['code'], 'expired');
             $this->db->update('vouchers', ['status' => 'expired', 'last_seen_at' => $now], 'id = :id', [':id' => (int) $row['id']]);
             $cleaned++;
         }

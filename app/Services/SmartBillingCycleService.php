@@ -797,6 +797,7 @@ class SmartBillingCycleService
         );
         foreach ($dueResume as $dr) {
             if (!$dryRun) {
+                $this->billing->syncCustomerRadiusState((int) $dr['id'], 'active', 'Auto-Resume Cuti', true);
                 $this->db->update('customers', [
                     'status' => 'active',
                     'is_online' => 1,
@@ -836,6 +837,7 @@ class SmartBillingCycleService
             foreach ($longIsolated as $li) {
                 if (!$dryRun) {
                     $this->db->update('customers', ['status' => 'suspended', 'is_online' => 0], 'id = :id', [':id' => $li['id']]);
+                    $this->billing->syncCustomerRadiusState((int) $li['id'], 'suspended', 'Auto-Suspend melewati isolir', true);
                 }
                 $counts['customers_suspended']++;
                 $logItems[] = ['stage' => 'STAGE 7 • AUTO-SUSPEND', 'msg' => "{$li['full_name']} terisolir > {$rules['cycle_suspend_after_days']} hari → Suspended"];
