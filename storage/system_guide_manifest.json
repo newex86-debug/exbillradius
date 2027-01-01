@@ -1,18 +1,37 @@
 {
-    "app_version": "12.40",
+    "app_version": "12.41",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-02 01:27:02",
-    "fingerprint": "e26e14b83c88",
-    "latest_mtime": "2027-01-02 01:26:59",
+    "generated_at": "2027-01-02 01:37:02",
+    "fingerprint": "1616e69390cc",
+    "latest_mtime": "2027-01-02 01:37:00",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.40",
-        "biller_ppob": "v12.40",
-        "system_core": "v12.40"
+        "customer_billing": "v12.41",
+        "biller_ppob": "v12.41"
     },
     "commits": [
+        {
+            "hash": "30c350e",
+            "version": "",
+            "date": "2027-01-02 01:27",
+            "title": "v12.40: executive website visual redesign with bespoke SVG icons and dark spotlight Pro tier",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "cb2f7d1",
             "version": "",
@@ -290,25 +309,6 @@
                 "assets/js/views/bookings.js",
                 "assets/js/views/customer_billing.js",
                 "assets/js/views/customer_monitor.js"
-            ]
-        },
-        {
-            "hash": "a525708",
-            "version": "",
-            "date": "2027-01-01 16:17",
-            "title": "v12.25: harden backend security headers, RateLimiter, session & CSRF, and frontend resilience",
-            "modules": [
-                "system_core"
-            ],
-            "changed_files": [
-                "api.php",
-                "app/Controllers/OperationsController.php",
-                "app/Controllers/SaasController.php",
-                "app/Core/Auth.php",
-                "app/Core/Bootstrap.php",
-                "app/Core/RateLimiter.php",
-                "app/Core/Response.php",
-                "app/Core/Router.php"
             ]
         }
     ]
