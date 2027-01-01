@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.19';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.20';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE
@@ -665,14 +665,14 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
     tabBody = `
       <div class="toolbar" style="margin-bottom:14px;gap:10px;flex-wrap:wrap;">
         <div>
-          <div style="font-weight:800;font-size:15.5px;">🧮 Hitung Modal &amp; Untung Menyewakan Aplikasi</div>
-          <div class="text-muted" style="font-size:12px;">Cukup isi perkiraan biaya server di kiri &amp; jumlah penyewa di kanan — untung bersih dan titik impas langsung terhitung otomatis.</div>
+          <div style="font-weight:800;font-size:15.5px;">🧮 Kalkulator Modal, Kapasitas VPS &amp; Untung</div>
+          <div class="text-muted" style="font-size:12px;">Masukkan biaya server di kiri &amp; jumlah penyewa di kanan — kapasitas VPS, HPP per paket, BEP &amp; untung bersih otomatis tersinkron.</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-ghost btn-sm" id="btnCalcPresetHemat">💡 Paket Hemat (1 VPS)</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnCalcPresetStd">🛡 Paket Standar (2 VPS)</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnCalcPresetHemat">💡 Hemat (1 VPS)</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnCalcPresetStd">🛡 Standar (2 VPS)</button>
           <button type="button" class="btn btn-ghost btn-sm" id="btnCalcPresetScale">🚀 Skala Besar</button>
-          <button type="button" class="btn btn-emerald btn-sm" id="btnCalcLoadActual">⟳ Pakai Jumlah Penyewa Asli</button>
+          <button type="button" class="btn btn-emerald btn-sm" id="btnCalcLoadActual">⟳ Pakai Penyewa Asli</button>
           <button type="button" class="btn btn-primary btn-sm" id="btnCalcSave">💾 Simpan</button>
         </div>
       </div>
@@ -717,11 +717,11 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
       <div class="saas-calc-grid">
         <!-- KIRI: LANGKAH 1 — MODAL / PENGELUARAN -->
         <div class="card" style="background:var(--bg-elevated);padding:16px;min-width:0;">
-          <div style="font-weight:800;font-size:14px;margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <span>🖥 Langkah 1: Hitung Pengeluaran (Modal)</span>
+          <div style="font-weight:800;font-size:14px;margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span>🖥 1. Biaya Modal &amp; Spec VPS</span>
             <span class="badge badge-warning mono" id="calcSubInfraBadge">Server: Rp 0/bln</span>
           </div>
-          <div class="text-muted" style="font-size:11.5px;margin-bottom:12px;">Isi perkiraan biaya sewa server &amp; operasional Anda per bulan.</div>
+          <div class="text-muted" style="font-size:11.5px;margin-bottom:12px;">Atur spek server yang disewa dari provider beserta biaya per penyewa.</div>
 
           <div style="font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:8px;">A. Spesifikasi VPS Sewa &amp; Biaya Server Rutin</div>
           <div style="padding:10px 12px;border-radius:10px;background:var(--bg-card);border:1px solid var(--border);margin-bottom:10px;">
@@ -755,9 +755,13 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
             <div id="calcVpsCapBox" style="padding:8px 10px;border-radius:8px;background:var(--bg-elevated);border:1px dashed var(--border-strong);font-size:11px;line-height:1.5;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
                 <span id="calcVpsVerdict">Menghitung kapasitas VPS...</span>
-                <button type="button" class="btn btn-ghost btn-sm" id="btnApplyVpsCapScale" style="padding:2px 8px;font-size:10.5px;" title="Sinkronkan batas auto-scale server dengan kapasitas spec VPS ini">⚡ Pakai ke Auto-Scale</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnApplyVpsCapScale" style="padding:2px 8px;font-size:10.5px;" title="Salin angka kapasitas VPS ini ke mode manual">⚡ Salin Angka</button>
               </div>
-              <div id="calcVpsMeters" class="mono text-muted" style="font-size:10.5px;">-</div>
+              <div id="calcVpsMeters" class="mono text-muted" style="font-size:10.5px;margin-bottom:5px;">-</div>
+              <label style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--text-secondary);cursor:pointer;">
+                <input type="checkbox" class="calc-inp" id="ciAutoScaleFromVps" ${calcCfg.auto_scale_from_vps !== false ? 'checked' : ''} style="accent-color:var(--accent);">
+                <span>🔗 Otomatis hitung tambah node VPS sesuai kapasitas spek di atas</span>
+              </label>
             </div>
           </div>
 
@@ -881,14 +885,14 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
         <!-- KANAN: LANGKAH 2 — HARGA JUAL & TARGET PENYEWA -->
         <div class="card" style="background:var(--bg-elevated);padding:16px;min-width:0;">
           <div style="font-weight:800;font-size:14px;margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-            <span>📦 Langkah 2: Harga Jual, Margin Paket &amp; Perkiraan Penyewa</span>
+            <span>📦 2. Harga Sewa, Target Penyewa &amp; Profit</span>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button type="button" class="btn btn-ghost btn-sm" id="btnCalcUseQuotaPrices" title="Isi harga sewa otomatis dari Patokan Tarif Satuan Kuota (Bagian B)">✨ Pakai Patokan Kuota</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btnCalcResetOfficial" title="Kembalikan ke harga resmi Paket Sewa saat ini">↺ Harga Resmi</button>
               <button type="button" class="btn btn-primary btn-sm" id="btnCalcApplyPrices" title="Simpan harga sewa simulasi ini ke daftar paket resmi">💾 Terapkan Harga ke Paket</button>
             </div>
           </div>
-          <div class="text-muted" style="font-size:11.5px;margin-bottom:10px;">Sinkron otomatis dengan <b>Paket Sewa</b>: cek margin bersih per paket berdasar beban Router/Online lalu terapkan harga ke paket resmi.</div>
+          <div class="text-muted" style="font-size:11.5px;margin-bottom:10px;">Atur harga &amp; perkiraan jumlah penyewa per paket — HPP modal &amp; kebutuhan VPS ikut terhitung real-time.</div>
 
           <div class="table-wrap" style="margin-bottom:10px;">
             <table class="data-table saas-calc-tbl">
@@ -938,8 +942,8 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
             <div><span class="text-muted">Total Router:</span> <b class="mono" id="calcLoadRouters">0</b></div>
             <div><span class="text-muted">Total PPPoE/DHCP:</span> <b class="mono" id="calcLoadPppoe">0</b></div>
             <div><span class="text-muted">Total Voucher:</span> <b class="mono" id="calcLoadVouchers">0</b></div>
-            <div><span class="text-muted">Beban User Online:</span> <b class="mono" id="calcLoadOnline">0</b></div>
-            <div><span class="text-muted">Upgrade Node VPS:</span> <b class="mono" id="calcLoadNodes">0 node</b></div>
+            <div><span class="text-muted">Online Aktif:</span> <b class="mono" id="calcLoadOnline">0</b></div>
+            <div><span class="text-muted">Kebutuhan VPS:</span> <b class="mono" id="calcLoadNodes">1 VPS cukup</b></div>
           </div>
 
           <div class="form-grid" style="gap:10px;margin-bottom:12px;">
@@ -2351,9 +2355,10 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
       vps_radius_cost: numVal('ciVpsRad'),
       domain_ssl_backup_cost: numVal('ciDomainBackup'),
       capex_setup: numVal('ciCapex'),
-      scale_step_tenants: Math.max(1, Math.round(numVal('ciScaleStep') || 25)),
+      scale_step_tenants: Math.max(1, Math.round(numVal('ciScaleStep') || 21)),
       online_per_scale_node: Math.max(100, Math.round(numVal('ciOnlinePerNode') || 3000)),
       online_concurrency_pct: Math.min(100, Math.max(10, Math.round(numVal('ciOnlineConcPct') || 40))),
+      auto_scale_from_vps: Boolean(document.getElementById('ciAutoScaleFromVps')?.checked ?? true),
       scale_step_cost: numVal('ciScaleCost'),
       wa_cost_per_tenant: numVal('ciWaCost'),
       pg_fee_per_invoice: numVal('ciPgFee'),
@@ -2423,12 +2428,36 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
       totalPppoeSold += qty * ppCap;
       totalVouchersSold += qty * vCap;
       totalOnlineSold += qty * oCap;
-      totalOnlineWeight += qty * (oCap > 0 ? oCap : 10000);
+      totalOnlineWeight += qty * (oCap > 0 ? oCap : 8000);
       const cell = document.querySelector(`[data-calc-row-rev="${CSS.escape(code)}"]`);
       if (cell) cell.textContent = fmtRp(rowRev);
     });
 
-    const scaleInfo = computeSaasScaleNodes(totalTenants, totalOnlineWeight, c.scale_step_tenants, c.online_per_scale_node, c.online_concurrency_pct);
+    const avgOnlinePerTenant = totalTenants > 0 ? (totalOnlineWeight / totalTenants) : 600;
+    const rawConc = Math.round(totalOnlineWeight * (c.online_concurrency_pct / 100));
+    const avgConcPerTenant = Math.max(50, Math.round(avgOnlinePerTenant * (c.online_concurrency_pct / 100)));
+    const vpsCap = computeSaasVpsCapacity(c.vps_spec, {
+      hasDedicatedRadius: c.vps_radius_cost > 0,
+      avgConcurrentPerTenant: avgConcPerTenant,
+      simTenants: totalTenants,
+      simConcurrent: rawConc,
+    });
+    const effScaleStep = c.auto_scale_from_vps ? vpsCap.safeTenants : c.scale_step_tenants;
+    const effOnlinePerNode = c.auto_scale_from_vps ? vpsCap.safeOnline : c.online_per_scale_node;
+    const scStepInp = document.getElementById('ciScaleStep');
+    const onPerNodeInp = document.getElementById('ciOnlinePerNode');
+    if (scStepInp) {
+      if (c.auto_scale_from_vps) scStepInp.value = effScaleStep;
+      scStepInp.readOnly = c.auto_scale_from_vps;
+      scStepInp.style.opacity = c.auto_scale_from_vps ? '0.68' : '1';
+    }
+    if (onPerNodeInp) {
+      if (c.auto_scale_from_vps) onPerNodeInp.value = effOnlinePerNode;
+      onPerNodeInp.readOnly = c.auto_scale_from_vps;
+      onPerNodeInp.style.opacity = c.auto_scale_from_vps ? '0.68' : '1';
+    }
+
+    const scaleInfo = computeSaasScaleNodes(totalTenants, totalOnlineWeight, effScaleStep, effOnlinePerNode, c.online_concurrency_pct);
     const scaleNodes = scaleInfo.nodes;
     const scaleCost = scaleNodes * c.scale_step_cost;
     const infraTotal = fixedBase + scaleCost;
@@ -2443,7 +2472,6 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     const marginPct = rawRevenue > 0 ? (netProfit / rawRevenue) * 100 : 0;
     const arpu = totalTenants > 0 ? rawRevenue / totalTenants : 0;
     const unitCost = totalTenants > 0 ? totalOpex / totalTenants : fixedBase;
-    const avgOnlinePerTenant = totalTenants > 0 ? (totalOnlineWeight / totalTenants) : 800;
     const avgPlanPrice = plans.length > 0
       ? (plans.reduce((s, p) => s + Number(c.price_by_code[p.code] ?? p.price_monthly ?? 0), 0) / plans.length) * promoMult
       : 0;
@@ -2453,7 +2481,7 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     if (bepPrice * (1 - pctRatio) > directPerTenant) {
       for (let n = 1; n <= 500; n++) {
         const revN = n * bepPrice;
-        const scN = computeSaasScaleNodes(n, n * avgOnlinePerTenant, c.scale_step_tenants, c.online_per_scale_node, c.online_concurrency_pct).nodes * c.scale_step_cost;
+        const scN = computeSaasScaleNodes(n, n * avgOnlinePerTenant, effScaleStep, effOnlinePerNode, c.online_concurrency_pct).nodes * c.scale_step_cost;
         const opN = fixedBase + scN + (n * directPerTenant) + (revN * pctRatio);
         if (revN >= opN) {
           bepTenants = n;
@@ -2469,7 +2497,7 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
       const qty = c.counts_by_code[code] || 0;
       const pr = c.price_by_code[code] || 0;
       const effPr = pr * promoMult;
-      const w = Number(p.max_online_users || 0) > 0 ? Number(p.max_online_users) : 10000;
+      const w = Number(p.max_online_users || 0) > 0 ? Number(p.max_online_users) : 8000;
       const shareInfra = totalOnlineWeight > 0
         ? (qty > 0 ? (infraTotal * (w / totalOnlineWeight)) : (infraTotal * (w / (totalOnlineWeight + w))))
         : fixedBase;
@@ -2493,22 +2521,16 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     if (lpEl) lpEl.textContent = `${fmtNumId(totalPppoeSold)}${hasUnlimitedTenant ? '+' : ''}`;
     if (lvEl) lvEl.textContent = `${fmtNumId(totalVouchersSold)}${hasUnlimitedTenant ? '+' : ''}`;
     if (loEl) loEl.textContent = `${fmtNumId(scaleInfo.effConcurrent)} (~${c.online_concurrency_pct}% dr ${fmtNumId(totalOnlineSold)}${hasUnlimitedTenant ? '+' : ''})`;
-    if (lnEl) lnEl.textContent = scaleNodes > 0 ? `${scaleNodes} node (${scaleInfo.trigger})` : '0 node (Aman)';
+    const totalVpsNeeded = 1 + scaleNodes;
+    if (lnEl) lnEl.textContent = scaleNodes > 0 ? `${totalVpsNeeded}× VPS (+${scaleNodes} tambahan / ${scaleInfo.trigger})` : '1× VPS Utama (Cukup)';
 
-    const avgConcPerTenant = Math.max(50, Math.round(avgOnlinePerTenant * (c.online_concurrency_pct / 100)));
-    const vpsCap = computeSaasVpsCapacity(c.vps_spec, {
-      hasDedicatedRadius: c.vps_radius_cost > 0,
-      avgConcurrentPerTenant: avgConcPerTenant,
-      simTenants: totalTenants,
-      simConcurrent: scaleInfo.effConcurrent,
-    });
     const vpsVerEl = document.getElementById('calcVpsVerdict');
     const vpsMetEl = document.getElementById('calcVpsMeters');
     if (vpsVerEl) {
-      const ok1 = totalTenants <= vpsCap.safeTenants && scaleInfo.effConcurrent <= vpsCap.safeOnline;
+      const ok1 = scaleNodes === 0 && vpsCap.neededNodes <= 1;
       vpsVerEl.innerHTML = ok1
-        ? `<span class="badge badge-success">✓ Cukup 1 VPS</span> Sanggup <b>±${vpsCap.safeTenants} penyewa</b> / <b>${fmtNumId(vpsCap.safeOnline)}</b> online (Batas: ${vpsCap.bottleneck})`
-        : `<span class="badge badge-warning">⚠ Perlu ${vpsCap.neededNodes}× VPS ini</span> 1 node cukup <b>±${vpsCap.safeTenants} penyewa</b> / <b>${fmtNumId(vpsCap.safeOnline)}</b> online`;
+        ? `<span class="badge badge-success">✓ Cukup 1× VPS</span> Muat <b>±${vpsCap.safeTenants} penyewa</b> / <b>${fmtNumId(vpsCap.safeOnline)}</b> online (Batas: ${vpsCap.bottleneck})`
+        : `<span class="badge badge-warning">⚠ Butuh ${totalVpsNeeded}× VPS (+${scaleNodes} tambahan)</span> 1 VPS muat <b>±${vpsCap.safeTenants} penyewa</b> / <b>${fmtNumId(vpsCap.safeOnline)}</b> online`;
     }
     if (vpsMetEl) {
       vpsMetEl.textContent = `Beban vs 1× VPS: CPU ${vpsCap.cpuUsedPct}% (${vpsCap.cpu}vCPU) • RAM ${vpsCap.ramUsedPct}% (${vpsCap.ram}GB) • Disk ${vpsCap.diskUsedPct}% (${vpsCap.disk}GB NVMe)`;
@@ -2601,7 +2623,7 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
       const avgP = totalTenants > 0 ? arpu : (plans[0]?.price_monthly || 250000) * promoMult;
       projBody.innerHTML = scales.map(n => {
         const g = n * avgP;
-        const scN = computeSaasScaleNodes(n, n * avgOnlinePerTenant, c.scale_step_tenants, c.online_per_scale_node, c.online_concurrency_pct).nodes * c.scale_step_cost;
+        const scN = computeSaasScaleNodes(n, n * avgOnlinePerTenant, effScaleStep, effOnlinePerNode, c.online_concurrency_pct).nodes * c.scale_step_cost;
         const op = fixedBase + scN + (n * directPerTenant) + (g * pctRatio);
         const pf = g - op;
         const mg = g > 0 ? (pf / g) * 100 : 0;
@@ -2665,6 +2687,7 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
       setVal('ciVpsDisk', disk);
       setVal('ciVpsBw', bw);
       setVal('ciVpsApp', cost);
+      setVal('ciScaleCost', cost);
       const c = gatherInput();
       const cap = computeSaasVpsCapacity(c.vps_spec, { hasDedicatedRadius: c.vps_radius_cost > 0 });
       setVal('ciScaleStep', cap.safeTenants);

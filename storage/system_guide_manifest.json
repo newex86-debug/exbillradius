@@ -1,19 +1,37 @@
 {
-    "app_version": "12.19",
+    "app_version": "12.20",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 15:18:05",
-    "fingerprint": "62ae59695609",
-    "latest_mtime": "2027-01-01 15:18:03",
+    "generated_at": "2027-01-01 15:25:50",
+    "fingerprint": "97539ae1d29b",
+    "latest_mtime": "2027-01-01 15:25:48",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "biller_ppob": "v12.19",
-        "voucher_saldo": "v12.19",
-        "office_voucher": "v12.19",
-        "customer_billing": "v12.19"
+        "customer_billing": "v12.20",
+        "biller_ppob": "v12.20"
     },
     "commits": [
+        {
+            "hash": "358dfdc",
+            "version": "",
+            "date": "2027-01-01 15:18",
+            "title": "v12.19: fix select vertical clipping and horizontal truncation across PSB filter & all compact dropdowns",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "assets/css/nexabill.css",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "57b3f6d",
             "version": "",
@@ -296,26 +314,6 @@
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "799dace",
-            "version": "",
-            "date": "2027-01-01 12:01",
-            "title": "v12.04: Tambahkan 6 tier paket SaaS komersial lengkap (3, 6, 12, 18, 30, >30 NAS) + edit & hapus fleksibel",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Controllers/SaasController.php",
-                "app/Core/TenantContext.php",
-                "app/Routes/saas.php",
-                "app/Services/SaasService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js"
             ]
         }
     ]

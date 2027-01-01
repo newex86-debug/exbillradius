@@ -1214,10 +1214,11 @@ FR;
             'vps_app_cost' => 250000,
             'vps_radius_cost' => 150000,
             'domain_ssl_backup_cost' => 50000,
-            'scale_step_tenants' => 25,
-            'scale_step_cost' => 200000,
+            'scale_step_tenants' => 21,
+            'scale_step_cost' => 250000,
             'online_per_scale_node' => 3000,
             'online_concurrency_pct' => 40,
+            'auto_scale_from_vps' => true,
             'wa_cost_per_tenant' => 10000,
             'pg_fee_per_invoice' => 2500,
             'support_cost_per_tenant' => 15000,
@@ -1293,6 +1294,9 @@ FR;
         $cur['tax_reserve_pct'] = min(50, (float) ($cur['tax_reserve_pct'] ?? 0));
         $cur['target_margin_pct'] = min(95, max(5, (float) ($cur['target_margin_pct'] ?? 60)));
         $cur['promo_discount_pct'] = min(90, (float) ($cur['promo_discount_pct'] ?? 0));
+        if (array_key_exists('auto_scale_from_vps', $in)) {
+            $cur['auto_scale_from_vps'] = filter_var($in['auto_scale_from_vps'], FILTER_VALIDATE_BOOLEAN);
+        }
 
         if (!empty($in['quota_rates']) && is_array($in['quota_rates'])) {
             $qr = $cur['quota_rates'] ?? ['base_fee' => 55000, 'per_router' => 20000, 'per_pppoe' => 100, 'per_voucher' => 2, 'per_online' => 100, 'per_storage' => 0];
