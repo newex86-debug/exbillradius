@@ -255,7 +255,10 @@ class CustomerController
         $isHotspot = $serviceType === 'hotspot';
 
         $nextStatus = (string) ($in['status'] ?? ($existing['status'] ?? 'active'));
-        if (!$id || (($existing['status'] ?? '') === 'terminated' && $nextStatus !== 'terminated')) {
+        $isCreate = !$id;
+        $isReactivate = $id > 0 && ($existing['status'] ?? '') === 'terminated' && $nextStatus !== 'terminated';
+        $isServiceSwitch = $id > 0 && (($existing['service_type'] ?? 'pppoe') !== $serviceType) && $nextStatus !== 'terminated';
+        if ($isCreate || $isReactivate || $isServiceSwitch) {
             try {
                 \App\Core\TenantContext::checkQuota($this->db, $isHotspot ? 'hotspot' : 'pppoe');
             } catch (\RuntimeException $e) {
@@ -783,6 +786,15 @@ class CustomerController
             Response::ok($res, 'Layanan pelanggan berhasil dibuka isolir & diaktifkan kembali.');
         }
 
+        if ($prevStatus === 'terminated') {
+            try {
+                $svcRes = (($c['service_type'] ?? 'pppoe') === 'hotspot') ? 'hotspot' : 'pppoe';
+                \App\Core\TenantContext::checkQuota($this->db, $svcRes);
+            } catch (\RuntimeException $e) {
+                Response::error($e->getMessage(), 402);
+            }
+        }
+
         // Reactivate from suspended (Selesai Cuti) or terminated (Daftar Ulang)
         $this->db->update('customers', [
             'status' => 'active',
@@ -794,6 +806,7 @@ class CustomerController
             'suspend_reason' => '',
         ], 'id = :id', [':id' => $id]);
 
+        $this->billing->syncCustomerRadiusState($id, 'active', 'Re-aktivasi pelanggan', false);
         $lbl = $prevStatus === 'terminated' ? 'RE-AKTIVASI (DAFTAR ULANG)' : 'SELESAI CUTI / AKTIF KEMBALI';
         $this->auth->audit((int) $actor['id'], $actor['full_name'], 'CUSTOMER_REACTIVATE', "{$lbl}: {$c['full_name']} ({$c['customer_code']})", 'customer', $id);
         Response::ok(['id' => $id, 'status' => 'active'], "Pelanggan {$c['full_name']} berhasil diaktifkan kembali!");
@@ -826,6 +839,8 @@ class CustomerController
             'suspended_at' => $now,
             'resume_date' => $resumeDate !== '' ? $resumeDate : null,
         ], 'id = :id', [':id' => $id]);
+
+        $podRes = $this->billing->syncCustomerRadiusState($id, 'suspended', $reason, true);
 
         if ($notifyWa && !empty($c['phone'])) {
             $notifier = new \App\Services\NotificationService($this->db);

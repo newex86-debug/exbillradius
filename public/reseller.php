@@ -9,6 +9,7 @@ require_once file_exists(__DIR__ . '/app/Core/Bootstrap.php')
 use App\Core\Auth;
 use App\Core\Database;
 use App\Core\Response;
+use App\Core\TenantContext;
 use App\Services\BandwidthHelper;
 use App\Services\BillingService;
 use App\Services\BrandingService;
@@ -28,6 +29,7 @@ $settings = $notifier->getSettings();
 // Built-in JSON AJAX API for Mitra POS Portal
 $ajax = trim((string) ($_GET['ajax'] ?? ''));
 if ($ajax !== '') {
+    TenantContext::enforceSuspendedPortalGate($brand, 'Portal Mitra Reseller & Loket Biller', true);
     try {
         if ($ajax === 'login') {
             $in = Response::input();
@@ -188,6 +190,7 @@ if ($ajax !== '') {
 }
 
 $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+TenantContext::enforceSuspendedPortalGate($brand, 'Portal Mitra Reseller & Loket Biller', false);
 $ispName = $brand['isp_name'] ?? 'VizBill';
 $defaultTheme = 'light';
 $isLoggedIn = !empty($_SESSION['reseller_id']);

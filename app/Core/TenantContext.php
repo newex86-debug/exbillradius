@@ -193,6 +193,52 @@ class TenantContext
         return (string) ($ctx['session_name'] ?? 'NEXABILL_SESSID');
     }
 
+    public static function enforceSuspendedPortalGate(array $brand = [], string $portalTitle = 'Portal Layanan', bool $isJson = false): void
+    {
+        $ctx = self::current();
+        if (empty($ctx['suspended'])) {
+            return;
+        }
+        $reason = trim((string) ($ctx['suspend_reason'] ?? ''))
+            ?: 'Layanan billing & portal penyewa ini sementara ditangguhkan karena masa aktif berakhir.';
+        if ($isJson) {
+            Response::json([
+                'ok' => false,
+                'tenant_suspended' => true,
+                'message' => $reason,
+            ], 402);
+        }
+        http_response_code(402);
+        $h = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+        $ispName = $h((string) ($brand['isp_name'] ?? ($ctx['tenant']['company_name'] ?? 'EXRadius')));
+        $safeTitle = $h($portalTitle);
+        $safeReason = $h($reason);
+        $slug = $h((string) ($ctx['slug'] ?? 'tenant'));
+        echo <<<HTML
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{$safeTitle} — Layanan Terkunci ({$ispName})</title>
+  <link rel="stylesheet" href="assets/css/nexabill.css?v=12.15">
+</head>
+<body style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg-app);color:var(--text-primary);margin:0;">
+  <div style="max-width:520px;width:100%;padding:28px;border-radius:18px;background:var(--bg-card);border:1px solid rgba(244,63,94,0.35);box-shadow:0 20px 50px rgba(15,23,42,0.12);text-align:center;">
+    <div style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:99px;background:rgba(244,63,94,0.12);color:#e11d48;font-size:11.5px;font-weight:800;margin-bottom:14px;">🔒 AKSES PORTAL DITANGGUHKAN (HTTP 402)</div>
+    <h2 style="margin:0 0 8px;font-size:20px;font-weight:800;">{$safeTitle} — {$ispName}</h2>
+    <p style="margin:0 0 18px;font-size:13.5px;line-height:1.6;color:var(--text-secondary);">{$safeReason}</p>
+    <div style="padding:12px 14px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12px;color:var(--text-muted);margin-bottom:18px;">
+      Workspace: <b class="mono">{$slug}</b> • Akses akan otomatis pulih begitu Admin ISP menyelesaikan pembayaran perpanjangan sewa.
+    </div>
+    <a href="index.php" class="btn btn-primary" style="display:inline-block;padding:10px 20px;text-decoration:none;font-weight:700;">🔑 Masuk Admin Panel untuk Perpanjang</a>
+  </div>
+</body>
+</html>
+HTML;
+        exit;
+    }
+
     public static function landlordDb(?array $baseDb = null): Database
     {
         if (self::$landlordDb !== null) {

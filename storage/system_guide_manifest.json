@@ -1,19 +1,39 @@
 {
-    "app_version": "12.15",
+    "app_version": "12.16",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 14:40:22",
-    "fingerprint": "ee12089dc7d9",
-    "latest_mtime": "2027-01-01 14:35:22",
+    "generated_at": "2027-01-01 14:50:30",
+    "fingerprint": "18edcf35cdf9",
+    "latest_mtime": "2027-01-01 14:49:27",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "voucher_saldo": "v12.15",
-        "customer_billing": "v12.15",
-        "biller_ppob": "v12.15",
-        "cashbook_audit": "v12.15"
+        "voucher_saldo": "v12.16",
+        "customer_billing": "v12.16",
+        "biller_ppob": "v12.16"
     },
     "commits": [
+        {
+            "hash": "10c0c3e",
+            "version": "",
+            "date": "2027-01-01 14:40",
+            "title": "v12.15: commercial 4-spec SaaS packages (Router, PPPoE/DHCP, Voucher, User Online) & full quota/calculator sync",
+            "modules": [
+                "voucher_saldo",
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Core/TenantContext.php",
+                "app/Services/SaasService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js"
+            ]
+        },
         {
             "hash": "278a05c",
             "version": "",
@@ -297,27 +317,6 @@
                 "assets/js/views/customer_billing.js",
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js"
-            ]
-        },
-        {
-            "hash": "24411de",
-            "version": "",
-            "date": "2027-01-01 10:53",
-            "title": "v12.00: Require search query in Mitra Loket Biller before listing customer bills",
-            "modules": [
-                "voucher_saldo",
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Services/ResellerService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
             ]
         }
     ]

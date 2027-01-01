@@ -70,19 +70,24 @@ if (!$dryRun) {
     }
 }
 
-// Multi-tenant isolated databases: execute billing cycle & expired voucher cleanup for every active/trial tenant
-$tenantStats = ['tenants_run' => 0, 'isolated' => 0, 'vouchers_expired' => 0];
+// Multi-tenant isolated databases: execute billing cycle, expired voucher cleanup & online quota enforcement
+$tenantStats = ['tenants_run' => 0, 'isolated' => 0, 'vouchers_expired' => 0, 'online_trimmed' => 0];
 if (!$dryRun) {
     try {
         $cfg = require __DIR__ . '/config/config.php';
         $landlord = TenantContext::landlordDb($cfg['db']);
         Schema::ensureLandlordTables($landlord, $cfg['db']);
-        $tenants = $landlord->query("SELECT id, slug, status FROM saas_tenants WHERE status IN ('active', 'trial', 'suspended')");
+        $tenants = $landlord->query(
+            "SELECT t.*, p.max_routers, p.max_pppoe, p.max_vouchers, p.max_online_users, p.max_storage_accounts
+             FROM saas_tenants t
+             LEFT JOIN saas_plans p ON p.id = t.plan_id
+             WHERE t.status IN ('active', 'trial')"
+        );
         foreach ($tenants as $t) {
             $slug = (string) ($t['slug'] ?? '');
             if ($slug === '' || $slug === 'default') continue;
             try {
-                $tDbCfg = TenantContext::buildTenantDbConfig($cfg['db'], $slug);
+                $tDbCfg = TenantContext::buildTenantDbConfig($cfg['db'], $slug, $t);
                 $tDb = Database::createIsolatedConnection($tDbCfg, false);
                 $tAuth = new Auth($tDb);
                 $tNotif = new NotificationService($tDb);
@@ -91,9 +96,11 @@ if (!$dryRun) {
                 $tRes = $tCyc->runDailyCycle($period, $cronActor, false, null, 'cron');
                 $tVm = new VoucherMonitorService($tDb, $tAuth);
                 $tVRes = $tVm->cleanupExpiredSessions($cronActor);
+                $qRes = $saasSvc->enforceTenantOnlineQuota($t);
                 $tenantStats['tenants_run']++;
                 $tenantStats['isolated'] += (int) ($tRes['customers_isolated'] ?? 0);
                 $tenantStats['vouchers_expired'] += (int) ($tVRes['cleaned_count'] ?? 0);
+                $tenantStats['online_trimmed'] += (int) ($qRes['disconnected'] ?? 0);
             } catch (\Throwable $te) {
                 echo "[TENANT:{$slug}] ERR: {$te->getMessage()}\n";
             }
@@ -117,7 +124,7 @@ echo "Skipped (VIP/P2P)  : {$res['skipped_promise_vip']}\n";
 echo "Auto-Suspended     : {$res['customers_suspended']}\n";
 echo "Vouchers Expired   : {$vouchCleaned}\n";
 echo "SaaS Cycle         : {$saasSummary}\n";
-echo "Tenant DBs Synced  : {$tenantStats['tenants_run']} (isolir={$tenantStats['isolated']}, vch={$tenantStats['vouchers_expired']})\n";
+echo "Tenant DBs Synced  : {$tenantStats['tenants_run']} (isolir={$tenantStats['isolated']}, vch={$tenantStats['vouchers_expired']}, online_cap={$tenantStats['online_trimmed']})\n";
 echo "------------------------------------------------------\n";
 foreach ($res['details'] ?? [] as $d) {
     echo "[{$d['stage']}] {$d['msg']}\n";

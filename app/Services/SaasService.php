@@ -525,18 +525,25 @@ class SaasService
 
         if ($action === 'suspend') {
             $this->landlord->update('saas_tenants', ['status' => 'suspended', 'updated_at' => $now], 'id = :id', [':id' => $id]);
-            return ['id' => $id, 'status' => 'suspended', 'expires_at' => $t['expires_at'], 'message' => "Tenant {$t['company_name']} ditangguhkan (Suspended)."];
+            $this->syncTenantRadiusSuspension($t, true, 'Suspended oleh Pengelola SaaS');
+            return ['id' => $id, 'status' => 'suspended', 'expires_at' => $t['expires_at'], 'message' => "Tenant {$t['company_name']} ditangguhkan (Suspended) & akses EXRadius dikunci."];
         }
         if ($action === 'activate') {
             $nextExp = ($curExp !== '' && $curExp >= $today) ? $curExp : date('Y-m-d', strtotime('+30 days'));
             $this->landlord->update('saas_tenants', ['status' => 'active', 'expires_at' => $nextExp, 'updated_at' => $now], 'id = :id', [':id' => $id]);
-            return ['id' => $id, 'status' => 'active', 'expires_at' => $nextExp, 'message' => "Tenant {$t['company_name']} diaktifkan hingga {$nextExp}."];
+            $t['status'] = 'active';
+            $t['expires_at'] = $nextExp;
+            $this->syncTenantRadiusSuspension($t, false);
+            return ['id' => $id, 'status' => 'active', 'expires_at' => $nextExp, 'message' => "Tenant {$t['company_name']} diaktifkan hingga {$nextExp} & EXRadius dipulihkan."];
         }
         if ($action === 'extend') {
             $days = max(1, min(730, $extendDays));
             $nextExp = date('Y-m-d', strtotime($baseDate . " +{$days} days"));
             $this->landlord->update('saas_tenants', ['status' => 'active', 'expires_at' => $nextExp, 'updated_at' => $now], 'id = :id', [':id' => $id]);
-            return ['id' => $id, 'status' => 'active', 'expires_at' => $nextExp, 'message' => "Masa sewa {$t['company_name']} diperpanjang +{$days} hari (s/d {$nextExp})."];
+            $t['status'] = 'active';
+            $t['expires_at'] = $nextExp;
+            $this->syncTenantRadiusSuspension($t, false);
+            return ['id' => $id, 'status' => 'active', 'expires_at' => $nextExp, 'message' => "Masa sewa {$t['company_name']} diperpanjang +{$days} hari (s/d {$nextExp}) & EXRadius dipulihkan."];
         }
         throw new \InvalidArgumentException('Aksi status tenant tidak dikenal.');
     }
@@ -672,6 +679,11 @@ class SaasService
             'expires_at' => $nextExp,
             'updated_at' => $now,
         ], 'id = :id', [':id' => $tenantId]);
+
+        $tenant['plan_id'] = $targetPlanId;
+        $tenant['status'] = 'active';
+        $tenant['expires_at'] = $nextExp;
+        $this->syncTenantRadiusSuspension($tenant, false);
 
         $planLabel = $targetPlan ? $targetPlan['name'] : 'Paket SaaS';
         $this->recordInvoicePaymentToFinance([
@@ -1900,15 +1912,26 @@ FR;
         if (!empty($cfg['auto_suspend_overdue'])) {
             foreach ($tenants as $t) {
                 $exp = substr((string) ($t['expires_at'] ?? ''), 0, 10);
-                if ($exp !== '' && $exp < $graceCutoff) {
+                // Trial tenants have 0 grace days (matching TenantContext::resolve); active tenants use graceCutoff
+                $deadline = (($t['status'] ?? '') === 'trial') ? $today : $graceCutoff;
+                if ($exp !== '' && $exp < $deadline) {
                     $this->landlord->update('saas_tenants', [
                         'status' => 'suspended',
                         'updated_at' => date('Y-m-d H:i:s'),
                     ], 'id = :id', [':id' => (int) $t['id']]);
+                    $this->syncTenantRadiusSuspension($t, true, "Auto-Suspend expired {$exp}");
                     $suspended++;
-                    $details[] = "Auto-Suspend {$t['company_name']} (expired {$exp}, lewat grace {$cfg['grace_period_days']} hari)";
+                    $details[] = "Auto-Suspend {$t['company_name']} (expired {$exp}) + EXRadius dikunci";
                 }
             }
+        }
+
+        // Ensure already-suspended/expired tenants also stay locked in FreeRADIUS (idempotent)
+        $alreadyLockedRows = $this->landlord->query(
+            "SELECT t.* FROM saas_tenants t WHERE t.status IN ('suspended', 'expired')"
+        );
+        foreach ($alreadyLockedRows as $st) {
+            $this->syncTenantRadiusSuspension($st, true, 'Tenant berstatus ' . strtoupper((string) $st['status']));
         }
 
         $now = date('Y-m-d H:i:s');
@@ -1923,6 +1946,193 @@ FR;
             'run_at' => $now,
             'details' => $details,
         ];
+    }
+
+    private function connectTenantDbIfReady(array $tenant): ?Database
+    {
+        $slug = (string) ($tenant['slug'] ?? '');
+        if ($slug === '' || $slug === 'default') {
+            return null;
+        }
+        $tCfg = TenantContext::buildTenantDbConfig($this->baseDbCfg, $slug, $tenant);
+        if (($tCfg['driver'] ?? 'sqlite') !== 'mysql') {
+            $p = (string) ($tCfg['sqlite_path'] ?? '');
+            if ($p === '' || !is_file($p)) {
+                return null;
+            }
+        }
+        try {
+            $tDb = Database::createIsolatedConnection($tCfg, false);
+            $tDb->queryOne('SELECT 1 FROM radcheck LIMIT 1');
+            return $tDb;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Lock or restore FreeRADIUS (radcheck + CoA PoD disconnect) when a SaaS tenant is suspended or reactivated.
+     */
+    public function syncTenantRadiusSuspension(array $tenant, bool $suspend, string $reason = ''): array
+    {
+        $tDb = $this->connectTenantDbIfReady($tenant);
+        if (!$tDb) {
+            return ['synced' => false, 'reason' => 'tenant_db_unavailable'];
+        }
+
+        $lockFlag = '';
+        try {
+            $row = $tDb->queryOne("SELECT setting_value FROM settings WHERE setting_key = 'saas_radius_locked'");
+            $lockFlag = (string) ($row['setting_value'] ?? '');
+        } catch (\Throwable $e) {
+            $lockFlag = '';
+        }
+
+        $radSvc = new RadiusService($tDb);
+        $now = date('Y-m-d H:i:s');
+
+        if ($suspend) {
+            $openSessions = [];
+            try {
+                $openSessions = $tDb->query('SELECT radacctid, username FROM radacct WHERE acctstoptime IS NULL');
+            } catch (\Throwable $e) {
+                $openSessions = [];
+            }
+
+            if ($lockFlag === '1' && empty($openSessions)) {
+                return ['synced' => true, 'mode' => 'already_locked', 'accounts_locked' => 0, 'sessions_disconnected' => 0];
+            }
+
+            $usernames = [];
+            try {
+                foreach ($tDb->query("SELECT pppoe_username, bonus_hotspot_enabled, bonus_hotspot_username FROM customers WHERE status != 'terminated'") as $c) {
+                    $pu = trim((string) ($c['pppoe_username'] ?? ''));
+                    if ($pu !== '') $usernames[strtolower($pu)] = $pu;
+                    if (!empty($c['bonus_hotspot_enabled']) && !empty($c['bonus_hotspot_username'])) {
+                        $bh = trim((string) $c['bonus_hotspot_username']);
+                        if ($bh !== '') $usernames[strtolower($bh)] = $bh;
+                    }
+                }
+            } catch (\Throwable $e) {}
+            try {
+                foreach ($tDb->query("SELECT code FROM vouchers WHERE status IN ('unused', 'active')") as $v) {
+                    $vc = trim((string) ($v['code'] ?? ''));
+                    if ($vc !== '') $usernames[strtolower($vc)] = $vc;
+                }
+            } catch (\Throwable $e) {}
+
+            $lockedCnt = 0;
+            foreach ($usernames as $u) {
+                $tDb->execute("DELETE FROM radcheck WHERE LOWER(username) = LOWER(:u) AND attribute = 'Auth-Type'", [':u' => $u]);
+                $tDb->insert('radcheck', ['username' => $u, 'attribute' => 'Auth-Type', 'op' => ':=', 'value' => 'Reject']);
+                $lockedCnt++;
+            }
+
+            $discCnt = 0;
+            foreach ($openSessions as $os) {
+                try {
+                    $radSvc->disconnectSession((int) $os['radacctid'], (string) ($os['username'] ?? ''), ['id' => 1, 'full_name' => 'SaaS Auto-Suspend']);
+                    $discCnt++;
+                } catch (\Throwable $e) {
+                }
+            }
+
+            $this->upsertTenantSetting($tDb, 'saas_radius_locked', '1', $now);
+            $this->upsertTenantSetting($tDb, 'saas_radius_lock_reason', $reason ?: 'Tenant Suspended / Expired', $now);
+            return ['synced' => true, 'mode' => 'locked', 'accounts_locked' => $lockedCnt, 'sessions_disconnected' => $discCnt];
+        }
+
+        // Unsuspend / reactivate: remove Reject ONLY from active/isolated customers & valid vouchers
+        $activeUsers = [];
+        $suspendedUsers = [];
+        try {
+            foreach ($tDb->query('SELECT status, pppoe_username, bonus_hotspot_enabled, bonus_hotspot_username FROM customers') as $c) {
+                $isActiveState = in_array((string) ($c['status'] ?? ''), ['active', 'isolated'], true);
+                foreach (['pppoe_username', 'bonus_hotspot_username'] as $col) {
+                    if ($col === 'bonus_hotspot_username' && empty($c['bonus_hotspot_enabled'])) continue;
+                    $u = trim((string) ($c[$col] ?? ''));
+                    if ($u === '') continue;
+                    if ($isActiveState) $activeUsers[strtolower($u)] = $u;
+                    else $suspendedUsers[strtolower($u)] = $u;
+                }
+            }
+        } catch (\Throwable $e) {}
+        try {
+            foreach ($tDb->query('SELECT code, status FROM vouchers') as $v) {
+                $vc = trim((string) ($v['code'] ?? ''));
+                if ($vc === '') continue;
+                if (in_array((string) ($v['status'] ?? ''), ['unused', 'active'], true)) {
+                    $activeUsers[strtolower($vc)] = $vc;
+                } else {
+                    $suspendedUsers[strtolower($vc)] = $vc;
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        $restoredCnt = 0;
+        foreach ($activeUsers as $u) {
+            $tDb->execute("DELETE FROM radcheck WHERE LOWER(username) = LOWER(:u) AND attribute = 'Auth-Type'", [':u' => $u]);
+            $restoredCnt++;
+        }
+        foreach ($suspendedUsers as $u) {
+            if (isset($activeUsers[strtolower($u)])) continue;
+            $tDb->execute("DELETE FROM radcheck WHERE LOWER(username) = LOWER(:u) AND attribute = 'Auth-Type'", [':u' => $u]);
+            $tDb->insert('radcheck', ['username' => $u, 'attribute' => 'Auth-Type', 'op' => ':=', 'value' => 'Reject']);
+        }
+
+        try {
+            $radSvc->syncAccountsToRadius();
+        } catch (\Throwable $e) {
+        }
+        $this->upsertTenantSetting($tDb, 'saas_radius_locked', '0', $now);
+        $this->upsertTenantSetting($tDb, 'saas_radius_lock_reason', '', $now);
+        return ['synced' => true, 'mode' => 'unlocked', 'accounts_restored' => $restoredCnt];
+    }
+
+    /**
+     * Enforce tenant package max_online_users cap on active radacct sessions (via CoA PoD & session close).
+     */
+    public function enforceTenantOnlineQuota(array $tenant): array
+    {
+        $eff = TenantContext::applyEffectiveLimits($tenant);
+        $maxOnline = (int) ($eff['max_online_users'] ?? 0);
+        if ($maxOnline <= 0) {
+            return ['checked' => true, 'limit' => 0, 'active' => 0, 'disconnected' => 0];
+        }
+        $tDb = $this->connectTenantDbIfReady($tenant);
+        if (!$tDb) {
+            return ['checked' => false, 'limit' => $maxOnline, 'active' => 0, 'disconnected' => 0];
+        }
+        $open = $tDb->query('SELECT radacctid, username FROM radacct WHERE acctstoptime IS NULL ORDER BY radacctid ASC');
+        $total = count($open);
+        if ($total <= $maxOnline) {
+            return ['checked' => true, 'limit' => $maxOnline, 'active' => $total, 'disconnected' => 0];
+        }
+
+        $excess = array_slice($open, $maxOnline);
+        $radSvc = new RadiusService($tDb);
+        $disc = 0;
+        foreach ($excess as $row) {
+            try {
+                $radSvc->disconnectSession((int) $row['radacctid'], (string) ($row['username'] ?? ''), ['id' => 1, 'full_name' => 'SaaS Online Cap']);
+                $disc++;
+            } catch (\Throwable $e) {
+            }
+        }
+        return ['checked' => true, 'limit' => $maxOnline, 'active' => $total, 'disconnected' => $disc];
+    }
+
+    private function upsertTenantSetting(Database $tDb, string $key, string $val, string $now): void
+    {
+        try {
+            $ex = $tDb->queryOne('SELECT setting_key FROM settings WHERE setting_key = :k', [':k' => $key]);
+            if ($ex) {
+                $tDb->update('settings', ['setting_value' => $val, 'updated_at' => $now], 'setting_key = :k', [':k' => $key]);
+            } else {
+                $tDb->insert('settings', ['setting_key' => $key, 'setting_value' => $val, 'category' => 'saas', 'updated_at' => $now]);
+            }
+        } catch (\Throwable $e) {
+        }
     }
 
     public static function defaultPgChannels(): array
