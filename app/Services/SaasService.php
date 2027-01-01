@@ -1186,19 +1186,20 @@ FR;
             'scale_step_tenants' => 25,
             'scale_step_cost' => 200000,
             'online_per_scale_node' => 3000,
+            'online_concurrency_pct' => 40,
             'wa_cost_per_tenant' => 10000,
             'pg_fee_per_invoice' => 2500,
             'support_cost_per_tenant' => 15000,
             'commission_pct' => 10,
             'tax_reserve_pct' => 0,
             'capex_setup' => 3000000,
-            'target_margin_pct' => 70,
+            'target_margin_pct' => 60,
             'promo_discount_pct' => 0,
             'quota_rates' => [
-                'base_fee' => 75000,
-                'per_router' => 25000,
-                'per_storage' => 5,
-                'per_online' => 200,
+                'base_fee' => 35000,
+                'per_router' => 20000,
+                'per_storage' => 2,
+                'per_online' => 100,
             ],
             'counts_by_code' => ['STARTER' => 10, 'PRO' => 6, 'BUSINESS' => 3, 'SCALE' => 2, 'ISP_30' => 1, 'ENTERPRISE' => 1],
             'extra_expenses' => [],
@@ -1231,7 +1232,7 @@ FR;
         $cur = $this->getCalculatorConfig();
         $numKeys = [
             'vps_app_cost', 'vps_radius_cost', 'domain_ssl_backup_cost',
-            'scale_step_tenants', 'scale_step_cost', 'online_per_scale_node',
+            'scale_step_tenants', 'scale_step_cost', 'online_per_scale_node', 'online_concurrency_pct',
             'wa_cost_per_tenant', 'pg_fee_per_invoice', 'support_cost_per_tenant',
             'commission_pct', 'tax_reserve_pct', 'capex_setup', 'target_margin_pct',
             'promo_discount_pct',
@@ -1243,13 +1244,14 @@ FR;
         }
         $cur['scale_step_tenants'] = max(1, (int) ($cur['scale_step_tenants'] ?? 25));
         $cur['online_per_scale_node'] = max(100, (int) ($cur['online_per_scale_node'] ?? 3000));
+        $cur['online_concurrency_pct'] = min(100, max(10, (int) ($cur['online_concurrency_pct'] ?? 40)));
         $cur['commission_pct'] = min(80, (float) ($cur['commission_pct'] ?? 0));
         $cur['tax_reserve_pct'] = min(50, (float) ($cur['tax_reserve_pct'] ?? 0));
-        $cur['target_margin_pct'] = min(95, max(5, (float) ($cur['target_margin_pct'] ?? 70)));
+        $cur['target_margin_pct'] = min(95, max(5, (float) ($cur['target_margin_pct'] ?? 60)));
         $cur['promo_discount_pct'] = min(90, (float) ($cur['promo_discount_pct'] ?? 0));
 
         if (!empty($in['quota_rates']) && is_array($in['quota_rates'])) {
-            $qr = $cur['quota_rates'] ?? ['base_fee' => 75000, 'per_router' => 25000, 'per_storage' => 5, 'per_online' => 200];
+            $qr = $cur['quota_rates'] ?? ['base_fee' => 35000, 'per_router' => 20000, 'per_storage' => 2, 'per_online' => 100];
             foreach (['base_fee', 'per_router', 'per_storage', 'per_online'] as $rk) {
                 if (array_key_exists($rk, $in['quota_rates'])) {
                     $qr[$rk] = max(0, round((float) $in['quota_rates'][$rk]));

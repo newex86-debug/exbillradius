@@ -6417,9 +6417,9 @@ table.psb-table .psb-addr {
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
-  padding: 6px 10px;
+  padding: 6px 9px;
   border-radius: 10px;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -6427,6 +6427,22 @@ table.psb-table .psb-addr {
   align-items: center;
   gap: 5px;
   white-space: nowrap;
+}
+.saas-calc-grid {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.92fr) minmax(0, 1.38fr);
+  gap: 14px;
+  align-items: start;
+  margin-bottom: 14px;
+}
+@media (max-width: 1120px) {
+  .saas-calc-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.saas-calc-tbl th,
+.saas-calc-tbl td {
+  padding: 7px 6px !important;
 }
 .saas-tab-btn:hover {
   background: var(--bg-card);

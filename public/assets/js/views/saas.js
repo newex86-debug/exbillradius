@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.10';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.11';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE
@@ -78,19 +78,21 @@ function renderSaasFinSvg(series) {
 function getSaasQuotaRates() {
   const qr = _saasCache?.calc_config?.quota_rates || {};
   return {
-    baseFee: Math.max(0, Number(qr.base_fee ?? qr.baseFee ?? 75000)),
-    perRouter: Math.max(0, Number(qr.per_router ?? qr.perRouter ?? 25000)),
-    perStorage: Math.max(0, Number(qr.per_storage ?? qr.perStorage ?? 5)),
-    perOnline: Math.max(0, Number(qr.per_online ?? qr.perOnline ?? 200)),
+    baseFee: Math.max(0, Number(qr.base_fee ?? qr.baseFee ?? 35000)),
+    perRouter: Math.max(0, Number(qr.per_router ?? qr.perRouter ?? 20000)),
+    perStorage: Math.max(0, Number(qr.per_storage ?? qr.perStorage ?? 2)),
+    perOnline: Math.max(0, Number(qr.per_online ?? qr.perOnline ?? 100)),
   };
 }
 
-function computeSaasScaleNodes(totalTenants, totalOnlineCap, scaleStepTenants, onlinePerNode) {
+function computeSaasScaleNodes(totalTenants, totalOnlineCap, scaleStepTenants, onlinePerNode, concurrencyPct = 40) {
   const tenantNodes = totalTenants > 0 ? Math.floor(Math.max(0, totalTenants - 1) / Math.max(1, scaleStepTenants)) : 0;
-  const onlineNodes = totalOnlineCap > 0 ? Math.floor(Math.max(0, totalOnlineCap - 1) / Math.max(100, onlinePerNode)) : 0;
+  const effConcurrent = Math.round(Math.max(0, totalOnlineCap) * (Math.min(100, Math.max(10, concurrencyPct)) / 100));
+  const onlineNodes = effConcurrent > 0 ? Math.floor(Math.max(0, effConcurrent - 1) / Math.max(100, onlinePerNode)) : 0;
   return {
     tenantNodes,
     onlineNodes,
+    effConcurrent,
     nodes: Math.max(tenantNodes, onlineNodes),
     trigger: onlineNodes > tenantNodes ? 'beban online' : 'jumlah tenant',
   };
@@ -98,10 +100,10 @@ function computeSaasScaleNodes(totalTenants, totalOnlineCap, scaleStepTenants, o
 
 function estimateSaasPriceFromQuota(q = {}, rates = null) {
   const r = rates || getSaasQuotaRates();
-  const baseFee = Math.max(0, Number(r.baseFee ?? r.base_fee ?? 75000));
-  const perRouter = Math.max(0, Number(r.perRouter ?? r.per_router ?? 25000));
-  const perStorage = Math.max(0, Number(r.perStorage ?? r.per_storage ?? 5));
-  const perOnline = Math.max(0, Number(r.perOnline ?? r.per_online ?? 200));
+  const baseFee = Math.max(0, Number(r.baseFee ?? r.base_fee ?? 35000));
+  const perRouter = Math.max(0, Number(r.perRouter ?? r.per_router ?? 20000));
+  const perStorage = Math.max(0, Number(r.perStorage ?? r.per_storage ?? 2));
+  const perOnline = Math.max(0, Number(r.perOnline ?? r.per_online ?? 100));
 
   const nRouter = Math.max(0, Number(q.max_routers || 0));
   const nStorage = Math.max(0, Number(q.max_storage_accounts || 0));
@@ -631,9 +633,9 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
         <div id="calcAdvisorBox" style="font-size:12.5px;line-height:1.55;"></div>
       </div>
 
-      <div class="grid-2" style="margin-bottom:14px;">
+      <div class="saas-calc-grid">
         <!-- KIRI: LANGKAH 1 — MODAL / PENGELUARAN -->
-        <div class="card" style="background:var(--bg-elevated);padding:16px;">
+        <div class="card" style="background:var(--bg-elevated);padding:16px;min-width:0;">
           <div style="font-weight:800;font-size:14px;margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
             <span>🖥 Langkah 1: Hitung Pengeluaran (Modal)</span>
             <span class="badge badge-warning mono" id="calcSubInfraBadge">Server: Rp 0/bln</span>
@@ -732,12 +734,16 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                 <input class="input mono calc-inp" type="number" min="1" step="5" id="ciScaleStep" value="${Math.round(Number(calcCfg.scale_step_tenants ?? 25))}">
               </div>
               <div class="form-group">
-                <label class="form-label">Atau Kapasitas Online / Node (HS/PPP)</label>
+                <label class="form-label">Kapasitas Online Nyata / Node</label>
                 <input class="input mono calc-inp" type="number" min="100" step="500" id="ciOnlinePerNode" value="${Math.round(Number(calcCfg.online_per_scale_node ?? 3000))}">
               </div>
               <div class="form-group">
+                <label class="form-label">Asumsi Pemakaian Online (%)</label>
+                <input class="input mono calc-inp" type="number" min="10" max="100" step="5" id="ciOnlineConcPct" value="${Math.round(Number(calcCfg.online_concurrency_pct ?? 40))}">
+              </div>
+              <div class="form-group">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <label class="form-label" style="margin:0;">Tambah Biaya Upgrade Server / Node</label>
+                  <label class="form-label" style="margin:0;">Biaya Upgrade Server / Node</label>
                   <span class="mono text-muted" style="font-size:11px;" data-rp-for="ciScaleCost"></span>
                 </div>
                 <input class="input mono calc-inp" type="number" min="0" step="25000" id="ciScaleCost" value="${Math.round(Number(calcCfg.scale_step_cost ?? 200000))}">
@@ -748,14 +754,14 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
               </div>
               <div class="form-group">
                 <label class="form-label">Target Keuntungan Bersih (%)</label>
-                <input class="input mono calc-inp" type="number" min="5" max="95" step="5" id="ciTargetMargin" value="${Number(calcCfg.target_margin_pct ?? 70)}">
+                <input class="input mono calc-inp" type="number" min="5" max="95" step="5" id="ciTargetMargin" value="${Number(calcCfg.target_margin_pct ?? 60)}">
               </div>
             </div>
           </details>
         </div>
 
         <!-- KANAN: LANGKAH 2 — HARGA JUAL & TARGET PENYEWA -->
-        <div class="card" style="background:var(--bg-elevated);padding:16px;">
+        <div class="card" style="background:var(--bg-elevated);padding:16px;min-width:0;">
           <div style="font-weight:800;font-size:14px;margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
             <span>📦 Langkah 2: Harga Jual, Margin Paket &amp; Perkiraan Penyewa</span>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -764,41 +770,44 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
               <button type="button" class="btn btn-primary btn-sm" id="btnCalcApplyPrices" title="Simpan harga sewa simulasi ini ke daftar paket resmi">💾 Terapkan Harga ke Paket</button>
             </div>
           </div>
-          <div class="text-muted" style="font-size:11.5px;margin-bottom:12px;">Sinkron otomatis dengan <b>Paket Sewa</b>: cek margin bersih per paket berdasar beban Router/Online lalu terapkan harga ke paket resmi.</div>
+          <div class="text-muted" style="font-size:11.5px;margin-bottom:10px;">Sinkron otomatis dengan <b>Paket Sewa</b>: cek margin bersih per paket berdasar beban Router/Online lalu terapkan harga ke paket resmi.</div>
 
           <div class="table-wrap" style="margin-bottom:10px;">
-            <table class="data-table">
+            <table class="data-table saas-calc-tbl">
               <thead>
                 <tr>
-                  <th>NAMA PAKET</th>
-                  <th>HARGA SEWA / BLN</th>
-                  <th>JML PENYEWA</th>
-                  <th>MARGIN / UNIT</th>
-                  <th class="text-right">UANG MASUK</th>
+                  <th>PAKET</th>
+                  <th>HARGA / BLN</th>
+                  <th>QTY</th>
+                  <th>MARGIN</th>
+                  <th class="text-right">OMZET</th>
                 </tr>
               </thead>
               <tbody>
                 ${plans.map(p => {
                   const qtyDefaults = { STARTER: 10, PRO: 6, BUSINESS: 3, SCALE: 2, ISP_30: 1, ENTERPRISE: 1 };
                   const defQty = countsByCode[p.code] !== undefined ? Number(countsByCode[p.code]) : (qtyDefaults[p.code] ?? 1);
+                  const rShort = Number(p.max_routers || 0) === 0 ? '>30' : p.max_routers;
+                  const sShort = Number(p.max_storage_accounts || 0) === 0 ? '>100rb' : (Number(p.max_storage_accounts) >= 1000 ? `${Math.round(Number(p.max_storage_accounts) / 1000)}rb` : p.max_storage_accounts);
+                  const oShort = Number(p.max_online_users || 0) === 0 ? '>7,2rb' : Number(p.max_online_users).toLocaleString('id-ID');
                   return `
                   <tr data-calc-plan-row="${p.id}" data-plan-code="${esc(p.code)}" data-plan-name="${esc(p.name)}">
                     <td>
-                      <b>${esc(p.name)}</b>
-                      <div class="mono text-muted" style="font-size:10.5px;">${fmtRouterSpec(p.max_routers)} • ${fmtStorageSpec(p.max_storage_accounts)} • ${fmtOnlineSpec(p.max_online_users)}</div>
+                      <b style="font-size:12px;">${esc(p.name)}</b>
+                      <div class="mono text-muted" style="font-size:10px;white-space:nowrap;">${rShort} NAS • ${sShort} • ${oShort} Onl</div>
                     </td>
                     <td>
-                      <input type="number" min="0" step="10000" class="input mono calc-plan-price calc-inp" data-plan-id="${p.id}" data-plan-code="${esc(p.code)}" data-official-price="${Math.round(Number(p.price_monthly || 0))}" value="${Math.round(Number(p.price_monthly || 0))}" style="max-width:120px;padding:6px 8px;">
+                      <input type="number" min="0" step="10000" class="input mono calc-plan-price calc-inp" data-plan-id="${p.id}" data-plan-code="${esc(p.code)}" data-official-price="${Math.round(Number(p.price_monthly || 0))}" value="${Math.round(Number(p.price_monthly || 0))}" style="width:94px;padding:5px 6px;font-size:11.5px;">
                     </td>
                     <td>
-                      <div style="display:inline-flex;align-items:center;gap:4px;">
-                        <button type="button" class="btn btn-ghost btn-sm calc-qty-step" data-delta="-1" data-plan-code="${esc(p.code)}" style="padding:4px 8px;">-</button>
-                        <input type="number" min="0" step="1" class="input mono calc-plan-qty calc-inp" data-plan-code="${esc(p.code)}" value="${defQty}" style="width:54px;padding:5px 6px;text-align:center;">
-                        <button type="button" class="btn btn-ghost btn-sm calc-qty-step" data-delta="1" data-plan-code="${esc(p.code)}" style="padding:4px 8px;">+</button>
+                      <div style="display:inline-flex;align-items:center;gap:2px;">
+                        <button type="button" class="btn btn-ghost btn-sm calc-qty-step" data-delta="-1" data-plan-code="${esc(p.code)}" style="padding:3px 6px;">-</button>
+                        <input type="number" min="0" step="1" class="input mono calc-plan-qty calc-inp" data-plan-code="${esc(p.code)}" value="${defQty}" style="width:42px;padding:4px 4px;text-align:center;font-size:11.5px;">
+                        <button type="button" class="btn btn-ghost btn-sm calc-qty-step" data-delta="1" data-plan-code="${esc(p.code)}" style="padding:3px 6px;">+</button>
                       </div>
                     </td>
-                    <td class="mono" style="font-size:11px;" data-calc-row-margin="${esc(p.code)}">-</td>
-                    <td class="text-right mono" style="font-weight:700;" data-calc-row-rev="${esc(p.code)}">Rp 0</td>
+                    <td class="mono" style="font-size:10.5px;white-space:nowrap;" data-calc-row-margin="${esc(p.code)}">-</td>
+                    <td class="text-right mono" style="font-weight:700;font-size:11.5px;white-space:nowrap;" data-calc-row-rev="${esc(p.code)}">Rp 0</td>
                   </tr>
                   `;
                 }).join('')}
@@ -901,19 +910,19 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
             <div class="form-grid" style="gap:10px;">
               <div class="form-group">
                 <label class="form-label">Biaya Dasar Sistem / Tenant (Rp)</label>
-                <input type="number" min="0" step="5000" id="qeRateBase" class="input mono qe-inp" value="${Math.round(Number(calcCfg.quota_rates?.base_fee ?? 75000))}">
+                <input type="number" min="0" step="5000" id="qeRateBase" class="input mono qe-inp" value="${Math.round(Number(calcCfg.quota_rates?.base_fee ?? 35000))}">
               </div>
               <div class="form-group">
                 <label class="form-label">Tarif per Slot Router NAS (Rp)</label>
-                <input type="number" min="0" step="5000" id="qeRateRouter" class="input mono qe-inp" value="${Math.round(Number(calcCfg.quota_rates?.per_router ?? 25000))}">
+                <input type="number" min="0" step="5000" id="qeRateRouter" class="input mono qe-inp" value="${Math.round(Number(calcCfg.quota_rates?.per_router ?? 20000))}">
               </div>
               <div class="form-group">
                 <label class="form-label">Tarif per Storage Username (Rp)</label>
-                <input type="number" min="0" step="1" id="qeRateStorage" class="input mono qe-inp" value="${Math.round(Number(calcCfg.quota_rates?.per_storage ?? 5))}">
+                <input type="number" min="0" step="1" id="qeRateStorage" class="input mono qe-inp" value="${Math.round(Number(calcCfg.quota_rates?.per_storage ?? 2))}">
               </div>
               <div class="form-group">
                 <label class="form-label">Tarif per User Online HS/PPP (Rp)</label>
-                <input type="number" min="0" step="25" id="qeRateOnline" class="input mono qe-inp" value="${Math.round(Number(calcCfg.quota_rates?.per_online ?? 200))}">
+                <input type="number" min="0" step="10" id="qeRateOnline" class="input mono qe-inp" value="${Math.round(Number(calcCfg.quota_rates?.per_online ?? 100))}">
               </div>
               <div class="form-group full">
                 <label class="form-label">💡 Rekomendasi Harga Paket</label>
@@ -1605,8 +1614,8 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
         ${tabBtn('billing_cycle', `⏳ Siklus Tagih`)}
         ${tabBtn('payment_gateway', `💳 Payment Gateway`)}
         ${tabBtn('finance', `💰 Keuangan Sewa`)}
-        ${tabBtn('domain', `🌐 Domain &amp; Auto-Subdomain`)}
-        ${tabBtn('calculator', `🧮 Kalkulator Modal &amp; Margin`)}
+        ${tabBtn('domain', `🌐 Domain &amp; Subdomain`)}
+        ${tabBtn('calculator', `🧮 Kalkulator Margin`)}
       </div>
       ${tabBody}
     </div>
@@ -2215,13 +2224,14 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
       capex_setup: numVal('ciCapex'),
       scale_step_tenants: Math.max(1, Math.round(numVal('ciScaleStep') || 25)),
       online_per_scale_node: Math.max(100, Math.round(numVal('ciOnlinePerNode') || 3000)),
+      online_concurrency_pct: Math.min(100, Math.max(10, Math.round(numVal('ciOnlineConcPct') || 40))),
       scale_step_cost: numVal('ciScaleCost'),
       wa_cost_per_tenant: numVal('ciWaCost'),
       pg_fee_per_invoice: numVal('ciPgFee'),
       support_cost_per_tenant: numVal('ciSupportCost'),
       commission_pct: Math.min(80, numVal('ciCommPct')),
       tax_reserve_pct: Math.min(50, numVal('ciTaxPct')),
-      target_margin_pct: Math.min(95, Math.max(5, numVal('ciTargetMargin') || 70)),
+      target_margin_pct: Math.min(95, Math.max(5, numVal('ciTargetMargin') || 60)),
       promo_discount_pct: Math.min(90, numVal('ciPromoPct')),
       quota_rates: {
         base_fee: qeBase ? Math.max(0, Math.round(Number(qeBase.value || 0))) : baseQr.baseFee,
@@ -2277,7 +2287,7 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
       if (cell) cell.textContent = fmtRp(rowRev);
     });
 
-    const scaleInfo = computeSaasScaleNodes(totalTenants, totalOnlineWeight, c.scale_step_tenants, c.online_per_scale_node);
+    const scaleInfo = computeSaasScaleNodes(totalTenants, totalOnlineWeight, c.scale_step_tenants, c.online_per_scale_node, c.online_concurrency_pct);
     const scaleNodes = scaleInfo.nodes;
     const scaleCost = scaleNodes * c.scale_step_cost;
     const infraTotal = fixedBase + scaleCost;
@@ -2302,7 +2312,7 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     if (bepPrice * (1 - pctRatio) > directPerTenant) {
       for (let n = 1; n <= 500; n++) {
         const revN = n * bepPrice;
-        const scN = computeSaasScaleNodes(n, n * avgOnlinePerTenant, c.scale_step_tenants, c.online_per_scale_node).nodes * c.scale_step_cost;
+        const scN = computeSaasScaleNodes(n, n * avgOnlinePerTenant, c.scale_step_tenants, c.online_per_scale_node, c.online_concurrency_pct).nodes * c.scale_step_cost;
         const opN = fixedBase + scN + (n * directPerTenant) + (revN * pctRatio);
         if (revN >= opN) {
           bepTenants = n;
@@ -2339,7 +2349,7 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     const lnEl = document.getElementById('calcLoadNodes');
     if (lrEl) lrEl.textContent = `${fmtNumId(totalRoutersSold)}${hasUnlimitedTenant ? '+' : ''}`;
     if (lsEl) lsEl.textContent = `${fmtNumId(totalStorageSold)}${hasUnlimitedTenant ? '+' : ''}`;
-    if (loEl) loEl.textContent = `${fmtNumId(totalOnlineSold)}${hasUnlimitedTenant ? '+' : ''}`;
+    if (loEl) loEl.textContent = `${fmtNumId(scaleInfo.effConcurrent)} (~${c.online_concurrency_pct}% dr ${fmtNumId(totalOnlineSold)}${hasUnlimitedTenant ? '+' : ''})`;
     if (lnEl) lnEl.textContent = scaleNodes > 0 ? `${scaleNodes} node (${scaleInfo.trigger})` : '0 node (Aman)';
     const totalCapex = c.capex_setup + extraCapexOneTime;
     const paybackMonths = totalCapex > 0 && netProfit > 0 ? (totalCapex / netProfit) : 0;
@@ -2429,7 +2439,7 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
       const avgP = totalTenants > 0 ? arpu : (plans[0]?.price_monthly || 250000) * promoMult;
       projBody.innerHTML = scales.map(n => {
         const g = n * avgP;
-        const scN = computeSaasScaleNodes(n, n * avgOnlinePerTenant, c.scale_step_tenants, c.online_per_scale_node).nodes * c.scale_step_cost;
+        const scN = computeSaasScaleNodes(n, n * avgOnlinePerTenant, c.scale_step_tenants, c.online_per_scale_node, c.online_concurrency_pct).nodes * c.scale_step_cost;
         const op = fixedBase + scN + (n * directPerTenant) + (g * pctRatio);
         const pf = g - op;
         const mg = g > 0 ? (pf / g) * 100 : 0;
@@ -2483,15 +2493,15 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
   };
   document.getElementById('btnCalcPresetHemat')?.addEventListener('click', () => applyPreset({
     ciVpsApp: 200000, ciVpsRad: 0, ciDomainBackup: 35000, ciCapex: 1000000,
-    ciScaleStep: 25, ciOnlinePerNode: 3000, ciScaleCost: 150000, ciWaCost: 0, ciPgFee: 2500, ciSupportCost: 5000, ciCommPct: 0, ciTaxPct: 0,
+    ciScaleStep: 25, ciOnlinePerNode: 3000, ciOnlineConcPct: 40, ciScaleCost: 150000, ciWaCost: 0, ciPgFee: 2500, ciSupportCost: 5000, ciCommPct: 0, ciTaxPct: 0, ciTargetMargin: 60,
   }));
   document.getElementById('btnCalcPresetStd')?.addEventListener('click', () => applyPreset({
     ciVpsApp: 250000, ciVpsRad: 150000, ciDomainBackup: 50000, ciCapex: 3000000,
-    ciScaleStep: 25, ciOnlinePerNode: 3000, ciScaleCost: 200000, ciWaCost: 10000, ciPgFee: 2500, ciSupportCost: 15000, ciCommPct: 10, ciTaxPct: 0,
+    ciScaleStep: 25, ciOnlinePerNode: 3000, ciOnlineConcPct: 40, ciScaleCost: 200000, ciWaCost: 10000, ciPgFee: 2500, ciSupportCost: 15000, ciCommPct: 10, ciTaxPct: 0, ciTargetMargin: 60,
   }));
   document.getElementById('btnCalcPresetScale')?.addEventListener('click', () => applyPreset({
     ciVpsApp: 650000, ciVpsRad: 350000, ciDomainBackup: 150000, ciCapex: 10000000,
-    ciScaleStep: 35, ciOnlinePerNode: 5000, ciScaleCost: 300000, ciWaCost: 15000, ciPgFee: 2500, ciSupportCost: 20000, ciCommPct: 15, ciTaxPct: 5,
+    ciScaleStep: 35, ciOnlinePerNode: 5000, ciOnlineConcPct: 40, ciScaleCost: 300000, ciWaCost: 15000, ciPgFee: 2500, ciSupportCost: 20000, ciCommPct: 15, ciTaxPct: 5, ciTargetMargin: 60,
   }));
 
   document.getElementById('btnCalcUseQuotaPrices')?.addEventListener('click', () => {
