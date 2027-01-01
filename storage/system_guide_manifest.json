@@ -1,17 +1,37 @@
 {
-    "app_version": "12.32",
+    "app_version": "12.33",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-02 00:20:44",
-    "fingerprint": "b788159437d2",
-    "latest_mtime": "2027-01-02 00:20:40",
+    "generated_at": "2027-01-02 00:29:16",
+    "fingerprint": "de705c5b639f",
+    "latest_mtime": "2027-01-02 00:29:12",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.32",
-        "biller_ppob": "v12.32"
+        "customer_billing": "v12.33",
+        "biller_ppob": "v12.33"
     },
     "commits": [
+        {
+            "hash": "8a7ef21",
+            "version": "",
+            "date": "2027-01-02 00:21",
+            "title": "v12.32: set EXRadius SaaS website as root homepage with /?panel=1 and /panel owner login",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "a7a35dc",
             "version": "",
@@ -285,25 +305,6 @@
                 "app/Core/Auth.php",
                 "app/Core/Router.php",
                 "app/Routes/operations.php",
-                "assets/js/app.js",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js"
-            ]
-        },
-        {
-            "hash": "45364d1",
-            "version": "",
-            "date": "2027-01-01 14:55",
-            "title": "v12.17: harden publicRegister mass-assignment, fix settings.setting_group SQL, HTTP 402 lock redirect & saas.php alignment/XSS/host preview",
-            "modules": [
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Controllers/SaasController.php",
-                "app/Core/Router.php",
-                "app/Core/TenantContext.php",
-                "app/Services/SaasService.php",
                 "assets/js/app.js",
                 "assets/js/views.js",
                 "assets/js/views/biller_master.js",

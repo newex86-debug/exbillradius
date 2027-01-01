@@ -242,7 +242,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
           </div>
         </div>
         <div class="hero-visual">
-          <img src="assets/img/exradius-hero-team.jpg?v=12.32" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
+          <img src="assets/img/exradius-hero-team.jpg?v=12.33" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
           <div class="hero-visual-cap">
             <span>⚡ Intelligence Behind Your Network</span>
             <span class="mono" style="color:#38bdf8;">EXRadius Cloud Platform</span>
@@ -486,9 +486,8 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <div>
-        <b style="color:#fff;">💼 EXRadius SaaS Cloud</b> — Platform Billing ISP &amp; RADIUS Terisolasi
-        <div style="font-size:12px;color:#94a3b8;margin-top:2px;">Copyright <?= date('Y') ?> © EXTech</div>
+      <div style="font-size:12.5px;color:#94a3b8;">
+        Copyright <?= date('Y') ?> © EXTech
       </div>
       <div class="footer-links">
         <a href="#fitur">Fitur</a>
