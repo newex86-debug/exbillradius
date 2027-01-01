@@ -1,17 +1,37 @@
 {
-    "app_version": "12.30",
+    "app_version": "12.31",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 23:02:50",
-    "fingerprint": "7baa21c8d5ef",
-    "latest_mtime": "2027-01-01 23:02:48",
+    "generated_at": "2027-01-01 23:43:46",
+    "fingerprint": "f76938a8b8dd",
+    "latest_mtime": "2027-01-01 23:43:43",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.30",
-        "biller_ppob": "v12.30"
+        "customer_billing": "v12.31",
+        "biller_ppob": "v12.31"
     },
     "commits": [
+        {
+            "hash": "6fb25e8",
+            "version": "",
+            "date": "2027-01-01 23:02",
+            "title": "v12.30: restore Billing App at root / while keeping full EXRadius website at /saas.php",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "c4d940e",
             "version": "",
@@ -290,27 +310,6 @@
                 "assets/js/views/bookings.js",
                 "assets/js/views/customer_billing.js",
                 "assets/js/views/customer_monitor.js"
-            ]
-        },
-        {
-            "hash": "10c0c3e",
-            "version": "",
-            "date": "2027-01-01 14:40",
-            "title": "v12.15: commercial 4-spec SaaS packages (Router, PPPoE/DHCP, Voucher, User Online) & full quota/calculator sync",
-            "modules": [
-                "voucher_saldo",
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Core/TenantContext.php",
-                "app/Services/SaasService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js"
             ]
         }
     ]

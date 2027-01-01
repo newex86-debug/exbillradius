@@ -205,13 +205,13 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
 
   <header class="site-nav">
     <div class="site-nav-inner">
-      <a class="nav-brand" href="./">
+      <a class="nav-brand" href="saas.php">
         <?php if ($logoUrl !== ''): ?>
           <img src="<?= $h($logoUrl) ?>" alt="<?= $h($brandName) ?>">
         <?php else: ?>
           <span>💼</span>
+          <span>EXRadius <span style="color:#38bdf8;">SaaS Cloud</span></span>
         <?php endif; ?>
-        <span>EXRadius <span style="color:#38bdf8;">SaaS Cloud</span></span>
       </a>
 
       <nav class="nav-links" aria-label="Navigasi Website">
@@ -242,7 +242,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
           </div>
         </div>
         <div class="hero-visual">
-          <img src="assets/img/exradius-hero-team.jpg?v=12.30" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
+          <img src="assets/img/exradius-hero-team.jpg?v=12.31" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
           <div class="hero-visual-cap">
             <span>⚡ Intelligence Behind Your Network</span>
             <span class="mono" style="color:#38bdf8;">EXRadius Cloud Platform</span>
