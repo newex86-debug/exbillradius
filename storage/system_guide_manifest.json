@@ -1,17 +1,37 @@
 {
-    "app_version": "12.34",
+    "app_version": "12.35",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-02 00:33:35",
-    "fingerprint": "f961fbf73e08",
-    "latest_mtime": "2027-01-02 00:33:31",
+    "generated_at": "2027-01-02 00:41:46",
+    "fingerprint": "bed203e9c83d",
+    "latest_mtime": "2027-01-02 00:41:43",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.34",
-        "biller_ppob": "v12.34"
+        "customer_billing": "v12.35",
+        "biller_ppob": "v12.35"
     },
     "commits": [
+        {
+            "hash": "6b6911f",
+            "version": "",
+            "date": "2027-01-02 00:33",
+            "title": "v12.34: align website theme to EXRadius carbon & vibrant orange brand logo",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "7b543e5",
             "version": "",
@@ -283,26 +303,6 @@
             ],
             "changed_files": [
                 "app/Services/SaasService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "358dfdc",
-            "version": "",
-            "date": "2027-01-01 15:18",
-            "title": "v12.19: fix select vertical clipping and horizontal truncation across PSB filter & all compact dropdowns",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "assets/css/nexabill.css",
                 "assets/js/views.js",
                 "assets/js/views/biller_master.js",
                 "assets/js/views/bookings.js",

@@ -97,9 +97,9 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     .hero { max-width: 1160px; margin: 0 auto; }
     .hero-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr); gap: 32px; align-items: center; margin-bottom: 28px; }
     .hero-copy { text-align: left; }
-    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 99px; background: rgba(249, 115, 22, 0.14); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.40); font-size: 11.5px; font-weight: 700; margin-bottom: 14px; }
-    .hero h1 { margin: 0 0 14px; font-size: clamp(26px, 3.6vw, 40px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
-    .hero p { color: #cbd5e1; margin: 0 0 22px; font-size: 15px; max-width: 600px; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 99px; background: rgba(249, 115, 22, 0.14); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.38); font-size: 10.5px; font-weight: 700; letter-spacing: 0.03em; margin-bottom: 12px; }
+    .hero h1 { margin: 0 0 10px; font-size: clamp(22px, 2.5vw, 31px); font-weight: 800; letter-spacing: -0.025em; line-height: 1.22; }
+    .hero p { color: #cbd5e1; margin: 0 0 20px; font-size: 13.5px; line-height: 1.6; max-width: 540px; }
     .hero-cta { display: flex; gap: 12px; justify-content: flex-start; flex-wrap: wrap; }
     .hero-visual { position: relative; border-radius: 20px; padding: 8px; background: linear-gradient(145deg, rgba(249, 115, 22, 0.42), rgba(255, 255, 255, 0.08)); border: 1px solid rgba(249, 115, 22, 0.38); box-shadow: 0 24px 56px rgba(0, 0, 0, 0.58); }
     .hero-visual img { display: block; width: 100%; height: auto; border-radius: 14px; object-fit: cover; }
@@ -120,9 +120,9 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     /* Main Content Overlap */
     .main-flow { margin-top: -38px; padding-bottom: 64px; }
     .sec-head { text-align: center; max-width: 700px; margin: 0 auto 28px; }
-    .sec-kicker { font-size: 11.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-dark); margin-bottom: 6px; }
-    .sec-head h2 { margin: 0 0 8px; font-size: clamp(22px, 3vw, 30px); font-weight: 800; letter-spacing: -0.02em; }
-    .sec-head p { margin: 0; color: var(--muted); font-size: 14px; }
+    .sec-kicker { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-dark); margin-bottom: 5px; }
+    .sec-head h2 { margin: 0 0 8px; font-size: clamp(20px, 2.4vw, 26px); font-weight: 800; letter-spacing: -0.02em; }
+    .sec-head p { margin: 0; color: var(--muted); font-size: 13.5px; }
 
     /* Features Grid */
     .feat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; margin-bottom: 56px; }
@@ -145,7 +145,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     .plan-card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, #11141c 0%, #f97316 55%, #fb923c 100%); }
     .plan-card:hover { transform: translateY(-3px); border-color: rgba(249, 115, 22, 0.55); box-shadow: 0 16px 34px rgba(17, 20, 28, 0.10); }
     .plan-card.selected { border-color: var(--accent); box-shadow: 0 16px 36px rgba(249, 115, 22, 0.20); transform: translateY(-3px); }
-    .price { font-size: 26px; font-weight: 800; color: var(--text); margin: 10px 0 4px; }
+    .price { font-size: 23px; font-weight: 800; color: var(--text); margin: 10px 0 4px; }
 
     /* Steps */
     .steps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 52px; }
@@ -236,16 +236,16 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     <div class="hero">
       <div class="hero-grid">
         <div class="hero-copy">
-          <span class="pill">✦ FULL FITUR LENGKAP SAMA DI SEMUA PAKET — PEMBEDA HANYA KAPASITAS SKALA</span>
-          <h1>Sewa Aplikasi Billing ISP dengan Database &amp; <span style="color:#fb923c;">EXRadius</span> Terisolasi</h1>
-          <p>Kelola PPPoE, Hotspot Voucher, Auto-Isolir MikroTik, Remote OLT Multi-Brand, Peta Topologi FTTH ODP, Payment Gateway QRIS/VA hingga Buku Kas &amp; Payroll Teknisi dalam satu platform cloud siap pakai.</p>
+          <span class="pill">✦ ENTERPRISE ISP CLOUD PLATFORM — ISOLASI DEDICATED PER TENANT</span>
+          <h1>Platform Cloud Billing ISP &amp; <span style="color:#fb923c;">EXRadius</span> Terintegrasi</h1>
+          <p>Otomatisasi penagihan PPPoE &amp; Voucher, Auto-Isolir MikroTik, Remote OLT multi-brand, topologi FTTH ODP, Payment Gateway QRIS/VA hingga pembukuan keuangan dalam satu infrastruktur terisolasi.</p>
           <div class="hero-cta">
-            <a class="btn btn-primary" href="#daftar" style="padding:12px 22px;font-size:14.5px;">🚀 Buat Workspace &amp; Trial Gratis</a>
-            <a class="btn btn-ghost" href="#harga" style="padding:12px 20px;font-size:14.5px;">💎 Lihat 6 Pilihan Paket</a>
+            <a class="btn btn-primary" href="#daftar" style="padding:10px 18px;font-size:13px;">🚀 Buat Workspace &amp; Trial Gratis</a>
+            <a class="btn btn-ghost" href="#harga" style="padding:10px 16px;font-size:13px;">💎 Lihat 6 Pilihan Paket</a>
           </div>
         </div>
         <div class="hero-visual">
-          <img src="assets/img/exradius-hero-team.jpg?v=12.34" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
+          <img src="assets/img/exradius-hero-team.jpg?v=12.35" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
           <div class="hero-visual-cap">
             <span>⚡ Intelligence Behind Your Network</span>
             <span class="mono" style="color:#fb923c;">EXRadius Cloud Platform</span>
