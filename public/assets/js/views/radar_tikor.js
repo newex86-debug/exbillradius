@@ -14,7 +14,7 @@ import {
   closeModal,
   navigate,
   parseGeoCoordPair,
-} from './shared.js?v=12.07';
+} from './shared.js?v=12.08';
 
 const _tileCache = new Map();
 let _radarRaf = null;

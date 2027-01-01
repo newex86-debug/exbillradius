@@ -1185,6 +1185,7 @@ FR;
             'domain_ssl_backup_cost' => 50000,
             'scale_step_tenants' => 25,
             'scale_step_cost' => 200000,
+            'online_per_scale_node' => 3000,
             'wa_cost_per_tenant' => 10000,
             'pg_fee_per_invoice' => 2500,
             'support_cost_per_tenant' => 15000,
@@ -1193,6 +1194,12 @@ FR;
             'capex_setup' => 3000000,
             'target_margin_pct' => 70,
             'promo_discount_pct' => 0,
+            'quota_rates' => [
+                'base_fee' => 75000,
+                'per_router' => 25000,
+                'per_storage' => 5,
+                'per_online' => 200,
+            ],
             'counts_by_code' => ['STARTER' => 10, 'PRO' => 6, 'BUSINESS' => 3, 'SCALE' => 2, 'ISP_30' => 1, 'ENTERPRISE' => 1],
             'extra_expenses' => [],
         ];
@@ -1201,7 +1208,16 @@ FR;
             if ($row && !empty($row['setting_value'])) {
                 $decoded = json_decode((string) $row['setting_value'], true);
                 if (is_array($decoded)) {
-                    return array_merge($defaults, $decoded);
+                    $merged = array_merge($defaults, $decoded);
+                    $merged['quota_rates'] = array_merge(
+                        $defaults['quota_rates'],
+                        is_array($decoded['quota_rates'] ?? null) ? $decoded['quota_rates'] : []
+                    );
+                    $merged['counts_by_code'] = array_merge(
+                        $defaults['counts_by_code'],
+                        is_array($decoded['counts_by_code'] ?? null) ? $decoded['counts_by_code'] : []
+                    );
+                    return $merged;
                 }
             }
         } catch (\Throwable $e) {
@@ -1215,9 +1231,10 @@ FR;
         $cur = $this->getCalculatorConfig();
         $numKeys = [
             'vps_app_cost', 'vps_radius_cost', 'domain_ssl_backup_cost',
-            'scale_step_tenants', 'scale_step_cost', 'wa_cost_per_tenant',
-            'pg_fee_per_invoice', 'support_cost_per_tenant', 'commission_pct',
-            'tax_reserve_pct', 'capex_setup', 'target_margin_pct', 'promo_discount_pct',
+            'scale_step_tenants', 'scale_step_cost', 'online_per_scale_node',
+            'wa_cost_per_tenant', 'pg_fee_per_invoice', 'support_cost_per_tenant',
+            'commission_pct', 'tax_reserve_pct', 'capex_setup', 'target_margin_pct',
+            'promo_discount_pct',
         ];
         foreach ($numKeys as $k) {
             if (array_key_exists($k, $in)) {
@@ -1225,10 +1242,21 @@ FR;
             }
         }
         $cur['scale_step_tenants'] = max(1, (int) ($cur['scale_step_tenants'] ?? 25));
+        $cur['online_per_scale_node'] = max(100, (int) ($cur['online_per_scale_node'] ?? 3000));
         $cur['commission_pct'] = min(80, (float) ($cur['commission_pct'] ?? 0));
         $cur['tax_reserve_pct'] = min(50, (float) ($cur['tax_reserve_pct'] ?? 0));
         $cur['target_margin_pct'] = min(95, max(5, (float) ($cur['target_margin_pct'] ?? 70)));
         $cur['promo_discount_pct'] = min(90, (float) ($cur['promo_discount_pct'] ?? 0));
+
+        if (!empty($in['quota_rates']) && is_array($in['quota_rates'])) {
+            $qr = $cur['quota_rates'] ?? ['base_fee' => 75000, 'per_router' => 25000, 'per_storage' => 5, 'per_online' => 200];
+            foreach (['base_fee', 'per_router', 'per_storage', 'per_online'] as $rk) {
+                if (array_key_exists($rk, $in['quota_rates'])) {
+                    $qr[$rk] = max(0, round((float) $in['quota_rates'][$rk]));
+                }
+            }
+            $cur['quota_rates'] = $qr;
+        }
 
         if (!empty($in['counts_by_code']) && is_array($in['counts_by_code'])) {
             $cleanCounts = [];
