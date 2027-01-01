@@ -1,18 +1,38 @@
 {
-    "app_version": "12.11",
+    "app_version": "12.12",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 13:15:47",
-    "fingerprint": "e62e62b85654",
-    "latest_mtime": "2027-01-01 13:15:44",
+    "generated_at": "2027-01-01 13:21:39",
+    "fingerprint": "a1572ab3bf2e",
+    "latest_mtime": "2027-01-01 13:21:37",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.11",
-        "biller_ppob": "v12.11",
-        "cashbook_audit": "v12.11"
+        "customer_billing": "v12.12",
+        "biller_ppob": "v12.12",
+        "cashbook_audit": "v12.12"
     },
     "commits": [
+        {
+            "hash": "95d24c4",
+            "version": "",
+            "date": "2027-01-01 13:15",
+            "title": "v12.11: rapihkan grid Langkah 2 agar anti-terpotong, kalibrasi tarif kuota ke 6 tier resmi & asumsi concurrency online 40%",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Services/SaasService.php",
+                "assets/css/nexabill.css",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js"
+            ]
+        },
         {
             "hash": "1113ad6",
             "version": "",
@@ -296,26 +316,6 @@
                 "assets/js/views/customer_billing.js",
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js"
-            ]
-        },
-        {
-            "hash": "4715a1e",
-            "version": "v11.96",
-            "date": "2027-01-01 03:33",
-            "title": "v11.96: 2-way sync Staff Login (users) <-> Karyawan Payroll (employees) with clear UI labels",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Controllers/OperationsController.php",
-                "app/Core/Schema.php",
-                "app/Services/PayrollService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js"
             ]
         }
     ]

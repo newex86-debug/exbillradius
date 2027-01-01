@@ -1,9 +1,24 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.11';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.12';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE
 // =========================================================================
-let _saasTab = 'tenants';
+const SAAS_TAB_STORAGE_KEY = 'vizbill_saas_tab';
+const SAAS_VALID_TABS = ['tenants', 'plans', 'invoices', 'billing_cycle', 'payment_gateway', 'finance', 'domain', 'calculator'];
+function loadSavedSaasTab() {
+  try {
+    const t = sessionStorage.getItem(SAAS_TAB_STORAGE_KEY) || 'tenants';
+    return SAAS_VALID_TABS.includes(t) ? t : 'tenants';
+  } catch (_) {
+    return 'tenants';
+  }
+}
+function saveActiveSaasTab(tab) {
+  try {
+    if (SAAS_VALID_TABS.includes(tab)) sessionStorage.setItem(SAAS_TAB_STORAGE_KEY, tab);
+  } catch (_) {}
+}
+let _saasTab = loadSavedSaasTab();
 let _saasSearch = '';
 let _saasStatusFilter = 'all';
 let _tenantCycle = 'monthly';
@@ -135,7 +150,12 @@ async function saas_calculator(el) {
 }
 
 async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
-  if (forcedTab) _saasTab = forcedTab;
+  if (forcedTab && SAAS_VALID_TABS.includes(forcedTab)) {
+    _saasTab = forcedTab;
+    saveActiveSaasTab(_saasTab);
+  } else {
+    _saasTab = loadSavedSaasTab();
+  }
   const ctxSlug = state?.tenantInfo?.slug || 'default';
   const isLandlord = state?.tenantInfo?.is_landlord !== false;
 
@@ -2684,7 +2704,8 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
 }
 
 function switchSaasTab(tab) {
-  _saasTab = tab;
+  _saasTab = SAAS_VALID_TABS.includes(tab) ? tab : 'tenants';
+  saveActiveSaasTab(_saasTab);
   navigate('saas_manager');
 }
 

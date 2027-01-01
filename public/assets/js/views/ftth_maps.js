@@ -12,7 +12,7 @@ import {
   openModal,
   closeModal,
   navigate,
-} from './shared.js?v=12.11';
+} from './shared.js?v=12.12';
 
 const _tileCache = new Map();
 let _mapRaf = null;
