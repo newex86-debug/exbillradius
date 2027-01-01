@@ -1,17 +1,37 @@
 {
-    "app_version": "12.08",
+    "app_version": "12.09",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 12:38:23",
-    "fingerprint": "839967387379",
-    "latest_mtime": "2027-01-01 12:38:21",
+    "generated_at": "2027-01-01 12:50:22",
+    "fingerprint": "9848e7731c03",
+    "latest_mtime": "2027-01-01 12:50:20",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.08",
-        "biller_ppob": "v12.08"
+        "customer_billing": "v12.09",
+        "biller_ppob": "v12.09"
     },
     "commits": [
+        {
+            "hash": "8f5b7cd",
+            "version": "",
+            "date": "2027-01-01 12:40",
+            "title": "v12.08: sinkronisasi dua arah Paket Sewa 6 Tier & Kalkulator Modal Margin (tarif satuan, auto-scale beban online, margin per paket)",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Services/SaasService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "273fd11",
             "version": "",
@@ -280,26 +300,6 @@
             "version": "v11.94",
             "date": "2027-01-01 02:44",
             "title": "v11.94: Full-screen PON & Daftar ONT workspace with inline customer name & ONT edit",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Controllers/NetworkController.php",
-                "app/Routes/network.php",
-                "app/Services/OltRemoteService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js"
-            ]
-        },
-        {
-            "hash": "02e3e0a",
-            "version": "v11.93",
-            "date": "2027-01-01 02:39",
-            "title": "v11.93: Smart EPON & GPON OLT Mode Selector, Tech Specs & ONT Provisioning Engine",
             "modules": [
                 "customer_billing",
                 "biller_ppob"

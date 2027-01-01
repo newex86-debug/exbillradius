@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.08';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.09';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE
@@ -18,9 +18,11 @@ let _saasFinFilters = {
 let _saasFinCache = null;
 let _saasCache = { stats: {}, tenants: [], plans: [], invoices: [], calc_config: {}, domain_config: {}, billing_cycle_config: {}, payment_gateway_config: {}, context: {} };
 
-const fmtRouterSpec = (v) => Number(v || 0) === 0 ? 'Lebih dari 30 NAS' : `${Number(v).toLocaleString('id-ID')} Slot MIKROTIK(NAS)`;
-const fmtStorageSpec = (v) => Number(v || 0) === 0 ? 'Lebih dari 100.000 username' : `${Number(v).toLocaleString('id-ID')} Storage Username`;
-const fmtOnlineSpec = (v) => Number(v || 0) === 0 ? 'Lebih dari 7.200 online' : `${Number(v).toLocaleString('id-ID')} Online HS/PPP`;
+const fmtNumId = (v) => Number(v || 0).toLocaleString('id-ID');
+const fmtLim = (v) => Number(v || 0) === 0 ? '∞' : fmtNumId(v);
+const fmtRouterSpec = (v) => Number(v || 0) === 0 ? 'Lebih dari 30 NAS' : `${fmtNumId(v)} Slot MIKROTIK(NAS)`;
+const fmtStorageSpec = (v) => Number(v || 0) === 0 ? 'Lebih dari 100.000 username' : `${fmtNumId(v)} Storage Username`;
+const fmtOnlineSpec = (v) => Number(v || 0) === 0 ? 'Lebih dari 7.200 online' : `${fmtNumId(v)} Online HS/PPP`;
 
 function buildSaasFinUrl(base) {
   const sp = new URLSearchParams({
@@ -2325,9 +2327,9 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     const lsEl = document.getElementById('calcLoadStorage');
     const loEl = document.getElementById('calcLoadOnline');
     const lnEl = document.getElementById('calcLoadNodes');
-    if (lrEl) lrEl.textContent = `${fmtLim(totalRoutersSold)}${hasUnlimitedTenant ? '+' : ''}`;
-    if (lsEl) lsEl.textContent = `${fmtLim(totalStorageSold)}${hasUnlimitedTenant ? '+' : ''}`;
-    if (loEl) loEl.textContent = `${fmtLim(totalOnlineSold)}${hasUnlimitedTenant ? '+' : ''}`;
+    if (lrEl) lrEl.textContent = `${fmtNumId(totalRoutersSold)}${hasUnlimitedTenant ? '+' : ''}`;
+    if (lsEl) lsEl.textContent = `${fmtNumId(totalStorageSold)}${hasUnlimitedTenant ? '+' : ''}`;
+    if (loEl) loEl.textContent = `${fmtNumId(totalOnlineSold)}${hasUnlimitedTenant ? '+' : ''}`;
     if (lnEl) lnEl.textContent = scaleNodes > 0 ? `${scaleNodes} node (${scaleInfo.trigger})` : '0 node (Aman)';
     const totalCapex = c.capex_setup + extraCapexOneTime;
     const paybackMonths = totalCapex > 0 && netProfit > 0 ? (totalCapex / netProfit) : 0;
