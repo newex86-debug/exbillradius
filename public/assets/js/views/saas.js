@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.05';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.06';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE
@@ -448,7 +448,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                 <div class="mono" style="font-size:18px;font-weight:800;color:var(--accent);">${fmtRp(p.price_monthly)} <span class="text-muted" style="font-size:11px;font-weight:500;">/ bulan</span></div>
                 <div class="mono text-muted" style="font-size:11px;margin-top:2px;">Tahunan: ${fmtRp(p.price_yearly)} • Trial ${p.trial_days} hari</div>
               </div>
-              <div style="padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.45);border:1px solid var(--border);margin-bottom:10px;font-size:12px;">
+              <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:10px;font-size:12px;">
                 <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;"><span class="text-muted">Router / NAS</span><b class="mono" style="color:var(--emerald);">${fmtRouterSpec(p.max_routers)}</b></div>
                 <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;"><span class="text-muted">Storage akun</span><b class="mono" style="color:var(--emerald);">${fmtStorageSpec(p.max_storage_accounts)}</b></div>
                 <div style="display:flex;justify-content:space-between;gap:8px;"><span class="text-muted">User online</span><b class="mono" style="color:var(--emerald);">${fmtOnlineSpec(p.max_online_users)}</b></div>
@@ -665,12 +665,13 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
               </thead>
               <tbody>
                 ${plans.map(p => {
-                  const defQty = countsByCode[p.code] !== undefined ? Number(countsByCode[p.code]) : (p.code === 'STARTER' ? 10 : (p.code === 'PRO' ? 6 : 2));
+                  const qtyDefaults = { STARTER: 10, PRO: 6, BUSINESS: 3, SCALE: 2, ISP_30: 1, ENTERPRISE: 1 };
+                  const defQty = countsByCode[p.code] !== undefined ? Number(countsByCode[p.code]) : (qtyDefaults[p.code] ?? 1);
                   return `
                   <tr data-calc-plan-row="${p.id}" data-plan-code="${esc(p.code)}" data-plan-name="${esc(p.name)}">
                     <td>
                       <b>${esc(p.name)}</b>
-                      <div class="mono text-muted" style="font-size:10.5px;">PPPoE ${fmtLim(p.max_pppoe)} • HS ${fmtLim(p.max_hotspot)} • Vcr ${fmtLim(p.max_vouchers)}</div>
+                      <div class="mono text-muted" style="font-size:10.5px;">${fmtRouterSpec(p.max_routers)} • ${fmtStorageSpec(p.max_storage_accounts)} • ${fmtOnlineSpec(p.max_online_users)}</div>
                     </td>
                     <td>
                       <input type="number" min="0" step="10000" class="input mono calc-plan-price calc-inp" data-plan-id="${p.id}" data-plan-code="${esc(p.code)}" value="${Math.round(Number(p.price_monthly || 0))}" style="max-width:125px;padding:6px 8px;">
@@ -743,8 +744,8 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
       <div class="card" style="padding:16px 18px;border:1.5px solid var(--accent-soft, rgba(99,102,241,0.28));background:var(--bg-elevated);">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
           <div>
-            <b style="font-size:15px;">⚖️ Penentu Harga Paket dari Kuota (PPPoE, Member/Hotspot, Voucher)</b>
-            <div class="text-muted" style="font-size:12px;">Hitung patokan harga jual sewa per paket berdasarkan batas kuota user yang diberikan ke penyewa, lalu simpan langsung ke database paket.</div>
+            <b style="font-size:15px;">⚖️ Penentu Harga Paket dari Kuota (Router / NAS, Storage Username, Online HS/PPP)</b>
+            <div class="text-muted" style="font-size:12px;">Hitung patokan harga jual sewa per paket berdasarkan batas Router, Storage Username &amp; User Online yang diberikan, lalu simpan langsung ke database paket.</div>
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <select id="qEstTargetPlan" class="input" style="max-width:220px;">
@@ -756,51 +757,43 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
 
         <div class="grid-2" style="gap:16px;">
           <div>
-            <div style="font-size:11.5px;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px;">A. Batasan Kuota Yang Diberikan (0 = Unlimited)</div>
+            <div style="font-size:11.5px;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px;">A. Batasan Kuota Yang Diberikan (0 = Unlimited / Custom)</div>
             <div class="form-grid" style="gap:10px;">
               <div class="form-group">
-                <label class="form-label">Max User PPPoE / Dedicated</label>
-                <input type="number" min="0" step="10" id="qeMaxPppoe" class="input mono qe-inp" value="${plans[0]?.max_pppoe ?? 200}">
+                <label class="form-label">Router / NAS (Slot MIKROTIK)</label>
+                <input type="number" min="0" step="1" id="qeMaxRouters" class="input mono qe-inp" value="${plans[0]?.max_routers ?? 3}">
               </div>
               <div class="form-group">
-                <label class="form-label">Max Member / Hotspot</label>
-                <input type="number" min="0" step="10" id="qeMaxHotspot" class="input mono qe-inp" value="${plans[0]?.max_hotspot ?? 50}">
+                <label class="form-label">Storage akun (Storage Username)</label>
+                <input type="number" min="0" step="1000" id="qeMaxStorage" class="input mono qe-inp" value="${plans[0]?.max_storage_accounts ?? 10000}">
               </div>
-              <div class="form-group">
-                <label class="form-label">Max Stok Voucher Aktif/Unused</label>
-                <input type="number" min="0" step="100" id="qeMaxVouchers" class="input mono qe-inp" value="${plans[0]?.max_vouchers ?? 1000}">
-              </div>
-              <div class="form-group">
-                <label class="form-label">Max Router MikroTik (NAS)</label>
-                <input type="number" min="0" step="1" id="qeMaxRouters" class="input mono qe-inp" value="${plans[0]?.max_routers ?? 2}">
+              <div class="form-group full">
+                <label class="form-label">User online (Online HS/PPP)</label>
+                <input type="number" min="0" step="50" id="qeMaxOnline" class="input mono qe-inp" value="${plans[0]?.max_online_users ?? 350}">
               </div>
             </div>
           </div>
 
           <div>
-            <div style="font-size:11.5px;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px;">B. Tarif Satuan Patokan Harga (Rp / slot / bln)</div>
+            <div style="font-size:11.5px;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px;">B. Tarif Satuan Patokan Harga (Rp / unit / bln)</div>
             <div class="form-grid" style="gap:10px;">
               <div class="form-group">
                 <label class="form-label">Biaya Dasar Sistem / Tenant (Rp)</label>
                 <input type="number" min="0" step="5000" id="qeRateBase" class="input mono qe-inp" value="75000">
               </div>
               <div class="form-group">
-                <label class="form-label">Tarif per Slot PPPoE (Rp)</label>
-                <input type="number" min="0" step="50" id="qeRatePppoe" class="input mono qe-inp" value="750">
-              </div>
-              <div class="form-group">
-                <label class="form-label">Tarif per Slot Member Hotspot (Rp)</label>
-                <input type="number" min="0" step="50" id="qeRateHotspot" class="input mono qe-inp" value="400">
-              </div>
-              <div class="form-group">
-                <label class="form-label">Tarif per Slot Stok Voucher (Rp)</label>
-                <input type="number" min="0" step="5" id="qeRateVoucher" class="input mono qe-inp" value="25">
-              </div>
-              <div class="form-group">
                 <label class="form-label">Tarif per Slot Router NAS (Rp)</label>
                 <input type="number" min="0" step="5000" id="qeRateRouter" class="input mono qe-inp" value="25000">
               </div>
               <div class="form-group">
+                <label class="form-label">Tarif per Storage Username (Rp)</label>
+                <input type="number" min="0" step="1" id="qeRateStorage" class="input mono qe-inp" value="5">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Tarif per User Online HS/PPP (Rp)</label>
+                <input type="number" min="0" step="25" id="qeRateOnline" class="input mono qe-inp" value="200">
+              </div>
+              <div class="form-group full">
                 <label class="form-label">💡 Rekomendasi Harga Paket</label>
                 <div id="qeResultBox" class="input mono" style="background:var(--bg-card);font-weight:800;color:var(--emerald);display:flex;align-items:center;">Rp 0 / bulan</div>
               </div>
@@ -2347,12 +2340,14 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
               tagline: pObj.tagline,
               price_monthly: newPrice,
               price_yearly: newPrice * 10,
-              max_customers: pObj.max_customers,
+              max_routers: pObj.max_routers ?? 0,
+              max_storage_accounts: pObj.max_storage_accounts ?? 0,
+              max_online_users: pObj.max_online_users ?? 0,
+              max_customers: pObj.max_customers ?? 0,
               max_pppoe: pObj.max_pppoe ?? 0,
               max_hotspot: pObj.max_hotspot ?? 0,
               max_vouchers: pObj.max_vouchers ?? 0,
-              max_routers: pObj.max_routers,
-              max_users: pObj.max_users,
+              max_users: pObj.max_users ?? 0,
               trial_days: pObj.trial_days,
               badge_label: pObj.badge_label,
               features: pObj.features || [],
@@ -2374,26 +2369,23 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     const pid = Number(targetPlanSel?.value || 0);
     const pObj = plans.find(x => Number(x.id) === pid);
     if (!pObj) return;
-    setVal('qeMaxPppoe', pObj.max_pppoe ?? 200);
-    setVal('qeMaxHotspot', pObj.max_hotspot ?? 50);
-    setVal('qeMaxVouchers', pObj.max_vouchers ?? 1000);
-    setVal('qeMaxRouters', pObj.max_routers ?? 2);
+    setVal('qeMaxRouters', pObj.max_routers ?? 3);
+    setVal('qeMaxStorage', pObj.max_storage_accounts ?? 10000);
+    setVal('qeMaxOnline', pObj.max_online_users ?? 350);
     recalcQuotaPrice();
   };
   const recalcQuotaPrice = () => {
     const est = estimateSaasPriceFromQuota(
       {
-        max_pppoe: numVal('qeMaxPppoe'),
-        max_hotspot: numVal('qeMaxHotspot'),
-        max_vouchers: numVal('qeMaxVouchers'),
         max_routers: numVal('qeMaxRouters'),
+        max_storage_accounts: numVal('qeMaxStorage'),
+        max_online_users: numVal('qeMaxOnline'),
       },
       {
         baseFee: numVal('qeRateBase'),
-        perPppoe: numVal('qeRatePppoe'),
-        perHotspot: numVal('qeRateHotspot'),
-        perVoucher: numVal('qeRateVoucher'),
         perRouter: numVal('qeRateRouter'),
+        perStorage: numVal('qeRateStorage'),
+        perOnline: numVal('qeRateOnline'),
       }
     );
     const resBox = document.getElementById('qeResultBox');
@@ -2401,8 +2393,8 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     if (resBox) resBox.textContent = `${fmtRp(est.suggested)} / bln (${fmtRp(est.yearly)} / thn)`;
     if (bdBox) {
       bdBox.textContent = est.isUnlimited
-        ? 'Mode Unlimited (semua kuota 0) → Disarankan harga tier Enterprise.'
-        : `Rincian: Dasar ${fmtRp(est.breakdown.baseFee)} + PPPoE ${fmtRp(est.breakdown.pppoeCost)} + Hotspot ${fmtRp(est.breakdown.hotspotCost)} + Voucher ${fmtRp(est.breakdown.voucherCost)} + Router ${fmtRp(est.breakdown.routerCost)}`;
+        ? 'Mode Unlimited / Custom (semua kuota 0) → Disarankan harga tier Enterprise.'
+        : `Rincian: Dasar ${fmtRp(est.breakdown.baseFee)} + Router NAS ${fmtRp(est.breakdown.routerCost)} + Storage ${fmtRp(est.breakdown.storageCost)} + Online HS/PPP ${fmtRp(est.breakdown.onlineCost)}`;
     }
     return est;
   };
@@ -2413,12 +2405,10 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     const pObj = plans.find(x => Number(x.id) === pid);
     if (!pObj) return;
     const est = recalcQuotaPrice();
-    const maxP = numVal('qeMaxPppoe');
-    const maxH = numVal('qeMaxHotspot');
-    const maxV = numVal('qeMaxVouchers');
     const maxR = numVal('qeMaxRouters');
-    const maxC = (maxP === 0 || maxH === 0) ? 0 : (maxP + maxH);
-    if (!confirm(`Simpan batasan kuota (${maxP} PPPoE, ${maxH} Hotspot, ${maxV} Voucher, ${maxR} Router) dan harga ${fmtRp(est.suggested)}/bln ke paket "${pObj.name}"?`)) return;
+    const maxS = numVal('qeMaxStorage');
+    const maxO = numVal('qeMaxOnline');
+    if (!confirm(`Simpan kuota (${fmtRouterSpec(maxR)}, ${fmtStorageSpec(maxS)}, ${fmtOnlineSpec(maxO)}) dan harga ${fmtRp(est.suggested)}/bln ke paket "${pObj.name}"?`)) return;
     try {
       await api('saas_plan_save', {
         method: 'POST',
@@ -2426,15 +2416,17 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
           id: pObj.id,
           code: pObj.code,
           name: pObj.name,
-          tagline: pObj.tagline,
+          tagline: '',
           price_monthly: est.suggested,
           price_yearly: est.yearly,
-          max_customers: maxC,
-          max_pppoe: maxP,
-          max_hotspot: maxH,
-          max_vouchers: maxV,
           max_routers: maxR,
-          max_users: pObj.max_users,
+          max_storage_accounts: maxS,
+          max_online_users: maxO,
+          max_customers: pObj.max_customers ?? 0,
+          max_pppoe: pObj.max_pppoe ?? 0,
+          max_hotspot: pObj.max_hotspot ?? 0,
+          max_vouchers: pObj.max_vouchers ?? 0,
+          max_users: pObj.max_users ?? 0,
           trial_days: pObj.trial_days,
           badge_label: pObj.badge_label,
           features: pObj.features || [],

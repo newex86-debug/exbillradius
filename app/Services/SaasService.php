@@ -183,12 +183,13 @@ class SaasService
             $features = TenantContext::UNIFIED_SAAS_FEATURES;
         }
 
-        $maxPppoe = max(0, (int) ($in['max_pppoe'] ?? 0));
-        $maxHotspot = max(0, (int) ($in['max_hotspot'] ?? 0));
-        $maxVouchers = max(0, (int) ($in['max_vouchers'] ?? 0));
-        $maxRouters = max(0, (int) ($in['max_routers'] ?? 0));
-        $maxStorage = max(0, (int) ($in['max_storage_accounts'] ?? 0));
-        $maxOnline = max(0, (int) ($in['max_online_users'] ?? 0));
+        $existingPlan = $id ? $this->landlord->queryOne('SELECT * FROM saas_plans WHERE id = :id', [':id' => $id]) : null;
+        $maxPppoe = array_key_exists('max_pppoe', $in) ? max(0, (int) $in['max_pppoe']) : (int) ($existingPlan['max_pppoe'] ?? 0);
+        $maxHotspot = array_key_exists('max_hotspot', $in) ? max(0, (int) $in['max_hotspot']) : (int) ($existingPlan['max_hotspot'] ?? 0);
+        $maxVouchers = array_key_exists('max_vouchers', $in) ? max(0, (int) $in['max_vouchers']) : (int) ($existingPlan['max_vouchers'] ?? 0);
+        $maxRouters = array_key_exists('max_routers', $in) ? max(0, (int) $in['max_routers']) : (int) ($existingPlan['max_routers'] ?? 0);
+        $maxStorage = array_key_exists('max_storage_accounts', $in) ? max(0, (int) $in['max_storage_accounts']) : (int) ($existingPlan['max_storage_accounts'] ?? 0);
+        $maxOnline = array_key_exists('max_online_users', $in) ? max(0, (int) $in['max_online_users']) : (int) ($existingPlan['max_online_users'] ?? 0);
         $maxCust = isset($in['max_customers']) && $in['max_customers'] !== ''
             ? max(0, (int) $in['max_customers'])
             : (($maxPppoe === 0 || $maxHotspot === 0) ? 0 : ($maxPppoe + $maxHotspot));
@@ -1192,7 +1193,7 @@ FR;
             'capex_setup' => 3000000,
             'target_margin_pct' => 70,
             'promo_discount_pct' => 0,
-            'counts_by_code' => ['STARTER' => 10, 'PRO' => 6, 'ENTERPRISE' => 2],
+            'counts_by_code' => ['STARTER' => 10, 'PRO' => 6, 'BUSINESS' => 3, 'SCALE' => 2, 'ISP_30' => 1, 'ENTERPRISE' => 1],
             'extra_expenses' => [],
         ];
         try {

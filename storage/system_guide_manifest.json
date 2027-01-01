@@ -1,18 +1,38 @@
 {
-    "app_version": "12.05",
+    "app_version": "12.06",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 12:09:26",
-    "fingerprint": "7f129800118d",
-    "latest_mtime": "2027-01-01 12:09:24",
+    "generated_at": "2027-01-01 12:17:20",
+    "fingerprint": "611cd30f05a2",
+    "latest_mtime": "2027-01-01 12:17:18",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.05",
-        "biller_ppob": "v12.05",
-        "voucher_saldo": "v12.05"
+        "customer_billing": "v12.06",
+        "biller_ppob": "v12.06",
+        "voucher_saldo": "v12.06"
     },
     "commits": [
+        {
+            "hash": "35d67b2",
+            "version": "",
+            "date": "2027-01-01 12:09",
+            "title": "v12.05: Hotfix window.App.boot export dan restore Inertia boot wrapper",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "assets/js/app.js",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "799dace",
             "version": "",
@@ -292,25 +312,6 @@
                 "app/Services/GlobalCashbookService.php",
                 "app/Services/PayrollService.php",
                 "assets/css/nexabill.css"
-            ]
-        },
-        {
-            "hash": "822a1fc",
-            "version": "v11.90",
-            "date": "2027-01-01 01:55",
-            "title": "v11.90: add EXRadius NAS, Multi-WAN 2+ ISP, Routers, Online Users & Auth Logs",
-            "modules": [
-                "system_core"
-            ],
-            "changed_files": [
-                "app/Controllers/NetworkController.php",
-                "app/Controllers/RadiusController.php",
-                "app/Core/Container.php",
-                "app/Core/Schema.php",
-                "app/Routes/network.php",
-                "app/Services/MikroTikScriptService.php",
-                "app/Services/RadiusService.php",
-                "app/Services/RouterManagementService.php"
             ]
         }
     ]
