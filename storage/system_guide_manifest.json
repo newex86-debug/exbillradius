@@ -1,18 +1,38 @@
 {
-    "app_version": "12.39",
+    "app_version": "12.40",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-02 01:19:07",
-    "fingerprint": "fb641b0df032",
-    "latest_mtime": "2027-01-02 01:19:04",
+    "generated_at": "2027-01-02 01:27:02",
+    "fingerprint": "e26e14b83c88",
+    "latest_mtime": "2027-01-02 01:26:59",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.39",
-        "biller_ppob": "v12.39",
-        "system_core": "v12.39"
+        "customer_billing": "v12.40",
+        "biller_ppob": "v12.40",
+        "system_core": "v12.40"
     },
     "commits": [
+        {
+            "hash": "cb2f7d1",
+            "version": "",
+            "date": "2027-01-02 01:19",
+            "title": "v12.39: Option A - clean single registration form on web and auto-prefilled activation inside Admin Owner panel",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Services/SaasService.php",
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js"
+            ]
+        },
         {
             "hash": "5af1ed1",
             "version": "",
@@ -289,27 +309,6 @@
                 "app/Core/RateLimiter.php",
                 "app/Core/Response.php",
                 "app/Core/Router.php"
-            ]
-        },
-        {
-            "hash": "bcdeb18",
-            "version": "",
-            "date": "2027-01-01 15:59",
-            "title": "v12.24: display per-tenant VPS resource usage and overload warnings in SaaS calculator",
-            "modules": [
-                "customer_billing",
-                "biller_ppob",
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js",
-                "assets/js/views/finance.js"
             ]
         }
     ]

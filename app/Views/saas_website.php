@@ -50,11 +50,11 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
   <?php if ($favUrl !== ''): ?><link rel="icon" href="<?= $h($favUrl) ?>"><?php endif; ?>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #0b0d13;
-      --surface: #f7f8fb;
+      --surface: #f6f7fa;
       --card: #ffffff;
       --text: #11141c;
       --muted: #5b6475;
@@ -66,122 +66,147 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
-    body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; background: var(--surface); color: var(--text); line-height: 1.55; }
+    body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; background: var(--surface); color: var(--text); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+    h1, h2, h3 { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; }
     .mono { font-family: 'JetBrains Mono', monospace; }
     .container { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
 
     /* Sticky Navbar */
-    .site-nav { position: sticky; top: 0; z-index: 40; background: rgba(11, 13, 19, 0.96); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(249, 115, 22, 0.28); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.28); color: #fff; }
+    .site-nav { position: sticky; top: 0; z-index: 40; background: rgba(11, 13, 19, 0.94); backdrop-filter: blur(14px); border-bottom: 1px solid rgba(249, 115, 22, 0.24); box-shadow: 0 4px 24px rgba(0, 0, 0, 0.28); color: #fff; }
     .site-nav-inner { max-width: 1180px; margin: 0 auto; padding: 11px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: nowrap; }
     .nav-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; font-weight: 800; font-size: 16.5px; letter-spacing: -0.02em; white-space: nowrap; }
     .nav-brand img { height: 36px; width: auto; border-radius: 10px; object-fit: contain; background: #ffffff; padding: 4px 10px; border: 1px solid rgba(249, 115, 22, 0.28); box-shadow: 0 2px 12px rgba(249, 115, 22, 0.16); }
-    .nav-links { display: flex; align-items: center; gap: 16px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 13px; font-weight: 600; white-space: nowrap; }
     .nav-links a { color: #cbd5e1; text-decoration: none; transition: color .15s; }
     .nav-links a:hover { color: #fb923c; }
     .nav-actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; flex-shrink: 0; }
 
     /* Buttons */
-    .btn { border: none; border-radius: 10px; padding: 10px 16px; font-weight: 700; font-size: 13.5px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-family: inherit; transition: transform .12s, box-shadow .15s, opacity .15s, border-color .15s; }
+    .btn { border: none; border-radius: 10px; padding: 10px 16px; font-weight: 700; font-size: 13.5px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-family: inherit; transition: transform .12s, box-shadow .16s, background .16s, border-color .16s, color .16s; }
     .btn:active { transform: translateY(1px); }
-    .btn-primary { background: linear-gradient(135deg, #f97316, #ea580c); color: #fff; box-shadow: 0 6px 18px rgba(249, 115, 22, 0.30); }
-    .btn-primary:hover { opacity: 0.96; box-shadow: 0 8px 22px rgba(249, 115, 22, 0.42); }
+    .btn-primary { background: linear-gradient(135deg, #f97316, #ea580c); color: #fff; box-shadow: 0 6px 20px rgba(249, 115, 22, 0.30); }
+    .btn-primary:hover { box-shadow: 0 10px 26px rgba(249, 115, 22, 0.42); transform: translateY(-1px); }
+    .btn-carbon { background: #11141c; color: #fff; border: 1px solid #1f2433; }
+    .btn-carbon:hover { background: linear-gradient(135deg, #f97316, #ea580c); border-color: #f97316; box-shadow: 0 8px 20px rgba(249, 115, 22, 0.28); }
     .btn-emerald { background: linear-gradient(135deg, #059669, #10b981); color: #fff; box-shadow: 0 6px 18px rgba(5, 150, 105, 0.24); }
-    .btn-ghost { background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.22); color: #fff; }
-    .btn-ghost:hover { background: rgba(255, 255, 255, 0.13); border-color: rgba(249, 115, 22, 0.55); }
+    .btn-ghost { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.20); color: #f8fafc; }
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(249, 115, 22, 0.55); }
     .btn-outline-dark { background: #fff; border: 1px solid var(--border); color: var(--text); }
     .btn-outline-dark:hover { background: #fff7ed; border-color: rgba(249, 115, 22, 0.45); }
-    .btn-sm { padding: 7px 12px; font-size: 12.5px; }
+    .btn-sm { padding: 7px 13px; font-size: 12.5px; }
 
     /* Hero */
-    .hero-wrap { background: radial-gradient(circle at 78% 24%, rgba(249, 115, 22, 0.22), transparent 48%), radial-gradient(circle at 12% 15%, rgba(251, 146, 60, 0.10), transparent 42%), linear-gradient(135deg, #0b0d13 0%, #141824 56%, #1a1d29 100%); color: #f8fafc; padding: 44px 20px 76px; border-bottom: 2px solid rgba(249, 115, 22, 0.32); }
-    .hero { max-width: 1160px; margin: 0 auto; }
-    .hero-grid { display: grid; grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr); gap: 28px; align-items: center; margin-bottom: 28px; }
+    .hero-wrap { position: relative; overflow: hidden; background: radial-gradient(circle at 76% 24%, rgba(249, 115, 22, 0.20), transparent 46%), radial-gradient(circle at 12% 18%, rgba(251, 146, 60, 0.09), transparent 40%), linear-gradient(135deg, #0b0d13 0%, #131722 58%, #181c28 100%); color: #f8fafc; padding: 48px 20px 56px; border-bottom: 1px solid rgba(249, 115, 22, 0.28); }
+    .hero-wrap::before { content: ''; position: absolute; inset: 0; background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px); background-size: 24px 24px; pointer-events: none; mask-image: linear-gradient(to bottom, rgba(0,0,0,0.8), transparent 92%); -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.8), transparent 92%); }
+    .hero { position: relative; z-index: 1; max-width: 1160px; margin: 0 auto; }
+    .hero-grid { display: grid; grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr); gap: 32px; align-items: center; margin-bottom: 32px; }
     .hero-copy { text-align: left; }
-    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 99px; background: rgba(249, 115, 22, 0.14); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.38); font-size: 10.5px; font-weight: 700; letter-spacing: 0.03em; margin-bottom: 12px; }
-    .hero h1 { margin: 0 0 10px; font-size: clamp(22px, 2.5vw, 31px); font-weight: 800; letter-spacing: -0.025em; line-height: 1.22; }
-    .hero p { color: #cbd5e1; margin: 0 0 20px; font-size: 13.5px; line-height: 1.6; max-width: 540px; }
+    .pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 13px; border-radius: 99px; background: rgba(249, 115, 22, 0.12); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.34); font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; margin-bottom: 14px; }
+    .live-dot { width: 7px; height: 7px; border-radius: 99px; background: #f97316; box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.28); flex-shrink: 0; }
+    .hero h1 { margin: 0 0 12px; font-size: clamp(23px, 2.6vw, 33px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.20; }
+    .hero p { color: #cbd5e1; margin: 0 0 22px; font-size: 13.5px; line-height: 1.65; max-width: 530px; }
     .hero-cta { display: flex; gap: 12px; justify-content: flex-start; flex-wrap: wrap; }
     .hero-visual { position: relative; background: transparent; border: none; padding: 0; border-radius: 0; box-shadow: none; }
     .hero-visual::before { content: ''; position: absolute; inset: -10% -6%; background: radial-gradient(ellipse at 52% 48%, rgba(249, 115, 22, 0.26) 0%, rgba(249, 115, 22, 0.07) 48%, transparent 72%); filter: blur(26px); z-index: 0; pointer-events: none; }
     .hero-visual-stage { position: relative; z-index: 1; -webkit-mask-image: radial-gradient(closest-side at 50% 48%, #000 58%, rgba(0, 0, 0, 0.78) 76%, rgba(0, 0, 0, 0.22) 91%, transparent 100%); mask-image: radial-gradient(closest-side at 50% 48%, #000 58%, rgba(0, 0, 0, 0.78) 76%, rgba(0, 0, 0, 0.22) 91%, transparent 100%); }
     .hero-visual-stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(closest-side at 50% 48%, transparent 64%, rgba(11, 13, 19, 0.42) 86%, rgba(11, 13, 19, 0.92) 100%); }
     .hero-visual img { display: block; width: 100%; height: auto; border-radius: 0; object-fit: cover; filter: contrast(1.03) saturate(1.04); }
-    .hero-trust { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; max-width: 1160px; margin: 0 auto; text-align: left; }
+    .hero-trust { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; max-width: 1160px; margin: 0 auto; text-align: left; }
     @media (max-width: 920px) {
-      .hero-grid { grid-template-columns: 1fr; gap: 22px; }
+      .hero-grid { grid-template-columns: 1fr; gap: 24px; }
       .hero-copy { text-align: center; }
       .hero p { margin-left: auto; margin-right: auto; }
       .hero-cta { justify-content: center; }
       .site-nav-inner { flex-wrap: wrap; }
     }
-    .trust-pill { padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(249, 115, 22, 0.22); transition: border-color .15s, background .15s; }
-    .trust-pill:hover { border-color: rgba(249, 115, 22, 0.52); background: rgba(249, 115, 22, 0.07); }
-    .trust-pill b { display: block; font-size: 13px; color: #fff; margin-bottom: 2px; }
-    .trust-pill span { font-size: 11.5px; color: #94a3b8; }
+    .trust-pill { display: flex; align-items: flex-start; gap: 11px; padding: 13px 15px; border-radius: 14px; background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.09); backdrop-filter: blur(8px); transition: border-color .16s, background .16s, transform .16s; }
+    .trust-pill:hover { border-color: rgba(249, 115, 22, 0.45); background: rgba(249, 115, 22, 0.07); transform: translateY(-1px); }
+    .trust-ico { width: 32px; height: 32px; border-radius: 9px; background: rgba(249, 115, 22, 0.14); border: 1px solid rgba(249, 115, 22, 0.28); color: #fb923c; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+    .trust-pill b { display: block; font-size: 12.5px; font-weight: 700; color: #f8fafc; margin-bottom: 2px; }
+    .trust-pill span { font-size: 11.5px; color: #94a3b8; line-height: 1.45; display: block; }
 
-    /* Main Content Overlap */
-    .main-flow { margin-top: -38px; padding-bottom: 64px; }
-    .sec-head { text-align: center; max-width: 700px; margin: 0 auto 28px; }
-    .sec-kicker { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-dark); margin-bottom: 5px; }
-    .sec-head h2 { margin: 0 0 8px; font-size: clamp(20px, 2.4vw, 26px); font-weight: 800; letter-spacing: -0.02em; }
-    .sec-head p { margin: 0; color: var(--muted); font-size: 13.5px; }
+    /* Main Content Flow */
+    .main-flow { padding: 52px 20px 72px; }
+    .sec-head { text-align: center; max-width: 660px; margin: 0 auto 30px; }
+    .sec-kicker { display: inline-block; padding: 3px 10px; border-radius: 99px; background: rgba(249, 115, 22, 0.09); border: 1px solid rgba(249, 115, 22, 0.20); font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-dark); margin-bottom: 10px; }
+    .sec-head h2 { margin: 0 0 8px; font-size: clamp(20px, 2.4vw, 27px); font-weight: 800; letter-spacing: -0.025em; color: var(--text); }
+    .sec-head p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
 
     /* Features Grid */
-    .feat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; margin-bottom: 56px; }
-    .feat-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 8px 24px rgba(17, 20, 28, 0.05); transition: transform .15s, border-color .15s, box-shadow .15s; }
-    .feat-card:hover { transform: translateY(-2px); border-color: rgba(249, 115, 22, 0.45); box-shadow: 0 14px 28px rgba(17, 20, 28, 0.08); }
-    .feat-icon { width: 42px; height: 42px; border-radius: 11px; background: rgba(249, 115, 22, 0.10); border: 1px solid rgba(249, 115, 22, 0.22); color: var(--accent-dark); display: flex; align-items: center; justify-content: center; font-size: 20px; margin-bottom: 12px; }
-    .feat-card h3 { margin: 0 0 6px; font-size: 15.5px; font-weight: 800; }
-    .feat-card p { margin: 0; font-size: 13px; color: var(--muted); }
+    .feat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; margin-bottom: 64px; }
+    .feat-card { position: relative; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 22px; box-shadow: 0 6px 20px rgba(17, 20, 28, 0.04); transition: transform .16s, border-color .16s, box-shadow .16s; }
+    .feat-card:hover { transform: translateY(-2px); border-color: rgba(249, 115, 22, 0.45); box-shadow: 0 14px 30px rgba(17, 20, 28, 0.08); }
+    .feat-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+    .feat-icon { width: 42px; height: 42px; border-radius: 11px; background: linear-gradient(135deg, rgba(249, 115, 22, 0.14), rgba(249, 115, 22, 0.05)); border: 1px solid rgba(249, 115, 22, 0.24); color: var(--accent-dark); display: flex; align-items: center; justify-content: center; }
+    .feat-idx { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; color: #cbd5e1; transition: color .16s; }
+    .feat-card:hover .feat-idx { color: var(--accent); }
+    .feat-card h3 { margin: 0 0 6px; font-size: 15px; font-weight: 800; letter-spacing: -0.015em; }
+    .feat-card p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.55; }
 
     /* Billing Toggle */
-    .cycle-switch-wrap { display: flex; justify-content: center; margin-bottom: 24px; }
-    .cycle-switch { display: inline-flex; padding: 4px; background: #e5e7eb; border-radius: 12px; gap: 4px; }
-    .cycle-btn { border: none; border-radius: 9px; padding: 8px 16px; font-size: 13px; font-weight: 700; cursor: pointer; background: transparent; color: #475569; font-family: inherit; }
-    .cycle-btn.active { background: #fff; color: var(--text); box-shadow: 0 2px 8px rgba(17, 20, 28, 0.10); }
-    .save-tag { display: inline-block; margin-left: 4px; padding: 2px 7px; border-radius: 99px; background: rgba(249, 115, 22, 0.14); color: var(--accent-dark); font-size: 10.5px; font-weight: 800; }
+    .cycle-switch-wrap { display: flex; justify-content: center; margin-bottom: 26px; }
+    .cycle-switch { display: inline-flex; padding: 4px; background: #e8eaef; border: 1px solid #dde1e8; border-radius: 12px; gap: 4px; }
+    .cycle-btn { border: none; border-radius: 9px; padding: 8px 16px; font-size: 13px; font-weight: 700; cursor: pointer; background: transparent; color: #475569; font-family: inherit; transition: all .15s; }
+    .cycle-btn.active { background: #11141c; color: #fff; box-shadow: 0 4px 12px rgba(17, 20, 28, 0.16); }
+    .save-tag { display: inline-block; margin-left: 5px; padding: 2px 7px; border-radius: 99px; background: rgba(249, 115, 22, 0.18); color: #fb923c; font-size: 10.5px; font-weight: 800; }
 
     /* Plans Grid */
-    .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 18px; margin-bottom: 56px; }
-    .plan-card { position: relative; overflow: hidden; background: var(--card); border: 1.5px solid var(--border); border-radius: 18px; padding: 22px; display: flex; flex-direction: column; justify-content: space-between; transition: transform .16s, border-color .16s, box-shadow .16s; cursor: pointer; box-shadow: 0 6px 22px rgba(17, 20, 28, 0.05); }
-    .plan-card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, #11141c 0%, #f97316 55%, #fb923c 100%); }
-    .plan-card:hover { transform: translateY(-3px); border-color: rgba(249, 115, 22, 0.55); box-shadow: 0 16px 34px rgba(17, 20, 28, 0.10); }
-    .plan-card.selected { border-color: var(--accent); box-shadow: 0 16px 36px rgba(249, 115, 22, 0.20); transform: translateY(-3px); }
-    .price { font-size: 23px; font-weight: 800; color: var(--text); margin: 10px 0 4px; }
+    .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 18px; margin-bottom: 64px; }
+    .plan-card { position: relative; overflow: hidden; background: var(--card); border: 1.5px solid var(--border); border-radius: 18px; padding: 22px; display: flex; flex-direction: column; justify-content: space-between; transition: transform .16s, border-color .16s, box-shadow .16s; cursor: pointer; box-shadow: 0 6px 22px rgba(17, 20, 28, 0.04); }
+    .plan-card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, #11141c 0%, #f97316 100%); opacity: 0.72; }
+    .plan-card:hover { transform: translateY(-3px); border-color: rgba(249, 115, 22, 0.55); box-shadow: 0 16px 34px rgba(17, 20, 28, 0.09); }
+    .plan-card.selected { border-color: var(--accent); box-shadow: 0 16px 36px rgba(249, 115, 22, 0.18); transform: translateY(-3px); }
+    .plan-card.selected::before { opacity: 1; height: 4px; }
+    .plan-card.selected .select-plan-btn { background: linear-gradient(135deg, #f97316, #ea580c); border-color: #f97316; color: #fff; box-shadow: 0 8px 20px rgba(249, 115, 22, 0.28); }
+    .plan-quota-box { padding: 12px 14px; border-radius: 12px; background: #f8fafc; border: 1px solid #e5e7eb; margin-bottom: 12px; }
+    .price { font-size: 24px; font-weight: 800; color: var(--text); margin: 10px 0 4px; letter-spacing: -0.02em; }
+
+    /* Spotlight Executive Tier (PRO) */
+    .plan-card.is-popular { background: linear-gradient(168deg, #0e1118 0%, #171c29 100%); color: #f8fafc; border-color: rgba(249, 115, 22, 0.65); box-shadow: 0 20px 44px rgba(11, 13, 19, 0.22); }
+    .plan-card.is-popular::before { height: 4px; opacity: 1; background: linear-gradient(90deg, #f97316, #fb923c); }
+    .plan-card.is-popular .price { color: #fff; }
+    .plan-card.is-popular .plan-sub,
+    .plan-card.is-popular .js-plan-unit { color: #94a3b8 !important; }
+    .plan-card.is-popular .plan-quota-box { background: rgba(255, 255, 255, 0.05); border-color: rgba(249, 115, 22, 0.28); }
+    .plan-card.is-popular .plan-quota-box div,
+    .plan-card.is-popular ul { color: #cbd5e1 !important; }
+    .plan-card.is-popular .plan-quota-online { color: #ffffff !important; }
 
     /* Steps */
-    .steps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 52px; }
-    .step-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; transition: border-color .15s; }
-    .step-card:hover { border-color: rgba(249, 115, 22, 0.45); }
-    .step-num { display: inline-flex; width: 32px; height: 32px; border-radius: 99px; background: #11141c; color: #fb923c; border: 1.5px solid var(--accent); box-shadow: 0 4px 12px rgba(249, 115, 22, 0.18); font-weight: 800; font-size: 13px; align-items: center; justify-content: center; margin-bottom: 10px; }
+    .steps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 56px; }
+    .step-card { position: relative; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 22px; transition: border-color .16s, box-shadow .16s; box-shadow: 0 4px 16px rgba(17, 20, 28, 0.03); }
+    .step-card:hover { border-color: rgba(249, 115, 22, 0.45); box-shadow: 0 10px 26px rgba(17, 20, 28, 0.06); }
+    .step-num { display: inline-flex; width: 34px; height: 34px; border-radius: 10px; background: #11141c; color: #fb923c; border: 1.5px solid rgba(249, 115, 22, 0.7); box-shadow: 0 4px 12px rgba(249, 115, 22, 0.16); font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 12.5px; align-items: center; justify-content: center; margin-bottom: 12px; }
 
     /* Form */
-    .form-card { background: var(--card); border: 1.5px solid var(--border); border-top: 3px solid var(--accent); border-radius: 20px; padding: 28px; max-width: 820px; margin: 0 auto 56px; box-shadow: 0 16px 34px rgba(17, 20, 28, 0.08); }
+    .form-card { background: var(--card); border: 1px solid var(--border); border-top: 3px solid var(--accent); border-radius: 20px; padding: 30px; max-width: 840px; margin: 0 auto 60px; box-shadow: 0 18px 40px rgba(17, 20, 28, 0.07); }
+    .form-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid #f1f5f9; }
+    .form-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 99px; background: #fff7ed; border: 1px solid #fed7aa; color: var(--accent-dark); font-size: 11px; font-weight: 700; white-space: nowrap; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
     label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 5px; color: #334155; }
-    input, select { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); font-size: 13.5px; font-family: inherit; background: #fff; color: var(--text); }
-    input:focus, select:focus { outline: 2px solid rgba(249, 115, 22, 0.24); border-color: var(--accent); }
+    input, select, textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #dce1ea; font-size: 13.5px; font-family: inherit; background: #f9fafb; color: var(--text); transition: background .14s, border-color .14s, box-shadow .14s; }
+    input:focus, select:focus, textarea:focus { outline: none; background: #ffffff; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.16); }
     .ok-box { padding: 20px; border-radius: 14px; background: rgba(5, 150, 105, 0.08); border: 1.5px solid rgba(5, 150, 105, 0.35); margin-top: 18px; }
 
     /* Registration Confirmation & Status Lookup */
     .pending-box { margin-top: 16px; padding: 18px; border-radius: 14px; background: #fffaf5; border: 1.5px solid #fdba74; }
-    .lookup-bar { margin-top: 20px; padding: 16px; border-radius: 14px; background: #f8fafc; border: 1px dashed #cbd5e1; }
-    textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); font-size: 13.5px; font-family: inherit; background: #fff; color: var(--text); resize: vertical; }
-    textarea:focus { outline: 2px solid rgba(249, 115, 22, 0.24); border-color: var(--accent); }
+    .lookup-bar { margin-top: 22px; padding: 16px 18px; border-radius: 14px; background: #f8fafc; border: 1px solid #e2e8f0; }
+    textarea { resize: vertical; }
 
     /* FAQ */
-    .faq-wrap { max-width: 820px; margin: 0 auto 28px; display: flex; flex-direction: column; gap: 10px; }
-    .faq-item { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 18px; }
+    .faq-wrap { max-width: 840px; margin: 0 auto 24px; display: flex; flex-direction: column; gap: 10px; }
+    .faq-item { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 15px 18px; transition: border-color .15s, box-shadow .15s; }
+    .faq-item[open] { border-color: rgba(249, 115, 22, 0.45); box-shadow: 0 8px 22px rgba(17, 20, 28, 0.05); }
     .faq-item summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--text); list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     .faq-item summary::-webkit-details-marker { display: none; }
-    .faq-item summary::after { content: '+'; font-size: 18px; color: var(--accent); font-weight: 800; }
-    .faq-item[open] summary::after { content: '−'; }
-    .faq-item p { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+    .faq-item summary::after { content: '+'; width: 24px; height: 24px; border-radius: 99px; background: rgba(249, 115, 22, 0.10); color: var(--accent-dark); display: inline-flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800; flex-shrink: 0; }
+    .faq-item[open] summary::after { content: '−'; background: var(--accent); color: #fff; }
+    .faq-item p { margin: 10px 0 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
 
     /* Footer */
-    .site-footer { background: #0b0d13; color: #cbd5e1; border-top: 2px solid rgba(249, 115, 22, 0.28); padding: 34px 20px; }
+    .site-footer { background: #0b0d13; color: #cbd5e1; border-top: 1px solid rgba(249, 115, 22, 0.25); padding: 30px 20px; }
     .footer-inner { max-width: 1180px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; font-size: 13px; }
-    .footer-links { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+    .footer-links { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
     .footer-links a { color: #94a3b8; text-decoration: none; font-weight: 600; transition: color .15s; }
     .footer-links a:hover { color: #fb923c; }
 
@@ -191,7 +216,8 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
 
     @media (max-width: 760px) {
       .nav-links { display: none; }
-      .hero-wrap { padding: 38px 16px 68px; }
+      .hero-wrap { padding: 36px 16px 46px; }
+      .main-flow { padding: 36px 16px 56px; }
       .form-card { padding: 20px; }
     }
   </style>
@@ -244,65 +270,95 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     <div class="hero">
       <div class="hero-grid">
         <div class="hero-copy">
-          <span class="pill">✦ ENTERPRISE ISP CLOUD PLATFORM — ISOLASI DEDICATED PER TENANT</span>
+          <span class="pill"><span class="live-dot"></span> ENTERPRISE ISP CLOUD PLATFORM — ISOLASI DEDICATED PER TENANT</span>
           <h1>Platform Cloud Billing ISP &amp; <span style="color:#fb923c;">EXRadius</span> Terintegrasi</h1>
           <p>Otomatisasi penagihan PPPoE &amp; Voucher, Auto-Isolir MikroTik, Remote OLT multi-brand, topologi FTTH ODP, Payment Gateway QRIS/VA hingga pembukuan keuangan dalam satu infrastruktur terisolasi.</p>
           <div class="hero-cta">
-            <a class="btn btn-primary" href="#daftar" style="padding:10px 18px;font-size:13px;">🚀 Buat Workspace &amp; Trial Gratis</a>
-            <a class="btn btn-ghost" href="#harga" style="padding:10px 16px;font-size:13px;">💎 Lihat 6 Pilihan Paket</a>
+            <a class="btn btn-primary" href="#daftar" style="padding:10px 20px;font-size:13px;">Ajukan Akun Trial Gratis →</a>
+            <a class="btn btn-ghost" href="#harga" style="padding:10px 18px;font-size:13px;">Lihat 6 Pilihan Paket</a>
           </div>
         </div>
         <div class="hero-visual">
           <div class="hero-visual-stage">
-            <img src="assets/img/exradius-hero-team.jpg?v=12.39" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
+            <img src="assets/img/exradius-hero-team.jpg?v=12.40" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
           </div>
         </div>
       </div>
       <div class="hero-trust">
-        <div class="trust-pill"><b>🗄️ Isolasi DB-per-Tenant</b><span>Database terpisah &amp; aman tiap penyewa</span></div>
-        <div class="trust-pill"><b>📡 Dedicated EXRadius</b><span>Support VPN Tunnel &amp; IP Public MikroTik</span></div>
-        <div class="trust-pill"><b>💳 QRIS &amp; VA Otomatis</b><span>Pelanggan bayar langsung unisolir &lt;15 detik</span></div>
-        <div class="trust-pill"><b>⚡ Aktif Instan Otomatis</b><span>Subdomain &amp; admin siap pakai dalam detik</span></div>
+        <div class="trust-pill">
+          <span class="trust-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg></span>
+          <div><b>Isolasi DB-per-Tenant</b><span>Database terpisah &amp; aman tiap penyewa</span></div>
+        </div>
+        <div class="trust-pill">
+          <span class="trust-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg></span>
+          <div><b>Dedicated EXRadius</b><span>Support VPN Tunnel &amp; IP Public MikroTik</span></div>
+        </div>
+        <div class="trust-pill">
+          <span class="trust-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>
+          <div><b>QRIS &amp; VA Otomatis</b><span>Pelanggan bayar langsung unisolir &lt;15 detik</span></div>
+        </div>
+        <div class="trust-pill">
+          <span class="trust-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
+          <div><b>Aktif Siap Pakai</b><span>Subdomain &amp; admin terverifikasi siap beroperasi</span></div>
+        </div>
       </div>
     </div>
   </section>
 
   <main class="container main-flow">
     <!-- 6 FITUR UTAMA -->
-    <section id="fitur" style="padding-top:14px;">
-      <div class="sec-head" style="margin-top:26px;">
+    <section id="fitur">
+      <div class="sec-head">
         <div class="sec-kicker">FITUR LENGKAP DI SEMUA PAKET</div>
         <h2>Satu Sistem Terintegrasi untuk Operasional ISP Modern</h2>
         <p>Tidak perlu rakit server RADIUS atau bikin skrip billing manual. Semua modul profesional langsung aktif sejak hari pertama.</p>
       </div>
       <div class="feat-grid">
         <article class="feat-card">
-          <div class="feat-icon">📡</div>
+          <div class="feat-top">
+            <div class="feat-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg></div>
+            <span class="feat-idx">01</span>
+          </div>
           <h3>EXRadius &amp; Script MikroTik Pintar</h3>
           <p>Generator skrip otomatis untuk RouterOS v6/v7 (single ISP maupun multi-WAN 2+ ISP), CoA Disconnect, serta pantauan sesi online real-time.</p>
         </article>
         <article class="feat-card">
-          <div class="feat-icon">⚡</div>
+          <div class="feat-top">
+            <div class="feat-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+            <span class="feat-idx">02</span>
+          </div>
           <h3>Billing PPPoE, Prorata &amp; Auto-Isolir</h3>
           <p>Siklus tagihan tanggal tetap/anniversary, diskon pelunasan, janji bayar, isolir otomatis saat telat bayar, dan unisolir instan setelah lunas.</p>
         </article>
         <article class="feat-card">
-          <div class="feat-icon">🔌</div>
+          <div class="feat-top">
+            <div class="feat-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></div>
+            <span class="feat-idx">03</span>
+          </div>
           <h3>Remote OLT &amp; Peta Topologi FTTH</h3>
           <p>Kelola OLT EPON/GPON (Hioso, Hisfocus, VSOL, HSGQ, ZTE, C-Data) via VPN NAT, manajemen port ODP, serta Radar Tikor GPS interaktif.</p>
         </article>
         <article class="feat-card">
-          <div class="feat-icon">🎟️</div>
+          <div class="feat-top">
+            <div class="feat-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg></div>
+            <span class="feat-idx">04</span>
+          </div>
           <h3>Hotspot Voucher, POS &amp; Mitra Biller</h3>
           <p>Generate batch voucher massal, cetak thermal, portal pelanggan mandiri, aplikasi POS Mitra Reseller kasbon/konsinyasi &amp; loket biller.</p>
         </article>
         <article class="feat-card">
-          <div class="feat-icon">💳</div>
+          <div class="feat-top">
+            <div class="feat-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/></svg></div>
+            <span class="feat-idx">05</span>
+          </div>
           <h3>Payment Gateway &amp; Pembukuan Kas</h3>
           <p>Integrasi Tripay, Midtrans, Xendit &amp; Duitku (QRIS/VA/Alfamart), Buku Kas multi-rekening, laporan laba rugi serta pajak PPN, BHP &amp; USO.</p>
         </article>
         <article class="feat-card">
-          <div class="feat-icon">🛡️</div>
+          <div class="feat-top">
+            <div class="feat-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
+            <span class="feat-idx">06</span>
+          </div>
           <h3>SDM, Payroll Teknisi &amp; RBAC 8 Role</h3>
           <p>Gaji, BPJS, insentif pasang baru (PSB) &amp; kolektor, hingga pembatasan akses 8 role default (NOC, Finance, Collector, Sales, Teknisi, CS).</p>
         </article>
@@ -334,42 +390,43 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
           $displaySub = ($rawTag === '' || str_contains($rawTag, '•'))
               ? ($tierSubtitles[$tierCode] ?? 'Full Fitur Billing ISP & EXRadius Terisolasi')
               : $rawTag;
+          $isPopular = ($tierCode === 'PRO' || $idx === 1);
         ?>
-          <div class="plan-card <?= $idx === 1 ? 'selected' : '' ?>"
+          <div class="plan-card <?= $isPopular ? 'is-popular selected' : '' ?>"
                data-plan-id="<?= (int) $p['id'] ?>"
                data-price-monthly="<?= (int) round($pMo) ?>"
                data-price-yearly="<?= (int) round($pYr) ?>">
             <div>
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span class="mono" style="font-size:12px;font-weight:700;color:var(--accent-dark);"><?= $h($p['code']) ?></span>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <span class="mono" style="font-size:11.5px;font-weight:700;color:<?= $isPopular ? '#fb923c' : 'var(--accent-dark)' ?>;letter-spacing:0.04em;"><?= $h($p['code']) ?></span>
                 <?php if (!empty($p['badge_label'])): ?>
-                  <span style="padding:2px 9px;border-radius:99px;background:rgba(249,115,22,0.12);color:var(--accent-dark);border:1px solid rgba(249,115,22,0.22);font-size:11px;font-weight:700;"><?= $h($p['badge_label']) ?></span>
+                  <span style="padding:2px 9px;border-radius:99px;background:<?= $isPopular ? 'rgba(249,115,22,0.22)' : 'rgba(249,115,22,0.10)' ?>;color:<?= $isPopular ? '#fdba74' : 'var(--accent-dark)' ?>;border:1px solid rgba(249,115,22,0.28);font-size:10.5px;font-weight:700;"><?= $isPopular ? '★ ' : '' ?><?= $h($p['badge_label']) ?></span>
                 <?php endif; ?>
               </div>
-              <h3 style="margin:6px 0 4px;font-size:19px;"><?= $h($p['name']) ?></h3>
-              <div style="font-size:12.5px;color:var(--muted);min-height:19px;"><?= $h($displaySub) ?></div>
+              <h3 style="margin:8px 0 4px;font-size:19px;"><?= $h($p['name']) ?></h3>
+              <div class="plan-sub" style="font-size:12.5px;color:var(--muted);min-height:19px;"><?= $h($displaySub) ?></div>
               <div class="price mono">
                 <span class="js-plan-price">Rp <?= number_format($pMo, 0, ',', '.') ?></span>
                 <span class="js-plan-unit" style="font-size:12px;color:var(--muted);font-weight:500;">/ bln</span>
               </div>
-              <div class="js-plan-yr-save" style="display:none;font-size:11.5px;color:var(--accent-dark);font-weight:700;margin-bottom:2px;">Hemat Rp <?= number_format($saveYr, 0, ',', '.') ?> per tahun dibanding bayar bulanan</div>
-              <div style="font-size:12px;color:var(--emerald);font-weight:700;margin-bottom:10px;">Gratis Uji Coba <?= (int) $p['trial_days'] ?> Hari • Full Fitur Lengkap</div>
-              <div style="padding:12px 14px;border-radius:10px;background:#fffaf5;border:1px solid #fed7aa;margin-bottom:12px;">
-                <div style="font-size:11px;font-weight:800;letter-spacing:0.04em;color:var(--accent-dark);text-transform:uppercase;margin-bottom:8px;">FITUR UTAMA:</div>
+              <div class="js-plan-yr-save" style="display:none;font-size:11.5px;color:<?= $isPopular ? '#fdba74' : 'var(--accent-dark)' ?>;font-weight:700;margin-bottom:2px;">Hemat Rp <?= number_format($saveYr, 0, ',', '.') ?> per tahun dibanding bayar bulanan</div>
+              <div style="font-size:12px;color:<?= $isPopular ? '#34d399' : 'var(--emerald)' ?>;font-weight:700;margin-bottom:12px;">Gratis Uji Coba <?= (int) $p['trial_days'] ?> Hari • Full Fitur Lengkap</div>
+              <div class="plan-quota-box">
+                <div style="font-size:10.5px;font-weight:800;letter-spacing:0.05em;color:<?= $isPopular ? '#fb923c' : 'var(--accent-dark)' ?>;text-transform:uppercase;margin-bottom:8px;">KAPASITAS UTAMA:</div>
                 <div style="display:flex;flex-direction:column;gap:6px;font-size:13px;color:#334155;">
                   <div><span style="color:#f97316;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_routers'] ?? 0) === 0 ? '&gt; 30 Router MikroTik' : ((int) $p['max_routers'] . ' Router MikroTik') ?></div>
                   <div><span style="color:#f97316;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_pppoe'] ?? 0) === 0 ? '&gt; 5.000 PPPoE/DHCP' : (number_format((int) $p['max_pppoe'], 0, ',', '.') . ' PPPoE/DHCP') ?></div>
                   <div><span style="color:#f97316;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_vouchers'] ?? 0) === 0 ? '&gt; 100.000 Voucher' : (number_format((int) $p['max_vouchers'], 0, ',', '.') . ' Voucher') ?></div>
-                  <div style="font-weight:800;color:#11141c;"><span style="color:#f97316;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_online_users'] ?? 0) === 0 ? '&gt; 6.000 User Online' : (number_format((int) $p['max_online_users'], 0, ',', '.') . ' User Online') ?></div>
+                  <div class="plan-quota-online" style="font-weight:800;color:#11141c;"><span style="color:#f97316;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_online_users'] ?? 0) === 0 ? '&gt; 6.000 User Online' : (number_format((int) $p['max_online_users'], 0, ',', '.') . ' User Online') ?></div>
                 </div>
               </div>
-              <ul style="padding-left:18px;margin:0 0 16px;font-size:12.5px;color:#334155;">
+              <ul style="padding-left:18px;margin:0 0 16px;font-size:12.5px;color:#475569;line-height:1.6;">
                 <?php foreach (($p['features'] ?? []) as $feat): ?>
                   <li><?= $h($feat) ?></li>
                 <?php endforeach; ?>
               </ul>
             </div>
-            <button type="button" class="btn btn-primary select-plan-btn" data-plan-id="<?= (int) $p['id'] ?>">Pilih Paket <?= $h($p['name']) ?></button>
+            <button type="button" class="btn <?= $isPopular ? 'btn-primary' : 'btn-carbon' ?> select-plan-btn" data-plan-id="<?= (int) $p['id'] ?>">Pilih Paket <?= $h($p['name']) ?></button>
           </div>
         <?php endforeach; ?>
       </div>
@@ -383,17 +440,17 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
       </div>
       <div class="steps-grid">
         <div class="step-card">
-          <div class="step-num">1</div>
+          <div class="step-num">01</div>
           <h3 style="margin:0 0 6px;font-size:15px;">Isi Formulir Pendaftaran</h3>
           <p style="margin:0;font-size:13px;color:var(--muted);">Pilih paket sesuai kapasitas jaringan ISP Anda dan kirimkan data kontak serta rencana subdomain.</p>
         </div>
         <div class="step-card">
-          <div class="step-num">2</div>
+          <div class="step-num">02</div>
           <h3 style="margin:0 0 6px;font-size:15px;">Verifikasi &amp; Aktivasi Cepat</h3>
           <p style="margin:0;font-size:13px;color:var(--muted);">Tim kami memverifikasi pendaftaran dan langsung mengaktifkan workspace terisolasi beserta akun login untuk Anda.</p>
         </div>
         <div class="step-card">
-          <div class="step-num">3</div>
+          <div class="step-num">03</div>
           <h3 style="margin:0 0 6px;font-size:15px;">Tempel Script ke MikroTik</h3>
           <p style="margin:0;font-size:13px;color:var(--muted);">Salin skrip EXRadius v6/v7 ke terminal MikroTik Anda, hubungkan OLT/pelanggan, dan tagihan berjalan otomatis.</p>
         </div>
@@ -402,8 +459,13 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
 
     <!-- FORM PENDAFTARAN PUBLIK -->
     <section class="form-card" id="daftar">
-      <h2 style="margin:0 0 4px;font-size:20px;">🚀 Daftar &amp; Mulai Gunakan EXRadius Cloud</h2>
-      <p style="margin:0 0 18px;font-size:13px;color:var(--muted);">Lengkapi data ISP Anda di bawah ini. Tim EXRadius akan segera memverifikasi dan mengirimkan alamat login serta akun admin ISP Anda melalui WhatsApp.</p>
+      <div class="form-head">
+        <div>
+          <h2 style="margin:0 0 4px;font-size:20px;">Daftar &amp; Mulai Gunakan EXRadius Cloud</h2>
+          <p style="margin:0;font-size:13px;color:var(--muted);">Lengkapi data ISP Anda di bawah ini. Tim kami akan segera memverifikasi dan mengirimkan alamat login melalui WhatsApp.</p>
+        </div>
+        <span class="form-badge"><span class="live-dot"></span> Isolasi Dedicated</span>
+      </div>
 
       <form id="saasLeadForm">
         <div class="grid-2">
