@@ -1,17 +1,37 @@
 {
-    "app_version": "12.29",
+    "app_version": "12.30",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 22:56:04",
-    "fingerprint": "630e46ebc870",
-    "latest_mtime": "2027-01-01 22:56:01",
+    "generated_at": "2027-01-01 23:02:50",
+    "fingerprint": "7baa21c8d5ef",
+    "latest_mtime": "2027-01-01 23:02:48",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.29",
-        "biller_ppob": "v12.29"
+        "customer_billing": "v12.30",
+        "biller_ppob": "v12.30"
     },
     "commits": [
+        {
+            "hash": "c4d940e",
+            "version": "",
+            "date": "2027-01-01 22:56",
+            "title": "v12.29: update website footer copyright to Copyright YYYY © EXTech",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "387ff80",
             "version": "",
@@ -291,27 +311,6 @@
                 "assets/js/views/customer_billing.js",
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js"
-            ]
-        },
-        {
-            "hash": "278a05c",
-            "version": "",
-            "date": "2027-01-01 14:18",
-            "title": "v12.14: sinkronisasi FreeRADIUS + CoA PoD 3799 untuk isolir/suspend/un-isolir pelanggan & voucher expired serta cron multi-tenant",
-            "modules": [
-                "voucher_saldo",
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Services/BillingService.php",
-                "app/Services/SmartBillingCycleService.php",
-                "app/Services/VoucherMonitorService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js"
             ]
         }
     ]
