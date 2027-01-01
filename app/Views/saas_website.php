@@ -180,20 +180,23 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     .step-card:hover { border-color: rgba(249, 115, 22, 0.45); box-shadow: 0 10px 26px rgba(17, 20, 28, 0.06); }
     .step-num { display: inline-flex; width: 34px; height: 34px; border-radius: 10px; background: #11141c; color: #fb923c; border: 1.5px solid rgba(249, 115, 22, 0.7); box-shadow: 0 4px 12px rgba(249, 115, 22, 0.16); font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 12.5px; align-items: center; justify-content: center; margin-bottom: 12px; }
 
-    /* Form */
-    .form-card { background: var(--card); border: 1px solid var(--border); border-top: 3px solid var(--accent); border-radius: 20px; padding: 30px; max-width: 840px; margin: 0 auto 60px; box-shadow: 0 18px 40px rgba(17, 20, 28, 0.07); }
-    .form-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid #f1f5f9; }
-    .form-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 99px; background: #fff7ed; border: 1px solid #fed7aa; color: var(--accent-dark); font-size: 11px; font-weight: 700; white-space: nowrap; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    /* Executive CTA Card & Register Modal */
+    .cta-banner { background: linear-gradient(135deg, #0e1118 0%, #171c28 100%); color: #f8fafc; border: 1px solid rgba(249, 115, 22, 0.35); border-radius: 22px; padding: 34px 32px; max-width: 1040px; margin: 0 auto 60px; box-shadow: 0 20px 44px rgba(11, 13, 19, 0.16); }
+    .cta-banner-row { display: flex; justify-content: space-between; align-items: center; gap: 22px; flex-wrap: wrap; }
+    .cta-banner-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; flex-shrink: 0; }
+    .form-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid #f1f5f9; }
+    .form-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; background: #fff7ed; border: 1px solid #fed7aa; color: var(--accent-dark); font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 13px; }
     label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 5px; color: #334155; }
     input, select, textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #dce1ea; font-size: 13.5px; font-family: inherit; background: #f9fafb; color: var(--text); transition: background .14s, border-color .14s, box-shadow .14s; }
     input:focus, select:focus, textarea:focus { outline: none; background: #ffffff; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.16); }
-    .ok-box { padding: 20px; border-radius: 14px; background: rgba(5, 150, 105, 0.08); border: 1.5px solid rgba(5, 150, 105, 0.35); margin-top: 18px; }
+    .ok-box { padding: 20px; border-radius: 14px; background: rgba(5, 150, 105, 0.08); border: 1.5px solid rgba(5, 150, 105, 0.35); margin-top: 16px; }
 
     /* Registration Confirmation & Status Lookup */
-    .pending-box { margin-top: 16px; padding: 18px; border-radius: 14px; background: #fffaf5; border: 1.5px solid #fdba74; }
-    .lookup-bar { margin-top: 22px; padding: 16px 18px; border-radius: 14px; background: #f8fafc; border: 1px solid #e2e8f0; }
+    .pending-box { margin-top: 16px; padding: 18px; border-radius: 14px; background: #fffaf5; border: 1.5px solid #fdba74; color: #431407; text-align: left; }
+    .lookup-bar { margin-top: 18px; padding: 18px; border-radius: 14px; background: #ffffff; border: 1px solid #e2e8f0; color: var(--text); }
     textarea { resize: vertical; }
+    .reg-modal { background: #fff; border-top: 3px solid var(--accent); border-radius: 20px; padding: 26px; max-width: 780px; width: 100%; max-height: 92vh; overflow-y: auto; box-shadow: 0 28px 60px rgba(2, 6, 23, 0.36); color: var(--text); }
 
     /* FAQ */
     .faq-wrap { max-width: 840px; margin: 0 auto 24px; display: flex; flex-direction: column; gap: 10px; }
@@ -220,7 +223,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
       .nav-links { display: none; }
       .hero-wrap { padding: 36px 16px 46px; }
       .main-flow { padding: 36px 16px 56px; }
-      .form-card { padding: 20px; }
+      .cta-banner, .reg-modal { padding: 20px; }
     }
   </style>
 </head>
@@ -257,7 +260,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         <a href="#fitur">Fitur Lengkap</a>
         <a href="#harga">Paket &amp; Harga</a>
         <a href="#cara-mulai">Cara Mulai</a>
-        <a href="#daftar">Daftar Gratis</a>
+        <a href="#daftar" id="navRegisterLink">Daftar Gratis</a>
         <a href="#faq">FAQ</a>
       </nav>
 
@@ -276,13 +279,13 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
           <h1>Platform Cloud Billing ISP &amp; <span style="color:#fb923c;">EXRadius</span> Terintegrasi</h1>
           <p>Otomatisasi penagihan PPPoE &amp; Voucher, Auto-Isolir MikroTik, Remote OLT multi-brand, topologi FTTH ODP, Payment Gateway QRIS/VA hingga pembukuan keuangan dalam satu infrastruktur terisolasi.</p>
           <div class="hero-cta">
-            <a class="btn btn-primary" href="#daftar" style="padding:10px 20px;font-size:13px;">Ajukan Akun Trial Gratis →</a>
+            <button type="button" class="btn btn-primary js-open-register-modal" style="padding:10px 20px;font-size:13px;">Ajukan Akun Trial Gratis →</button>
             <a class="btn btn-ghost" href="#harga" style="padding:10px 18px;font-size:13px;">Lihat 6 Pilihan Paket</a>
           </div>
         </div>
         <div class="hero-visual">
           <div class="hero-visual-stage">
-            <img src="assets/img/exradius-hero-team.jpg?v=12.41" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
+            <img src="assets/img/exradius-hero-team.jpg?v=12.42" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
           </div>
         </div>
       </div>
@@ -459,14 +462,100 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
       </div>
     </section>
 
-    <!-- FORM PENDAFTARAN PUBLIK -->
-    <section class="form-card" id="daftar">
+    <!-- CTA PENDAFTARAN (KLIK TOMBOL -> MUNCUL MODAL FORM) -->
+    <section class="cta-banner" id="daftar">
+      <div class="cta-banner-row">
+        <div style="max-width:580px;">
+          <span class="pill" style="margin-bottom:10px;"><span class="live-dot"></span> ONBOARDING CEPAT • ISOLASI DEDICATED</span>
+          <h2 style="margin:0 0 6px;font-size:clamp(20px,2.4vw,26px);color:#fff;">Siap Mengelola Operasional ISP Lebih Modern?</h2>
+          <p style="margin:0;font-size:13.5px;color:#cbd5e1;line-height:1.6;">Klik tombol di samping untuk mengisi formulir pendaftaran akun EXRadius Cloud, atau pantau status pendaftaran yang sudah dikirim.</p>
+        </div>
+        <div class="cta-banner-actions">
+          <button type="button" class="btn btn-primary js-open-register-modal" id="btnOpenRegisterModal" style="padding:12px 22px;font-size:14px;">🚀 Daftar Sekarang</button>
+          <button type="button" class="btn btn-ghost" id="btnToggleLookupBox" style="padding:12px 18px;font-size:13.5px;">🔍 Cek Status</button>
+        </div>
+      </div>
+
+      <div id="daftarPendingMount"></div>
+
+      <!-- CEK STATUS PENDAFTARAN -->
+      <div class="lookup-bar" id="regLookupBar" style="display:none;">
+        <div style="font-weight:800;font-size:13px;color:var(--text);margin-bottom:4px;">🔍 Cek Status Pendaftaran Anda</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Masukkan <b>Kode Pendaftaran</b> &amp; <b>Nomor WhatsApp</b> untuk memantau status aktivasi aplikasi ISP Anda.</div>
+        <form id="regLookupForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
+          <div style="flex:1;min-width:165px;">
+            <label for="lookupRegCode">Kode Pendaftaran *</label>
+            <input id="lookupRegCode" class="mono" name="reg_code" required placeholder="REG-270102-A1B2">
+          </div>
+          <div style="flex:1;min-width:165px;">
+            <label for="lookupPhone">Nomor WhatsApp *</label>
+            <input id="lookupPhone" class="mono" name="phone" required placeholder="081234567890">
+          </div>
+          <div>
+            <button type="submit" id="btnLookupReg" class="btn btn-carbon" style="height:40px;white-space:nowrap;">Cek Status →</button>
+          </div>
+        </form>
+        <div id="lookupResult" style="margin-top:10px;"></div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq">
+      <div class="sec-head">
+        <div class="sec-kicker">TANYA JAWAB (FAQ)</div>
+        <h2>Pertanyaan yang Sering Diajukan</h2>
+      </div>
+      <div class="faq-wrap">
+        <details class="faq-item" open>
+          <summary>Apakah data pelanggan antar penyewa benar-benar terpisah?</summary>
+          <p>Ya. Setiap penyewa mendapatkan database dan konteks autentikasi EXRadius sendiri yang terisolasi penuh, lengkap dengan logo dan identitas ISP masing-masing.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Apakah MikroTik saya wajib memiliki IP Public?</summary>
+          <p>Tidak wajib. Di dalam aplikasi tersedia integrasi EXRadius serta dukungan tunnel VPN/NAT untuk router di belakang CGNAT maupun router ber-IP Public, termasuk untuk remote OLT.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Bagaimana jika jumlah pelanggan bertambah dan kuota paket penuh?</summary>
+          <p>Anda bisa melakukan upgrade paket kapan saja langsung dari menu <b>Paket, Kuota &amp; Tagihan</b> dengan perhitungan prorata sisa masa aktif, tanpa mematikan layanan pelanggan yang sudah berjalan.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Apakah masa trial sudah berisi semua fitur lengkap?</summary>
+          <p>Ya, seluruh paket (Starter hingga Enterprise) sudah aktif 100% fitur lengkap termasuk FTTH ODP, Remote OLT, Voucher Hotspot POS, Payment Gateway, Pembukuan Kas, dan Payroll Teknisi.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div style="font-size:12.5px;color:#94a3b8;">
+        Copyright <?= date('Y') ?> © EXTech
+      </div>
+      <div class="footer-links">
+        <a href="#fitur">Fitur</a>
+        <a href="#harga">Harga</a>
+        <a href="./?panel=1">Login</a>
+        <a href="portal.php" target="_blank" rel="noopener">Portal Pelanggan</a>
+        <a href="reseller.php" target="_blank" rel="noopener">Portal Mitra</a>
+        <?php if ($waHref !== ''): ?>
+          <a class="btn btn-emerald btn-sm" href="<?= $h($waHref) ?>" target="_blank" rel="noopener" style="color:#fff;">💬 WhatsApp Sales</a>
+        <?php endif; ?>
+      </div>
+    </div>
+  </footer>
+
+  <!-- MODAL FORM PENDAFTARAN PUBLIK -->
+  <div class="ws-modal-backdrop" id="registerModal" role="dialog" aria-modal="true" aria-labelledby="regModalTitle">
+    <div class="reg-modal">
       <div class="form-head">
         <div>
-          <h2 style="margin:0 0 4px;font-size:20px;">Daftar &amp; Mulai Gunakan EXRadius Cloud</h2>
-          <p style="margin:0;font-size:13px;color:var(--muted);">Lengkapi data ISP Anda di bawah ini. Tim kami akan segera memverifikasi dan mengirimkan alamat login melalui WhatsApp.</p>
+          <h2 id="regModalTitle" style="margin:0 0 4px;font-size:19px;">Daftar &amp; Mulai Gunakan EXRadius Cloud</h2>
+          <p style="margin:0;font-size:12.5px;color:var(--muted);">Lengkapi data ISP Anda di bawah ini. Tim kami akan segera memverifikasi dan mengirimkan alamat login melalui WhatsApp.</p>
         </div>
-        <span class="form-badge"><span class="live-dot"></span> Isolasi Dedicated</span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="form-badge"><span class="live-dot"></span> Isolasi Dedicated</span>
+          <button type="button" class="btn btn-outline-dark btn-sm" id="btnCloseRegModal" aria-label="Tutup">✕</button>
+        </div>
       </div>
 
       <form id="saasLeadForm">
@@ -523,77 +612,14 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
             <textarea id="leadNotesInput" name="notes" rows="2" placeholder="Contoh: Saat ini ±250 pelanggan PPPoE, butuh integrasi OLT ZTE &amp; 2 router MikroTik."></textarea>
           </div>
         </div>
-        <div style="margin-top:16px;">
-          <button type="submit" id="btnLeadSubmit" class="btn btn-primary" style="width:100%;padding:12px;font-size:14px;">📨 Kirim Pendaftaran Sekarang</button>
+        <div style="margin-top:16px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline-dark" id="btnCancelRegModal">Batal</button>
+          <button type="submit" id="btnLeadSubmit" class="btn btn-primary" style="flex:1;min-width:220px;padding:12px;font-size:14px;">📨 Kirim Pendaftaran Sekarang</button>
         </div>
       </form>
       <div id="leadResult"></div>
-
-      <!-- CEK STATUS PENDAFTARAN -->
-      <div class="lookup-bar" id="regLookupBar">
-        <div style="font-weight:800;font-size:13px;color:var(--text);margin-bottom:4px;">🔍 Cek Status Pendaftaran Anda</div>
-        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Masukkan <b>Kode Pendaftaran</b> &amp; <b>Nomor WhatsApp</b> untuk memantau status aktivasi aplikasi ISP Anda.</div>
-        <form id="regLookupForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
-          <div style="flex:1;min-width:165px;">
-            <label for="lookupRegCode">Kode Pendaftaran *</label>
-            <input id="lookupRegCode" class="mono" name="reg_code" required placeholder="REG-270102-A1B2">
-          </div>
-          <div style="flex:1;min-width:165px;">
-            <label for="lookupPhone">Nomor WhatsApp *</label>
-            <input id="lookupPhone" class="mono" name="phone" required placeholder="081234567890">
-          </div>
-          <div>
-            <button type="submit" id="btnLookupReg" class="btn btn-outline-dark" style="height:40px;white-space:nowrap;">Cek Status →</button>
-          </div>
-        </form>
-        <div id="lookupResult" style="margin-top:10px;"></div>
-      </div>
-    </section>
-
-    <!-- FAQ -->
-    <section id="faq">
-      <div class="sec-head">
-        <div class="sec-kicker">TANYA JAWAB (FAQ)</div>
-        <h2>Pertanyaan yang Sering Diajukan</h2>
-      </div>
-      <div class="faq-wrap">
-        <details class="faq-item" open>
-          <summary>Apakah data pelanggan antar penyewa benar-benar terpisah?</summary>
-          <p>Ya. Setiap penyewa mendapatkan database dan konteks autentikasi EXRadius sendiri yang terisolasi penuh, lengkap dengan logo dan identitas ISP masing-masing.</p>
-        </details>
-        <details class="faq-item">
-          <summary>Apakah MikroTik saya wajib memiliki IP Public?</summary>
-          <p>Tidak wajib. Di dalam aplikasi tersedia integrasi EXRadius serta dukungan tunnel VPN/NAT untuk router di belakang CGNAT maupun router ber-IP Public, termasuk untuk remote OLT.</p>
-        </details>
-        <details class="faq-item">
-          <summary>Bagaimana jika jumlah pelanggan bertambah dan kuota paket penuh?</summary>
-          <p>Anda bisa melakukan upgrade paket kapan saja langsung dari menu <b>Paket, Kuota &amp; Tagihan</b> dengan perhitungan prorata sisa masa aktif, tanpa mematikan layanan pelanggan yang sudah berjalan.</p>
-        </details>
-        <details class="faq-item">
-          <summary>Apakah masa trial sudah berisi semua fitur lengkap?</summary>
-          <p>Ya, seluruh paket (Starter hingga Enterprise) sudah aktif 100% fitur lengkap termasuk FTTH ODP, Remote OLT, Voucher Hotspot POS, Payment Gateway, Pembukuan Kas, dan Payroll Teknisi.</p>
-        </details>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <div class="footer-inner">
-      <div style="font-size:12.5px;color:#94a3b8;">
-        Copyright <?= date('Y') ?> © EXTech
-      </div>
-      <div class="footer-links">
-        <a href="#fitur">Fitur</a>
-        <a href="#harga">Harga</a>
-        <a href="./?panel=1">Login</a>
-        <a href="portal.php" target="_blank" rel="noopener">Portal Pelanggan</a>
-        <a href="reseller.php" target="_blank" rel="noopener">Portal Mitra</a>
-        <?php if ($waHref !== ''): ?>
-          <a class="btn btn-emerald btn-sm" href="<?= $h($waHref) ?>" target="_blank" rel="noopener" style="color:#fff;">💬 WhatsApp Sales</a>
-        <?php endif; ?>
-      </div>
     </div>
-  </footer>
+  </div>
 
   <!-- MODAL CARI WORKSPACE PENYEWA -->
   <div class="ws-modal-backdrop" id="wsFinderModal" role="dialog" aria-modal="true" aria-labelledby="wsModalTitle">
@@ -663,6 +689,43 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     });
     leadCycleSel?.addEventListener('change', () => syncCycleUI(leadCycleSel.value));
 
+    // Registration Modal & Lookup Toggle
+    const regModal = document.getElementById('registerModal');
+    const openRegisterModal = (planId = null) => {
+      if (planId && leadPlanSel) {
+        leadPlanSel.value = String(planId);
+        syncSelectedCard(planId);
+      }
+      if (regModal) regModal.style.display = 'flex';
+      setTimeout(() => document.getElementById('leadCompInput')?.focus(), 70);
+    };
+    const closeRegisterModal = () => {
+      if (regModal) regModal.style.display = 'none';
+    };
+    document.querySelectorAll('.js-open-register-modal').forEach(b => {
+      b.addEventListener('click', () => openRegisterModal());
+    });
+    document.getElementById('navRegisterLink')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      openRegisterModal();
+    });
+    document.getElementById('btnCloseRegModal')?.addEventListener('click', closeRegisterModal);
+    document.getElementById('btnCancelRegModal')?.addEventListener('click', closeRegisterModal);
+    regModal?.addEventListener('click', (e) => { if (e.target === regModal) closeRegisterModal(); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (regModal && regModal.style.display === 'flex') closeRegisterModal();
+        if (wsModal && wsModal.style.display === 'flex') closeWsModal();
+      }
+    });
+    document.getElementById('btnToggleLookupBox')?.addEventListener('click', () => {
+      const bar = document.getElementById('regLookupBar');
+      if (!bar) return;
+      const show = bar.style.display === 'none' || !bar.style.display;
+      bar.style.display = show ? 'block' : 'none';
+      if (show) setTimeout(() => document.getElementById('lookupRegCode')?.focus(), 60);
+    });
+
     const syncSelectedCard = (pid) => {
       document.querySelectorAll('.plan-card').forEach(c => c.classList.toggle('selected', String(c.getAttribute('data-plan-id')) === String(pid)));
     };
@@ -672,8 +735,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         if (leadPlanSel && pid) leadPlanSel.value = pid;
         syncSelectedCard(pid);
         if (ev.target && ev.target.closest('.select-plan-btn')) {
-          document.getElementById('saasLeadForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          setTimeout(() => document.getElementById('leadCompInput')?.focus(), 250);
+          openRegisterModal(pid);
         }
       });
     });
@@ -753,7 +815,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
       return json.data;
     };
 
-    const renderPendingStatusCard = (targetEl, d, phoneSnapshot = '') => {
+    const renderPendingStatusCard = (targetEl, d, phoneSnapshot = '', withPoll = true) => {
       if (!targetEl) return;
       if (d.status === 'completed') {
         stopStatusPoll();
@@ -783,7 +845,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         : '';
       const isAppr = d.status === 'approved';
       targetEl.innerHTML = `
-        <div class="pending-box" id="leadPendingBox">
+        <div class="pending-box">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
             <span style="font-weight:800;font-size:14px;color:#9a3412;">${isAppr ? '⚡ Sedang Menyiapkan Akun Anda' : '✅ Pendaftaran Diterima • Dalam Antrean Verifikasi'}</span>
             <code class="mono" style="padding:3px 9px;border-radius:99px;background:#fff;border:1px solid #fdba74;font-weight:800;color:#c2410c;">${escHtml(d.reg_code)}</code>
@@ -795,19 +857,23 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
             Tim kami akan segera memproses dan mengirimkan link login serta akun admin ke nomor WhatsApp Anda.
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-sm" id="btnRefreshPendingStatus">🔄 Cek Status Sekarang</button>
-            <button type="button" class="btn btn-outline-dark btn-sm" id="btnCopyRegCode">📋 Salin Kode</button>
+            <button type="button" class="btn btn-primary btn-sm js-refresh-reg">🔄 Cek Status Sekarang</button>
+            <button type="button" class="btn btn-outline-dark btn-sm btnCopyRegCode">📋 Salin Kode</button>
             ${waBtn}
-            <button type="button" class="btn btn-outline-dark btn-sm" id="btnResetPendingLead">Daftar Baru</button>
+            <button type="button" class="btn btn-outline-dark btn-sm js-reset-reg">Daftar Baru</button>
           </div>
         </div>
       `;
-      document.getElementById('btnCopyRegCode')?.addEventListener('click', async (ev) => {
+      targetEl.querySelector('.btnCopyRegCode')?.addEventListener('click', async (ev) => {
         try { await navigator.clipboard.writeText(d.reg_code || ''); ev.target.textContent = '✓ Tersalin'; } catch (_) {}
       });
-      document.getElementById('btnResetPendingLead')?.addEventListener('click', () => {
+      targetEl.querySelector('.js-reset-reg')?.addEventListener('click', () => {
         stopStatusPoll();
         clearPendingLocal();
+        const lr = document.getElementById('leadResult');
+        const dm = document.getElementById('daftarPendingMount');
+        if (lr) lr.innerHTML = '';
+        if (dm) dm.innerHTML = '';
         targetEl.innerHTML = '';
       });
       const triggerCheck = async () => {
@@ -815,13 +881,18 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         try {
           const stRes = await apiStatusCheck({ reg_code: d.reg_code, phone: phoneSnapshot });
           if (stRes?.status && stRes.status !== d.status) {
-            renderPendingStatusCard(targetEl, stRes, phoneSnapshot);
+            renderPendingStatusCard(targetEl, stRes, phoneSnapshot, withPoll);
+            if (targetEl.id === 'leadResult') {
+              renderPendingStatusCard(document.getElementById('daftarPendingMount'), stRes, phoneSnapshot, false);
+            }
           }
         } catch (_) {}
       };
-      document.getElementById('btnRefreshPendingStatus')?.addEventListener('click', triggerCheck);
-      stopStatusPoll();
-      _pollTimer = setInterval(triggerCheck, 10000);
+      targetEl.querySelector('.js-refresh-reg')?.addEventListener('click', triggerCheck);
+      if (withPoll) {
+        stopStatusPoll();
+        _pollTimer = setInterval(triggerCheck, 10000);
+      }
     };
 
     // Public Lead Form Submit
@@ -846,7 +917,8 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         const lkPhone = document.getElementById('lookupPhone');
         if (lkCode) lkCode.value = d.reg_code || '';
         if (lkPhone) lkPhone.value = payload.phone || '';
-        renderPendingStatusCard(box, d, payload.phone || '');
+        renderPendingStatusCard(box, d, payload.phone || '', true);
+        renderPendingStatusCard(document.getElementById('daftarPendingMount'), d, payload.phone || '', false);
         e.target.reset();
         leadSlugTouched = false;
         syncCycleUI(activeCycle);
@@ -891,7 +963,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         try {
           const d = await apiStatusCheck({ reg_code: saved.reg_code, phone: saved.phone });
           if (d.status === 'pending' || d.status === 'approved') {
-            renderPendingStatusCard(document.getElementById('leadResult'), d, saved.phone);
+            renderPendingStatusCard(document.getElementById('daftarPendingMount'), d, saved.phone);
           } else if (d.status === 'completed') {
             clearPendingLocal();
           }

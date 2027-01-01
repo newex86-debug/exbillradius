@@ -1,17 +1,37 @@
 {
-    "app_version": "12.41",
+    "app_version": "12.42",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-02 01:37:02",
-    "fingerprint": "1616e69390cc",
-    "latest_mtime": "2027-01-02 01:37:00",
+    "generated_at": "2027-01-02 01:44:13",
+    "fingerprint": "14463d238456",
+    "latest_mtime": "2027-01-02 01:44:11",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.41",
-        "biller_ppob": "v12.41"
+        "customer_billing": "v12.42",
+        "biller_ppob": "v12.42"
     },
     "commits": [
+        {
+            "hash": "e5a247a",
+            "version": "",
+            "date": "2027-01-02 01:37",
+            "title": "v12.41: convert black logo lettering to crisp white on dark website navbar without white box",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "30c350e",
             "version": "",
@@ -289,26 +309,6 @@
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "b2141e8",
-            "version": "",
-            "date": "2027-01-01 16:31",
-            "title": "v12.26: add smart non-intrusive tenant billing payment alert strip and topbar indicator",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Services/SaasService.php",
-                "assets/css/nexabill.css",
-                "assets/js/app.js",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js"
             ]
         }
     ]
