@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=12.17';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=12.18';
 
 // =========================================================================
 // 7. PETA JARINGAN FTTH (OLT / ODC / ODP)

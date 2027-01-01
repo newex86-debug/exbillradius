@@ -75,6 +75,9 @@ return static function (Router $router): void {
     $router->authRoute('branding_copy_to_invoice', fn (Container $c, array $actor) => $c->get('opsCtrl')->copyAppLogoToInvoice($actor));
     $router->authRoute('user_create', fn (Container $c, array $actor) => $c->get('opsCtrl')->createUser($actor));
     $router->authRoute('user_toggle_active', fn (Container $c, array $actor) => $c->get('opsCtrl')->toggleUserActive($actor));
+    $router->authRoute('user_update_role', fn (Container $c, array $actor) => $c->get('opsCtrl')->updateUserRole($actor));
+    $router->authRoute('roles_matrix', fn (Container $c) => $c->get('opsCtrl')->getRolesMatrix());
+    $router->authRoute('roles_matrix_save', fn (Container $c, array $actor) => $c->get('opsCtrl')->saveRolesMatrix($actor));
 
     // Master Data Hub (Wilayah/Area, Tipe ONT/CPE & Referensi Induk)
     $router->authRoute('master_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('masterCtrl')->overview($popScope));

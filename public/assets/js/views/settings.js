@@ -1,10 +1,10 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=12.17';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=12.18';
 
 // =========================================================================
 // 12. PENGATURAN LOGO APLIKASI & INVOICE, SISTEM, ROLE & AUDIT LOG
 // =========================================================================
 let _settingsTab = 'branding';
-let _settingsMeta = { can_edit_settings: true, can_create_superadmin: true };
+let _settingsMeta = { can_edit_settings: true, can_create_superadmin: true, users: [], roles_matrix: {}, module_catalog: {} };
 let _brandingDraft = {};
 let _brandingPreviewTab = 'invoice';
 let _brandingSampleInvId = 0;
@@ -647,6 +647,9 @@ async function settings(el) {
     can_edit_settings: d.can_edit_settings !== false,
     can_create_superadmin: Boolean(d.can_create_superadmin),
     unlinked_employees: d.unlinked_employees || [],
+    users: d.users || [],
+    roles_matrix: d.roles_matrix || {},
+    module_catalog: d.module_catalog || {},
   };
   _brandingDraft = { ...b };
   _brandingSampleInvId = Number(d.sample_invoice_id || 0);
@@ -1033,7 +1036,86 @@ async function settings(el) {
     const canManageStaff = _settingsMeta.can_edit_settings !== false;
     const myId = Number(state.user?.id || 0);
     const isGlobalSuper = Boolean(_settingsMeta.can_create_superadmin);
+    const rolesMatrix = _settingsMeta.roles_matrix || {};
+    const moduleCatalog = _settingsMeta.module_catalog || {};
+    const roleKeys = Object.keys(rolesMatrix);
+    const modEntries = Object.entries(moduleCatalog);
+    const countByRole = {};
+    users.forEach(u => {
+      const r = String(u.role || '').toLowerCase();
+      countByRole[r] = (countByRole[r] || 0) + 1;
+    });
+
+    const rbacCard = roleKeys.length ? `
+      <div class="card" style="margin-bottom:18px;">
+        <div class="card-header" style="flex-wrap:wrap;gap:10px;">
+          <div>
+            <h3 class="card-title">🛡️ Role Akses Default &amp; Matriks Izin Modul (RBAC)</h3>
+            <div class="card-subtitle">Atur modul mana yang dapat diakses setiap role staff secara otomatis di menu sidebar &amp; API backend.</div>
+          </div>
+          ${canManageStaff ? `
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost btn-sm" id="btnRbacResetDefault">↺ Reset ke Default</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnRbacSaveMatrix">💾 Simpan Matriks Role</button>
+            </div>
+          ` : '<span class="badge badge-muted">Hanya Admin / Superadmin</span>'}
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-bottom:16px;">
+          ${roleKeys.map(rk => {
+            const meta = rolesMatrix[rk] || {};
+            const cnt = countByRole[rk] || 0;
+            const mods = Array.isArray(meta.modules) ? meta.modules : [];
+            return `
+              <div style="padding:11px 13px;border-radius:12px;border:1px solid var(--border);background:var(--bg-elevated);display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
+                <div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                    <span class="badge badge-${esc(meta.badge || 'info')}">${esc(meta.label || rk.toUpperCase())}</span>
+                    <span class="mono text-muted" style="font-size:11px;">${cnt} akun • ${mods.length}/${modEntries.length} modul</span>
+                  </div>
+                  <div style="font-size:11.5px;color:var(--text-secondary);margin-top:6px;line-height:1.45;">${esc(meta.desc || '')}</div>
+                </div>
+                <div style="font-size:10.5px;color:var(--text-muted);" class="mono">${meta.locked ? '🔒 Terkunci Full Akses' : (meta.is_custom ? '✦ Disesuaikan Admin' : '✓ Preset Default')}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Role Akses</th>
+                ${modEntries.map(([mk, ml]) => `<th class="text-center" style="font-size:10.5px;min-width:86px;" title="${esc(ml)}">${esc(mk.toUpperCase())}<div class="text-muted" style="font-weight:500;font-size:9.5px;line-height:1.2;">${esc(ml.split('/')[0].split(',')[0].trim())}</div></th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${roleKeys.map(rk => {
+                const meta = rolesMatrix[rk] || {};
+                const mods = Array.isArray(meta.modules) ? meta.modules : [];
+                const rowLocked = Boolean(meta.locked) || !canManageStaff;
+                return `
+                  <tr>
+                    <td style="white-space:nowrap;">
+                      <b style="font-size:12.5px;">${esc(meta.label || rk)}</b>
+                      <div class="mono text-muted" style="font-size:10px;">${esc(rk)}</div>
+                    </td>
+                    ${modEntries.map(([mk]) => {
+                      const checked = mods.includes(mk) || Boolean(meta.locked);
+                      const dis = rowLocked || mk === 'dashboard';
+                      return `<td class="text-center"><input type="checkbox" class="rbac-chk" data-role="${esc(rk)}" data-mod="${esc(mk)}" ${checked ? 'checked' : ''} ${dis ? 'disabled' : ''} style="width:16px;height:16px;cursor:${dis ? 'not-allowed' : 'pointer'};accent-color:var(--accent);"></td>`;
+                    }).join('')}
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ` : '';
+
     tabHtml = `
+      ${rbacCard}
       <div class="grid-12">
         <div class="card">
           <div class="card-header">
@@ -1066,6 +1148,9 @@ async function settings(el) {
           ${users.map(u => {
             const active = Number(u.is_active ?? 1) === 1;
             const canToggle = canManageStaff && Number(u.id) !== myId && (u.role !== 'superadmin' || isGlobalSuper);
+            const rMeta = rolesMatrix[String(u.role || '').toLowerCase()] || {};
+            const rBadge = rMeta.badge || 'info';
+            const rLabel = rMeta.label || String(u.role || 'staff').toUpperCase();
             return `
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;${active ? '' : 'opacity:0.62;'}">
               <div style="display:flex;align-items:center;gap:10px;min-width:0;">
@@ -1079,8 +1164,9 @@ async function settings(el) {
                   <div class="mono text-muted" style="font-size:11px;">@${esc(u.username)} • ${esc(u.pop_code ? '🔒 ' + u.pop_code : '🌐 Semua POP')}</div>
                 </div>
               </div>
-              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-                <span class="badge badge-info">${esc(u.role.toUpperCase())}</span>
+              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
+                <span class="badge badge-${esc(rBadge)}">${esc(rLabel)}</span>
+                ${canToggle ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:3px 8px;font-size:10.5px;" onclick="Views.openUserRoleModal(${u.id})">✏️ Role</button>` : ''}
                 ${canToggle ? `<button type="button" class="btn ${active ? 'btn-ghost' : 'btn-emerald'} btn-sm" style="padding:3px 8px;font-size:10.5px;" onclick="Views.toggleUserActive(${u.id}, '${escJs(u.username)}', ${active ? 0 : 1})">${active ? 'Nonaktifkan' : 'Aktifkan'}</button>` : ''}
               </div>
             </div>
@@ -1124,6 +1210,39 @@ async function settings(el) {
       } catch (err) { toast(err.message, 'error'); }
     });
   }
+
+  document.getElementById('btnRbacSaveMatrix')?.addEventListener('click', async () => {
+    const matrix = {};
+    el.querySelectorAll('.rbac-chk').forEach(chk => {
+      const r = chk.getAttribute('data-role');
+      const m = chk.getAttribute('data-mod');
+      if (!r || !m || r === 'superadmin') return;
+      matrix[r] ||= [];
+      if (chk.checked) matrix[r].push(m);
+    });
+    try {
+      const res = await api('roles_matrix_save', { method: 'POST', body: { matrix } });
+      toast(res.message, 'success');
+      if (typeof window.App?.refreshRolePermissions === 'function') {
+        await window.App.refreshRolePermissions();
+      }
+      _settingsTab = 'staff';
+      navigate('settings');
+    } catch (err) { toast(err.message, 'error'); }
+  });
+
+  document.getElementById('btnRbacResetDefault')?.addEventListener('click', async () => {
+    if (!confirm('Reset seluruh izin role akses ke konfigurasi default?')) return;
+    try {
+      const res = await api('roles_matrix_save', { method: 'POST', body: { reset_default: true } });
+      toast(res.message, 'info');
+      if (typeof window.App?.refreshRolePermissions === 'function') {
+        await window.App.refreshRolePermissions();
+      }
+      _settingsTab = 'staff';
+      navigate('settings');
+    } catch (err) { toast(err.message, 'error'); }
+  });
 }
 
 function openUserModal() {
@@ -1147,6 +1266,7 @@ function openUserModal() {
             <option value="finance">Finance / Kasir</option>
             <option value="collector">Collector / Penagih</option>
             <option value="technician">Teknisi Lapangan</option>
+            <option value="cs">Customer Service</option>
             ${canSuper ? '<option value="superadmin">Superadmin</option>' : ''}
           </select>
         </div>
@@ -1247,10 +1367,65 @@ async function toggleUserActive(id, username, nextActive) {
   } catch (err) { toast(err.message, 'error'); }
 }
 
+function openUserRoleModal(id) {
+  const u = (_settingsMeta.users || []).find(x => Number(x.id) === Number(id));
+  if (!u) return;
+  const canSuper = Boolean(_settingsMeta.can_create_superadmin);
+  const myPopId = state.user?.pop_id ? Number(state.user.pop_id) : 0;
+  const isBranchLocked = Boolean(myPopId && (state.user?.role || '') !== 'superadmin');
+  const pops = state.cache.pops || [];
+  const rolesMatrix = _settingsMeta.roles_matrix || {};
+  const roleOptions = Object.keys(rolesMatrix).length
+    ? Object.keys(rolesMatrix).filter(r => r !== 'superadmin' || canSuper).map(r => `<option value="${esc(r)}" ${u.role === r ? 'selected' : ''}>${esc(rolesMatrix[r].label || r)}</option>`).join('')
+    : ['admin', 'noc', 'finance', 'collector', 'technician', 'cs'].concat(canSuper ? ['superadmin'] : []).map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r.toUpperCase()}</option>`).join('');
+
+  openModal(`Ubah Role & POP — @${esc(u.username)}`, `
+    <form id="userRoleEditForm">
+      <input type="hidden" name="id" value="${u.id}">
+      <div class="form-grid">
+        <div class="form-group full">
+          <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12.5px;">
+            <b>${esc(u.full_name)}</b> <span class="mono text-muted">(@${esc(u.username)})</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Role Akses Default</label>
+          <select class="input" name="role">${roleOptions}</select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Cakupan POP / Cabang</label>
+          <select class="input" name="pop_id" ${isBranchLocked ? 'disabled' : ''}>
+            ${isBranchLocked ? '' : `<option value="" ${!u.pop_id ? 'selected' : ''}>🌐 Semua POP (Akses Pusat)</option>`}
+            ${pops.map(p => `<option value="${p.id}" ${Number(u.pop_id || 0) === Number(p.id) ? 'selected' : ''}>🔒 Khusus ${esc(p.code)} — ${esc(p.city)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
+        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
+        <button type="submit" class="btn btn-primary">💾 Simpan Perubahan Role</button>
+      </div>
+    </form>
+  `, 480);
+
+  document.getElementById('userRoleEditForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const payload = Object.fromEntries(new FormData(e.target).entries());
+      if (isBranchLocked && myPopId) payload.pop_id = String(myPopId);
+      const res = await api('user_update_role', { method: 'POST', body: payload });
+      closeModal();
+      toast(res.message, 'success');
+      _settingsTab = 'staff';
+      navigate('settings');
+    } catch (err) { toast(err.message, 'error'); }
+  });
+}
+
 
 export const exportsMap = {
   settings,
   openUserModal,
+  openUserRoleModal,
   toggleUserActive,
   switchSettingsTab,
   setBrandingPreviewTab,

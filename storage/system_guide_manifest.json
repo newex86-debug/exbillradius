@@ -1,19 +1,38 @@
 {
-    "app_version": "12.17",
+    "app_version": "12.18",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 14:55:41",
-    "fingerprint": "ea9e729d3dfb",
-    "latest_mtime": "2027-01-01 14:55:39",
+    "generated_at": "2027-01-01 15:06:06",
+    "fingerprint": "28942ab98e21",
+    "latest_mtime": "2027-01-01 15:05:13",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "voucher_saldo": "v12.17",
-        "office_voucher": "v12.17",
-        "customer_billing": "v12.17",
-        "biller_ppob": "v12.17"
+        "biller_ppob": "v12.18",
+        "voucher_saldo": "v12.18",
+        "office_voucher": "v12.18",
+        "customer_billing": "v12.18"
     },
     "commits": [
+        {
+            "hash": "45364d1",
+            "version": "",
+            "date": "2027-01-01 14:55",
+            "title": "v12.17: harden publicRegister mass-assignment, fix settings.setting_group SQL, HTTP 402 lock redirect & saas.php alignment/XSS/host preview",
+            "modules": [
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Controllers/SaasController.php",
+                "app/Core/Router.php",
+                "app/Core/TenantContext.php",
+                "app/Services/SaasService.php",
+                "assets/js/app.js",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js"
+            ]
+        },
         {
             "hash": "3188fea",
             "version": "",
@@ -298,26 +317,6 @@
                 "app/Services/SaasService.php",
                 "app/Services/VoucherMonitorService.php",
                 "assets/js/views.js"
-            ]
-        },
-        {
-            "hash": "e495645",
-            "version": "",
-            "date": "2027-01-01 11:32",
-            "title": "v12.02: Hapus upload foto bukti transfer (kecuali Logo) demi hemat storage SaaS",
-            "modules": [
-                "voucher_saldo",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Controllers/OperationsController.php",
-                "app/Controllers/SaasController.php",
-                "app/Services/ResellerService.php",
-                "app/Services/SaasService.php",
-                "app/Services/SystemGuideService.php",
-                "assets/js/app.js",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js"
             ]
         }
     ]

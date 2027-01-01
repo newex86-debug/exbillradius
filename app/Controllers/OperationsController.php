@@ -1466,6 +1466,8 @@ class OperationsController
             'sample_promise_id' => (int) ($samplePromise['id'] ?? 0),
             'users' => $users,
             'unlinked_employees' => $unlinkedEmployees,
+            'roles_matrix' => $this->auth->getRoleMatrix(),
+            'module_catalog' => \App\Core\Auth::MODULE_CATALOG,
             'audits' => $audits,
             'system' => [
                 'php_version' => PHP_VERSION,
@@ -1621,8 +1623,8 @@ class OperationsController
             Response::error('Hanya Superadmin Pusat yang dapat membuat akun Superadmin.', 403);
         }
         $allowedRoles = $isGlobalSuper
-            ? ['superadmin', 'admin', 'noc', 'finance', 'technician', 'collector']
-            : ['admin', 'noc', 'finance', 'technician', 'collector'];
+            ? ['superadmin', 'admin', 'noc', 'finance', 'collector', 'technician', 'cs']
+            : ['admin', 'noc', 'finance', 'collector', 'technician', 'cs'];
         $role = in_array($rawRole, $allowedRoles, true) ? $rawRole : 'admin';
 
         $popId = (!empty($actor['pop_id']) && ($actor['role'] ?? '') !== 'superadmin')
@@ -1663,6 +1665,7 @@ class OperationsController
                 'noc' => ['NOC Engineer', 'Jaringan & NOC'],
                 'finance' => ['Finance / Kasir', 'Keuangan'],
                 'collector' => ['Collector / Penagih', 'Penagihan'],
+                'cs' => ['Customer Service', 'Layanan Pelanggan'],
                 default => ['Teknisi Lapangan', 'Teknisi Lapangan'],
             };
             $position = trim((string) ($in['position'] ?? '')) ?: $roleMeta[0];
@@ -1728,6 +1731,79 @@ class OperationsController
         $statusLabel = $nextActive === 1 ? 'diaktifkan kembali' : 'dinonaktifkan';
         $this->auth->audit((int) $actor['id'], $actor['full_name'], 'USER_STATUS', "Akun staff {$target['username']} ({$target['full_name']}) {$statusLabel}", 'user', $id);
         Response::ok(['id' => $id, 'is_active' => $nextActive], "Akun staff {$target['username']} berhasil {$statusLabel}.");
+    }
+
+    public function updateUserRole(array $actor): never
+    {
+        $this->auth->requireRole($actor, ['superadmin', 'admin']);
+        $in = Response::input();
+        $id = (int) ($in['id'] ?? 0);
+        if ($id <= 0) {
+            Response::error('ID akun staff tidak valid.', 400);
+        }
+        if ($id === (int) $actor['id']) {
+            Response::error('Tidak dapat mengubah role akun yang sedang Anda gunakan sendiri.', 422);
+        }
+        $target = $this->db->queryOne('SELECT id, username, full_name, role, pop_id FROM users WHERE id = :id', [':id' => $id]);
+        if (!$target) {
+            Response::error('Akun staff tidak ditemukan.', 404);
+        }
+        $isGlobalSuper = (($actor['role'] ?? '') === 'superadmin' && empty($actor['pop_id']));
+        $rawRole = trim((string) ($in['role'] ?? ''));
+        $allowedRoles = $isGlobalSuper
+            ? array_keys(\App\Core\Auth::DEFAULT_ROLES)
+            : array_values(array_diff(array_keys(\App\Core\Auth::DEFAULT_ROLES), ['superadmin']));
+        if (!in_array($rawRole, $allowedRoles, true)) {
+            Response::error('Role akses tidak valid atau memerlukan wewenang Superadmin Pusat.', 403);
+        }
+        if (($target['role'] ?? '') === 'superadmin' && !$isGlobalSuper) {
+            Response::error('Hanya Superadmin Pusat yang dapat mengubah role akun Superadmin.', 403);
+        }
+        if (!$isGlobalSuper && !empty($actor['pop_id']) && (int) ($target['pop_id'] ?? 0) !== (int) $actor['pop_id']) {
+            Response::error('Anda hanya dapat mengelola akun staff pada POP Anda.', 403);
+        }
+
+        $upd = ['role' => $rawRole];
+        if (array_key_exists('pop_id', $in) && ($isGlobalSuper || empty($actor['pop_id']))) {
+            $upd['pop_id'] = !empty($in['pop_id']) ? (int) $in['pop_id'] : null;
+        }
+        $this->db->update('users', $upd, 'id = :id', [':id' => $id]);
+        $this->auth->audit(
+            (int) $actor['id'],
+            $actor['full_name'],
+            'USER_ROLE_UPDATE',
+            "Mengubah role @{$target['username']} ({$target['full_name']}) dari " . strtoupper((string) $target['role']) . ' → ' . strtoupper($rawRole),
+            'user',
+            $id
+        );
+        Response::ok(['id' => $id, 'role' => $rawRole], "Role akses @{$target['username']} diperbarui ke " . strtoupper($rawRole) . '.');
+    }
+
+    public function getRolesMatrix(): never
+    {
+        Response::ok([
+            'roles_matrix'   => $this->auth->getRoleMatrix(),
+            'module_catalog' => \App\Core\Auth::MODULE_CATALOG,
+        ]);
+    }
+
+    public function saveRolesMatrix(array $actor): never
+    {
+        $this->auth->requireRole($actor, ['superadmin', 'admin']);
+        $in = Response::input();
+        $reset = !empty($in['reset_default']);
+        $matrix = is_array($in['matrix'] ?? null) ? $in['matrix'] : [];
+        $updated = $this->auth->saveRoleMatrix($matrix, $reset);
+        $this->auth->audit(
+            (int) $actor['id'],
+            $actor['full_name'],
+            'RBAC_MATRIX_UPDATE',
+            $reset ? 'Mereset matriks izin role akses ke pengaturan default pabrik' : 'Memperbarui matriks izin modul pada Role Akses Default'
+        );
+        Response::ok([
+            'roles_matrix'   => $updated,
+            'module_catalog' => \App\Core\Auth::MODULE_CATALOG,
+        ], $reset ? 'Role akses berhasil direset ke konfigurasi default.' : 'Matriks izin role akses berhasil disimpan!');
     }
 
     // --- CUSTOMER SELF-SERVICE PORTAL API ---

@@ -63,6 +63,7 @@ class Router
             /** @var Auth $auth */
             $auth = $container->get('auth');
             $actor = $auth->requireAuth();
+            $auth->requireActionPermission($actor, $action);
             $popScope = $auth->resolvePopScope($actor);
             // Release PHP session file lock early so parallel API requests execute concurrently
             if (session_status() === PHP_SESSION_ACTIVE) {

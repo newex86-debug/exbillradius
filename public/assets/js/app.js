@@ -88,6 +88,83 @@ window.App = (() => {
     system_guide: ['Panduan Alur Sistem & Auto-Docs', 'Dokumentasi Alur Tagihan, Voucher, Reseller, Buku Kas & Log Update Otomatis'],
   };
 
+  const ROUTE_TO_MODULE = {
+    dashboard: 'dashboard',
+    customers: 'crm', customer_monitor: 'crm', bookings: 'crm', bookings_all: 'crm',
+    bookings_booked: 'crm', bookings_scheduled: 'crm', bookings_installing: 'crm',
+    bookings_ready: 'crm', bookings_activated: 'crm', bookings_cancelled: 'crm',
+    free_customers: 'crm', tickets: 'crm',
+    invoices: 'billing', customer_billing: 'billing', customer_settlements: 'billing', billing_cycle: 'billing',
+    finance: 'finance', global_cashbook: 'finance', gateway: 'finance', tax_report: 'finance',
+    payroll: 'hr', incentives: 'hr', incentives_deductions: 'hr', incentive_categories: 'hr', payroll_settings: 'hr',
+    voucher_hub: 'hotspot', vouchers: 'hotspot', voucher_monitor: 'hotspot', voucher_sales: 'hotspot',
+    voucher_expired: 'hotspot', free_vouchers: 'hotspot', voucher_finance: 'hotspot',
+    mitra_hub: 'hotspot', reseller_partners: 'hotspot', biller_master: 'hotspot', reseller_topups: 'hotspot',
+    reseller_billing_hub: 'hotspot', reseller_billing: 'hotspot', reseller_settlements: 'hotspot',
+    radius: 'network', routers: 'network', radius_online: 'network', radius_logs: 'network',
+    olt_remote: 'network', ftth_maps: 'network', ftth: 'network', radar_tikor: 'network',
+    network_hub: 'network', noc: 'network',
+    pops: 'master', master_hub: 'master', master_data: 'master', packages: 'master',
+    settings: 'settings', system_hub: 'settings',
+    saas_manager: 'saas', saas_calculator: 'saas',
+    system_guide: 'dashboard',
+  };
+
+  function canAccessRoute(route) {
+    if (!state.user) return true;
+    const role = String(state.user.role || '').toLowerCase();
+    if (role === 'superadmin') return true;
+    const perms = state.user.permissions;
+    if (!Array.isArray(perms) || !perms.length) return true;
+    if (state.tenantInfo?.suspended && route === 'saas_manager' && role === 'admin') return true;
+    const mod = ROUTE_TO_MODULE[route];
+    if (!mod) return true;
+    return perms.includes(mod);
+  }
+
+  function applyRoleSidebarAccess() {
+    if (!state.user) return;
+    document.querySelectorAll('#sidebarNav .nav-item[data-route]').forEach(btn => {
+      const r = btn.getAttribute('data-route') || '';
+      const ok = canAccessRoute(r);
+      btn.dataset.rbacDenied = ok ? '0' : '1';
+      btn.style.display = ok ? '' : 'none';
+    });
+    const bkWrap = document.getElementById('bookingSubmenuWrap');
+    if (bkWrap) {
+      const anyBk = [...bkWrap.querySelectorAll('.nav-subitem')].some(b => b.dataset.rbacDenied !== '1');
+      bkWrap.style.display = anyBk ? '' : 'none';
+    }
+    const netWrap = document.getElementById('networkSubmenuWrap');
+    if (netWrap) {
+      const anyNet = [...netWrap.querySelectorAll('.nav-subitem')].some(b => b.dataset.rbacDenied !== '1');
+      netWrap.style.display = anyNet ? '' : 'none';
+    }
+    document.querySelectorAll('#sidebarNav .nav-group[data-group]').forEach(grp => {
+      const grpKey = grp.getAttribute('data-group');
+      const isSaasHidden = grpKey === 'saas' && state.tenantInfo && !state.tenantInfo.is_landlord && !canAccessRoute('saas_manager');
+      const anyVisible = !isSaasHidden && [...grp.querySelectorAll('.nav-item[data-route]')].some(b => b.dataset.rbacDenied !== '1');
+      grp.style.display = anyVisible ? '' : 'none';
+    });
+    const ctaBtn = document.querySelector('.sidebar-cta-btn');
+    if (ctaBtn) ctaBtn.style.display = canAccessRoute('customers') ? '' : 'none';
+    document.querySelectorAll('#mobileBottomNav .mbn-item[data-route]').forEach(btn => {
+      const r = btn.getAttribute('data-route') || '';
+      btn.style.display = canAccessRoute(r) ? '' : 'none';
+    });
+  }
+
+  async function refreshRolePermissions() {
+    try {
+      const me = await api('auth_me');
+      if (me?.data?.user) {
+        state.user = me.data.user;
+        document.getElementById('userRoleLabel').textContent = state.user.role_label || state.user.role;
+      }
+      applyRoleSidebarAccess();
+    } catch (_) {}
+  }
+
   async function api(action, { method = 'GET', body = null, params = {}, signal } = {}) {
     const url = new URL('api.php', window.location.href);
     url.searchParams.set('action', action);
@@ -622,7 +699,7 @@ window.App = (() => {
     if (!host.firstElementChild) showViewLoading(host, 'Menyiapkan dashboard…');
     if (state.user) {
       document.getElementById('userFullName').textContent = state.user.full_name;
-      document.getElementById('userRoleLabel').textContent = state.user.role;
+      document.getElementById('userRoleLabel').textContent = state.user.role_label || state.user.role;
       const av = document.getElementById('userAvatar');
       av.textContent = (state.user.full_name || 'A')[0].toUpperCase();
       av.style.background = (state.user.avatar_color && !['#00d4ff', '#ea580c'].includes(state.user.avatar_color)) ? state.user.avatar_color : '#1e293b';
@@ -630,6 +707,7 @@ window.App = (() => {
     }
     applyBranding(state.branding);
     applySidebarSaasContext();
+    applyRoleSidebarAccess();
     document.getElementById('dbDriverBadge').textContent = state.dbDriver;
     window.dispatchEvent(new CustomEvent('exradius:auth-state', { detail: { authenticated: true } }));
     startLiveTicker();
@@ -901,13 +979,8 @@ window.App = (() => {
       { wrap: document.getElementById('networkSubmenuWrap'), trig: document.getElementById('networkSubmenuToggle'), apply: applyNetworkSubmenuState },
     ];
     if (!q) {
-      items.forEach(btn => { btn.style.display = ''; });
-      submenus.forEach(s => {
-        if (s.wrap) s.wrap.style.display = '';
-        if (s.trig) s.trig.style.display = '';
-        s.apply();
-      });
-      document.querySelectorAll('#sidebarNav .nav-group').forEach(g => { g.style.display = ''; });
+      applyRoleSidebarAccess();
+      submenus.forEach(s => s.apply());
       applyNavGroupState();
       return true;
     }
@@ -917,6 +990,10 @@ window.App = (() => {
       trigMatches.set(s.wrap, m);
     });
     items.forEach(btn => {
+      if (btn.dataset.rbacDenied === '1') {
+        btn.style.display = 'none';
+        return;
+      }
       const text = (btn.textContent || '').toLowerCase();
       const kw = (btn.getAttribute('data-search') || '').toLowerCase();
       const parentSub = btn.classList.contains('nav-subitem') ? btn.closest('.nav-submenu') : null;
@@ -1066,6 +1143,10 @@ window.App = (() => {
       if (remembered) effectiveRoute = remembered;
     }
     const sidebarRoute = resolveSidebarRoute(effectiveRoute);
+    if (!canAccessRoute(effectiveRoute) && effectiveRoute !== 'dashboard') {
+      toast('Menu tersebut tidak termasuk dalam hak akses Role Anda.', 'warning');
+      return navigate('dashboard');
+    }
 
     const changedRoute = state.route !== effectiveRoute;
     state.route = effectiveRoute;
@@ -1338,6 +1419,9 @@ window.App = (() => {
     openThemePicker,
     saveThemeAsCompanyDefault,
     navigate,
+    canAccessRoute,
+    applyRoleSidebarAccess,
+    refreshRolePermissions,
     logout,
     prefetchReferenceData,
     setGlobalPop,

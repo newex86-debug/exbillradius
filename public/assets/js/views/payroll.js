@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate } from './shared.js?v=12.17';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate } from './shared.js?v=12.18';
 
 // =========================================================================
 // HR, GAJI, BPJS, INSENTIF/POTONGAN, MASTER KATEGORI & AUTO TRANSFER SUITE
@@ -353,6 +353,7 @@ function openEmployeePayrollModal(empId) {
                <select class="input input-sm" name="login_role">
                  <option value="technician">Teknisi Lapangan</option>
                  <option value="collector">Collector / Penagih</option>
+                 <option value="cs">Customer Service (CS)</option>
                  <option value="noc">NOC Engineer</option>
                  <option value="finance">Finance / Kasir</option>
                  <option value="admin">Admin Billing</option>
