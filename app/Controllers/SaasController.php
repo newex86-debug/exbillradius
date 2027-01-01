@@ -41,7 +41,15 @@ class SaasController
     public function publicRegister(): never
     {
         try {
-            $in = Response::input();
+            $raw = Response::input();
+            $allowed = ['plan_id', 'company_name', 'slug', 'owner_name', 'phone', 'email', 'billing_cycle', 'admin_username', 'admin_password'];
+            $in = [];
+            foreach ($allowed as $key) {
+                if (array_key_exists($key, $raw)) {
+                    $in[$key] = $raw[$key];
+                }
+            }
+            $in['id'] = 0;
             $in['status'] = 'trial';
             $res = $this->saas->saveTenant($in);
             Response::ok($res, "Pendaftaran SaaS berhasil! Subdomain '{$res['slug']}' siap digunakan.");

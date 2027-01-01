@@ -203,6 +203,7 @@ class TenantContext
             ?: 'Layanan billing & portal penyewa ini sementara ditangguhkan karena masa aktif berakhir.';
         if ($isJson) {
             Response::json([
+                'success' => false,
                 'ok' => false,
                 'tenant_suspended' => true,
                 'message' => $reason,

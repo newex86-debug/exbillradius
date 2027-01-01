@@ -112,6 +112,11 @@ window.App = (() => {
     if (!res.ok || !json.success) {
       if (res.status === 401 && action !== 'auth_login') {
         showAuthOverlay();
+      } else if (res.status === 402 && json.tenant_suspended) {
+        state.tenantInfo = { ...(state.tenantInfo || {}), suspended: true, suspend_reason: json.message || state.tenantInfo?.suspend_reason || '' };
+        if (state.route !== 'saas_manager') {
+          setTimeout(() => navigate('saas_manager'), 0);
+        }
       }
       throw new Error(json.message || 'Terjadi kesalahan pada server.');
     }

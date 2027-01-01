@@ -49,6 +49,7 @@ class Router
         ];
         if (!empty($ctx['suspended']) && !in_array($action, $bypassSuspend, true)) {
             Response::json([
+                'success' => false,
                 'ok' => false,
                 'tenant_suspended' => true,
                 'message' => $ctx['suspend_reason'] ?: 'Layanan sewa SaaS tenant ini sedang ditangguhkan atau masa aktif berakhir.',

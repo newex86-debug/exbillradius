@@ -333,6 +333,14 @@ class SaasService
             }
             $this->landlord->update('saas_tenants', $updTenant, 'id = :id', [':id' => $id]);
 
+            $prevStatus = (string) ($existing['status'] ?? 'active');
+            $nextRow = array_merge($existing, $updTenant);
+            if (in_array($status, ['suspended', 'expired'], true)) {
+                $this->syncTenantRadiusSuspension($nextRow, true, 'Status tenant diubah menjadi ' . strtoupper($status));
+            } elseif (in_array($prevStatus, ['suspended', 'expired'], true) && in_array($status, ['active', 'trial'], true)) {
+                $this->syncTenantRadiusSuspension($nextRow, false);
+            }
+
             return ['id' => $id, 'slug' => $existing['slug']];
         }
 
@@ -2129,7 +2137,7 @@ FR;
             if ($ex) {
                 $tDb->update('settings', ['setting_value' => $val, 'updated_at' => $now], 'setting_key = :k', [':k' => $key]);
             } else {
-                $tDb->insert('settings', ['setting_key' => $key, 'setting_value' => $val, 'category' => 'saas', 'updated_at' => $now]);
+                $tDb->insert('settings', ['setting_key' => $key, 'setting_value' => $val, 'setting_group' => 'saas', 'updated_at' => $now]);
             }
         } catch (\Throwable $e) {
         }

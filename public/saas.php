@@ -9,7 +9,19 @@ $saas = new \App\Services\SaasService();
 $plans = $saas->listPlans(true);
 $domCfg = $saas->getDomainConfig(false);
 $rootDomain = (string) ($domCfg['root_domain'] ?? '');
-$proto = ($domCfg['protocol'] ?? 'https') === 'http' ? 'http' : 'https';
+$rawHost = strtolower(preg_replace('/:\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? '')));
+$hostWithoutWww = preg_replace('/^www\./', '', $rawHost);
+$isPublicHost = $hostWithoutWww !== '' && $hostWithoutWww !== 'localhost' && !filter_var($hostWithoutWww, FILTER_VALIDATE_IP);
+$effectiveDomain = $rootDomain !== '' ? $rootDomain : ($isPublicHost ? $hostWithoutWww : '');
+$proto = ($domCfg['protocol'] ?? '') !== '' ? (($domCfg['protocol'] === 'http') ? 'http' : 'https') : ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ? 'https' : 'http');
+$tierSubtitles = [
+    'STARTER' => 'Untuk RT-RW Net Pemula & Skala Awal',
+    'PRO' => 'Pilihan Terbaik ISP Berkembang',
+    'BUSINESS' => 'Untuk Jaringan Multi-POP Menengah',
+    'SCALE' => 'Kapasitas Besar ISP Regional',
+    'ISP_30' => 'Performa Maksimal Infrastruktur Besar',
+    'ENTERPRISE' => 'Skala Tanpa Batas & Dedicated Support',
+];
 $h = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>
@@ -39,6 +51,8 @@ $h = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
     .btn { border:none; border-radius:10px; padding:10px 16px; font-weight:700; font-size:13.5px; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
     .btn-primary { background:linear-gradient(135deg,#4f46e5,#2563eb); color:#fff; }
     .btn-ghost { background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.22); color:#fff; }
+    .btn-outline-dark { background:#fff; border:1px solid var(--border); color:#0f172a; }
+    .btn-outline-dark:hover { background:#f8fafc; border-color:#cbd5e1; }
     .form-card { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:26px; max-width:760px; margin:0 auto; box-shadow:0 14px 30px rgba(15,23,42,0.06); }
     .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
     label { display:block; font-size:12px; font-weight:700; margin-bottom:5px; color:#334155; }
@@ -75,7 +89,14 @@ $h = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
               <?php endif; ?>
             </div>
             <h3 style="margin:6px 0 4px;font-size:19px;"><?= $h($p['name']) ?></h3>
-            <div style="font-size:12.5px;color:var(--muted);"><?= $h($p['tagline']) ?></div>
+            <?php
+              $rawTag = trim((string) ($p['tagline'] ?? ''));
+              $tierCode = strtoupper((string) ($p['code'] ?? ''));
+              $displaySub = ($rawTag === '' || str_contains($rawTag, '•'))
+                  ? ($tierSubtitles[$tierCode] ?? 'Full Fitur Billing ISP & EXRadius Terisolasi')
+                  : $rawTag;
+            ?>
+            <div style="font-size:12.5px;color:var(--muted);min-height:19px;"><?= $h($displaySub) ?></div>
             <div class="price mono">Rp <?= number_format((float) $p['price_monthly'], 0, ',', '.') ?> <span style="font-size:12px;color:var(--muted);font-weight:500;">/ bln</span></div>
             <div style="font-size:12px;color:var(--emerald);font-weight:700;margin-bottom:10px;">Gratis Uji Coba <?= (int) $p['trial_days'] ?> Hari • Full Fitur Lengkap</div>
             <div style="padding:12px 14px;border-radius:10px;background:#f8fafc;border:1px solid var(--border);margin-bottom:12px;">
@@ -120,7 +141,7 @@ $h = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
             <label>Subdomain / Slug Akses *</label>
             <input id="slugInput" class="mono" name="slug" required placeholder="sirnajaya" pattern="[a-zA-Z0-9_-]{3,32}">
             <div id="slugDomainPreview" class="mono" style="font-size:11.5px;color:var(--accent);margin-top:4px;">
-              <?= $rootDomain !== '' ? "🌐 Alamat akses: {$proto}://[subdomain]." . $h($rootDomain) : '🔗 Mode uji lokal: ./?tenant=[subdomain] (Set Domain Utama di Panel Owner agar pakai *.domainanda.com)' ?>
+              <?= $effectiveDomain !== '' ? "🌐 Alamat akses: {$proto}://[subdomain]." . $h($effectiveDomain) : '🔗 Mode uji lokal: ./?tenant=[subdomain] (Set Domain Utama di Panel Owner agar pakai *.domainanda.com)' ?>
             </div>
           </div>
           <div>
@@ -153,16 +174,25 @@ $h = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
   </main>
 
   <script>
+    const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     const planSel = document.getElementById('planSelect');
+    const syncSelectedCard = (pid) => {
+      document.querySelectorAll('.plan-card').forEach(c => c.classList.toggle('selected', String(c.getAttribute('data-plan-id')) === String(pid)));
+    };
     document.querySelectorAll('.plan-card').forEach(card => {
-      card.addEventListener('click', () => {
+      card.addEventListener('click', (ev) => {
         const pid = card.getAttribute('data-plan-id');
         if (planSel && pid) planSel.value = pid;
-        document.querySelectorAll('.plan-card').forEach(c => c.classList.toggle('selected', c.getAttribute('data-plan-id') === pid));
+        syncSelectedCard(pid);
+        if (ev.target && ev.target.closest('.select-plan-btn')) {
+          document.getElementById('saasSignupForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(() => document.getElementById('compInput')?.focus(), 250);
+        }
       });
     });
+    planSel?.addEventListener('change', () => syncSelectedCard(planSel.value));
 
-    const rootDomain = <?= json_encode($rootDomain) ?>;
+    const rootDomain = <?= json_encode($effectiveDomain) ?>;
     const domProto = <?= json_encode($proto) ?>;
     const compInp = document.getElementById('compInput');
     const slugInp = document.getElementById('slugInput');
@@ -172,8 +202,8 @@ $h = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
       if (!slugPrev) return;
       const clean = (slugInp.value || '').toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'sirnajaya';
       slugPrev.textContent = rootDomain
-        ? `🌐 Alamat akses otomatis: ${domProto}://${clean}.${rootDomain}`
-        : `🔗 Preview lokal: ./?tenant=${clean} (atau https://${clean}.domainanda.com di VPS)`;
+        ? `🌐 Alamat akses otomatis: ${domProto}://${clean}.${rootDomain} (atau ./?tenant=${clean})`
+        : `🔗 Preview lokal: ./?tenant=${clean}`;
     };
     slugInp.addEventListener('input', () => { slugTouched = true; updateSlugPreview(); });
     compInp.addEventListener('input', () => {
@@ -204,26 +234,27 @@ $h = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
           : (d.dns_status === 'wildcard_ready'
             ? '⚡ Subdomain Wildcard (*.domain) langsung aktif otomatis.'
             : (d.dns_status === 'failed'
-              ? `⚠ Auto-DNS gagal (${d.dns_error || 'cek API'}), gunakan link preview di bawah.`
-              : '🔗 Mode preview lokal aktif — langsung siap login.'));
+              ? `⚠ Auto-DNS gagal (${escHtml(d.dns_error || 'cek API')}), gunakan link preview di bawah.`
+              : '🔗 Workspace siap digunakan — klik tombol di bawah untuk login.'));
         box.innerHTML = `
           <div class="ok-box">
-            <div style="font-weight:800;font-size:16px;color:var(--emerald);margin-bottom:6px;">✅ Workspace ${d.company_name} Siap Digunakan!</div>
+            <div style="font-weight:800;font-size:16px;color:var(--emerald);margin-bottom:6px;">✅ Workspace ${escHtml(d.company_name)} Siap Digunakan!</div>
             <div style="font-size:13px;margin-bottom:6px;">
-              Alamat Subdomain: <code class="mono">${d.fqdn || (d.slug + ' (preview lokal)')}</code> • Database: <code class="mono">${d.db_name}</code> • Trial hingga: <b>${d.expires_at}</b>
+              Alamat Subdomain: <code class="mono">${escHtml(d.fqdn || (d.slug + ' (preview)'))}</code> • Database: <code class="mono">${escHtml(d.db_name)}</code> • Trial hingga: <b>${escHtml(d.expires_at)}</b>
             </div>
             <div style="font-size:12px;color:#334155;margin-bottom:12px;">${dnsNote}</div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
-              <a class="btn btn-primary" href="${mainUrl}">🚀 Buka ${d.fqdn ? d.fqdn : 'Workspace Penyewa'} →</a>
-              ${d.fqdn && d.preview_url ? `<a class="btn btn-ghost" href="${d.preview_url}">Link Alternatif (?tenant=${d.slug})</a>` : ''}
+              <a class="btn btn-primary" href="${escHtml(mainUrl)}">🚀 Buka ${escHtml(d.fqdn ? d.fqdn : 'Workspace Penyewa')} →</a>
+              ${d.fqdn && d.preview_url ? `<a class="btn btn-outline-dark" href="${escHtml(d.preview_url)}">Link Alternatif (?tenant=${escHtml(d.slug)})</a>` : ''}
             </div>
           </div>
         `;
         e.target.reset();
         slugTouched = false;
+        syncSelectedCard(planSel?.value);
         updateSlugPreview();
       } catch (err) {
-        box.innerHTML = `<div style="margin-top:14px;padding:12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:13px;">✕ ${err.message}</div>`;
+        box.innerHTML = `<div style="margin-top:14px;padding:12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:13px;">✕ ${escHtml(err.message)}</div>`;
       } finally {
         btn.disabled = false;
         btn.textContent = '⚡ Buat Database & Mulai Trial Gratis';
