@@ -1,17 +1,37 @@
 {
-    "app_version": "12.22",
+    "app_version": "12.23",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 15:45:49",
-    "fingerprint": "e5079f0d41e9",
-    "latest_mtime": "2027-01-01 15:45:47",
+    "generated_at": "2027-01-01 15:51:27",
+    "fingerprint": "096004b050a3",
+    "latest_mtime": "2027-01-01 15:51:25",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.22",
-        "biller_ppob": "v12.22"
+        "customer_billing": "v12.23",
+        "biller_ppob": "v12.23"
     },
     "commits": [
+        {
+            "hash": "0cfaf50",
+            "version": "",
+            "date": "2027-01-01 15:46",
+            "title": "v12.22: add Excel-style SaaS cost/price/margin/VPS capacity summary sheet with TSV/CSV export",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "assets/css/nexabill.css",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "e1c7bbe",
             "version": "",
@@ -287,26 +307,6 @@
             ],
             "changed_files": [
                 "app/Services/SaasService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "273fd11",
-            "version": "",
-            "date": "2027-01-01 12:26",
-            "title": "v12.07: Upgrade tampilan SaaS Cloud Console (Hero Banner, KPI Strip, Segmented Tabs & 6-Tier Cards)",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "assets/css/nexabill.css",
                 "assets/js/views.js",
                 "assets/js/views/biller_master.js",
                 "assets/js/views/bookings.js",

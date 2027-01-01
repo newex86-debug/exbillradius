@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.22';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.23';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE
@@ -735,9 +735,12 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                 <th>NO</th>
                 <th>PAKET SEWA</th>
                 <th class="text-center">KAPASITAS 1× VPS</th>
-                <th class="text-right">MODAL / PENYEWA</th>
+                <th class="text-right" title="Porsi biaya server VPS, RADIUS, Domain & Upgrade node per penyewa">MODAL SERVER</th>
+                <th class="text-right" title="Biaya WA, Payment Gateway, Support & Addon per penyewa">OPS / WA / SUP</th>
+                <th class="text-right" title="Komisi sales + cadangan pajak (% x Harga Sewa)">KOMISI &amp; PAJAK</th>
+                <th class="text-right" title="Modal Server + Ops + Komisi & Pajak">TOTAL MODAL / UNIT</th>
                 <th class="text-right">HARGA SEWA / BLN</th>
-                <th class="text-right">MARGIN / PENYEWA</th>
+                <th class="text-right">MARGIN / UNIT</th>
                 <th class="text-center">QTY</th>
                 <th class="text-right">TOTAL MODAL / BLN</th>
                 <th class="text-right">TOTAL SEWA / BLN</th>
@@ -748,6 +751,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
             <tfoot id="calcExcelTfoot"></tfoot>
           </table>
         </div>
+        <div id="calcExcelModalBreakdown" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:10px;padding:9px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);font-size:11.5px;"></div>
       </div>
 
       <div class="saas-calc-grid">
@@ -2538,14 +2542,15 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
       const shareInfra = totalOnlineWeight > 0
         ? (qty > 0 ? (infraTotal * (w / totalOnlineWeight)) : (infraTotal * (w / (totalOnlineWeight + w))))
         : fixedBase;
-      const tierUnitCost = shareInfra + directPerTenant + (effPr * pctRatio);
+      const tierPctCost = effPr * pctRatio;
+      const tierUnitCost = shareInfra + directPerTenant + tierPctCost;
       const tierUnitNet = effPr - tierUnitCost;
       const tierMargin = effPr > 0 ? (tierUnitNet / effPr) * 100 : -100;
       const mEl = document.querySelector(`[data-calc-row-margin="${CSS.escape(code)}"]`);
       if (mEl) {
         const bCls = tierUnitNet < 0 ? 'badge-danger' : (tierMargin < 50 ? 'badge-warning' : 'badge-success');
         const prefix = tierUnitNet < 0 ? '✕' : (tierMargin < 50 ? '▲' : '✓');
-        mEl.innerHTML = `<span class="badge ${bCls} mono" title="Estimasi HPP modal ±${fmtRp(tierUnitCost)}/unit • Untung ±${fmtRp(tierUnitNet)}/unit">${prefix} ${tierMargin.toFixed(0)}%</span><div class="text-muted" style="font-size:10px;margin-top:2px;">HPP ${fmtRp(tierUnitCost)}</div>`;
+        mEl.innerHTML = `<span class="badge ${bCls} mono" title="Server ${fmtRp(shareInfra)} + Ops ${fmtRp(directPerTenant)} + Komisi/Pajak ${fmtRp(tierPctCost)} = HPP ${fmtRp(tierUnitCost)}">${prefix} ${tierMargin.toFixed(0)}%</span><div class="text-muted" style="font-size:10px;margin-top:2px;">HPP ${fmtRp(tierUnitCost)}</div>`;
       }
       const tierConc = Math.max(50, Math.round(w * (c.online_concurrency_pct / 100)));
       const tierVps = computeSaasVpsCapacity(c.vps_spec, {
@@ -2562,6 +2567,9 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
         oShort: Number(p.max_online_users || 0) === 0 ? '>6rb' : fmtNumId(p.max_online_users),
         capPerVps: tierVps.safeTenants,
         capBottleneck: tierVps.bottleneck,
+        unitInfra: shareInfra,
+        unitOps: directPerTenant,
+        unitPctCost: tierPctCost,
         unitCost: tierUnitCost,
         unitPrice: effPr,
         unitNet: tierUnitNet,
@@ -2595,7 +2603,10 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
               <span class="badge badge-info">±${rw.capPerVps} penyewa</span>
               <div class="text-muted" style="font-size:9.5px;margin-top:2px;">Batas: ${esc(rw.capBottleneck)}</div>
             </td>
-            <td class="text-right mono">${fmtRp(rw.unitCost)}</td>
+            <td class="text-right mono text-muted">${fmtRp(rw.unitInfra)}</td>
+            <td class="text-right mono text-muted">${fmtRp(rw.unitOps)}</td>
+            <td class="text-right mono text-muted">${fmtRp(rw.unitPctCost)}</td>
+            <td class="text-right mono" style="font-weight:700;color:var(--gold);">${fmtRp(rw.unitCost)}</td>
             <td class="text-right mono" style="font-weight:700;">${fmtRp(rw.unitPrice)}</td>
             <td class="text-right mono">
               <span style="font-weight:700;color:${unitNetColor};">${fmtRp(rw.unitNet)}</span>
@@ -2610,15 +2621,20 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
       }).join('');
     }
     const exFoot = document.getElementById('calcExcelTfoot');
+    const avgInfraUnit = totalTenants > 0 ? (infraTotal / totalTenants) : fixedBase;
+    const avgPctUnit = totalTenants > 0 ? (pctCost / totalTenants) : 0;
+    const avgNetUnit = totalTenants > 0 ? (netProfit / totalTenants) : 0;
     if (exFoot) {
       const totNetColor = netProfit >= 0 ? 'var(--emerald)' : 'var(--rose)';
-      const avgNetUnit = totalTenants > 0 ? (netProfit / totalTenants) : 0;
       exFoot.innerHTML = `
         <tr>
           <td class="text-center mono">∑</td>
           <td>TOTAL / RATA-RATA (${totalTenants} penyewa)</td>
           <td class="text-center mono">${scaleNodes > 0 ? `±${vpsCap.safeTenants}/VPS (Perlu ${totalVpsNeeded}×)` : `±${vpsCap.safeTenants} penyewa / 1× VPS`}</td>
-          <td class="text-right mono">${fmtRp(unitCost)} <span class="text-muted" style="font-size:9.5px;font-weight:500;">(avg)</span></td>
+          <td class="text-right mono text-muted">${fmtRp(avgInfraUnit)}</td>
+          <td class="text-right mono text-muted">${fmtRp(directPerTenant)}</td>
+          <td class="text-right mono text-muted">${fmtRp(avgPctUnit)}</td>
+          <td class="text-right mono" style="color:var(--gold);">${fmtRp(unitCost)} <span class="text-muted" style="font-size:9.5px;font-weight:500;">(avg)</span></td>
           <td class="text-right mono">${fmtRp(arpu)} <span class="text-muted" style="font-size:9.5px;font-weight:500;">(avg)</span></td>
           <td class="text-right mono" style="color:${totNetColor};">${fmtRp(avgNetUnit)} (${marginPct.toFixed(1)}%)</td>
           <td class="text-center mono">${totalTenants}</td>
@@ -2628,7 +2644,22 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
         </tr>
       `;
     }
-    rootEl._lastExcelSheet = { vpsCap, totalVpsNeeded, c, rows: excelRows, totals: { totalTenants, unitCost, arpu, marginPct, totalOpex, rawRevenue, netProfit } };
+    const exBdEl = document.getElementById('calcExcelModalBreakdown');
+    if (exBdEl) {
+      exBdEl.innerHTML = `
+        <b style="color:var(--text-secondary);">🧾 Rincian Total Modal / Bln:</b>
+        <span>🖥️ Server Tetap (VPS+RAD+Domain): <b class="mono">${fmtRp(fixedServerOnly)}</b></span>
+        <span>⚡ Upgrade VPS (+${scaleNodes} node): <b class="mono">${fmtRp(scaleCost)}</b></span>
+        <span>📩 WA, PG &amp; Support (${totalTenants}×${fmtRp(baseDirectPerTenant)}): <b class="mono">${fmtRp(baseDirectVar)}</b></span>
+        <span>🤝 Komisi Sales &amp; Pajak (${(c.commission_pct + c.tax_reserve_pct).toFixed(1)}%): <b class="mono">${fmtRp(pctCost)}</b></span>
+        ${extraMonthlyTotal > 0 ? `<span>📌 Biaya Tambahan: <b class="mono">${fmtRp(extraMonthlyTotal)}</b></span>` : ''}
+        <span style="margin-left:auto;">= Total Modal: <b class="mono" style="color:var(--gold);">${fmtRp(totalOpex)}</b></span>
+      `;
+    }
+    rootEl._lastExcelSheet = {
+      vpsCap, totalVpsNeeded, c, rows: excelRows,
+      totals: { totalTenants, avgInfraUnit, directPerTenant, avgPctUnit, unitCost, arpu, marginPct, totalOpex, rawRevenue, netProfit },
+    };
 
     const lrEl = document.getElementById('calcLoadRouters');
     const lpEl = document.getElementById('calcLoadPppoe');
@@ -2763,17 +2794,17 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     const sh = rootEl._lastExcelSheet;
     if (!sh) return '';
     const q = (v) => sep === ',' ? `"${String(v ?? '').replace(/"/g, '""')}"` : String(v ?? '').replace(/\t|\n/g, ' ');
-    const header = ['No', 'Paket Sewa', 'Kapasitas 1x VPS (Penyewa)', 'Modal / Penyewa', 'Harga Sewa / Bln', 'Untung / Penyewa', 'Margin (%)', 'Qty', 'Total Modal / Bln', 'Total Sewa / Bln', 'Total Untung / Bln'];
+    const header = ['No', 'Paket Sewa', 'Kapasitas 1x VPS (Penyewa)', 'Modal Server / Penyewa', 'Ops WA PG Sup / Penyewa', 'Komisi & Pajak / Penyewa', 'Total Modal / Penyewa', 'Harga Sewa / Bln', 'Untung / Penyewa', 'Margin (%)', 'Qty', 'Total Modal / Bln', 'Total Sewa / Bln', 'Total Untung / Bln'];
     const lines = [
       [`Spec VPS: ${sh.vpsCap.cpu} vCPU / ${sh.vpsCap.ram} GB RAM / ${sh.vpsCap.disk} GB NVMe (Muat ±${sh.vpsCap.safeTenants} penyewa campuran / ${sh.vpsCap.safeOnline} online | Butuh ${sh.totalVpsNeeded}x VPS)`].map(q).join(sep),
       header.map(q).join(sep),
       ...sh.rows.map(rw => [
-        rw.no, rw.name, rw.capPerVps, Math.round(rw.unitCost), Math.round(rw.unitPrice),
+        rw.no, rw.name, rw.capPerVps, Math.round(rw.unitInfra), Math.round(rw.unitOps), Math.round(rw.unitPctCost), Math.round(rw.unitCost), Math.round(rw.unitPrice),
         Math.round(rw.unitNet), rw.marginPctRow.toFixed(1), rw.qty,
         Math.round(rw.rowCostTotal), Math.round(rw.rowRevTotal), Math.round(rw.rowNetTotal),
       ].map(q).join(sep)),
       [
-        'TOTAL', 'Semua Paket', sh.vpsCap.safeTenants, Math.round(sh.totals.unitCost), Math.round(sh.totals.arpu),
+        'TOTAL', 'Semua Paket', sh.vpsCap.safeTenants, Math.round(sh.totals.avgInfraUnit), Math.round(sh.totals.directPerTenant), Math.round(sh.totals.avgPctUnit), Math.round(sh.totals.unitCost), Math.round(sh.totals.arpu),
         Math.round(sh.totals.totalTenants > 0 ? sh.totals.netProfit / sh.totals.totalTenants : 0),
         sh.totals.marginPct.toFixed(1), sh.totals.totalTenants,
         Math.round(sh.totals.totalOpex), Math.round(sh.totals.rawRevenue), Math.round(sh.totals.netProfit),
