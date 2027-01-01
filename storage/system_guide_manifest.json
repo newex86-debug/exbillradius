@@ -1,17 +1,37 @@
 {
-    "app_version": "12.37",
+    "app_version": "12.38",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-02 01:05:05",
-    "fingerprint": "ff2f203925ca",
-    "latest_mtime": "2027-01-02 01:04:42",
+    "generated_at": "2027-01-02 01:07:58",
+    "fingerprint": "19d5dd2571ad",
+    "latest_mtime": "2027-01-02 01:07:54",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.37",
-        "biller_ppob": "v12.37"
+        "system_core": "v12.38",
+        "customer_billing": "v12.38",
+        "biller_ppob": "v12.38"
     },
     "commits": [
+        {
+            "hash": "736ad4f",
+            "version": "",
+            "date": "2027-01-02 01:05",
+            "title": "v12.37: add 2-stage SaaS registration with Admin Owner approval and auto-prefill signup form",
+            "modules": [
+                "system_core"
+            ],
+            "changed_files": [
+                "app/Controllers/SaasController.php",
+                "app/Core/Auth.php",
+                "app/Core/Router.php",
+                "app/Core/TenantContext.php",
+                "app/Routes/saas.php",
+                "app/Services/SaasService.php",
+                "app/Views/saas_website.php",
+                "assets/js/views.js"
+            ]
+        },
         {
             "hash": "19c2eed",
             "version": "",
@@ -277,26 +297,6 @@
             "version": "",
             "date": "2027-01-01 15:51",
             "title": "v12.23: add per-tier and monthly modal cost breakdown in SaaS Excel table",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "assets/css/nexabill.css",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "0cfaf50",
-            "version": "",
-            "date": "2027-01-01 15:46",
-            "title": "v12.22: add Excel-style SaaS cost/price/margin/VPS capacity summary sheet with TSV/CSV export",
             "modules": [
                 "customer_billing",
                 "biller_ppob"

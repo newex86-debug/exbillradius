@@ -95,15 +95,17 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     /* Hero */
     .hero-wrap { background: radial-gradient(circle at 78% 24%, rgba(249, 115, 22, 0.22), transparent 48%), radial-gradient(circle at 12% 15%, rgba(251, 146, 60, 0.10), transparent 42%), linear-gradient(135deg, #0b0d13 0%, #141824 56%, #1a1d29 100%); color: #f8fafc; padding: 44px 20px 76px; border-bottom: 2px solid rgba(249, 115, 22, 0.32); }
     .hero { max-width: 1160px; margin: 0 auto; }
-    .hero-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr); gap: 32px; align-items: center; margin-bottom: 28px; }
+    .hero-grid { display: grid; grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr); gap: 28px; align-items: center; margin-bottom: 28px; }
     .hero-copy { text-align: left; }
     .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 99px; background: rgba(249, 115, 22, 0.14); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.38); font-size: 10.5px; font-weight: 700; letter-spacing: 0.03em; margin-bottom: 12px; }
     .hero h1 { margin: 0 0 10px; font-size: clamp(22px, 2.5vw, 31px); font-weight: 800; letter-spacing: -0.025em; line-height: 1.22; }
     .hero p { color: #cbd5e1; margin: 0 0 20px; font-size: 13.5px; line-height: 1.6; max-width: 540px; }
     .hero-cta { display: flex; gap: 12px; justify-content: flex-start; flex-wrap: wrap; }
-    .hero-visual { position: relative; border-radius: 20px; padding: 8px; background: linear-gradient(145deg, rgba(249, 115, 22, 0.42), rgba(255, 255, 255, 0.08)); border: 1px solid rgba(249, 115, 22, 0.38); box-shadow: 0 24px 56px rgba(0, 0, 0, 0.58); }
-    .hero-visual img { display: block; width: 100%; height: auto; border-radius: 14px; object-fit: cover; }
-    .hero-visual-cap { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 6px 2px; font-size: 11.5px; color: #e2e8f0; font-weight: 600; }
+    .hero-visual { position: relative; background: transparent; border: none; padding: 0; border-radius: 0; box-shadow: none; }
+    .hero-visual::before { content: ''; position: absolute; inset: -10% -6%; background: radial-gradient(ellipse at 52% 48%, rgba(249, 115, 22, 0.26) 0%, rgba(249, 115, 22, 0.07) 48%, transparent 72%); filter: blur(26px); z-index: 0; pointer-events: none; }
+    .hero-visual-stage { position: relative; z-index: 1; -webkit-mask-image: radial-gradient(closest-side at 50% 48%, #000 58%, rgba(0, 0, 0, 0.78) 76%, rgba(0, 0, 0, 0.22) 91%, transparent 100%); mask-image: radial-gradient(closest-side at 50% 48%, #000 58%, rgba(0, 0, 0, 0.78) 76%, rgba(0, 0, 0, 0.22) 91%, transparent 100%); }
+    .hero-visual-stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(closest-side at 50% 48%, transparent 64%, rgba(11, 13, 19, 0.42) 86%, rgba(11, 13, 19, 0.92) 100%); }
+    .hero-visual img { display: block; width: 100%; height: auto; border-radius: 0; object-fit: cover; filter: contrast(1.03) saturate(1.04); }
     .hero-trust { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; max-width: 1160px; margin: 0 auto; text-align: left; }
     @media (max-width: 920px) {
       .hero-grid { grid-template-columns: 1fr; gap: 22px; }
@@ -259,10 +261,8 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
           </div>
         </div>
         <div class="hero-visual">
-          <img src="assets/img/exradius-hero-team.jpg?v=12.37" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
-          <div class="hero-visual-cap">
-            <span>⚡ Intelligence Behind Your Network</span>
-            <span class="mono" style="color:#fb923c;">EXRadius Cloud Platform</span>
+          <div class="hero-visual-stage">
+            <img src="assets/img/exradius-hero-team.jpg?v=12.38" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
           </div>
         </div>
       </div>
