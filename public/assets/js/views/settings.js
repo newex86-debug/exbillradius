@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=12.20';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=12.21';
 
 // =========================================================================
 // 12. PENGATURAN LOGO APLIKASI & INVOICE, SISTEM, ROLE & AUDIT LOG
@@ -1252,6 +1252,17 @@ function openUserModal() {
   const isBranchLocked = Boolean(myPopId && (state.user?.role || '') !== 'superadmin');
   const pops = state.cache.pops || [];
 
+  const rolesMatrix = _settingsMeta.roles_matrix || {};
+  const roleKeys = Object.keys(rolesMatrix).length
+    ? Object.keys(rolesMatrix).filter(r => r !== 'superadmin' || canSuper)
+    : ['admin', 'noc', 'finance', 'collector', 'sales', 'technician', 'cs'].concat(canSuper ? ['superadmin'] : []);
+  const roleFallbackLabels = {
+    admin: 'Admin Billing', noc: 'NOC Engineer', finance: 'Finance / Kasir',
+    collector: 'Collector / Penagih', sales: 'Sales / Marketing',
+    technician: 'Teknisi Lapangan', cs: 'Customer Service', superadmin: 'Superadmin',
+  };
+  const roleOptionsHtml = roleKeys.map(r => `<option value="${esc(r)}">${esc(rolesMatrix[r]?.label || roleFallbackLabels[r] || r.toUpperCase())}</option>`).join('');
+
   openModal('Buat Akun Login Staff Baru', `
     <form id="userForm">
       <div class="form-grid">
@@ -1261,13 +1272,7 @@ function openUserModal() {
         <div class="form-group"><label class="form-label">Password *</label><input class="input" type="password" name="password" required minlength="6"></div>
         <div class="form-group"><label class="form-label">Role Akses</label>
           <select class="input" name="role" id="usrRoleSel">
-            <option value="admin">Admin Billing</option>
-            <option value="noc">NOC Engineer</option>
-            <option value="finance">Finance / Kasir</option>
-            <option value="collector">Collector / Penagih</option>
-            <option value="technician">Teknisi Lapangan</option>
-            <option value="cs">Customer Service</option>
-            ${canSuper ? '<option value="superadmin">Superadmin</option>' : ''}
+            ${roleOptionsHtml}
           </select>
         </div>
         <div class="form-group"><label class="form-label">Cakupan POP / Cabang</label>
@@ -1377,7 +1382,7 @@ function openUserRoleModal(id) {
   const rolesMatrix = _settingsMeta.roles_matrix || {};
   const roleOptions = Object.keys(rolesMatrix).length
     ? Object.keys(rolesMatrix).filter(r => r !== 'superadmin' || canSuper).map(r => `<option value="${esc(r)}" ${u.role === r ? 'selected' : ''}>${esc(rolesMatrix[r].label || r)}</option>`).join('')
-    : ['admin', 'noc', 'finance', 'collector', 'technician', 'cs'].concat(canSuper ? ['superadmin'] : []).map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r.toUpperCase()}</option>`).join('');
+    : ['admin', 'noc', 'finance', 'collector', 'sales', 'technician', 'cs'].concat(canSuper ? ['superadmin'] : []).map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r.toUpperCase()}</option>`).join('');
 
   openModal(`Ubah Role & POP — @${esc(u.username)}`, `
     <form id="userRoleEditForm">

@@ -782,9 +782,10 @@ class PayrollService
             if ($rawRole === 'superadmin' && !$isGlobalSuper) {
                 throw new \RuntimeException('Hanya Superadmin Pusat yang dapat membuat akun Superadmin.');
             }
+            $allRoles = array_keys(\App\Core\Auth::DEFAULT_ROLES);
             $allowedRoles = $isGlobalSuper
-                ? ['superadmin', 'admin', 'noc', 'finance', 'technician', 'collector']
-                : ['admin', 'noc', 'finance', 'technician', 'collector'];
+                ? $allRoles
+                : array_values(array_diff($allRoles, ['superadmin']));
             $role = in_array($rawRole, $allowedRoles, true) ? $rawRole : 'technician';
 
             $resolvedUserId = $this->db->insert('users', [
@@ -855,8 +856,8 @@ class PayrollService
             'full_name' => $fullName,
             'email' => trim((string) ($in['login_email'] ?? ($in['email'] ?? ''))),
             'phone' => trim((string) ($in['phone'] ?? '')),
-            'department' => trim((string) ($in['department'] ?? 'Teknisi Lapangan')),
-            'position' => trim((string) ($in['position'] ?? 'Teknisi')),
+            'department' => trim((string) ($in['department'] ?? (($role ?? '') === 'sales' ? 'Sales & Marketing' : 'Teknisi Lapangan'))),
+            'position' => trim((string) ($in['position'] ?? (($role ?? '') === 'sales' ? 'Sales / Marketing' : 'Teknisi'))),
             'employment_type' => trim((string) ($in['employment_type'] ?? 'Tetap')),
             'pop_id' => $popId,
             'area_name' => trim((string) ($in['area_name'] ?? '')),

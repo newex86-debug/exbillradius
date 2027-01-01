@@ -1,17 +1,37 @@
 {
-    "app_version": "12.20",
+    "app_version": "12.21",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 15:25:50",
-    "fingerprint": "97539ae1d29b",
-    "latest_mtime": "2027-01-01 15:25:48",
+    "generated_at": "2027-01-01 15:40:49",
+    "fingerprint": "866cbf0cad89",
+    "latest_mtime": "2027-01-01 15:40:47",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.20",
-        "biller_ppob": "v12.20"
+        "customer_billing": "v12.21",
+        "biller_ppob": "v12.21"
     },
     "commits": [
+        {
+            "hash": "e444b19",
+            "version": "",
+            "date": "2027-01-01 15:28",
+            "title": "v12.20: sync SaaS VPS capacity calculator and simplify UI",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Services/SaasService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "358dfdc",
             "version": "",
@@ -287,26 +307,6 @@
             ],
             "changed_files": [
                 "app/Services/SaasService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "35d67b2",
-            "version": "",
-            "date": "2027-01-01 12:09",
-            "title": "v12.05: Hotfix window.App.boot export dan restore Inertia boot wrapper",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "assets/js/app.js",
                 "assets/js/views.js",
                 "assets/js/views/biller_master.js",
                 "assets/js/views/bookings.js",

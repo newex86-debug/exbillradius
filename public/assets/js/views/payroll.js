@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate } from './shared.js?v=12.20';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate } from './shared.js?v=12.21';
 
 // =========================================================================
 // HR, GAJI, BPJS, INSENTIF/POTONGAN, MASTER KATEGORI & AUTO TRANSFER SUITE
@@ -353,6 +353,7 @@ function openEmployeePayrollModal(empId) {
                <select class="input input-sm" name="login_role">
                  <option value="technician">Teknisi Lapangan</option>
                  <option value="collector">Collector / Penagih</option>
+                 <option value="sales">Sales / Marketing</option>
                  <option value="cs">Customer Service (CS)</option>
                  <option value="noc">NOC Engineer</option>
                  <option value="finance">Finance / Kasir</option>
@@ -460,6 +461,22 @@ function openEmployeePayrollModal(empId) {
     };
     modeSel.addEventListener('change', syncLoginBox);
     syncLoginBox();
+  }
+
+  // Auto-align login_role when selecting a standard job position on new employee creation
+  if (!r.employee_id && positions.length) {
+    const posInp = document.querySelector('#empPayrollForm input[name="position"]');
+    const roleSel = document.querySelector('#empPayrollForm select[name="login_role"]');
+    posInp?.addEventListener('change', () => {
+      const val = String(posInp.value || '').trim().toLowerCase();
+      const matched = positions.find(p => String(p.name || '').trim().toLowerCase() === val);
+      if (matched?.default_app_role && roleSel) {
+        const cand = String(matched.default_app_role).toLowerCase();
+        if ([...roleSel.options].some(o => o.value === cand)) roleSel.value = cand;
+      } else if (roleSel && val.includes('sales')) {
+        roleSel.value = 'sales';
+      }
+    });
   }
 
   document.getElementById('empPayrollForm')?.addEventListener('submit', async (e) => {

@@ -1622,9 +1622,10 @@ class OperationsController
         if ($rawRole === 'superadmin' && !$isGlobalSuper) {
             Response::error('Hanya Superadmin Pusat yang dapat membuat akun Superadmin.', 403);
         }
+        $allRoles = array_keys(\App\Core\Auth::DEFAULT_ROLES);
         $allowedRoles = $isGlobalSuper
-            ? ['superadmin', 'admin', 'noc', 'finance', 'collector', 'technician', 'cs']
-            : ['admin', 'noc', 'finance', 'collector', 'technician', 'cs'];
+            ? $allRoles
+            : array_values(array_diff($allRoles, ['superadmin']));
         $role = in_array($rawRole, $allowedRoles, true) ? $rawRole : 'admin';
 
         $popId = (!empty($actor['pop_id']) && ($actor['role'] ?? '') !== 'superadmin')
@@ -1665,7 +1666,9 @@ class OperationsController
                 'noc' => ['NOC Engineer', 'Jaringan & NOC'],
                 'finance' => ['Finance / Kasir', 'Keuangan'],
                 'collector' => ['Collector / Penagih', 'Penagihan'],
+                'sales' => ['Sales / Marketing', 'Sales & Marketing'],
                 'cs' => ['Customer Service', 'Layanan Pelanggan'],
+                'technician' => ['Teknisi Lapangan', 'Teknisi Lapangan'],
                 default => ['Teknisi Lapangan', 'Teknisi Lapangan'],
             };
             $position = trim((string) ($in['position'] ?? '')) ?: $roleMeta[0];

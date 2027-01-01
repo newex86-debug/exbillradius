@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=12.20';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=12.21';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
@@ -999,11 +999,16 @@ async function openBookingModal() {
           <div class="form-group">
             <label class="form-label">Sumber Lead / Channel</label>
             <select class="input" name="source_channel">
-              <option value="admin">Input Admin / CS</option>
-              <option value="whatsapp">WhatsApp Sales</option>
-              <option value="sales">Tim Sales Lapangan</option>
-              <option value="reseller">Mitra / Reseller</option>
-              <option value="portal_web">Portal Web</option>
+              ${(() => {
+                const isSalesActor = String(state.user?.role || '').toLowerCase() === 'sales';
+                return `
+                  <option value="admin" ${!isSalesActor ? 'selected' : ''}>Input Admin / CS</option>
+                  <option value="whatsapp">WhatsApp Sales</option>
+                  <option value="sales" ${isSalesActor ? 'selected' : ''}>Tim Sales Lapangan</option>
+                  <option value="reseller">Mitra / Reseller</option>
+                  <option value="portal_web">Portal Web</option>
+                `;
+              })()}
             </select>
           </div>
           <div class="form-group">

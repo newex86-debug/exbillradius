@@ -55,6 +55,13 @@ class Auth
             'locked'  => false,
             'modules' => ['dashboard', 'crm', 'billing', 'hotspot', 'network'],
         ],
+        'sales' => [
+            'label'   => 'Sales / Marketing',
+            'desc'    => 'Input prospek & booking PSB pelanggan baru, pantau pemasangan, serta kelola POS voucher & mitra.',
+            'badge'   => 'info',
+            'locked'  => false,
+            'modules' => ['dashboard', 'crm', 'hotspot'],
+        ],
         'technician' => [
             'label'   => 'Teknisi Lapangan',
             'desc'    => 'Tangani survey/instalasi PSB, tiket gangguan SLA, ODP/Radar Tikor & diagnosa redaman OLT.',
