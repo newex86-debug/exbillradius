@@ -109,10 +109,9 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     .hero p { color: #cbd5e1; margin: 0 0 22px; font-size: 13.5px; line-height: 1.65; max-width: 530px; }
     .hero-cta { display: flex; gap: 12px; justify-content: flex-start; flex-wrap: wrap; }
     .hero-visual { position: relative; background: transparent; border: none; padding: 0; border-radius: 0; box-shadow: none; }
-    .hero-visual::before { content: ''; position: absolute; inset: -10% -6%; background: radial-gradient(ellipse at 52% 48%, rgba(249, 115, 22, 0.26) 0%, rgba(249, 115, 22, 0.07) 48%, transparent 72%); filter: blur(26px); z-index: 0; pointer-events: none; }
-    .hero-visual-stage { position: relative; z-index: 1; -webkit-mask-image: radial-gradient(ellipse 52% 50% at 50% 50%, #000 72%, rgba(0, 0, 0, 0.85) 86%, rgba(0, 0, 0, 0.25) 95%, transparent 100%); mask-image: radial-gradient(ellipse 52% 50% at 50% 50%, #000 72%, rgba(0, 0, 0, 0.85) 86%, rgba(0, 0, 0, 0.25) 95%, transparent 100%); }
-    .hero-visual-stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 52% 50% at 50% 50%, transparent 74%, rgba(11, 13, 19, 0.35) 90%, rgba(11, 13, 19, 0.92) 100%); }
-    .hero-visual img { display: block; width: 100%; height: auto; border-radius: 0; object-fit: cover; filter: contrast(1.03) saturate(1.04); }
+    .hero-visual::before { content: ''; position: absolute; inset: -6% -4%; background: radial-gradient(ellipse at 50% 46%, rgba(249, 115, 22, 0.28) 0%, rgba(249, 115, 22, 0.08) 46%, transparent 72%); filter: blur(28px); z-index: 0; pointer-events: none; }
+    .hero-visual-stage { position: relative; z-index: 1; -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 88%, rgba(0, 0, 0, 0.65) 95%, transparent 100%); mask-image: linear-gradient(to bottom, #000 0%, #000 88%, rgba(0, 0, 0, 0.65) 95%, transparent 100%); }
+    .hero-visual img { display: block; width: 100%; height: auto; border-radius: 0; object-fit: contain; filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.55)); }
     .hero-trust { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; max-width: 1160px; margin: 0 auto; text-align: left; }
     @media (max-width: 920px) {
       .hero-grid { grid-template-columns: 1fr; gap: 24px; }
@@ -296,7 +295,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         </div>
         <div class="hero-visual">
           <div class="hero-visual-stage">
-            <img src="assets/img/exradius-hero-billing.jpg?v=12.48" alt="EXRadius — Platform Billing ISP &amp; EXRadius Terintegrasi" loading="eager">
+            <img src="assets/img/exradius-hero-team.png?v=12.49" alt="EXRadius — Platform Cloud Billing ISP EXRadius Terintegrasi" loading="eager">
           </div>
         </div>
       </div>

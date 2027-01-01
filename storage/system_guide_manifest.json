@@ -1,17 +1,37 @@
 {
-    "app_version": "12.48",
+    "app_version": "12.49",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-02 02:16:08",
-    "fingerprint": "1a28d5d3bab6",
-    "latest_mtime": "2027-01-02 02:16:02",
+    "generated_at": "2027-01-02 02:32:11",
+    "fingerprint": "197a966e53f5",
+    "latest_mtime": "2027-01-02 02:32:08",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.48",
-        "biller_ppob": "v12.48"
+        "customer_billing": "v12.49",
+        "biller_ppob": "v12.49"
     },
     "commits": [
+        {
+            "hash": "37dc2cc",
+            "version": "",
+            "date": "2027-01-02 02:16",
+            "title": "v12.48: update hero H1 to Platform Cloud Billing ISP EXRadius Terintegrasi",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "394b3d2",
             "version": "",
@@ -276,26 +296,6 @@
             "version": "",
             "date": "2027-01-02 00:33",
             "title": "v12.34: align website theme to EXRadius carbon & vibrant orange brand logo",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "7b543e5",
-            "version": "",
-            "date": "2027-01-02 00:29",
-            "title": "v12.33: remove EXRadius SaaS Cloud tagline line from website footer",
             "modules": [
                 "customer_billing",
                 "biller_ppob"
