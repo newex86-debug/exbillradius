@@ -1,18 +1,39 @@
 {
-    "app_version": "12.12",
+    "app_version": "12.13",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 13:21:39",
-    "fingerprint": "a1572ab3bf2e",
-    "latest_mtime": "2027-01-01 13:21:37",
+    "generated_at": "2027-01-01 13:31:21",
+    "fingerprint": "bcbd61552098",
+    "latest_mtime": "2027-01-01 13:31:19",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.12",
-        "biller_ppob": "v12.12",
-        "cashbook_audit": "v12.12"
+        "customer_billing": "v12.13",
+        "biller_ppob": "v12.13",
+        "cashbook_audit": "v12.13"
     },
     "commits": [
+        {
+            "hash": "77fd62a",
+            "version": "",
+            "date": "2027-01-01 13:21",
+            "title": "v12.12: simpan posisi tab aktif SaaS di sessionStorage agar tidak reset ke Daftar Penyewa saat refresh",
+            "modules": [
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js",
+                "assets/js/views/finance.js"
+            ]
+        },
         {
             "hash": "95d24c4",
             "version": "",
@@ -296,26 +317,6 @@
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "8735dfb",
-            "version": "v11.97",
-            "date": "2027-01-01 03:44",
-            "title": "v11.97: Refine commercial SaaS sidebar layout and dynamic tenant context",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "assets/css/nexabill.css",
-                "assets/js/app.js",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js"
             ]
         }
     ]

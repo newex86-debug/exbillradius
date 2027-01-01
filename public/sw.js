@@ -1,4 +1,4 @@
-const CACHE_NAME = 'exradius-shell-v12.12';
+const CACHE_NAME = 'exradius-shell-v12.13';
 const PRECACHE_URLS = [
   './manifest.json',
   './assets/icons/icon-192.png',

@@ -1201,6 +1201,13 @@ FR;
                 'per_storage' => 2,
                 'per_online' => 100,
             ],
+            'vps_spec' => [
+                'preset' => '4c_8g',
+                'cpu_cores' => 4,
+                'ram_gb' => 8,
+                'disk_gb' => 120,
+                'bandwidth_tb' => 4,
+            ],
             'counts_by_code' => ['STARTER' => 10, 'PRO' => 6, 'BUSINESS' => 3, 'SCALE' => 2, 'ISP_30' => 1, 'ENTERPRISE' => 1],
             'extra_expenses' => [],
         ];
@@ -1213,6 +1220,10 @@ FR;
                     $merged['quota_rates'] = array_merge(
                         $defaults['quota_rates'],
                         is_array($decoded['quota_rates'] ?? null) ? $decoded['quota_rates'] : []
+                    );
+                    $merged['vps_spec'] = array_merge(
+                        $defaults['vps_spec'],
+                        is_array($decoded['vps_spec'] ?? null) ? $decoded['vps_spec'] : []
                     );
                     $merged['counts_by_code'] = array_merge(
                         $defaults['counts_by_code'],
@@ -1258,6 +1269,18 @@ FR;
                 }
             }
             $cur['quota_rates'] = $qr;
+        }
+
+        if (!empty($in['vps_spec']) && is_array($in['vps_spec'])) {
+            $vs = $cur['vps_spec'] ?? ['preset' => '4c_8g', 'cpu_cores' => 4, 'ram_gb' => 8, 'disk_gb' => 120, 'bandwidth_tb' => 4];
+            if (isset($in['vps_spec']['preset'])) {
+                $vs['preset'] = preg_replace('/[^a-z0-9_]/i', '', (string) $in['vps_spec']['preset']) ?: 'custom';
+            }
+            $vs['cpu_cores'] = max(1, min(256, (int) ($in['vps_spec']['cpu_cores'] ?? $vs['cpu_cores'])));
+            $vs['ram_gb'] = max(1, min(1024, (int) ($in['vps_spec']['ram_gb'] ?? $vs['ram_gb'])));
+            $vs['disk_gb'] = max(20, min(20000, (int) ($in['vps_spec']['disk_gb'] ?? $vs['disk_gb'])));
+            $vs['bandwidth_tb'] = max(0, min(1000, (int) ($in['vps_spec']['bandwidth_tb'] ?? $vs['bandwidth_tb'])));
+            $cur['vps_spec'] = $vs;
         }
 
         if (!empty($in['counts_by_code']) && is_array($in['counts_by_code'])) {

@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.12';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.13';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE
@@ -110,6 +110,47 @@ function computeSaasScaleNodes(totalTenants, totalOnlineCap, scaleStepTenants, o
     effConcurrent,
     nodes: Math.max(tenantNodes, onlineNodes),
     trigger: onlineNodes > tenantNodes ? 'beban online' : 'jumlah tenant',
+  };
+}
+
+function computeSaasVpsCapacity(spec = {}, opts = {}) {
+  const cpu = Math.max(1, Number(spec.cpu_cores || 4));
+  const ram = Math.max(1, Number(spec.ram_gb || 8));
+  const disk = Math.max(20, Number(spec.disk_gb || 120));
+  const hasDedicatedRadius = Boolean(opts.hasDedicatedRadius);
+  const avgConcurrentPerTenant = Math.max(50, Number(opts.avgConcurrentPerTenant || 320));
+  const simTenants = Math.max(0, Number(opts.simTenants || 0));
+  const simConcurrent = Math.max(0, Number(opts.simConcurrent || 0));
+
+  const usableCpu = Math.max(0.5, cpu - (hasDedicatedRadius ? 0.5 : 0.75));
+  const usableRamMb = Math.max(512, (ram * 1024) - (hasDedicatedRadius ? 768 : 1024));
+  const usableDiskGb = Math.max(5, disk - 15);
+
+  const cpuMaxOnline = Math.round(usableCpu * (hasDedicatedRadius ? 2500 : 1800));
+  const cpuMaxTenants = Math.max(2, Math.floor(usableCpu * 11));
+  const ramMaxOnline = Math.round(usableRamMb * 1.1);
+  const ramPerTenantMb = 140 + (0.35 * avgConcurrentPerTenant);
+  const ramMaxTenants = Math.max(2, Math.floor(usableRamMb / ramPerTenantMb));
+  const diskMaxTenants = Math.max(2, Math.floor((usableDiskGb * 1024) / 450));
+
+  const safeOnline = Math.max(200, Math.min(cpuMaxOnline, ramMaxOnline));
+  const safeTenants = Math.max(2, Math.min(cpuMaxTenants, ramMaxTenants, diskMaxTenants));
+
+  let bottleneck = 'RAM';
+  if (cpuMaxTenants <= ramMaxTenants && cpuMaxTenants <= diskMaxTenants) bottleneck = 'CPU';
+  else if (diskMaxTenants <= ramMaxTenants && diskMaxTenants <= cpuMaxTenants) bottleneck = 'Storage NVMe';
+
+  const cpuUsedPct = Math.round(((simTenants / Math.max(1, cpuMaxTenants)) * 55 + (simConcurrent / Math.max(1, cpuMaxOnline)) * 45));
+  const ramUsedPct = Math.round(((simTenants * ramPerTenantMb) / usableRamMb) * 100);
+  const diskUsedPct = Math.round(((simTenants * 450) / (usableDiskGb * 1024)) * 100);
+  const neededNodes = Math.max(1, Math.ceil(Math.max(simTenants / safeTenants, simConcurrent / safeOnline)));
+
+  return {
+    cpu, ram, disk,
+    cpuMaxOnline, cpuMaxTenants, ramMaxOnline, ramMaxTenants, diskMaxTenants,
+    safeOnline, safeTenants, bottleneck,
+    cpuUsedPct, ramUsedPct, diskUsedPct,
+    neededNodes,
   };
 }
 
@@ -662,15 +703,52 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
           </div>
           <div class="text-muted" style="font-size:11.5px;margin-bottom:12px;">Isi perkiraan biaya sewa server &amp; operasional Anda per bulan.</div>
 
-          <div style="font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:8px;">A. Biaya Server Rutin Tiap Bulan</div>
+          <div style="font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:8px;">A. Spesifikasi VPS Sewa &amp; Biaya Server Rutin</div>
+          <div style="padding:10px 12px;border-radius:10px;background:var(--bg-card);border:1px solid var(--border);margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+              <span style="font-size:11px;font-weight:800;color:var(--text-secondary);">💻 Spec VPS dari Provider</span>
+              <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-ghost btn-sm vps-spec-preset" data-preset="2c_4g" data-cpu="2" data-ram="4" data-disk="60" data-bw="2" data-cost="150000" style="padding:2px 7px;font-size:10.5px;">2C / 4GB (150rb)</button>
+                <button type="button" class="btn btn-ghost btn-sm vps-spec-preset" data-preset="4c_8g" data-cpu="4" data-ram="8" data-disk="120" data-bw="4" data-cost="250000" style="padding:2px 7px;font-size:10.5px;">4C / 8GB (250rb)</button>
+                <button type="button" class="btn btn-ghost btn-sm vps-spec-preset" data-preset="8c_16g" data-cpu="8" data-ram="16" data-disk="240" data-bw="6" data-cost="550000" style="padding:2px 7px;font-size:10.5px;">8C / 16GB (550rb)</button>
+                <button type="button" class="btn btn-ghost btn-sm vps-spec-preset" data-preset="16c_32g" data-cpu="16" data-ram="32" data-disk="480" data-bw="10" data-cost="1150000" style="padding:2px 7px;font-size:10.5px;">16C / 32GB (1.15jt)</button>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px;">
+              <div>
+                <label class="form-label" style="font-size:10px;margin-bottom:2px;">vCPU Core</label>
+                <input class="input mono calc-inp" type="number" min="1" max="256" step="1" id="ciVpsCpu" value="${Math.round(Number(calcCfg.vps_spec?.cpu_cores ?? 4))}" style="padding:5px 6px;font-size:12px;">
+              </div>
+              <div>
+                <label class="form-label" style="font-size:10px;margin-bottom:2px;">RAM (GB)</label>
+                <input class="input mono calc-inp" type="number" min="1" max="1024" step="1" id="ciVpsRam" value="${Math.round(Number(calcCfg.vps_spec?.ram_gb ?? 8))}" style="padding:5px 6px;font-size:12px;">
+              </div>
+              <div>
+                <label class="form-label" style="font-size:10px;margin-bottom:2px;">NVMe (GB)</label>
+                <input class="input mono calc-inp" type="number" min="20" max="20000" step="20" id="ciVpsDisk" value="${Math.round(Number(calcCfg.vps_spec?.disk_gb ?? 120))}" style="padding:5px 6px;font-size:12px;">
+              </div>
+              <div>
+                <label class="form-label" style="font-size:10px;margin-bottom:2px;">BW (TB, 0=∞)</label>
+                <input class="input mono calc-inp" type="number" min="0" max="1000" step="1" id="ciVpsBw" value="${Math.round(Number(calcCfg.vps_spec?.bandwidth_tb ?? 4))}" style="padding:5px 6px;font-size:12px;">
+              </div>
+            </div>
+            <div id="calcVpsCapBox" style="padding:8px 10px;border-radius:8px;background:var(--bg-elevated);border:1px dashed var(--border-strong);font-size:11px;line-height:1.5;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+                <span id="calcVpsVerdict">Menghitung kapasitas VPS...</span>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnApplyVpsCapScale" style="padding:2px 8px;font-size:10.5px;" title="Sinkronkan batas auto-scale server dengan kapasitas spec VPS ini">⚡ Pakai ke Auto-Scale</button>
+              </div>
+              <div id="calcVpsMeters" class="mono text-muted" style="font-size:10.5px;">-</div>
+            </div>
+          </div>
+
           <div class="form-grid" style="gap:10px;margin-bottom:14px;">
             <div class="form-group full">
               <div style="display:flex;justify-content:space-between;align-items:center;">
-                <label class="form-label" style="margin:0;">1. Sewa Server Utama / VPS Web &amp; Database</label>
+                <label class="form-label" style="margin:0;">1. Sewa VPS Utama dari Provider / Bln</label>
                 <span class="mono text-muted" style="font-size:11px;" data-rp-for="ciVpsApp"></span>
               </div>
               <input class="input mono calc-inp" type="number" min="0" step="10000" id="ciVpsApp" value="${Math.round(Number(calcCfg.vps_app_cost ?? 250000))}">
-              <div class="text-muted" style="font-size:10.5px;margin-top:2px;">Biaya bulanan VPS untuk menjalankan aplikasi billing.</div>
+              <div class="text-muted" style="font-size:10.5px;margin-top:2px;">Biaya sewa VPS bulanan sesuai spesifikasi di atas.</div>
             </div>
             <div class="form-group">
               <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -2253,6 +2331,13 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
       tax_reserve_pct: Math.min(50, numVal('ciTaxPct')),
       target_margin_pct: Math.min(95, Math.max(5, numVal('ciTargetMargin') || 60)),
       promo_discount_pct: Math.min(90, numVal('ciPromoPct')),
+      vps_spec: {
+        preset: 'custom',
+        cpu_cores: Math.max(1, Math.round(numVal('ciVpsCpu') || 4)),
+        ram_gb: Math.max(1, Math.round(numVal('ciVpsRam') || 8)),
+        disk_gb: Math.max(20, Math.round(numVal('ciVpsDisk') || 120)),
+        bandwidth_tb: Math.max(0, Math.round(numVal('ciVpsBw') || 0)),
+      },
       quota_rates: {
         base_fee: qeBase ? Math.max(0, Math.round(Number(qeBase.value || 0))) : baseQr.baseFee,
         per_router: qeRouter ? Math.max(0, Math.round(Number(qeRouter.value || 0))) : baseQr.perRouter,
@@ -2371,6 +2456,25 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     if (lsEl) lsEl.textContent = `${fmtNumId(totalStorageSold)}${hasUnlimitedTenant ? '+' : ''}`;
     if (loEl) loEl.textContent = `${fmtNumId(scaleInfo.effConcurrent)} (~${c.online_concurrency_pct}% dr ${fmtNumId(totalOnlineSold)}${hasUnlimitedTenant ? '+' : ''})`;
     if (lnEl) lnEl.textContent = scaleNodes > 0 ? `${scaleNodes} node (${scaleInfo.trigger})` : '0 node (Aman)';
+
+    const avgConcPerTenant = Math.max(50, Math.round(avgOnlinePerTenant * (c.online_concurrency_pct / 100)));
+    const vpsCap = computeSaasVpsCapacity(c.vps_spec, {
+      hasDedicatedRadius: c.vps_radius_cost > 0,
+      avgConcurrentPerTenant: avgConcPerTenant,
+      simTenants: totalTenants,
+      simConcurrent: scaleInfo.effConcurrent,
+    });
+    const vpsVerEl = document.getElementById('calcVpsVerdict');
+    const vpsMetEl = document.getElementById('calcVpsMeters');
+    if (vpsVerEl) {
+      const ok1 = totalTenants <= vpsCap.safeTenants && scaleInfo.effConcurrent <= vpsCap.safeOnline;
+      vpsVerEl.innerHTML = ok1
+        ? `<span class="badge badge-success">✓ Cukup 1 VPS</span> Sanggup <b>±${vpsCap.safeTenants} penyewa</b> / <b>${fmtNumId(vpsCap.safeOnline)}</b> online (Batas: ${vpsCap.bottleneck})`
+        : `<span class="badge badge-warning">⚠ Perlu ${vpsCap.neededNodes}× VPS ini</span> 1 node cukup <b>±${vpsCap.safeTenants} penyewa</b> / <b>${fmtNumId(vpsCap.safeOnline)}</b> online`;
+    }
+    if (vpsMetEl) {
+      vpsMetEl.textContent = `Beban vs 1× VPS: CPU ${vpsCap.cpuUsedPct}% (${vpsCap.cpu}vCPU) • RAM ${vpsCap.ramUsedPct}% (${vpsCap.ram}GB) • Disk ${vpsCap.diskUsedPct}% (${vpsCap.disk}GB NVMe)`;
+    }
     const totalCapex = c.capex_setup + extraCapexOneTime;
     const paybackMonths = totalCapex > 0 && netProfit > 0 ? (totalCapex / netProfit) : 0;
 
@@ -2511,17 +2615,50 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     Object.entries(vals).forEach(([id, v]) => setVal(id, v));
     recalc();
   };
+  rootEl.querySelectorAll('.vps-spec-preset').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const cpu = Number(btn.getAttribute('data-cpu') || 4);
+      const ram = Number(btn.getAttribute('data-ram') || 8);
+      const disk = Number(btn.getAttribute('data-disk') || 120);
+      const bw = Number(btn.getAttribute('data-bw') || 4);
+      const cost = Number(btn.getAttribute('data-cost') || 250000);
+      setVal('ciVpsCpu', cpu);
+      setVal('ciVpsRam', ram);
+      setVal('ciVpsDisk', disk);
+      setVal('ciVpsBw', bw);
+      setVal('ciVpsApp', cost);
+      const c = gatherInput();
+      const cap = computeSaasVpsCapacity(c.vps_spec, { hasDedicatedRadius: c.vps_radius_cost > 0 });
+      setVal('ciScaleStep', cap.safeTenants);
+      setVal('ciOnlinePerNode', cap.safeOnline);
+      recalc();
+      toast(`Spec VPS ${cpu} vCPU / ${ram} GB RAM / ${disk} GB NVMe diterapkan (kapasitas ±${cap.safeTenants} penyewa / ${fmtNumId(cap.safeOnline)} online).`, 'info');
+    });
+  });
+
+  document.getElementById('btnApplyVpsCapScale')?.addEventListener('click', () => {
+    const c = gatherInput();
+    const cap = computeSaasVpsCapacity(c.vps_spec, { hasDedicatedRadius: c.vps_radius_cost > 0 });
+    setVal('ciScaleStep', cap.safeTenants);
+    setVal('ciOnlinePerNode', cap.safeOnline);
+    recalc();
+    toast(`Batas Auto-Scale disinkronkan ke kapasitas 1× VPS: ${cap.safeTenants} penyewa atau ${fmtNumId(cap.safeOnline)} user online.`, 'success');
+  });
+
   document.getElementById('btnCalcPresetHemat')?.addEventListener('click', () => applyPreset({
-    ciVpsApp: 200000, ciVpsRad: 0, ciDomainBackup: 35000, ciCapex: 1000000,
-    ciScaleStep: 25, ciOnlinePerNode: 3000, ciOnlineConcPct: 40, ciScaleCost: 150000, ciWaCost: 0, ciPgFee: 2500, ciSupportCost: 5000, ciCommPct: 0, ciTaxPct: 0, ciTargetMargin: 60,
+    ciVpsCpu: 2, ciVpsRam: 4, ciVpsDisk: 60, ciVpsBw: 2,
+    ciVpsApp: 150000, ciVpsRad: 0, ciDomainBackup: 35000, ciCapex: 1000000,
+    ciScaleStep: 15, ciOnlinePerNode: 2700, ciOnlineConcPct: 40, ciScaleCost: 150000, ciWaCost: 0, ciPgFee: 2500, ciSupportCost: 5000, ciCommPct: 0, ciTaxPct: 0, ciTargetMargin: 60,
   }));
   document.getElementById('btnCalcPresetStd')?.addEventListener('click', () => applyPreset({
+    ciVpsCpu: 4, ciVpsRam: 8, ciVpsDisk: 120, ciVpsBw: 4,
     ciVpsApp: 250000, ciVpsRad: 150000, ciDomainBackup: 50000, ciCapex: 3000000,
-    ciScaleStep: 25, ciOnlinePerNode: 3000, ciOnlineConcPct: 40, ciScaleCost: 200000, ciWaCost: 10000, ciPgFee: 2500, ciSupportCost: 15000, ciCommPct: 10, ciTaxPct: 0, ciTargetMargin: 60,
+    ciScaleStep: 31, ciOnlinePerNode: 7800, ciOnlineConcPct: 40, ciScaleCost: 250000, ciWaCost: 10000, ciPgFee: 2500, ciSupportCost: 15000, ciCommPct: 10, ciTaxPct: 0, ciTargetMargin: 60,
   }));
   document.getElementById('btnCalcPresetScale')?.addEventListener('click', () => applyPreset({
-    ciVpsApp: 650000, ciVpsRad: 350000, ciDomainBackup: 150000, ciCapex: 10000000,
-    ciScaleStep: 35, ciOnlinePerNode: 5000, ciOnlineConcPct: 40, ciScaleCost: 300000, ciWaCost: 15000, ciPgFee: 2500, ciSupportCost: 20000, ciCommPct: 15, ciTaxPct: 5, ciTargetMargin: 60,
+    ciVpsCpu: 8, ciVpsRam: 16, ciVpsDisk: 240, ciVpsBw: 6,
+    ciVpsApp: 550000, ciVpsRad: 350000, ciDomainBackup: 100000, ciCapex: 10000000,
+    ciScaleStep: 62, ciOnlinePerNode: 16000, ciOnlineConcPct: 40, ciScaleCost: 450000, ciWaCost: 15000, ciPgFee: 2500, ciSupportCost: 20000, ciCommPct: 15, ciTaxPct: 5, ciTargetMargin: 60,
   }));
 
   document.getElementById('btnCalcUseQuotaPrices')?.addEventListener('click', () => {
