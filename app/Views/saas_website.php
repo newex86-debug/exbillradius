@@ -184,19 +184,28 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     .cta-banner { background: linear-gradient(135deg, #0e1118 0%, #171c28 100%); color: #f8fafc; border: 1px solid rgba(249, 115, 22, 0.35); border-radius: 22px; padding: 34px 32px; max-width: 1040px; margin: 0 auto 60px; box-shadow: 0 20px 44px rgba(11, 13, 19, 0.16); }
     .cta-banner-row { display: flex; justify-content: space-between; align-items: center; gap: 22px; flex-wrap: wrap; }
     .cta-banner-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; flex-shrink: 0; }
-    .form-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid #f1f5f9; }
-    .form-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; background: #fff7ed; border: 1px solid #fed7aa; color: var(--accent-dark); font-size: 11px; font-weight: 700; white-space: nowrap; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 13px; }
-    label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 5px; color: #334155; }
-    input, select, textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #dce1ea; font-size: 13.5px; font-family: inherit; background: #f9fafb; color: var(--text); transition: background .14s, border-color .14s, box-shadow .14s; }
+    .form-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: nowrap; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #f1f5f9; }
+    .form-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; background: rgba(249, 115, 22, 0.14); border: 1px solid rgba(249, 115, 22, 0.34); color: #fdba74; font-size: 10.5px; font-weight: 700; white-space: nowrap; letter-spacing: 0.04em; text-transform: uppercase; }
+    .reg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 13px; }
+    label { display: block; font-size: 11.5px; font-weight: 700; margin-bottom: 4px; color: #334155; }
+    input, select, textarea { width: 100%; padding: 8.5px 11px; border-radius: 9px; border: 1px solid #dce1ea; font-size: 13px; font-family: inherit; background: #f9fafb; color: var(--text); transition: background .14s, border-color .14s, box-shadow .14s; }
     input:focus, select:focus, textarea:focus { outline: none; background: #ffffff; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.16); }
-    .ok-box { padding: 20px; border-radius: 14px; background: rgba(5, 150, 105, 0.08); border: 1.5px solid rgba(5, 150, 105, 0.35); margin-top: 16px; }
+    .ok-box { padding: 18px; border-radius: 14px; background: rgba(5, 150, 105, 0.08); border: 1.5px solid rgba(5, 150, 105, 0.35); margin-top: 14px; }
 
     /* Registration Confirmation & Status Lookup */
-    .pending-box { margin-top: 16px; padding: 18px; border-radius: 14px; background: #fffaf5; border: 1.5px solid #fdba74; color: #431407; text-align: left; }
+    .pending-box { margin-top: 14px; padding: 16px; border-radius: 14px; background: #fffaf5; border: 1.5px solid #fdba74; color: #431407; text-align: left; }
     .lookup-bar { margin-top: 18px; padding: 18px; border-radius: 14px; background: #ffffff; border: 1px solid #e2e8f0; color: var(--text); }
     textarea { resize: vertical; }
-    .reg-modal { background: #fff; border-top: 3px solid var(--accent); border-radius: 20px; padding: 26px; max-width: 780px; width: 100%; max-height: 92vh; overflow-y: auto; box-shadow: 0 28px 60px rgba(2, 6, 23, 0.36); color: var(--text); }
+
+    /* Executive Split-Pane Register Modal */
+    .reg-modal { background: #fff; border-radius: 22px; max-width: 880px; width: 100%; max-height: 94vh; overflow: hidden; display: grid; grid-template-columns: 272px minmax(0, 1fr); box-shadow: 0 32px 72px rgba(2, 6, 23, 0.48), 0 0 0 1px rgba(249, 115, 22, 0.22); color: var(--text); }
+    .reg-side { position: relative; background: radial-gradient(circle at 18% 12%, rgba(249, 115, 22, 0.22), transparent 55%), linear-gradient(165deg, #0b0d13 0%, #151926 100%); color: #f8fafc; padding: 24px 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; border-right: 1px solid rgba(249, 115, 22, 0.22); }
+    .reg-side::before { content: ''; position: absolute; inset: 0; background-image: radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px); background-size: 20px 20px; pointer-events: none; }
+    .reg-side-inner { position: relative; z-index: 1; }
+    .reg-sum-card { margin-top: 16px; padding: 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(249, 115, 22, 0.30); }
+    .reg-main { padding: 22px 26px; overflow-y: auto; max-height: 94vh; }
+    .modal-x-btn { width: 32px; height: 32px; border-radius: 9px; border: 1px solid #e2e8f0; background: #f8fafc; color: #475569; font-weight: 800; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all .14s; }
+    .modal-x-btn:hover { background: #fff7ed; border-color: rgba(249, 115, 22, 0.5); color: var(--accent-dark); }
 
     /* FAQ */
     .faq-wrap { max-width: 840px; margin: 0 auto 24px; display: flex; flex-direction: column; gap: 10px; }
@@ -216,14 +225,18 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     .footer-links a:hover { color: #fb923c; }
 
     /* Workspace Lookup Modal */
-    .ws-modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 18px; z-index: 90; }
-    .ws-modal { background: #fff; border-radius: 18px; padding: 24px; max-width: 460px; width: 100%; box-shadow: 0 24px 48px rgba(2, 6, 23, 0.25); }
+    .ws-modal-backdrop { position: fixed; inset: 0; background: rgba(7, 9, 14, 0.78); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 18px; z-index: 90; }
+    .ws-modal { background: #fff; border-top: 3px solid var(--accent); border-radius: 20px; padding: 24px; max-width: 460px; width: 100%; box-shadow: 0 28px 60px rgba(2, 6, 23, 0.38); }
 
-    @media (max-width: 760px) {
+    @media (max-width: 780px) {
       .nav-links { display: none; }
       .hero-wrap { padding: 36px 16px 46px; }
       .main-flow { padding: 36px 16px 56px; }
-      .cta-banner, .reg-modal { padding: 20px; }
+      .cta-banner { padding: 20px; }
+      .reg-modal { grid-template-columns: 1fr; overflow-y: auto; }
+      .reg-side { padding: 18px; border-right: none; border-bottom: 1px solid rgba(249, 115, 22, 0.22); }
+      .reg-main { padding: 18px; overflow-y: visible; max-height: none; }
+      .reg-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -285,7 +298,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         </div>
         <div class="hero-visual">
           <div class="hero-visual-stage">
-            <img src="assets/img/exradius-hero-team.jpg?v=12.43" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
+            <img src="assets/img/exradius-hero-team.jpg?v=12.44" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
           </div>
         </div>
       </div>
@@ -544,89 +557,116 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     </div>
   </footer>
 
-  <!-- MODAL FORM PENDAFTARAN PUBLIK -->
+  <!-- MODAL FORM PENDAFTARAN PUBLIK (EXECUTIVE SPLIT LAYOUT) -->
   <div class="ws-modal-backdrop" id="registerModal" role="dialog" aria-modal="true" aria-labelledby="regModalTitle">
     <div class="reg-modal">
-      <div class="form-head">
-        <div>
-          <h2 id="regModalTitle" style="margin:0 0 4px;font-size:19px;">Daftar &amp; Mulai Gunakan EXRadius Cloud</h2>
-          <p style="margin:0;font-size:12.5px;color:var(--muted);">Lengkapi data ISP Anda di bawah ini. Tim kami akan segera memverifikasi dan mengirimkan alamat login melalui WhatsApp.</p>
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;">
+      <aside class="reg-side">
+        <div class="reg-side-inner">
           <span class="form-badge"><span class="live-dot"></span> Isolasi Dedicated</span>
-          <button type="button" class="btn btn-outline-dark btn-sm" id="btnCloseRegModal" aria-label="Tutup">✕</button>
-        </div>
-      </div>
+          <div style="margin-top:14px;font-family:'Plus Jakarta Sans',sans-serif;font-size:19px;font-weight:800;line-height:1.25;letter-spacing:-0.02em;">
+            Onboarding <span style="color:#fb923c;">EXRadius Cloud</span>
+          </div>
+          <p style="margin:6px 0 0;font-size:12px;color:#94a3b8;line-height:1.5;">
+            Ringkasan paket dan alamat aplikasi ISP Anda diaktifkan segera setelah verifikasi tim.
+          </p>
 
-      <form id="saasLeadForm">
-        <div class="grid-2">
-          <div>
-            <label for="leadPlanSelect">Pilih Paket Sewa *</label>
-            <select id="leadPlanSelect" name="plan_id" required>
-              <?php foreach ($plans as $idx => $p): ?>
-                <option value="<?= (int) $p['id'] ?>"
-                        data-mo="<?= (int) round((float) ($p['price_monthly'] ?? 0)) ?>"
-                        data-yr="<?= (int) round((float) ($p['price_yearly'] ?? ((float) $p['price_monthly'] * 10))) ?>"
-                        <?= $idx === 1 ? 'selected' : '' ?>>
-                  <?= $h($p['name']) ?> (Rp <?= number_format((float) $p['price_monthly'], 0, ',', '.') ?>/bln)
-                </option>
-              <?php endforeach; ?>
-            </select>
-          </div>
-          <div>
-            <label for="leadCycleSelect">Siklus Langganan *</label>
-            <select id="leadCycleSelect" name="billing_cycle" required>
-              <option value="monthly" selected>Bulanan (Bayar Tiap Bulan)</option>
-              <option value="yearly">Tahunan (Hemat 2 Bulan / ~17%)</option>
-            </select>
-          </div>
-          <div>
-            <label for="leadCompInput">Nama ISP / RT-RW Net *</label>
-            <input id="leadCompInput" name="company_name" required placeholder="Contoh: PT Sirnajaya Net">
-          </div>
-          <div>
-            <label for="leadSlugInput">Rencana Subdomain / Slug *</label>
-            <input id="leadSlugInput" class="mono" name="desired_slug" required placeholder="sirnajaya" pattern="[a-zA-Z0-9_-]{3,32}" title="3-32 karakter huruf, angka, garis bawah, atau strip">
-            <div id="leadSlugPreview" class="mono" style="font-size:11.5px;color:var(--accent-dark);margin-top:4px;">
-              <?= $effectiveDomain !== '' ? "🌐 Alamat akses: {$proto}://[subdomain]." . $h($effectiveDomain) : '🔗 Mode uji lokal: ./?tenant=[subdomain]' ?>
+          <div class="reg-sum-card">
+            <div style="font-size:10px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#fdba74;">PAKET PILIHAN</div>
+            <div id="modalSumName" style="font-size:17px;font-weight:800;color:#fff;margin-top:2px;">Pro</div>
+            <div id="modalSumPrice" class="mono" style="font-size:15px;font-weight:800;color:#fb923c;margin-top:3px;">Rp 300.000 / bln</div>
+            <div style="margin-top:10px;padding-top:9px;border-top:1px solid rgba(255,255,255,0.10);">
+              <div style="font-size:10px;color:#94a3b8;margin-bottom:3px;">Alamat Akses:</div>
+              <div id="modalSumSlug" class="mono" style="font-size:11px;color:#f8fafc;word-break:break-all;">https://sirnajaya.ex-radius.com</div>
             </div>
           </div>
-          <div>
-            <label for="leadOwnerInput">Nama Pemilik / PIC *</label>
-            <input id="leadOwnerInput" name="owner_name" required placeholder="Nama lengkap Anda">
-          </div>
-          <div>
-            <label for="leadPhoneInput">Nomor WhatsApp Aktif *</label>
-            <input id="leadPhoneInput" class="mono" name="phone" required placeholder="081234567890">
-          </div>
-          <div>
-            <label for="leadEmailInput">Email Aktif</label>
-            <input id="leadEmailInput" type="email" name="email" placeholder="admin@ispanda.id">
-          </div>
-          <div>
-            <label for="leadCityInput">Kota / Wilayah Operasional</label>
-            <input id="leadCityInput" name="city" placeholder="Contoh: Bandung, Jawa Barat">
-          </div>
-          <div style="grid-column:1 / -1;">
-            <label for="leadNotesInput">Catatan Tambahan / Perkiraan Jumlah Pelanggan (Opsional)</label>
-            <textarea id="leadNotesInput" name="notes" rows="2" placeholder="Contoh: Saat ini ±250 pelanggan PPPoE, butuh integrasi OLT ZTE &amp; 2 router MikroTik."></textarea>
-          </div>
         </div>
-        <div style="margin-top:16px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">
-          <button type="button" class="btn btn-outline-dark" id="btnCancelRegModal">Batal</button>
-          <button type="submit" id="btnLeadSubmit" class="btn btn-primary" style="flex:1;min-width:220px;padding:12px;font-size:14px;">📨 Kirim Pendaftaran Sekarang</button>
+
+        <div class="reg-side-inner" style="display:flex;flex-direction:column;gap:8px;font-size:11.5px;color:#cbd5e1;">
+          <div style="display:flex;align-items:center;gap:7px;"><span style="color:#fb923c;font-weight:900;">✓</span> Database &amp; RADIUS terisolasi penuh</div>
+          <div style="display:flex;align-items:center;gap:7px;"><span style="color:#fb923c;font-weight:900;">✓</span> Full fitur lengkap di masa uji coba</div>
+          <div style="display:flex;align-items:center;gap:7px;"><span style="color:#fb923c;font-weight:900;">✓</span> Akun login dikirim via WhatsApp</div>
         </div>
-      </form>
-      <div id="leadResult"></div>
+      </aside>
+
+      <div class="reg-main">
+        <div class="form-head">
+          <div>
+            <h2 id="regModalTitle" style="margin:0 0 3px;font-size:18px;font-weight:800;letter-spacing:-0.02em;">Daftar &amp; Ajukan Akun ISP</h2>
+            <p style="margin:0;font-size:12px;color:var(--muted);">Lengkapi data perusahaan/jaringan Anda untuk proses verifikasi &amp; aktivasi.</p>
+          </div>
+          <button type="button" class="modal-x-btn" id="btnCloseRegModal" aria-label="Tutup">✕</button>
+        </div>
+
+        <form id="saasLeadForm">
+          <div class="reg-grid">
+            <div>
+              <label for="leadPlanSelect">Pilih Paket Sewa *</label>
+              <select id="leadPlanSelect" name="plan_id" required>
+                <?php foreach ($plans as $idx => $p): ?>
+                  <option value="<?= (int) $p['id'] ?>"
+                          data-mo="<?= (int) round((float) ($p['price_monthly'] ?? 0)) ?>"
+                          data-yr="<?= (int) round((float) ($p['price_yearly'] ?? ((float) $p['price_monthly'] * 10))) ?>"
+                          <?= $idx === 1 ? 'selected' : '' ?>>
+                    <?= $h($p['name']) ?> (Rp <?= number_format((float) $p['price_monthly'], 0, ',', '.') ?>/bln)
+                  </option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+            <div>
+              <label for="leadCycleSelect">Siklus Langganan *</label>
+              <select id="leadCycleSelect" name="billing_cycle" required>
+                <option value="monthly" selected>Bulanan (Bayar Tiap Bulan)</option>
+                <option value="yearly">Tahunan (Hemat 2 Bulan / ~17%)</option>
+              </select>
+            </div>
+            <div>
+              <label for="leadCompInput">Nama ISP / RT-RW Net *</label>
+              <input id="leadCompInput" name="company_name" required placeholder="Contoh: PT Sirnajaya Net">
+            </div>
+            <div>
+              <label for="leadSlugInput">Rencana Subdomain / Slug *</label>
+              <input id="leadSlugInput" class="mono" name="desired_slug" required placeholder="sirnajaya" pattern="[a-zA-Z0-9_-]{3,32}" title="3-32 karakter huruf, angka, garis bawah, atau strip">
+              <div id="leadSlugPreview" class="mono" style="font-size:10.5px;color:var(--accent-dark);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                <?= $effectiveDomain !== '' ? "{$proto}://[subdomain]." . $h($effectiveDomain) : './?tenant=[subdomain]' ?>
+              </div>
+            </div>
+            <div>
+              <label for="leadOwnerInput">Nama Pemilik / PIC *</label>
+              <input id="leadOwnerInput" name="owner_name" required placeholder="Nama lengkap Anda">
+            </div>
+            <div>
+              <label for="leadPhoneInput">Nomor WhatsApp Aktif *</label>
+              <input id="leadPhoneInput" class="mono" name="phone" required placeholder="081234567890">
+            </div>
+            <div>
+              <label for="leadEmailInput">Email Aktif</label>
+              <input id="leadEmailInput" type="email" name="email" placeholder="admin@ispanda.id">
+            </div>
+            <div>
+              <label for="leadCityInput">Kota / Wilayah Operasional</label>
+              <input id="leadCityInput" name="city" placeholder="Contoh: Bandung, Jawa Barat">
+            </div>
+            <div style="grid-column:1 / -1;">
+              <label for="leadNotesInput">Catatan Tambahan (Opsional)</label>
+              <input id="leadNotesInput" name="notes" placeholder="Contoh: ±250 pelanggan PPPoE, integrasi OLT ZTE &amp; 2 router MikroTik">
+            </div>
+          </div>
+          <div style="margin-top:16px;display:flex;gap:10px;justify-content:flex-end;align-items:center;">
+            <button type="button" class="btn btn-outline-dark" id="btnCancelRegModal">Batal</button>
+            <button type="submit" id="btnLeadSubmit" class="btn btn-primary" style="flex:1;padding:10.5px 18px;font-size:13.5px;">Kirim Pendaftaran Sekarang →</button>
+          </div>
+        </form>
+        <div id="leadResult"></div>
+      </div>
     </div>
   </div>
 
   <!-- MODAL CARI WORKSPACE PENYEWA -->
   <div class="ws-modal-backdrop" id="wsFinderModal" role="dialog" aria-modal="true" aria-labelledby="wsModalTitle">
     <div class="ws-modal">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <h3 id="wsModalTitle" style="margin:0;font-size:17px;">🔑 Masuk ke Workspace ISP Anda</h3>
-        <button type="button" class="btn btn-outline-dark btn-sm" id="btnCloseWsModal">✕</button>
+        <button type="button" class="modal-x-btn" id="btnCloseWsModal" aria-label="Tutup">✕</button>
       </div>
       <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Masukkan <b>Subdomain / Slug</b> yang Anda daftarkan untuk menuju halaman login workspace ISP Anda.</p>
       <form id="wsFinderForm">
@@ -683,11 +723,29 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         if (sEl) sEl.style.display = activeCycle === 'yearly' && (mo * 12 > yr) ? 'block' : 'none';
       });
       updateSelectOptionsText(leadPlanSel);
+      updateModalSummary();
     };
     document.querySelectorAll('.cycle-btn').forEach(btn => {
       btn.addEventListener('click', () => syncCycleUI(btn.getAttribute('data-cycle')));
     });
     leadCycleSel?.addEventListener('change', () => syncCycleUI(leadCycleSel.value));
+
+    function updateModalSummary() {
+      const opt = leadPlanSel?.selectedOptions?.[0];
+      const mName = document.getElementById('modalSumName');
+      const mPrice = document.getElementById('modalSumPrice');
+      const mSlug = document.getElementById('modalSumSlug');
+      if (opt && mName && mPrice) {
+        mName.textContent = opt.textContent.split('(')[0].trim();
+        const mo = Number(opt.getAttribute('data-mo') || 0);
+        const yr = Number(opt.getAttribute('data-yr') || 0);
+        mPrice.textContent = activeCycle === 'yearly' ? `${fmtIdr(yr)} / thn` : `${fmtIdr(mo)} / bln`;
+      }
+      if (mSlug) {
+        const clean = (document.getElementById('leadSlugInput')?.value || '').toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'sirnajaya';
+        mSlug.textContent = rootDomain ? `${domProto}://${clean}.${rootDomain}` : `./?tenant=${clean}`;
+      }
+    }
 
     // Registration Modal & Lookup Toggle
     const regModal = document.getElementById('registerModal');
@@ -696,6 +754,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         leadPlanSel.value = String(planId);
         syncSelectedCard(planId);
       }
+      updateModalSummary();
       if (regModal) regModal.style.display = 'flex';
       setTimeout(() => document.getElementById('leadCompInput')?.focus(), 70);
     };
@@ -739,7 +798,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         }
       });
     });
-    leadPlanSel?.addEventListener('change', () => syncSelectedCard(leadPlanSel.value));
+    leadPlanSel?.addEventListener('change', () => { syncSelectedCard(leadPlanSel.value); updateModalSummary(); });
 
     // Slug live preview
     const leadCompInp = document.getElementById('leadCompInput');
@@ -747,11 +806,13 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     const leadSlugPrev = document.getElementById('leadSlugPreview');
     let leadSlugTouched = false;
     const updateLeadSlugPreview = () => {
-      if (!leadSlugPrev) return;
       const clean = (leadSlugInp?.value || '').toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'sirnajaya';
-      leadSlugPrev.textContent = rootDomain
-        ? `🌐 Alamat akses: ${domProto}://${clean}.${rootDomain} (atau ./?tenant=${clean})`
-        : `🔗 Preview lokal: ./?tenant=${clean}`;
+      if (leadSlugPrev) {
+        leadSlugPrev.textContent = rootDomain
+          ? `${domProto}://${clean}.${rootDomain}`
+          : `./?tenant=${clean}`;
+      }
+      updateModalSummary();
     };
     leadSlugInp?.addEventListener('input', () => { leadSlugTouched = true; updateLeadSlugPreview(); });
     leadCompInp?.addEventListener('input', () => {
@@ -928,7 +989,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         box.innerHTML = `<div style="margin-top:14px;padding:12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:13px;">✕ ${escHtml(err?.message || 'Gagal mengirim pendaftaran.')}</div>`;
       } finally {
         btn.disabled = false;
-        btn.textContent = '📨 Kirim Pendaftaran Sekarang';
+        btn.textContent = 'Kirim Pendaftaran Sekarang →';
       }
     });
 

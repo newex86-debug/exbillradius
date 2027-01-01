@@ -1,17 +1,37 @@
 {
-    "app_version": "12.43",
+    "app_version": "12.44",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-02 01:46:59",
-    "fingerprint": "87e005b0b2c6",
-    "latest_mtime": "2027-01-02 01:46:57",
+    "generated_at": "2027-01-02 01:50:38",
+    "fingerprint": "64f9c72b5d13",
+    "latest_mtime": "2027-01-02 01:50:35",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.43",
-        "biller_ppob": "v12.43"
+        "customer_billing": "v12.44",
+        "biller_ppob": "v12.44"
     },
     "commits": [
+        {
+            "hash": "2e1fb17",
+            "version": "",
+            "date": "2027-01-02 01:47",
+            "title": "v12.43: reduce navbar EXRadius logo height to 26px",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "73868d3",
             "version": "",
@@ -289,26 +309,6 @@
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "387ff80",
-            "version": "",
-            "date": "2027-01-01 22:52",
-            "title": "v12.28: add EXRadius team illustration to Hero section and polish navbar contrast & layout",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/img/exradius-hero-team.jpg",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js"
             ]
         }
     ]
