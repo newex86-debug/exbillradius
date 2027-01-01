@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.37';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.39';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE
@@ -619,7 +619,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
             <option value="completed" ${_saasRegFilter === 'completed' ? 'selected' : ''}>Selesai Aktif (${registrations.filter(r => r.status === 'completed').length})</option>
             <option value="rejected" ${_saasRegFilter === 'rejected' ? 'selected' : ''}>Ditolak (${registrations.filter(r => r.status === 'rejected').length})</option>
           </select>
-          <span class="text-muted" style="font-size:12px;">Pendaftar baru dari website wajib disetujui Admin Owner terlebih dahulu agar form pembuatan database otomatis terbuka &amp; terisi.</span>
+          <span class="text-muted" style="font-size:12px;">Klik <b>Setujui &amp; Aktifkan</b> pada pendaftar baru: seluruh data formulir akan terisi otomatis di modal panel ini untuk membuat database &amp; akun login.</span>
         </div>
       </div>
       <div class="table-wrap">
@@ -667,18 +667,16 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                 <td class="text-right" style="white-space:nowrap;">
                   <div style="display:inline-flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
                     ${s === 'pending' ? `
-                      <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openApproveRegistrationModal(${r.id})">✓ Setujui</button>
+                      <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openApproveRegistrationModal(${r.id})">✓ Setujui &amp; Aktifkan</button>
                       <button type="button" class="btn btn-danger btn-sm" onclick="Views.rejectSaasRegistrationPrompt(${r.id})">✕ Tolak</button>
                     ` : (s === 'approved' ? `
-                      <button type="button" class="btn btn-primary btn-sm" onclick="Views.copySaasActivationLink(${r.id})">📋 Salin Link Form</button>
-                      <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openWaRegistrationLink(${r.id})">💬 Kirim WA</button>
-                      <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openApproveRegistrationModal(${r.id})">Edit</button>
+                      <button type="button" class="btn btn-primary btn-sm" onclick="Views.openApproveRegistrationModal(${r.id})">⚡ Lanjutkan Aktivasi</button>
                       <button type="button" class="btn btn-danger btn-sm" onclick="Views.rejectSaasRegistrationPrompt(${r.id})">Tolak</button>
                     ` : (s === 'completed' ? `
                       <a class="btn btn-primary btn-sm" href="./?tenant=${encodeURIComponent(slugShow)}">👁 Buka</a>
                       <button type="button" class="btn btn-ghost btn-sm" onclick="Views.deleteSaasRegistration(${r.id}, '${escJs(r.reg_code)}')">🗑</button>
                     ` : `
-                      <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openApproveRegistrationModal(${r.id})">↺ Setujui Ulang</button>
+                      <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openApproveRegistrationModal(${r.id})">↺ Setujui &amp; Aktifkan</button>
                       <button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteSaasRegistration(${r.id}, '${escJs(r.reg_code)}')">✕</button>
                     `))}
                   </div>
@@ -3657,11 +3655,11 @@ function getSaasRegById(id) {
   return (_saasCache?.registrations || []).find(r => Number(r.id) === Number(id)) || null;
 }
 
-function buildSaasRegWaHref(phone, regCode, companyName, planName, activationUrl) {
+function buildSaasRegCredentialsWaHref(phone, companyName, loginUrl, adminUser, adminPass) {
   let d = String(phone || '').replace(/[^0-9]/g, '');
   if (d.startsWith('0')) d = '62' + d.slice(1);
   if (d.length < 8) return '';
-  const msg = `Halo! Pengajuan pendaftaran EXRadius SaaS Cloud Anda (${regCode} — ${companyName}, Paket ${planName}) telah *DISETUJUI* oleh Admin Owner.\n\nSilakan klik link berikut untuk melanjutkan pengisian form aktivasi database & workspace (data Anda sudah terisi otomatis):\n${activationUrl}`;
+  const msg = `Halo! Akun EXRadius SaaS Cloud untuk *${companyName}* telah *AKTIF*.\n\nBerikut detail akses aplikasi billing ISP Anda:\nURL Login: ${loginUrl}\nUsername: ${adminUser}\nPassword: ${adminPass}\n\nSilakan login dan segera ganti password Anda jika diperlukan. Terima kasih!`;
   return `https://wa.me/${d}?text=${encodeURIComponent(msg)}`;
 }
 
@@ -3669,17 +3667,20 @@ function openApproveRegistrationModal(id) {
   const r = getSaasRegById(id);
   if (!r) return toast('Data pengajuan tidak ditemukan.', 'error');
   const plans = _saasCache.plans || [];
-  openModal(`✅ Setujui Pengajuan Pendaftaran — ${esc(r.reg_code)}`, `
+  const domCfg = _saasCache.domain_config || {};
+  const rootDom = domCfg.root_domain || '';
+  const domProto = domCfg.protocol === 'http' ? 'http' : 'https';
+  openModal(`🚀 Setujui & Aktifkan Workspace ISP — ${esc(r.reg_code)}`, `
     <form id="saasApproveRegForm">
       <input type="hidden" name="id" value="${r.id}">
-      <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:12px;">
-        <div><b>ISP:</b> ${esc(r.company_name)} • <b>Pemilik:</b> ${esc(r.owner_name)}</div>
-        <div class="text-muted"><b>WA:</b> ${esc(r.phone || '-')} • <b>Email:</b> ${esc(r.email || '-')} ${r.city ? '• <b>Kota:</b> ' + esc(r.city) : ''}</div>
-        ${r.notes ? `<div class="text-muted" style="margin-top:3px;"><b>Catatan:</b> ${esc(r.notes)}</div>` : ''}
+      <input type="hidden" name="provision_now" value="1">
+      <div style="padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.3);margin-bottom:12px;font-size:12px;">
+        <div><b>✅ Form terisi otomatis</b> dari data pengajuan pendaftar (${esc(r.reg_code)}${r.city ? ' • ' + esc(r.city) : ''}).</div>
+        ${r.notes ? `<div class="text-muted" style="margin-top:3px;"><b>Catatan pendaftar:</b> "${esc(r.notes)}"</div>` : ''}
       </div>
-      <div class="form-grid">
+      <div class="form-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;">
         <div class="form-group">
-          <label class="form-label">Paket Sewa yang Disetujui *</label>
+          <label class="form-label">Pilih Paket Sewa *</label>
           <select class="input" name="plan_id" required>
             ${plans.map(p => `<option value="${p.id}" ${Number(r.plan_id) === Number(p.id) ? 'selected' : ''}>${esc(p.name)} (${fmtRp(p.price_monthly)}/bln)</option>`).join('')}
           </select>
@@ -3687,67 +3688,120 @@ function openApproveRegistrationModal(id) {
         <div class="form-group">
           <label class="form-label">Siklus Langganan *</label>
           <select class="input" name="billing_cycle" required>
-            <option value="monthly" ${(r.billing_cycle || 'monthly') === 'monthly' ? 'selected' : ''}>Bulanan</option>
-            <option value="yearly" ${r.billing_cycle === 'yearly' ? 'selected' : ''}>Tahunan</option>
+            <option value="monthly" ${(r.billing_cycle || 'monthly') === 'monthly' ? 'selected' : ''}>Bulanan (Bayar Tiap Bulan)</option>
+            <option value="yearly" ${r.billing_cycle === 'yearly' ? 'selected' : ''}>Tahunan (Hemat 2 Bulan)</option>
           </select>
         </div>
-        <div class="form-group full">
-          <label class="form-label">Subdomain / Slug Akses Disetujui *</label>
-          <input class="input mono" name="desired_slug" required value="${esc(r.desired_slug || '')}" pattern="[a-zA-Z0-9_-]{3,32}">
-          <div class="text-muted" style="font-size:11px;margin-top:3px;">Data paket, siklus, subdomain, nama ISP, pemilik, WA &amp; email akan otomatis terisi di form lanjutan pendaftar.</div>
+        <div class="form-group">
+          <label class="form-label">Nama ISP / RT-RW Net *</label>
+          <input class="input" name="company_name" required value="${esc(r.company_name || '')}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Subdomain / Slug Akses *</label>
+          <input class="input mono" id="apvSlugInp" name="slug" required value="${esc(r.desired_slug || '')}" pattern="[a-zA-Z0-9_-]{3,32}">
+          <div id="apvSlugPrev" class="mono text-muted" style="font-size:10.5px;margin-top:3px;">-</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nama Pemilik / PIC *</label>
+          <input class="input" name="owner_name" required value="${esc(r.owner_name || '')}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nomor WhatsApp *</label>
+          <input class="input mono" name="phone" required value="${esc(r.phone || '')}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input class="input" type="email" name="email" value="${esc(r.email || '')}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Username Admin Login *</label>
+          <input class="input mono" name="admin_username" required value="admin">
+        </div>
+        <div class="form-group">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <label class="form-label" style="margin:0;">Password Admin (Min. 6 Karakter) *</label>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnGenApvPass" style="padding:1px 6px;font-size:10px;">🎲 Acak</button>
+          </div>
+          <input class="input mono" id="apvPassInp" name="admin_password" required minlength="6" placeholder="Min. 6 karakter">
+        </div>
+        <div class="form-group full" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-top:4px;">
+          <div style="min-width:220px;">
+            <label class="form-label">Status Awal Langganan</label>
+            <select class="input" name="status">
+              <option value="trial" selected>✦ Uji Coba (Trial Gratis)</option>
+              <option value="active">● Langsung Aktif Berbayar</option>
+            </select>
+          </div>
         </div>
       </div>
       <div id="saasApproveResult"></div>
       <div id="saasApproveActions" style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
-        <button type="submit" class="btn btn-emerald" id="btnConfirmApproveReg">✓ Setujui &amp; Buka Akses Form Lanjutan</button>
+        <button type="submit" class="btn btn-primary" id="btnConfirmApproveReg">⚡ Buat Database &amp; Aktifkan Workspace</button>
       </div>
     </form>
-  `, 560);
+  `, 760);
+
+  const sInp = document.getElementById('apvSlugInp');
+  const sPrev = document.getElementById('apvSlugPrev');
+  const updApvPrev = () => {
+    const clean = (sInp?.value || '').toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'slug';
+    if (sPrev) sPrev.textContent = rootDom ? `${domProto}://${clean}.${rootDom}` : `./?tenant=${clean}`;
+  };
+  sInp?.addEventListener('input', updApvPrev);
+  updApvPrev();
+
+  document.getElementById('btnGenApvPass')?.addEventListener('click', () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+    let pw = 'Ex@';
+    for (let i = 0; i < 6; i++) pw += chars[Math.floor(Math.random() * chars.length)];
+    const pEl = document.getElementById('apvPassInp');
+    if (pEl) pEl.value = pw;
+  });
+
   document.getElementById('saasApproveRegForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = document.getElementById('btnConfirmApproveReg');
+    const fd = Object.fromEntries(new FormData(e.target).entries());
+    const snapUser = String(fd.admin_username || 'admin');
+    const snapPass = String(fd.admin_password || '');
     btn.disabled = true;
+    btn.textContent = 'Menyiapkan database & subdomain...';
     try {
-      const fd = Object.fromEntries(new FormData(e.target).entries());
       const res = await api('saas_registration_approve', { method: 'POST', body: fd });
       const d = res.data || {};
-      toast(res.message || 'Pengajuan disetujui.', 'success');
-      const waHref = buildSaasRegWaHref(d.phone || r.phone, d.reg_code || r.reg_code, d.company_name || r.company_name, d.plan_name || r.plan_name || '-', d.activation_url || '');
+      toast(res.message || 'Workspace berhasil diaktifkan.', 'success');
+      const mainUrl = (d.fqdn && d.subdomain_url) ? d.subdomain_url : (rootDom ? `${domProto}://${d.slug}.${rootDom}/` : (d.preview_url || `./?tenant=${encodeURIComponent(d.slug)}`));
+      const waHref = buildSaasRegCredentialsWaHref(d.phone || fd.phone || r.phone, d.company_name || fd.company_name || r.company_name, mainUrl, snapUser, snapPass);
       document.getElementById('saasApproveActions').style.display = 'none';
       document.getElementById('saasApproveResult').innerHTML = `
         <div style="margin-top:12px;padding:14px;border-radius:12px;background:rgba(16,185,129,0.09);border:1px solid rgba(16,185,129,0.35);">
-          <div style="font-weight:800;color:var(--emerald);margin-bottom:6px;">✅ Disetujui! Form lanjutan siap diisi pendaftar.</div>
-          <div class="text-muted" style="font-size:11.5px;margin-bottom:8px;">Pendaftar yang membuka website otomatis lanjut ke form aktivasi, atau kirimkan link di bawah ini:</div>
-          <input class="input mono" readonly value="${esc(d.activation_url || '')}" style="font-size:11.5px;margin-bottom:10px;" onclick="this.select()">
+          <div style="font-weight:800;color:var(--emerald);margin-bottom:6px;">✅ Workspace ${esc(d.company_name)} Siap Digunakan!</div>
+          <div style="font-size:12px;margin-bottom:8px;">
+            Subdomain: <code class="mono">${esc(d.fqdn || d.slug)}</code> • Database: <code class="mono">${esc(d.db_name || '-')}</code> • Berlaku s/d: <b>${esc(d.expires_at || '-')}</b>
+          </div>
+          <div class="mono" style="padding:8px 10px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12px;margin-bottom:10px;">
+            URL: <b>${esc(mainUrl)}</b><br>
+            Username: <b>${esc(snapUser)}</b> • Password: <b>${esc(snapPass)}</b>
+          </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-sm" id="btnCopyApprLink">📋 Salin Link Form</button>
-            ${waHref ? `<a class="btn btn-emerald btn-sm" href="${esc(waHref)}" target="_blank" rel="noopener">💬 Kirim via WhatsApp</a>` : ''}
+            <button type="button" class="btn btn-primary btn-sm" id="btnCopyApprCreds">📋 Salin Info Login</button>
+            ${waHref ? `<a class="btn btn-emerald btn-sm" href="${esc(waHref)}" target="_blank" rel="noopener">💬 Kirim Akun ke WhatsApp</a>` : ''}
+            <a class="btn btn-ghost btn-sm" href="./?tenant=${encodeURIComponent(d.slug || '')}">👁 Buka Workspace</a>
             <button type="button" class="btn btn-ghost btn-sm" onclick="App.closeModal()">Tutup</button>
           </div>
         </div>
       `;
-      document.getElementById('btnCopyApprLink')?.addEventListener('click', () => copyCode(d.activation_url || ''));
+      document.getElementById('btnCopyApprCreds')?.addEventListener('click', () => {
+        copyCode(`Workspace EXRadius: ${d.company_name}\nURL: ${mainUrl}\nUsername: ${snapUser}\nPassword: ${snapPass}`);
+      });
       navigate('saas_manager');
     } catch (err) {
       btn.disabled = false;
+      btn.textContent = '⚡ Buat Database & Aktifkan Workspace';
       toast(err.message, 'error');
     }
   });
-}
-
-function copySaasActivationLink(id) {
-  const r = getSaasRegById(id);
-  if (!r || !r.activation_url) return toast('Link aktivasi belum tersedia.', 'error');
-  copyCode(r.activation_url);
-}
-
-function openWaRegistrationLink(id) {
-  const r = getSaasRegById(id);
-  if (!r || !r.activation_url) return toast('Link aktivasi belum tersedia.', 'error');
-  const href = buildSaasRegWaHref(r.phone, r.reg_code, r.company_name, r.plan_name || '-', r.activation_url);
-  if (!href) return toast('Nomor WhatsApp pendaftar tidak valid.', 'warning');
-  window.open(href, '_blank', 'noopener');
 }
 
 function rejectSaasRegistrationPrompt(id) {
@@ -3796,8 +3850,6 @@ export const exportsMap = {
   setSaasTenantStatus,
   deleteSaasTenant,
   openApproveRegistrationModal,
-  copySaasActivationLink,
-  openWaRegistrationLink,
   rejectSaasRegistrationPrompt,
   deleteSaasRegistration,
   openSaasPlanModal,

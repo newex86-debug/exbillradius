@@ -1,18 +1,38 @@
 {
-    "app_version": "12.38",
+    "app_version": "12.39",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-02 01:07:58",
-    "fingerprint": "19d5dd2571ad",
-    "latest_mtime": "2027-01-02 01:07:54",
+    "generated_at": "2027-01-02 01:19:07",
+    "fingerprint": "fb641b0df032",
+    "latest_mtime": "2027-01-02 01:19:04",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "system_core": "v12.38",
-        "customer_billing": "v12.38",
-        "biller_ppob": "v12.38"
+        "customer_billing": "v12.39",
+        "biller_ppob": "v12.39",
+        "system_core": "v12.39"
     },
     "commits": [
+        {
+            "hash": "5af1ed1",
+            "version": "",
+            "date": "2027-01-02 01:08",
+            "title": "v12.38: seamlessly blend hero team image into website background without box",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "736ad4f",
             "version": "",
@@ -290,26 +310,6 @@
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js",
                 "assets/js/views/finance.js"
-            ]
-        },
-        {
-            "hash": "d94f63b",
-            "version": "",
-            "date": "2027-01-01 15:51",
-            "title": "v12.23: add per-tier and monthly modal cost breakdown in SaaS Excel table",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "assets/css/nexabill.css",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
             ]
         }
     ]

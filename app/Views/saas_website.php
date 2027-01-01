@@ -163,17 +163,9 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     input:focus, select:focus { outline: 2px solid rgba(249, 115, 22, 0.24); border-color: var(--accent); }
     .ok-box { padding: 20px; border-radius: 14px; background: rgba(5, 150, 105, 0.08); border: 1.5px solid rgba(5, 150, 105, 0.35); margin-top: 18px; }
 
-    /* Registration Flow Stepper & Lookup */
-    .flow-steps { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px dashed var(--border); }
-    .flow-pill { flex: 1; min-width: 170px; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; background: #f8fafc; border: 1px solid var(--border); font-size: 12px; font-weight: 700; color: var(--muted); transition: all .15s; }
-    .flow-pill.active { background: #fff7ed; border-color: rgba(249, 115, 22, 0.55); color: #9a3412; }
-    .flow-pill.done { background: rgba(5, 150, 105, 0.08); border-color: rgba(5, 150, 105, 0.35); color: #065f46; }
-    .flow-num { width: 22px; height: 22px; border-radius: 99px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; background: #e2e8f0; color: #334155; flex-shrink: 0; }
-    .flow-pill.active .flow-num { background: var(--accent); color: #fff; }
-    .flow-pill.done .flow-num { background: var(--emerald); color: #fff; }
+    /* Registration Confirmation & Status Lookup */
     .pending-box { margin-top: 16px; padding: 18px; border-radius: 14px; background: #fffaf5; border: 1.5px solid #fdba74; }
     .lookup-bar { margin-top: 20px; padding: 16px; border-radius: 14px; background: #f8fafc; border: 1px dashed #cbd5e1; }
-    .approved-banner { padding: 13px 15px; border-radius: 12px; background: rgba(5, 150, 105, 0.09); border: 1.5px solid rgba(5, 150, 105, 0.35); margin-bottom: 16px; font-size: 12.5px; color: #065f46; }
     textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); font-size: 13.5px; font-family: inherit; background: #fff; color: var(--text); resize: vertical; }
     textarea:focus { outline: 2px solid rgba(249, 115, 22, 0.24); border-color: var(--accent); }
 
@@ -262,7 +254,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         </div>
         <div class="hero-visual">
           <div class="hero-visual-stage">
-            <img src="assets/img/exradius-hero-team.jpg?v=12.38" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
+            <img src="assets/img/exradius-hero-team.jpg?v=12.39" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
           </div>
         </div>
       </div>
@@ -392,13 +384,13 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
       <div class="steps-grid">
         <div class="step-card">
           <div class="step-num">1</div>
-          <h3 style="margin:0 0 6px;font-size:15px;">Ajukan Pendaftaran &amp; Paket</h3>
-          <p style="margin:0;font-size:13px;color:var(--muted);">Pilih paket sesuai kebutuhan Anda lalu kirim formulir pengajuan pendaftaran untuk diverifikasi Admin Owner.</p>
+          <h3 style="margin:0 0 6px;font-size:15px;">Isi Formulir Pendaftaran</h3>
+          <p style="margin:0;font-size:13px;color:var(--muted);">Pilih paket sesuai kapasitas jaringan ISP Anda dan kirimkan data kontak serta rencana subdomain.</p>
         </div>
         <div class="step-card">
           <div class="step-num">2</div>
-          <h3 style="margin:0 0 6px;font-size:15px;">Approval &amp; Pengisian Otomatis</h3>
-          <p style="margin:0;font-size:13px;color:var(--muted);">Setelah disetujui Admin Owner, form pembuatan database terisi otomatis sesuai data persetujuan dan siap diaktifkan dalam detik.</p>
+          <h3 style="margin:0 0 6px;font-size:15px;">Verifikasi &amp; Aktivasi Cepat</h3>
+          <p style="margin:0;font-size:13px;color:var(--muted);">Tim kami memverifikasi pendaftaran dan langsung mengaktifkan workspace terisolasi beserta akun login untuk Anda.</p>
         </div>
         <div class="step-card">
           <div class="step-num">3</div>
@@ -408,175 +400,89 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
       </div>
     </section>
 
-    <!-- FORM PENDAFTARAN 2-TAHAP (APPROVAL OWNER -> FORM AKTIVASI OTOMATIS) -->
+    <!-- FORM PENDAFTARAN PUBLIK -->
     <section class="form-card" id="daftar">
-      <div class="flow-steps" aria-label="Tahapan Pendaftaran">
-        <div class="flow-pill active" id="flowStep1"><span class="flow-num">1</span><span>Ajukan Pendaftaran</span></div>
-        <div class="flow-pill" id="flowStep2"><span class="flow-num">2</span><span>Persetujuan Admin Owner</span></div>
-        <div class="flow-pill" id="flowStep3"><span class="flow-num">3</span><span>Aktivasi Workspace</span></div>
-      </div>
+      <h2 style="margin:0 0 4px;font-size:20px;">🚀 Daftar &amp; Mulai Gunakan EXRadius Cloud</h2>
+      <p style="margin:0 0 18px;font-size:13px;color:var(--muted);">Lengkapi data ISP Anda di bawah ini. Tim EXRadius akan segera memverifikasi dan mengirimkan alamat login serta akun admin ISP Anda melalui WhatsApp.</p>
 
-      <!-- TAHAP 1: PENGAJUAN PENDAFTARAN -->
-      <div id="stage1LeadWrap">
-        <h2 style="margin:0 0 4px;font-size:20px;">📝 Formulir Pendaftaran Calon Penyewa ISP</h2>
-        <p style="margin:0 0 18px;font-size:13px;color:var(--muted);">Lengkapi pengajuan di bawah ini untuk ditinjau Admin Owner. Setelah disetujui, Anda langsung lanjut otomatis ke form pembuatan database.</p>
-
-        <form id="saasLeadForm">
-          <div class="grid-2">
-            <div>
-              <label for="leadPlanSelect">Paket yang Diminati *</label>
-              <select id="leadPlanSelect" name="plan_id" required>
-                <?php foreach ($plans as $idx => $p): ?>
-                  <option value="<?= (int) $p['id'] ?>"
-                          data-mo="<?= (int) round((float) ($p['price_monthly'] ?? 0)) ?>"
-                          data-yr="<?= (int) round((float) ($p['price_yearly'] ?? ((float) $p['price_monthly'] * 10))) ?>"
-                          <?= $idx === 1 ? 'selected' : '' ?>>
-                    <?= $h($p['name']) ?> (Rp <?= number_format((float) $p['price_monthly'], 0, ',', '.') ?>/bln)
-                  </option>
-                <?php endforeach; ?>
-              </select>
-            </div>
-            <div>
-              <label for="leadCycleSelect">Siklus Langganan *</label>
-              <select id="leadCycleSelect" name="billing_cycle" required>
-                <option value="monthly" selected>Bulanan (Bayar Tiap Bulan)</option>
-                <option value="yearly">Tahunan (Hemat 2 Bulan / ~17%)</option>
-              </select>
-            </div>
-            <div>
-              <label for="leadCompInput">Nama ISP / RT-RW Net *</label>
-              <input id="leadCompInput" name="company_name" required placeholder="Contoh: PT Sirnajaya Net">
-            </div>
-            <div>
-              <label for="leadSlugInput">Rencana Subdomain / Slug *</label>
-              <input id="leadSlugInput" class="mono" name="desired_slug" required placeholder="sirnajaya" pattern="[a-zA-Z0-9_-]{3,32}" title="3-32 karakter huruf, angka, garis bawah, atau strip">
-              <div id="leadSlugPreview" class="mono" style="font-size:11.5px;color:var(--accent-dark);margin-top:4px;">
-                <?= $effectiveDomain !== '' ? "🌐 Alamat akses: {$proto}://[subdomain]." . $h($effectiveDomain) : '🔗 Mode uji lokal: ./?tenant=[subdomain]' ?>
-              </div>
-            </div>
-            <div>
-              <label for="leadOwnerInput">Nama Pemilik / PIC *</label>
-              <input id="leadOwnerInput" name="owner_name" required placeholder="Nama lengkap Anda">
-            </div>
-            <div>
-              <label for="leadPhoneInput">Nomor WhatsApp Aktif *</label>
-              <input id="leadPhoneInput" class="mono" name="phone" required placeholder="081234567890">
-            </div>
-            <div>
-              <label for="leadEmailInput">Email Aktif</label>
-              <input id="leadEmailInput" type="email" name="email" placeholder="admin@ispanda.id">
-            </div>
-            <div>
-              <label for="leadCityInput">Kota / Wilayah Operasional</label>
-              <input id="leadCityInput" name="city" placeholder="Contoh: Bandung, Jawa Barat">
-            </div>
-            <div style="grid-column:1 / -1;">
-              <label for="leadNotesInput">Catatan Tambahan / Perkiraan Jumlah Pelanggan (Opsional)</label>
-              <textarea id="leadNotesInput" name="notes" rows="2" placeholder="Contoh: Saat ini ±250 pelanggan PPPoE, butuh integrasi OLT ZTE &amp; 2 router MikroTik."></textarea>
+      <form id="saasLeadForm">
+        <div class="grid-2">
+          <div>
+            <label for="leadPlanSelect">Pilih Paket Sewa *</label>
+            <select id="leadPlanSelect" name="plan_id" required>
+              <?php foreach ($plans as $idx => $p): ?>
+                <option value="<?= (int) $p['id'] ?>"
+                        data-mo="<?= (int) round((float) ($p['price_monthly'] ?? 0)) ?>"
+                        data-yr="<?= (int) round((float) ($p['price_yearly'] ?? ((float) $p['price_monthly'] * 10))) ?>"
+                        <?= $idx === 1 ? 'selected' : '' ?>>
+                  <?= $h($p['name']) ?> (Rp <?= number_format((float) $p['price_monthly'], 0, ',', '.') ?>/bln)
+                </option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+          <div>
+            <label for="leadCycleSelect">Siklus Langganan *</label>
+            <select id="leadCycleSelect" name="billing_cycle" required>
+              <option value="monthly" selected>Bulanan (Bayar Tiap Bulan)</option>
+              <option value="yearly">Tahunan (Hemat 2 Bulan / ~17%)</option>
+            </select>
+          </div>
+          <div>
+            <label for="leadCompInput">Nama ISP / RT-RW Net *</label>
+            <input id="leadCompInput" name="company_name" required placeholder="Contoh: PT Sirnajaya Net">
+          </div>
+          <div>
+            <label for="leadSlugInput">Rencana Subdomain / Slug *</label>
+            <input id="leadSlugInput" class="mono" name="desired_slug" required placeholder="sirnajaya" pattern="[a-zA-Z0-9_-]{3,32}" title="3-32 karakter huruf, angka, garis bawah, atau strip">
+            <div id="leadSlugPreview" class="mono" style="font-size:11.5px;color:var(--accent-dark);margin-top:4px;">
+              <?= $effectiveDomain !== '' ? "🌐 Alamat akses: {$proto}://[subdomain]." . $h($effectiveDomain) : '🔗 Mode uji lokal: ./?tenant=[subdomain]' ?>
             </div>
           </div>
-          <div style="margin-top:16px;">
-            <button type="submit" id="btnLeadSubmit" class="btn btn-primary" style="width:100%;padding:12px;font-size:14px;">📨 Kirim Pengajuan untuk Persetujuan Admin Owner</button>
+          <div>
+            <label for="leadOwnerInput">Nama Pemilik / PIC *</label>
+            <input id="leadOwnerInput" name="owner_name" required placeholder="Nama lengkap Anda">
           </div>
-        </form>
-        <div id="leadResult"></div>
-
-        <!-- CEK STATUS PENGAJUAN -->
-        <div class="lookup-bar" id="regLookupBar">
-          <div style="font-weight:800;font-size:13px;color:var(--text);margin-bottom:4px;">🔍 Sudah Pernah Mengirim Pengajuan?</div>
-          <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Masukkan <b>Kode Pengajuan</b> &amp; <b>Nomor WhatsApp</b> Anda untuk memeriksa persetujuan Admin Owner dan melanjutkan pengisian form otomatis.</div>
-          <form id="regLookupForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
-            <div style="flex:1;min-width:165px;">
-              <label for="lookupRegCode">Kode Pengajuan *</label>
-              <input id="lookupRegCode" class="mono" name="reg_code" required placeholder="REG-270102-A1B2">
-            </div>
-            <div style="flex:1;min-width:165px;">
-              <label for="lookupPhone">Nomor WhatsApp *</label>
-              <input id="lookupPhone" class="mono" name="phone" required placeholder="081234567890">
-            </div>
-            <div>
-              <button type="submit" id="btnLookupReg" class="btn btn-outline-dark" style="height:40px;white-space:nowrap;">Cek &amp; Lanjutkan →</button>
-            </div>
-          </form>
-          <div id="lookupResult" style="margin-top:10px;"></div>
-        </div>
-      </div>
-
-      <!-- TAHAP 2: FORM AKTIVASI WORKSPACE OTOMATIS (TERISI DARI DATA YANG DISETUJUI OWNER) -->
-      <div id="stage2SignupWrap" style="display:none;">
-        <div class="approved-banner" id="approvedBanner">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <div>
-              <div style="font-weight:800;font-size:14px;">✅ Pengajuan <span class="mono" id="approvedRegBadge">-</span> Telah Disetujui Admin Owner</div>
-              <div style="margin-top:2px;font-size:12.5px;">Data di bawah telah diisi otomatis sesuai persetujuan Admin Owner. Silakan atur <b>Username &amp; Password Admin Login</b> lalu klik tombol aktivasi.</div>
-            </div>
-            <button type="button" class="btn btn-outline-dark btn-sm" id="btnBackToLeadStage">← Pengajuan Lain</button>
+          <div>
+            <label for="leadPhoneInput">Nomor WhatsApp Aktif *</label>
+            <input id="leadPhoneInput" class="mono" name="phone" required placeholder="081234567890">
+          </div>
+          <div>
+            <label for="leadEmailInput">Email Aktif</label>
+            <input id="leadEmailInput" type="email" name="email" placeholder="admin@ispanda.id">
+          </div>
+          <div>
+            <label for="leadCityInput">Kota / Wilayah Operasional</label>
+            <input id="leadCityInput" name="city" placeholder="Contoh: Bandung, Jawa Barat">
+          </div>
+          <div style="grid-column:1 / -1;">
+            <label for="leadNotesInput">Catatan Tambahan / Perkiraan Jumlah Pelanggan (Opsional)</label>
+            <textarea id="leadNotesInput" name="notes" rows="2" placeholder="Contoh: Saat ini ±250 pelanggan PPPoE, butuh integrasi OLT ZTE &amp; 2 router MikroTik."></textarea>
           </div>
         </div>
+        <div style="margin-top:16px;">
+          <button type="submit" id="btnLeadSubmit" class="btn btn-primary" style="width:100%;padding:12px;font-size:14px;">📨 Kirim Pendaftaran Sekarang</button>
+        </div>
+      </form>
+      <div id="leadResult"></div>
 
-        <h2 style="margin:0 0 4px;font-size:21px;">🚀 Daftar &amp; Aktifkan Workspace ISP Instan</h2>
-        <p style="margin:0 0 18px;font-size:13px;color:var(--muted);">Sistem otomatis menyiapkan database terisolasi &amp; akun administrator untuk ISP Anda.</p>
-
-        <form id="saasSignupForm">
-          <input type="hidden" id="approvalTokenInp" name="approval_token" value="">
-          <div class="grid-2">
-            <div>
-              <label for="planSelect">Pilih Paket Sewa * <span style="font-weight:600;color:var(--emerald);font-size:11px;">(Disetujui Owner)</span></label>
-              <select id="planSelect" name="plan_id" required tabindex="-1" style="pointer-events:none;background:#fffaf5;border-color:#fed7aa;font-weight:700;">
-                <?php foreach ($plans as $idx => $p): ?>
-                  <option value="<?= (int) $p['id'] ?>"
-                          data-mo="<?= (int) round((float) ($p['price_monthly'] ?? 0)) ?>"
-                          data-yr="<?= (int) round((float) ($p['price_yearly'] ?? ((float) $p['price_monthly'] * 10))) ?>"
-                          <?= $idx === 1 ? 'selected' : '' ?>>
-                    <?= $h($p['name']) ?> (Rp <?= number_format((float) $p['price_monthly'], 0, ',', '.') ?>/bln)
-                  </option>
-                <?php endforeach; ?>
-              </select>
-            </div>
-            <div>
-              <label for="cycleSelect">Siklus Langganan * <span style="font-weight:600;color:var(--emerald);font-size:11px;">(Disetujui Owner)</span></label>
-              <select id="cycleSelect" name="billing_cycle" required tabindex="-1" style="pointer-events:none;background:#fffaf5;border-color:#fed7aa;font-weight:700;">
-                <option value="monthly" selected>Bulanan (Bayar Tiap Bulan)</option>
-                <option value="yearly">Tahunan (Hemat 2 Bulan / ~17%)</option>
-              </select>
-            </div>
-            <div>
-              <label for="compInput">Nama ISP / RT-RW Net *</label>
-              <input id="compInput" name="company_name" required placeholder="Contoh: PT Sirnajaya Net">
-            </div>
-            <div>
-              <label for="slugInput">Subdomain / Slug Akses *</label>
-              <input id="slugInput" class="mono" name="slug" required placeholder="sirnajaya" pattern="[a-zA-Z0-9_-]{3,32}" title="3-32 karakter huruf, angka, garis bawah, atau strip">
-              <div id="slugDomainPreview" class="mono" style="font-size:11.5px;color:var(--accent-dark);margin-top:4px;">
-                <?= $effectiveDomain !== '' ? "🌐 Alamat akses: {$proto}://[subdomain]." . $h($effectiveDomain) : '🔗 Mode uji lokal: ./?tenant=[subdomain]' ?>
-              </div>
-            </div>
-            <div>
-              <label for="ownerInp">Nama Pemilik / PIC *</label>
-              <input id="ownerInp" name="owner_name" required placeholder="Nama lengkap Anda">
-            </div>
-            <div>
-              <label for="phoneInp">Nomor WhatsApp *</label>
-              <input id="phoneInp" class="mono" name="phone" required placeholder="081234567890">
-            </div>
-            <div>
-              <label for="emailInp">Email</label>
-              <input id="emailInp" type="email" name="email" placeholder="admin@ispanda.id">
-            </div>
-            <div>
-              <label for="adminUserInp">Username Admin Login *</label>
-              <input id="adminUserInp" class="mono" name="admin_username" required value="admin">
-            </div>
-            <div>
-              <label for="adminPassInp">Password Admin (Min. 6 Karakter) *</label>
-              <input id="adminPassInp" class="mono" type="password" name="admin_password" required minlength="6" placeholder="******">
-            </div>
+      <!-- CEK STATUS PENDAFTARAN -->
+      <div class="lookup-bar" id="regLookupBar">
+        <div style="font-weight:800;font-size:13px;color:var(--text);margin-bottom:4px;">🔍 Cek Status Pendaftaran Anda</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Masukkan <b>Kode Pendaftaran</b> &amp; <b>Nomor WhatsApp</b> untuk memantau status aktivasi aplikasi ISP Anda.</div>
+        <form id="regLookupForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
+          <div style="flex:1;min-width:165px;">
+            <label for="lookupRegCode">Kode Pendaftaran *</label>
+            <input id="lookupRegCode" class="mono" name="reg_code" required placeholder="REG-270102-A1B2">
           </div>
-          <div style="margin-top:18px;">
-            <button type="submit" id="btnSignup" class="btn btn-primary" style="width:100%;padding:13px;font-size:14.5px;">⚡ Buat Database &amp; Mulai Trial Gratis</button>
+          <div style="flex:1;min-width:165px;">
+            <label for="lookupPhone">Nomor WhatsApp *</label>
+            <input id="lookupPhone" class="mono" name="phone" required placeholder="081234567890">
+          </div>
+          <div>
+            <button type="submit" id="btnLookupReg" class="btn btn-outline-dark" style="height:40px;white-space:nowrap;">Cek Status →</button>
           </div>
         </form>
-        <div id="signupResult"></div>
+        <div id="lookupResult" style="margin-top:10px;"></div>
       </div>
     </section>
 
@@ -655,11 +561,9 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     const PENDING_REG_KEY = 'exradius_pending_reg_v1';
     let _pollTimer = null;
 
-    // Billing cycle toggle syncs pricing cards, Step 1 form, and Step 2 form
+    // Billing cycle toggle syncs pricing cards & public registration form
     const leadPlanSel = document.getElementById('leadPlanSelect');
     const leadCycleSel = document.getElementById('leadCycleSelect');
-    const planSel = document.getElementById('planSelect');
-    const cycleSel = document.getElementById('cycleSelect');
     let activeCycle = 'monthly';
 
     const updateSelectOptionsText = (sel) => {
@@ -676,7 +580,6 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
 
     const syncCycleUI = (cycle) => {
       activeCycle = cycle === 'yearly' ? 'yearly' : 'monthly';
-      if (cycleSel) cycleSel.value = activeCycle;
       if (leadCycleSel) leadCycleSel.value = activeCycle;
       document.querySelectorAll('.cycle-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-cycle') === activeCycle));
       document.querySelectorAll('.plan-card').forEach(card => {
@@ -689,13 +592,11 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         if (uEl) uEl.textContent = activeCycle === 'yearly' ? '/ thn' : '/ bln';
         if (sEl) sEl.style.display = activeCycle === 'yearly' && (mo * 12 > yr) ? 'block' : 'none';
       });
-      updateSelectOptionsText(planSel);
       updateSelectOptionsText(leadPlanSel);
     };
     document.querySelectorAll('.cycle-btn').forEach(btn => {
       btn.addEventListener('click', () => syncCycleUI(btn.getAttribute('data-cycle')));
     });
-    cycleSel?.addEventListener('change', () => syncCycleUI(cycleSel.value));
     leadCycleSel?.addEventListener('change', () => syncCycleUI(leadCycleSel.value));
 
     const syncSelectedCard = (pid) => {
@@ -704,24 +605,17 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     document.querySelectorAll('.plan-card').forEach(card => {
       card.addEventListener('click', (ev) => {
         const pid = card.getAttribute('data-plan-id');
-        const st2Visible = document.getElementById('stage2SignupWrap')?.style.display !== 'none';
-        if (!st2Visible && leadPlanSel && pid) leadPlanSel.value = pid;
-        if (!st2Visible && planSel && pid) planSel.value = pid;
+        if (leadPlanSel && pid) leadPlanSel.value = pid;
         syncSelectedCard(pid);
         if (ev.target && ev.target.closest('.select-plan-btn')) {
-          const targetId = st2Visible ? 'saasSignupForm' : 'saasLeadForm';
-          document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          setTimeout(() => document.getElementById(st2Visible ? 'adminPassInp' : 'leadCompInput')?.focus(), 250);
+          document.getElementById('saasLeadForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(() => document.getElementById('leadCompInput')?.focus(), 250);
         }
       });
     });
-    leadPlanSel?.addEventListener('change', () => {
-      if (planSel) planSel.value = leadPlanSel.value;
-      syncSelectedCard(leadPlanSel.value);
-    });
-    planSel?.addEventListener('change', () => syncSelectedCard(planSel.value));
+    leadPlanSel?.addEventListener('change', () => syncSelectedCard(leadPlanSel.value));
 
-    // Slug live preview for both Stage 1 & Stage 2
+    // Slug live preview
     const leadCompInp = document.getElementById('leadCompInput');
     const leadSlugInp = document.getElementById('leadSlugInput');
     const leadSlugPrev = document.getElementById('leadSlugPreview');
@@ -740,25 +634,6 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
       updateLeadSlugPreview();
     });
     updateLeadSlugPreview();
-
-    const compInp = document.getElementById('compInput');
-    const slugInp = document.getElementById('slugInput');
-    const slugPrev = document.getElementById('slugDomainPreview');
-    let slugTouched = true;
-    const updateSlugPreview = () => {
-      if (!slugPrev) return;
-      const clean = (slugInp.value || '').toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'sirnajaya';
-      slugPrev.textContent = rootDomain
-        ? `🌐 Alamat akses otomatis: ${domProto}://${clean}.${rootDomain} (atau ./?tenant=${clean})`
-        : `🔗 Preview lokal: ./?tenant=${clean}`;
-    };
-    slugInp?.addEventListener('input', () => { slugTouched = true; updateSlugPreview(); });
-    compInp?.addEventListener('input', () => {
-      if (slugTouched || !slugInp) return;
-      slugInp.value = compInp.value.toLowerCase().replace(/^pt\s+|^cv\s+/i, '').replace(/[^a-z0-9]+/g, '').slice(0, 20);
-      updateSlugPreview();
-    });
-    updateSlugPreview();
 
     // Workspace Finder Modal
     const wsModal = document.getElementById('wsFinderModal');
@@ -790,32 +665,10 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
       if (target) window.location.href = target;
     });
 
-    // Stage controller (Step 1: Lead Submission -> Admin Approval -> Step 2 Auto-Filled Signup Form)
-    const setStepperState = (step) => {
-      const s1 = document.getElementById('flowStep1');
-      const s2 = document.getElementById('flowStep2');
-      const s3 = document.getElementById('flowStep3');
-      [s1, s2, s3].forEach(el => el?.classList.remove('active', 'done'));
-      if (step === 1) {
-        s1?.classList.add('active');
-      } else if (step === 2) {
-        s1?.classList.add('done');
-        s2?.classList.add('active');
-      } else if (step === 3) {
-        s1?.classList.add('done');
-        s2?.classList.add('done');
-        s3?.classList.add('active');
-      } else if (step === 4) {
-        s1?.classList.add('done');
-        s2?.classList.add('done');
-        s3?.classList.add('done');
-      }
-    };
-
+    // Public Registration Status & Polling
     const stopStatusPoll = () => {
       if (_pollTimer) { clearInterval(_pollTimer); _pollTimer = null; }
     };
-
     const savePendingLocal = (obj) => {
       try { localStorage.setItem(PENDING_REG_KEY, JSON.stringify(obj)); } catch (_) {}
     };
@@ -826,96 +679,62 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
       try { localStorage.removeItem(PENDING_REG_KEY); } catch (_) {}
     };
 
-    const openApprovedSignupStage = (d, shouldScroll = false) => {
-      stopStatusPoll();
-      const s1Wrap = document.getElementById('stage1LeadWrap');
-      const s2Wrap = document.getElementById('stage2SignupWrap');
-      if (s1Wrap) s1Wrap.style.display = 'none';
-      if (s2Wrap) s2Wrap.style.display = 'block';
-      setStepperState(3);
-
-      const tokInp = document.getElementById('approvalTokenInp');
-      const regBadge = document.getElementById('approvedRegBadge');
-      if (tokInp) tokInp.value = d.approval_token || '';
-      if (regBadge) regBadge.textContent = d.reg_code || '-';
-
-      syncCycleUI(d.billing_cycle || 'monthly');
-      if (planSel && d.plan_id) planSel.value = String(d.plan_id);
-      syncSelectedCard(d.plan_id);
-      if (compInp) compInp.value = d.company_name || '';
-      if (slugInp) slugInp.value = d.desired_slug || '';
-      slugTouched = true;
-      updateSlugPreview();
-      const owInp = document.getElementById('ownerInp');
-      const phInp = document.getElementById('phoneInp');
-      const emInp = document.getElementById('emailInp');
-      if (owInp) owInp.value = d.owner_name || '';
-      if (phInp) phInp.value = d.phone || '';
-      if (emInp) emInp.value = d.email || '';
-      const passInp = document.getElementById('adminPassInp');
-      if (passInp) passInp.value = '';
-      const subBtn = document.getElementById('btnSignup');
-      if (subBtn) subBtn.style.display = '';
-      document.getElementById('signupResult').innerHTML = '';
-
-      if (shouldScroll) {
-        document.getElementById('daftar')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        setTimeout(() => passInp?.focus(), 350);
-      }
+    const apiStatusCheck = async (params) => {
+      const qs = new URLSearchParams(params);
+      const res = await fetch(`api.php?action=saas_registration_status&${qs.toString()}`, {
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      });
+      const json = await res.json().catch(() => ({ success: false, message: 'Respons server tidak valid.' }));
+      if (!res.ok || !json.success) throw new Error(json.message || 'Gagal memeriksa status pendaftaran.');
+      return json.data;
     };
 
     const renderPendingStatusCard = (targetEl, d, phoneSnapshot = '') => {
       if (!targetEl) return;
-      if (d.status === 'approved') {
-        openApprovedSignupStage(d, true);
-        return;
-      }
       if (d.status === 'completed') {
         stopStatusPoll();
         clearPendingLocal();
-        setStepperState(4);
         const wUrl = d.subdomain_url || d.preview_url || ('./?tenant=' + encodeURIComponent(d.slug || d.desired_slug || ''));
         targetEl.innerHTML = `
           <div class="ok-box">
-            <div style="font-weight:800;font-size:15px;color:var(--emerald);margin-bottom:4px;">✅ Workspace ${escHtml(d.company_name)} Sudah Aktif!</div>
-            <div style="font-size:12.5px;color:#334155;margin-bottom:10px;">Pengajuan <code class="mono">${escHtml(d.reg_code)}</code> telah selesai diaktifkan menjadi workspace.</div>
-            <a class="btn btn-primary btn-sm" href="${escHtml(wUrl)}">🚀 Masuk ke Workspace (${escHtml(d.slug || d.desired_slug)}) →</a>
+            <div style="font-weight:800;font-size:15px;color:var(--emerald);margin-bottom:4px;">✅ Akun Billing ISP ${escHtml(d.company_name)} Sudah Aktif!</div>
+            <div style="font-size:12.5px;color:#334155;margin-bottom:10px;">Pendaftaran <code class="mono">${escHtml(d.reg_code)}</code> telah diaktifkan. Klik tombol di bawah untuk membuka halaman login aplikasi ISP Anda.</div>
+            <a class="btn btn-primary btn-sm" href="${escHtml(wUrl)}">🚀 Buka Aplikasi (${escHtml(d.slug || d.desired_slug)}) →</a>
           </div>`;
         return;
       }
       if (d.status === 'rejected') {
         stopStatusPoll();
-        setStepperState(1);
         targetEl.innerHTML = `
           <div style="margin-top:14px;padding:14px;border-radius:12px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:13px;">
-            <div style="font-weight:800;margin-bottom:4px;">✕ Pengajuan ${escHtml(d.reg_code)} Ditolak Admin Owner</div>
-            <div>Alasan: ${escHtml(d.reject_reason || 'Hubungi Admin Owner untuk informasi lebih lanjut.')}</div>
+            <div style="font-weight:800;margin-bottom:4px;">✕ Pendaftaran ${escHtml(d.reg_code)} Belum Disetujui</div>
+            <div>Keterangan: ${escHtml(d.reject_reason || 'Silakan hubungi tim kami via WhatsApp untuk konfirmasi data.')}</div>
           </div>`;
         return;
       }
 
-      setStepperState(2);
-      const waText = encodeURIComponent(`Halo Admin EXRadius, saya baru saja mengajukan pendaftaran ISP:\nKode: ${d.reg_code}\nISP: ${d.company_name}\nSubdomain: ${d.desired_slug}\nMohon bantuannya untuk persetujuan aktivasi. Terima kasih.`);
+      const waText = encodeURIComponent(`Halo Tim EXRadius, saya baru saja mendaftar layanan EXRadius Cloud:\nKode: ${d.reg_code}\nISP: ${d.company_name}\nSubdomain: ${d.desired_slug}\nMohon bantuannya untuk verifikasi & aktivasi akun. Terima kasih.`);
       const waBtn = adminWaBase
-        ? `<a class="btn btn-emerald btn-sm" href="${adminWaBase}?text=${waText}" target="_blank" rel="noopener">💬 Konfirmasi Admin via WA</a>`
+        ? `<a class="btn btn-emerald btn-sm" href="${adminWaBase}?text=${waText}" target="_blank" rel="noopener">💬 Konfirmasi ke WhatsApp Sales</a>`
         : '';
+      const isAppr = d.status === 'approved';
       targetEl.innerHTML = `
         <div class="pending-box" id="leadPendingBox">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-            <span style="font-weight:800;font-size:14px;color:#9a3412;">⏳ Menunggu Persetujuan Admin Owner</span>
+            <span style="font-weight:800;font-size:14px;color:#9a3412;">${isAppr ? '⚡ Sedang Menyiapkan Akun Anda' : '✅ Pendaftaran Diterima • Dalam Antrean Verifikasi'}</span>
             <code class="mono" style="padding:3px 9px;border-radius:99px;background:#fff;border:1px solid #fdba74;font-weight:800;color:#c2410c;">${escHtml(d.reg_code)}</code>
           </div>
           <div style="font-size:12.5px;color:#431407;margin-bottom:8px;">
             ISP: <b>${escHtml(d.company_name)}</b> • Subdomain: <code class="mono">${escHtml(d.desired_slug)}</code> • Paket: <b>${escHtml(d.plan_name || '-')}</b> (${d.billing_cycle === 'yearly' ? 'Tahunan' : 'Bulanan'})
           </div>
           <div style="font-size:12px;color:#7c2d12;margin-bottom:12px;">
-            🔄 Sistem memantau persetujuan otomatis setiap 8 detik. Begitu disetujui Admin Owner, form pembuatan database akan langsung terbuka dan terisi otomatis.
+            Tim kami akan segera memproses dan mengirimkan link login serta akun admin ke nomor WhatsApp Anda.
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn btn-primary btn-sm" id="btnRefreshPendingStatus">🔄 Cek Status Sekarang</button>
             <button type="button" class="btn btn-outline-dark btn-sm" id="btnCopyRegCode">📋 Salin Kode</button>
             ${waBtn}
-            <button type="button" class="btn btn-outline-dark btn-sm" id="btnResetPendingLead">Ajukan Data Baru</button>
+            <button type="button" class="btn btn-outline-dark btn-sm" id="btnResetPendingLead">Daftar Baru</button>
           </div>
         </div>
       `;
@@ -926,46 +745,29 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         stopStatusPoll();
         clearPendingLocal();
         targetEl.innerHTML = '';
-        setStepperState(1);
       });
       const triggerCheck = async () => {
         if (!d.reg_code || !phoneSnapshot) return;
         try {
           const stRes = await apiStatusCheck({ reg_code: d.reg_code, phone: phoneSnapshot });
-          if (stRes?.status && stRes.status !== 'pending') {
+          if (stRes?.status && stRes.status !== d.status) {
             renderPendingStatusCard(targetEl, stRes, phoneSnapshot);
           }
         } catch (_) {}
       };
       document.getElementById('btnRefreshPendingStatus')?.addEventListener('click', triggerCheck);
       stopStatusPoll();
-      _pollTimer = setInterval(triggerCheck, 8000);
+      _pollTimer = setInterval(triggerCheck, 10000);
     };
 
-    const apiStatusCheck = async (params) => {
-      const qs = new URLSearchParams(params);
-      const res = await fetch(`api.php?action=saas_registration_status&${qs.toString()}`, {
-        headers: { 'X-Requested-With': 'XMLHttpRequest' },
-      });
-      const json = await res.json().catch(() => ({ success: false, message: 'Respons server tidak valid.' }));
-      if (!res.ok || !json.success) throw new Error(json.message || 'Gagal memeriksa status pengajuan.');
-      return json.data;
-    };
-
-    document.getElementById('btnBackToLeadStage')?.addEventListener('click', () => {
-      document.getElementById('stage2SignupWrap').style.display = 'none';
-      document.getElementById('stage1LeadWrap').style.display = 'block';
-      setStepperState(1);
-    });
-
-    // Step 1 Submit (Pre-Registration Request)
+    // Public Lead Form Submit
     document.getElementById('saasLeadForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = document.getElementById('btnLeadSubmit');
       const box = document.getElementById('leadResult');
       const payload = Object.fromEntries(new FormData(e.target).entries());
       btn.disabled = true;
-      btn.textContent = 'Mengirim pengajuan ke Admin Owner...';
+      btn.textContent = 'Mengirim pendaftaran...';
       try {
         const res = await fetch('api.php?action=saas_registration_submit', {
           method: 'POST',
@@ -973,7 +775,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
           body: JSON.stringify(payload),
         });
         const json = await res.json().catch(() => ({ success: false, message: 'Respons server tidak valid.' }));
-        if (!res.ok || !json.success) throw new Error(json.message || 'Gagal mengirim pengajuan.');
+        if (!res.ok || !json.success) throw new Error(json.message || 'Gagal mengirim pendaftaran.');
         const d = json.data;
         savePendingLocal({ reg_code: d.reg_code, phone: payload.phone });
         const lkCode = document.getElementById('lookupRegCode');
@@ -981,11 +783,16 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         if (lkCode) lkCode.value = d.reg_code || '';
         if (lkPhone) lkPhone.value = payload.phone || '';
         renderPendingStatusCard(box, d, payload.phone || '');
+        e.target.reset();
+        leadSlugTouched = false;
+        syncCycleUI(activeCycle);
+        syncSelectedCard(leadPlanSel?.value);
+        updateLeadSlugPreview();
       } catch (err) {
-        box.innerHTML = `<div style="margin-top:14px;padding:12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:13px;">✕ ${escHtml(err?.message || 'Gagal mengirim pengajuan.')}</div>`;
+        box.innerHTML = `<div style="margin-top:14px;padding:12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:13px;">✕ ${escHtml(err?.message || 'Gagal mengirim pendaftaran.')}</div>`;
       } finally {
         btn.disabled = false;
-        btn.textContent = '📨 Kirim Pengajuan untuk Persetujuan Admin Owner';
+        btn.textContent = '📨 Kirim Pendaftaran Sekarang';
       }
     });
 
@@ -1000,38 +807,17 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
       try {
         const d = await apiStatusCheck({ reg_code: fd.reg_code || '', phone: fd.phone || '' });
         savePendingLocal({ reg_code: d.reg_code, phone: fd.phone || '' });
-        if (d.status === 'approved') {
-          box.innerHTML = '';
-          openApprovedSignupStage(d, true);
-        } else {
-          renderPendingStatusCard(box, d, fd.phone || '');
-        }
+        renderPendingStatusCard(box, d, fd.phone || '');
       } catch (err) {
-        box.innerHTML = `<div style="padding:10px 12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:12.5px;">✕ ${escHtml(err?.message || 'Pengajuan tidak ditemukan.')}</div>`;
+        box.innerHTML = `<div style="padding:10px 12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:12.5px;">✕ ${escHtml(err?.message || 'Pendaftaran tidak ditemukan.')}</div>`;
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Cek & Lanjutkan →';
+        btn.textContent = 'Cek Status →';
       }
     });
 
-    // Auto-resume from ?reg_token= URL or saved localStorage pending registration
+    // Restore pending status automatically on reload if saved
     (async () => {
-      const urlTok = new URLSearchParams(window.location.search).get('reg_token') || '';
-      if (urlTok) {
-        try {
-          const d = await apiStatusCheck({ token: urlTok });
-          if (d.status === 'approved') {
-            openApprovedSignupStage(d, true);
-          } else {
-            renderPendingStatusCard(document.getElementById('leadResult'), d);
-            document.getElementById('daftar')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }
-          return;
-        } catch (err) {
-          document.getElementById('leadResult').innerHTML = `<div style="margin-top:14px;padding:12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:13px;">✕ ${escHtml(err?.message || 'Link persetujuan tidak valid.')}</div>`;
-          return;
-        }
-      }
       const saved = loadPendingLocal();
       if (saved && saved.reg_code && saved.phone) {
         const lkCode = document.getElementById('lookupRegCode');
@@ -1040,9 +826,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         if (lkPhone) lkPhone.value = saved.phone;
         try {
           const d = await apiStatusCheck({ reg_code: saved.reg_code, phone: saved.phone });
-          if (d.status === 'approved') {
-            openApprovedSignupStage(d, false);
-          } else if (d.status === 'pending') {
+          if (d.status === 'pending' || d.status === 'approved') {
             renderPendingStatusCard(document.getElementById('leadResult'), d, saved.phone);
           } else if (d.status === 'completed') {
             clearPendingLocal();
@@ -1050,93 +834,6 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         } catch (_) {}
       }
     })();
-
-    // Step 2: Public Approved Workspace Provisioning Submit
-    document.getElementById('saasSignupForm')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const btn = document.getElementById('btnSignup');
-      const box = document.getElementById('signupResult');
-      const payload = Object.fromEntries(new FormData(e.target).entries());
-      const credsSnapshot = {
-        user: String(payload.admin_username || 'admin'),
-        pass: String(payload.admin_password || ''),
-      };
-      btn.disabled = true;
-      btn.textContent = 'Menyiapkan database & subdomain penyewa...';
-      const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ac ? setTimeout(() => ac.abort(), 30000) : null;
-      try {
-        const res = await fetch('api.php?action=saas_public_register', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-          body: JSON.stringify(payload),
-          ...(ac ? { signal: ac.signal } : {}),
-        });
-        const json = await res.json().catch(() => ({ success: false, message: 'Respons server tidak valid.' }));
-        if (!res.ok || !json.success) throw new Error(json.message || 'Gagal mendaftar.');
-        const d = json.data;
-        clearPendingLocal();
-        setStepperState(4);
-        const mainUrl = (d.fqdn && d.subdomain_url) ? d.subdomain_url : d.preview_url;
-        const dnsNote = d.dns_status === 'provisioned'
-          ? '✅ Record DNS subdomain otomatis dibuat via API penyedia domain.'
-          : (d.dns_status === 'wildcard_ready'
-            ? '⚡ Subdomain Wildcard (*.domain) langsung aktif otomatis.'
-            : (d.dns_status === 'failed'
-              ? `⚠ Auto-DNS gagal (${escHtml(d.dns_error || 'cek API')}), gunakan link alternatif di bawah.`
-              : '🔗 Workspace siap digunakan — klik tombol di bawah untuk login.'));
-        box.innerHTML = `
-          <div class="ok-box">
-            <div style="font-weight:800;font-size:16px;color:var(--emerald);margin-bottom:6px;">✅ Workspace ${escHtml(d.company_name)} Siap Digunakan!</div>
-            <div style="font-size:13px;margin-bottom:8px;">
-              Alamat Subdomain: <code class="mono">${escHtml(d.fqdn || (d.slug + ' (preview)'))}</code> • Database: <code class="mono">${escHtml(d.db_name)}</code> • Trial hingga: <b>${escHtml(d.expires_at)}</b>
-            </div>
-            <div style="padding:10px 12px;border-radius:10px;background:#fff;border:1px solid var(--border);margin-bottom:10px;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-              <div class="mono">
-                Username: <b>${escHtml(credsSnapshot.user)}</b> • Password: <b id="resCredPass" data-masked="1">••••••</b>
-              </div>
-              <div style="display:flex;gap:6px;">
-                <button type="button" class="btn btn-outline-dark btn-sm" id="btnToggleCredPass">👁 Lihat</button>
-                <button type="button" class="btn btn-outline-dark btn-sm" id="btnCopyCreds">📋 Salin Data Login</button>
-              </div>
-            </div>
-            <div style="font-size:12px;color:#334155;margin-bottom:12px;">${dnsNote}</div>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;">
-              <a class="btn btn-primary" href="${escHtml(mainUrl)}">🚀 Buka ${escHtml(d.fqdn ? d.fqdn : 'Workspace Penyewa')} →</a>
-              ${d.fqdn && d.preview_url ? `<a class="btn btn-outline-dark" href="${escHtml(d.preview_url)}">Link Alternatif (?tenant=${escHtml(d.slug)})</a>` : ''}
-            </div>
-          </div>
-        `;
-        const passEl = document.getElementById('resCredPass');
-        document.getElementById('btnToggleCredPass')?.addEventListener('click', (ev) => {
-          if (!passEl) return;
-          const isMasked = passEl.getAttribute('data-masked') === '1';
-          passEl.textContent = isMasked ? credsSnapshot.pass : '••••••';
-          passEl.setAttribute('data-masked', isMasked ? '0' : '1');
-          ev.target.textContent = isMasked ? '🙈 Sembunyi' : '👁 Lihat';
-        });
-        document.getElementById('btnCopyCreds')?.addEventListener('click', async (ev) => {
-          const txt = `Workspace EXRadius: ${d.company_name}\nURL: ${mainUrl}\nUsername: ${credsSnapshot.user}\nPassword: ${credsSnapshot.pass}`;
-          try {
-            await navigator.clipboard.writeText(txt);
-            ev.target.textContent = '✓ Tersalin';
-          } catch (_) {
-            ev.target.textContent = 'Salin Manual';
-          }
-        });
-        e.target.reset();
-        const tokReset = document.getElementById('approvalTokenInp');
-        if (tokReset) tokReset.value = '';
-        btn.style.display = 'none';
-      } catch (err) {
-        const msg = err?.name === 'AbortError' ? 'Waktu tunggu habis (30 detik). Silakan periksa daftar penyewa atau coba lagi.' : (err?.message || 'Gagal mendaftar.');
-        box.innerHTML = `<div style="margin-top:14px;padding:12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:13px;">✕ ${escHtml(msg)}</div>`;
-      } finally {
-        if (timer) clearTimeout(timer);
-        btn.disabled = false;
-        btn.textContent = '⚡ Buat Database & Mulai Trial Gratis';
-      }
-    });
   </script>
 </body>
 </html>

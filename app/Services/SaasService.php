@@ -2811,9 +2811,85 @@ FR;
         $cycle = in_array((string) ($in['billing_cycle'] ?? $row['billing_cycle']), ['monthly', 'yearly'], true)
             ? (string) ($in['billing_cycle'] ?? $row['billing_cycle'])
             : (string) $row['billing_cycle'];
-        $desiredSlug = trim((string) ($in['desired_slug'] ?? $row['desired_slug']));
+        $desiredSlug = trim((string) ($in['slug'] ?? ($in['desired_slug'] ?? $row['desired_slug'])));
         $cleanSlug = $this->validateCandidateSlug($desiredSlug, $id);
         $now = date('Y-m-d H:i:s');
+
+        if (!empty($in['provision_now'])) {
+            $prevStatus = (string) ($row['status'] ?? 'pending');
+            $locked = $this->landlord->execute(
+                "UPDATE saas_registrations SET status = 'completing', updated_at = :now WHERE id = :id AND status IN ('pending', 'approved', 'rejected')",
+                [':now' => $now, ':id' => $id]
+            );
+            if ($locked !== 1) {
+                throw new \InvalidArgumentException('Pengajuan sedang diproses atau sudah diaktifkan.');
+            }
+
+            try {
+                $company = trim((string) ($in['company_name'] ?? '')) ?: (string) $row['company_name'];
+                $owner = trim((string) ($in['owner_name'] ?? '')) ?: (string) $row['owner_name'];
+                $phone = trim((string) ($in['phone'] ?? '')) ?: (string) $row['phone'];
+                $email = array_key_exists('email', $in) ? trim((string) $in['email']) : (string) ($row['email'] ?? '');
+                $adminUser = trim((string) ($in['admin_username'] ?? 'admin')) ?: 'admin';
+                $adminPass = (string) ($in['admin_password'] ?? '');
+                $initStatus = in_array((string) ($in['status'] ?? 'trial'), ['trial', 'active'], true)
+                    ? (string) ($in['status'] ?? 'trial')
+                    : 'trial';
+
+                $res = $this->saveTenant([
+                    'id' => 0,
+                    'plan_id' => $planId,
+                    'billing_cycle' => $cycle,
+                    'company_name' => $company,
+                    'slug' => $cleanSlug,
+                    'owner_name' => $owner,
+                    'phone' => $phone,
+                    'email' => $email,
+                    'admin_username' => $adminUser,
+                    'admin_password' => $adminPass,
+                    'status' => $initStatus,
+                    'create_invoice' => !empty($in['create_invoice']),
+                    'mark_paid' => !empty($in['mark_paid']),
+                    'notes' => trim("Dari pengajuan {$row['reg_code']} (disetujui {$reviewer})"),
+                ]);
+
+                $doneAt = date('Y-m-d H:i:s');
+                $this->landlord->update('saas_registrations', [
+                    'plan_id' => $planId,
+                    'billing_cycle' => $cycle,
+                    'company_name' => $company,
+                    'desired_slug' => $res['slug'],
+                    'owner_name' => $owner,
+                    'phone' => $phone,
+                    'email' => $email,
+                    'status' => 'completed',
+                    'reject_reason' => '',
+                    'reviewed_by' => $reviewer,
+                    'reviewed_at' => $doneAt,
+                    'approved_tenant_id' => (int) $res['id'],
+                    'completed_at' => $doneAt,
+                    'updated_at' => $doneAt,
+                ], 'id = :id', [':id' => $id]);
+
+                return array_merge($res, [
+                    'reg_code' => $row['reg_code'],
+                    'reg_status' => 'completed',
+                    'plan_id' => $planId,
+                    'plan_name' => $plan['name'],
+                    'billing_cycle' => $cycle,
+                    'owner_name' => $owner,
+                    'phone' => $phone,
+                    'email' => $email,
+                    'message' => "Pengajuan {$row['reg_code']} disetujui & workspace '{$res['slug']}' berhasil diaktifkan!",
+                ]);
+            } catch (\Throwable $e) {
+                $this->landlord->update('saas_registrations', [
+                    'status' => in_array($prevStatus, ['pending', 'approved', 'rejected'], true) ? $prevStatus : 'pending',
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ], 'id = :id', [':id' => $id]);
+                throw $e;
+            }
+        }
 
         $this->landlord->update('saas_registrations', [
             'plan_id' => $planId,
