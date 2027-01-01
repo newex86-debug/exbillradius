@@ -155,8 +155,8 @@ class SaasController
             $in = Response::input();
             $id = (int) ($in['id'] ?? 0);
             $res = $this->saas->rejectManualTransfer($id, (string) ($in['reason'] ?? ''));
-            $this->auth->audit((int) $actor['id'], $actor['full_name'], 'SAAS_INVOICE_REJECT', "Menolak bukti transfer tagihan SaaS #{$id}");
-            Response::ok($res, 'Bukti transfer ditolak. Tenant diminta mengunggah ulang.');
+            $this->auth->audit((int) $actor['id'], $actor['full_name'], 'SAAS_INVOICE_REJECT', "Menolak konfirmasi transfer tagihan SaaS #{$id}");
+            Response::ok($res, 'Konfirmasi transfer ditolak. Tenant diminta mengirim ulang konfirmasi.');
         } catch (\Throwable $e) {
             Response::error($e->getMessage(), 400);
         }
@@ -349,8 +349,8 @@ class SaasController
             $in = Response::input();
             $invId = (int) ($in['invoice_id'] ?? 0);
             $res = $this->saas->submitTenantManualTransfer($invId, $in);
-            $this->auth->audit((int) $actor['id'], $actor['full_name'], 'SAAS_TENANT_MANUAL_TRF', $res['message'] ?? "Upload bukti transfer #{$invId}");
-            Response::ok($res, $res['message'] ?? 'Bukti transfer berhasil diunggah.');
+            $this->auth->audit((int) $actor['id'], $actor['full_name'], 'SAAS_TENANT_MANUAL_TRF', $res['message'] ?? "Konfirmasi transfer #{$invId}");
+            Response::ok($res, $res['message'] ?? 'Konfirmasi transfer berhasil dikirim.');
         } catch (\InvalidArgumentException $e) {
             Response::error($e->getMessage(), 422);
         } catch (\Throwable $e) {

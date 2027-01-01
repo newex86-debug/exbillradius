@@ -497,87 +497,6 @@ class ResellerService
         ];
     }
 
-    private function saveTopupProofImage(int $resellerId, ?array $uploadedFile = null, string $dataUri = ''): array
-    {
-        $maxBytes = 5 * 1024 * 1024;
-        $binary = '';
-        $hasMultipart = is_array($uploadedFile) && isset($uploadedFile['tmp_name']) && (string) $uploadedFile['tmp_name'] !== '';
-
-        if ($hasMultipart) {
-            if ((int) ($uploadedFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-                throw new \InvalidArgumentException('Gagal mengunggah file bukti transfer. Pastikan ukuran file <= 5 MB.');
-            }
-            if ((int) ($uploadedFile['size'] ?? 0) > $maxBytes) {
-                throw new \InvalidArgumentException('Ukuran foto bukti transfer melebihi batas maksimal 5 MB.');
-            }
-            $tmp = (string) $uploadedFile['tmp_name'];
-            if (!is_uploaded_file($tmp) && !is_file($tmp)) {
-                throw new \InvalidArgumentException('File upload bukti transfer tidak valid.');
-            }
-            $binary = (string) file_get_contents($tmp);
-        } elseif (trim($dataUri) !== '') {
-            $rawUri = trim($dataUri);
-            if (!preg_match('#^data:image/([a-zA-Z0-9.+-]+);base64,(.+)$#s', $rawUri, $m)) {
-                throw new \InvalidArgumentException('Format gambar bukti transfer harus berupa JPG, PNG, atau WEBP.');
-            }
-            $decoded = base64_decode($m[2], true);
-            if ($decoded === false) {
-                throw new \InvalidArgumentException('Dekode gambar bukti transfer gagal.');
-            }
-            if (strlen($decoded) > $maxBytes) {
-                throw new \InvalidArgumentException('Ukuran foto bukti transfer melebihi batas maksimal 5 MB.');
-            }
-            $binary = $decoded;
-        } else {
-            throw new \InvalidArgumentException('Wajib melampirkan foto / screenshot bukti transfer sebelum mengirim pengajuan top-up.');
-        }
-
-        if (strlen($binary) < 64) {
-            throw new \InvalidArgumentException('File bukti transfer kosong atau rusak.');
-        }
-        $imgInfo = @getimagesizefromstring($binary);
-        $mime = is_array($imgInfo) ? (string) ($imgInfo['mime'] ?? '') : '';
-        $ext = match ($mime) {
-            'image/jpeg' => 'jpg',
-            'image/png'  => 'png',
-            'image/webp' => 'webp',
-            default      => '',
-        };
-        if ($ext === '') {
-            throw new \InvalidArgumentException('Format file bukti transfer harus berupa foto JPG, PNG, atau WEBP.');
-        }
-
-        $rootDir = dirname(__DIR__, 2);
-        $relDir = 'uploads/reseller_topup_proofs';
-        $fileName = 'topup_' . $resellerId . '_' . date('YmdHis') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
-        $relPath = $relDir . '/' . $fileName;
-
-        $absDirs = [$rootDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relDir)];
-        if (is_dir($rootDir . DIRECTORY_SEPARATOR . 'public')) {
-            $absDirs[] = $rootDir . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relDir);
-        }
-
-        $writtenPaths = [];
-        foreach ($absDirs as $dir) {
-            if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
-                foreach ($writtenPaths as $wp) {
-                    @unlink($wp);
-                }
-                throw new \RuntimeException('Gagal menyiapkan direktori penyimpanan bukti transfer.');
-            }
-            $absPath = $dir . DIRECTORY_SEPARATOR . $fileName;
-            if (file_put_contents($absPath, $binary) === false) {
-                foreach ($writtenPaths as $wp) {
-                    @unlink($wp);
-                }
-                throw new \RuntimeException('Gagal menyimpan foto bukti transfer.');
-            }
-            $writtenPaths[] = $absPath;
-        }
-
-        return ['rel_path' => $relPath, 'abs_paths' => $writtenPaths];
-    }
-
     public function createTopupRequest(int $resellerId, float $amount, string $bankChannel, string $senderName, string $note = '', ?array $uploadedProof = null, string $proofDataUri = ''): array
     {
         $r = $this->db->queryOne('SELECT * FROM resellers WHERE id = :id', [':id' => $resellerId]);
@@ -587,6 +506,11 @@ class ResellerService
         $amount = round($amount, 2);
         if ($amount < 10000) {
             throw new \InvalidArgumentException('Minimal pengajuan top-up deposit adalah Rp 10.000.');
+        }
+        $senderClean = trim($senderName);
+        $channelClean = trim($bankChannel);
+        if ($senderClean === '' || $channelClean === '') {
+            throw new \InvalidArgumentException('Rekening tujuan dan nama pengirim wajib diisi.');
         }
         $minFirst = (float) ($r['min_first_topup'] ?? 0);
         if ($minFirst > 0 && (float) ($r['balance'] ?? 0) <= 0) {
@@ -598,31 +522,22 @@ class ResellerService
                 throw new \InvalidArgumentException('Top-up pertama akun ini wajib minimal Rp ' . number_format($minFirst, 0, ',', '.') . '.');
             }
         }
-        $savedProof = $this->saveTopupProofImage($resellerId, $uploadedProof, $proofDataUri);
-        $proofUrl = $savedProof['rel_path'];
 
         $ym = date('Ym');
         $seq = ((int) ($this->db->queryOne('SELECT COALESCE(MAX(id), 0) AS m FROM reseller_topup_requests')['m'] ?? 0)) + 1;
         $reqNo = "TOP/{$ym}/" . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
-        try {
-            $id = $this->db->insert('reseller_topup_requests', [
-                'request_no' => $reqNo,
-                'reseller_id' => $resellerId,
-                'amount' => $amount,
-                'bank_channel' => mb_substr(trim($bankChannel) ?: 'Transfer Bank ISP', 0, 120),
-                'sender_name' => mb_substr(trim($senderName) ?: $r['owner_name'], 0, 120),
-                'transfer_note' => mb_substr(trim($note), 0, 250),
-                'proof_url' => $proofUrl,
-                'status' => 'pending',
-                'created_at' => date('Y-m-d H:i:s'),
-            ]);
-        } catch (\Throwable $e) {
-            foreach ($savedProof['abs_paths'] as $wp) {
-                @unlink($wp);
-            }
-            throw $e;
-        }
-        return ['id' => $id, 'request_no' => $reqNo, 'amount' => $amount, 'proof_url' => $proofUrl, 'status' => 'pending'];
+        $id = $this->db->insert('reseller_topup_requests', [
+            'request_no' => $reqNo,
+            'reseller_id' => $resellerId,
+            'amount' => $amount,
+            'bank_channel' => mb_substr($channelClean ?: 'Transfer Bank ISP', 0, 120),
+            'sender_name' => mb_substr($senderClean ?: $r['owner_name'], 0, 120),
+            'transfer_note' => mb_substr(trim($note), 0, 250),
+            'proof_url' => '',
+            'status' => 'pending',
+            'created_at' => date('Y-m-d H:i:s'),
+        ]);
+        return ['id' => $id, 'request_no' => $reqNo, 'amount' => $amount, 'proof_url' => '', 'status' => 'pending'];
     }
 
     public function reviewTopupRequest(int $requestId, string $decision, array $actor, ?int $popScope = null, string $rejectReason = ''): array

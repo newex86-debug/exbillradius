@@ -1866,8 +1866,7 @@ class OperationsController
             Response::error('Sesi Portal Pelanggan berakhir. Silakan login kembali.', 401);
         }
 
-        $isMultipart = !empty($_FILES['proof']);
-        $in = $isMultipart ? $_POST : Response::input();
+        $in = !empty($_POST) ? $_POST : Response::input();
         $invId = (int) ($in['invoice_id'] ?? 0);
         if ($invId <= 0) {
             Response::error('Pilih invoice yang ingin dikonfirmasi.', 422);
@@ -1888,88 +1887,37 @@ class OperationsController
 
         $amount = isset($in['amount']) && (float) $in['amount'] > 0 ? (float) $in['amount'] : null;
         $method = trim((string) ($in['method'] ?? 'Transfer Bank')) ?: 'Transfer Bank';
-        $senderName = trim((string) ($in['sender_name'] ?? ($inv['full_name'] ?? 'Pelanggan')));
+        $senderName = trim((string) ($in['sender_name'] ?? ''));
         $transferBank = trim((string) ($in['transfer_bank'] ?? ''));
+        $refNo = trim((string) ($in['payment_ref'] ?? ''));
         $notes = trim((string) ($in['notes'] ?? ''));
-
-        $binary = '';
-        $maxBytes = 5 * 1024 * 1024; // 5 MB
-        if ($isMultipart && isset($_FILES['proof']['tmp_name']) && is_uploaded_file($_FILES['proof']['tmp_name'])) {
-            if ((int) ($_FILES['proof']['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
-                Response::error('Gagal mengunggah file bukti transfer.', 400);
-            }
-            if ((int) ($_FILES['proof']['size'] ?? 0) > $maxBytes) {
-                Response::error('Ukuran foto bukti transfer melebihi batas maksimal 5 MB.', 400);
-            }
-            $binary = (string) file_get_contents($_FILES['proof']['tmp_name']);
-        } elseif (!empty($in['data_uri'])) {
-            $rawUri = trim((string) $in['data_uri']);
-            if (!preg_match('#^data:image/([a-zA-Z0-9.+-]+);base64,(.+)$#s', $rawUri, $m)) {
-                Response::error('Format gambar bukti transfer tidak valid.', 400);
-            }
-            $decoded = base64_decode($m[2], true);
-            if ($decoded === false) {
-                Response::error('Dekode gambar bukti transfer gagal.', 400);
-            }
-            if (strlen($decoded) > $maxBytes) {
-                Response::error('Ukuran foto bukti transfer melebihi batas maksimal 5 MB.', 400);
-            }
-            $binary = $decoded;
-        } else {
-            Response::error('Lampirkan foto / screenshot bukti transfer terlebih dahulu.', 422);
+        if ($transferBank === '' || $senderName === '') {
+            Response::error('Bank / E-Wallet pengirim dan Nama pengirim rekening wajib diisi.', 422);
         }
 
-        if (strlen($binary) < 64) {
-            Response::error('File bukti transfer kosong atau rusak.', 400);
-        }
-        $imgInfo = @getimagesizefromstring($binary);
-        $mime = is_array($imgInfo) ? (string) ($imgInfo['mime'] ?? '') : '';
-        $ext = match ($mime) {
-            'image/jpeg' => 'jpg',
-            'image/png'  => 'png',
-            'image/webp' => 'webp',
-            default      => '',
-        };
-        if ($ext === '') {
-            Response::error('Format file harus berupa foto JPG, PNG, atau WEBP.', 400);
-        }
-
-        $relDir = 'uploads/payment_proofs';
-        $absDir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relDir);
-        if (!is_dir($absDir) && !@mkdir($absDir, 0755, true) && !is_dir($absDir)) {
-            Response::error('Gagal menyiapkan direktori penyimpanan bukti transfer.', 500);
-        }
-        $fileName = 'proof_' . $cid . '_' . $invId . '_' . date('YmdHis') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
-        $absPath = $absDir . DIRECTORY_SEPARATOR . $fileName;
-        $relPath = $relDir . '/' . $fileName;
-        if (file_put_contents($absPath, $binary) === false) {
-            Response::error('Gagal menyimpan file bukti transfer.', 500);
-        }
-
-        $fullNotes = $notes ?: ("Upload bukti transfer {$transferBank}" . ($senderName ? " a.n {$senderName}" : ''));
+        $fullNotes = $notes ?: ("Konfirmasi transfer {$transferBank} a.n {$senderName}" . ($refNo !== '' ? " (Ref: {$refNo})" : ''));
         try {
             $res = $this->billing->payInvoice(
                 $invId,
                 $method,
-                'Client Area (Upload Bukti)',
-                'Client Area',
+                'Client Area (Konfirmasi)',
+                $refNo !== '' ? mb_substr($refNo, 0, 100) : 'Client Area',
                 $fullNotes,
                 null,
                 $amount,
                 'pending',
                 [
                     'source_type'   => 'client_area',
-                    'proof_url'     => $relPath,
+                    'proof_url'     => '',
                     'sender_name'   => $senderName,
                     'transfer_bank' => $transferBank,
                 ]
             );
         } catch (\Throwable $e) {
-            @unlink($absPath);
             Response::error($e->getMessage(), 422);
         }
 
-        Response::ok($res, "Bukti transfer {$res['receipt_no']} sebesar Rp " . number_format((float) $res['amount'], 0, ',', '.') . ' berhasil dikirim dan menunggu validasi Admin!');
+        Response::ok($res, "Konfirmasi transfer {$res['receipt_no']} sebesar Rp " . number_format((float) $res['amount'], 0, ',', '.') . ' berhasil dikirim dan menunggu validasi Admin!');
     }
 
     public function portalCreateTicket(): never

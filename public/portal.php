@@ -227,7 +227,7 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
                           ${i.status !== 'paid'
                             ? `<div style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
                                 ${claimable > 0.01 ? `<button class="btn btn-primary btn-sm" onclick="Portal.openCheckout(${i.id}, '${esc(i.invoice_no)}', ${claimable})">Bayar QRIS / VA</button>
-                                <button class="btn btn-ghost btn-sm" style="border-color:rgba(16,185,129,0.45);color:var(--emerald);" onclick="Portal.openUploadProof(${i.id}, '${esc(i.invoice_no)}', ${claimable})">📤 Upload Bukti</button>` : '<span class="badge badge-warning">Menunggu Validasi</span>'}
+                                <button class="btn btn-ghost btn-sm" style="border-color:rgba(16,185,129,0.45);color:var(--emerald);" onclick="Portal.openUploadProof(${i.id}, '${esc(i.invoice_no)}', ${claimable})">🏦 Konfirmasi Transfer</button>` : '<span class="badge badge-warning">Menunggu Validasi</span>'}
                                </div>`
                             : `<a class="btn btn-ghost btn-sm" href="print.php?type=invoice&invoice_id=${i.id}" target="_blank">Unduh Kuitansi A4</a>`
                           }
@@ -242,7 +242,7 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
             ${submissions.length ? `
             <div class="card" style="margin-bottom:20px;">
               <div class="card-header">
-                <div><h3 class="card-title">Riwayat Pembayaran &amp; Bukti Transfer (${submissions.length})</h3><div class="card-subtitle">Status verifikasi bukti transfer Client Area maupun pembayaran kolektor / gateway</div></div>
+                <div><h3 class="card-title">Riwayat Pembayaran &amp; Konfirmasi Transfer (${submissions.length})</h3><div class="card-subtitle">Status verifikasi konfirmasi transfer Client Area maupun pembayaran kolektor / gateway</div></div>
               </div>
               <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;">
                 ${submissions.map(pm => {
@@ -261,8 +261,8 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
                         <span class="text-muted" style="font-size:11px;">${esc(pm.method)}</span>
                       </div>
                       <div class="text-muted" style="font-size:11px;margin-top:4px;">Invoice ${esc(pm.invoice_no)} • ${esc(pm.paid_at)}</div>
+                      ${pm.transfer_bank || pm.sender_name ? `<div class="text-muted" style="font-size:11px;margin-top:3px;">${pm.transfer_bank ? `Bank: <b>${esc(pm.transfer_bank)}</b>` : ''}${pm.sender_name ? ` • Pengirim: <b>${esc(pm.sender_name)}</b>` : ''}</div>` : ''}
                       ${vst === 'cancelled' && pm.cancel_reason ? `<div style="font-size:11px;color:var(--rose);margin-top:4px;">Alasan: ${esc(pm.cancel_reason)}</div>` : ''}
-                      ${pm.proof_url ? `<div style="margin-top:6px;"><a class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;" href="${esc(pm.proof_url)}" target="_blank">📷 Lihat Bukti Transfer</a></div>` : ''}
                     </div>`;
                 }).join('')}
               </div>
@@ -398,7 +398,7 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
           <div class="modal-backdrop" id="pModalBg">
             <div class="modal-box" style="max-width:500px;">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-                <h3 style="margin:0;">📤 Upload Bukti Transfer — ${esc(invoiceNo)}</h3>
+                <h3 style="margin:0;">🏦 Konfirmasi Transfer Manual — ${esc(invoiceNo)}</h3>
                 <button class="btn btn-ghost btn-icon" onclick="Portal.closeModal()">✕</button>
               </div>
               ${banks.length ? `
@@ -431,11 +431,8 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
                   </div>
                 </div>
                 <div class="form-group">
-                  <label class="form-label">Foto / Screenshot Bukti Transfer (JPG/PNG/WEBP, Maks 5MB) *</label>
-                  <input id="portalProofFile" type="file" name="proof" class="input" accept="image/jpeg,image/png,image/webp" required>
-                  <div id="portalProofPreview" style="margin-top:8px;display:none;text-align:center;background:#0f172a;padding:8px;border-radius:10px;">
-                    <img id="portalProofImg" src="" alt="Preview" style="max-height:180px;max-width:100%;border-radius:6px;">
-                  </div>
+                  <label class="form-label">No. Referensi / Berita Transfer (Opsional)</label>
+                  <input class="input mono" name="payment_ref" placeholder="Misal: Kode mutasi / jam transfer">
                 </div>
                 <div class="form-group">
                   <label class="form-label">Catatan (Opsional)</label>
@@ -443,29 +440,19 @@ $favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
                 </div>
                 <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
                   <button type="button" class="btn btn-ghost" onclick="Portal.closeModal()">Batal</button>
-                  <button id="btnSubmitProof" type="submit" class="btn btn-emerald">📤 Kirim Bukti ke Admin</button>
+                  <button id="btnSubmitProof" type="submit" class="btn btn-emerald">✓ Kirim Konfirmasi ke Admin</button>
                 </div>
               </form>
             </div>
           </div>`;
-
-        document.getElementById('portalProofFile')?.addEventListener('change', (ev) => {
-          const f = ev.target.files?.[0];
-          const prev = document.getElementById('portalProofPreview');
-          const img = document.getElementById('portalProofImg');
-          if (f && prev && img) {
-            img.src = URL.createObjectURL(f);
-            prev.style.display = 'block';
-          }
-        });
 
         document.getElementById('portalProofForm')?.addEventListener('submit', async (ev) => {
           ev.preventDefault();
           const btn = document.getElementById('btnSubmitProof');
           if (btn) btn.disabled = true;
           try {
-            const fd = new FormData(ev.target);
-            const res = await api('portal_upload_proof', fd);
+            const payload = Object.fromEntries(new FormData(ev.target).entries());
+            const res = await api('portal_upload_proof', payload);
             closeModal();
             toast(res.message, 'success');
             loadDashboard();

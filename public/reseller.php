@@ -138,18 +138,15 @@ if ($ajax !== '') {
                 Response::ok($res, "Voucher {$res['code']} ditandai terjual & aktif!");
 
             case 'request_topup':
-                $isMultipart = !empty($_FILES['proof']);
-                $in = $isMultipart ? $_POST : Response::input();
+                $in = !empty($_POST) ? $_POST : Response::input();
                 $res = $resellerSvc->createTopupRequest(
                     $rid,
                     (float) ($in['amount'] ?? 0),
                     (string) ($in['bank_channel'] ?? ''),
                     (string) ($in['sender_name'] ?? $agent['owner_name']),
-                    (string) ($in['transfer_note'] ?? ''),
-                    $isMultipart ? $_FILES['proof'] : null,
-                    (string) ($in['proof_data_url'] ?? '')
+                    (string) ($in['transfer_note'] ?? '')
                 );
-                Response::ok($res, "Pengajuan Top-up {$res['request_no']} beserta bukti transfer terkirim! Menunggu verifikasi Admin Finance.");
+                Response::ok($res, "Pengajuan Top-up {$res['request_no']} berhasil terkirim! Menunggu verifikasi Admin Finance.");
 
             case 'create_pg_topup':
                 $in = Response::input();
@@ -1185,18 +1182,10 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
                   <input class="input" name="sender_name" value="${esc(a.owner_name)}" required>
                 </div>
                 <div class="form-group">
-                  <label class="form-label">Foto / Screenshot Bukti Transfer (JPG/PNG/WEBP, Maks 5 MB) *</label>
-                  <input id="ptProofFile" type="file" name="proof" class="input" accept="image/jpeg,image/png,image/webp" required>
-                  <div id="ptProofPreview" style="margin-top:8px;display:none;text-align:center;background:rgba(15,23,42,0.45);padding:8px;border-radius:10px;border:1px dashed var(--border);">
-                    <img id="ptProofImg" src="" alt="Preview Bukti Transfer" style="max-height:170px;max-width:100%;border-radius:6px;object-fit:contain;">
-                    <div id="ptProofMeta" class="text-muted mono" style="font-size:10.5px;margin-top:4px;"></div>
-                  </div>
+                  <label class="form-label">Catatan / No. Ref / Jam Transfer</label>
+                  <input class="input" name="transfer_note" placeholder="Contoh: Transfer via m-BCA jam 10:15 a.n Budi">
                 </div>
-                <div class="form-group">
-                  <label class="form-label">Catatan / Jam Transfer</label>
-                  <input class="input" name="transfer_note" placeholder="Contoh: Transfer via m-BCA jam 10:15">
-                </div>
-                <button id="ptSubmitBtn" type="submit" class="btn btn-primary" style="width:100%;height:42px;font-weight:800;">📤 Kirim Pengajuan &amp; Bukti Transfer →</button>
+                <button id="ptSubmitBtn" type="submit" class="btn btn-primary" style="width:100%;height:42px;font-weight:800;">📤 Kirim Pengajuan Top-Up →</button>
               </form>
             `}
           </div>
@@ -1242,7 +1231,7 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
                         <td class="mono" style="font-weight:800;color:var(--emerald);">${fmtRp(t.amount)}</td>
                         <td style="font-size:11px;">
                           <div>${esc(t.bank_channel || '-')}</div>
-                          ${t.proof_url ? `<button type="button" class="btn btn-ghost btn-sm" style="margin-top:3px;padding:1px 7px;font-size:10px;" onclick="openPosProofModal('${escJs(t.proof_url)}', '${escJs(t.request_no)}')">📷 Bukti TF</button>` : ''}
+                          ${t.sender_name ? `<div class="text-muted" style="font-size:10px;">a.n ${esc(t.sender_name)}</div>` : ''}
                         </td>
                         <td>
                           <span class="badge ${t.status === 'approved' ? 'badge-success' : t.status === 'rejected' ? 'badge-danger' : 'badge-warning'}">${esc(String(t.status).toUpperCase())}</span>
@@ -1298,80 +1287,21 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
 
       const manForm = document.getElementById('posTopupForm');
       if (manForm) {
-        const fileInp = document.getElementById('ptProofFile');
-        const prevBox = document.getElementById('ptProofPreview');
-        const prevImg = document.getElementById('ptProofImg');
-        const prevMeta = document.getElementById('ptProofMeta');
-
-        fileInp?.addEventListener('change', (ev) => {
-          const f = ev.target.files?.[0];
-          if (!f) {
-            if (prevBox) prevBox.style.display = 'none';
-            return;
-          }
-          if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
-            posToast('Format file harus berupa JPG, PNG, atau WEBP.', 'error');
-            ev.target.value = '';
-            if (prevBox) prevBox.style.display = 'none';
-            return;
-          }
-          if (f.size > 5 * 1024 * 1024) {
-            posToast('Ukuran bukti transfer melebihi batas maksimal 5 MB.', 'error');
-            ev.target.value = '';
-            if (prevBox) prevBox.style.display = 'none';
-            return;
-          }
-          if (prevImg && prevBox) {
-            prevImg.src = URL.createObjectURL(f);
-            prevBox.style.display = 'block';
-          }
-          if (prevMeta) {
-            prevMeta.textContent = `${f.name} (${(f.size / 1024).toFixed(0)} KB)`;
-          }
-        });
-
         manForm.addEventListener('submit', async (ev) => {
           ev.preventDefault();
-          const f = fileInp?.files?.[0];
-          if (!f) {
-            posToast('Wajib melampirkan foto / screenshot bukti transfer sebelum mengirim pengajuan!', 'error');
-            fileInp?.focus();
-            return;
-          }
           const btn = document.getElementById('ptSubmitBtn');
-          if (btn) { btn.disabled = true; btn.textContent = '⏳ Mengunggah Bukti Transfer...'; }
+          if (btn) { btn.disabled = true; btn.textContent = '⏳ Mengirim Pengajuan Top-Up...'; }
           try {
-            const fd = new FormData(ev.target);
-            const res = await posApi('request_topup', { method: 'POST', body: fd });
+            const payload = Object.fromEntries(new FormData(ev.target).entries());
+            const res = await posApi('request_topup', { method: 'POST', body: payload });
             posToast(res.message, 'success');
             await refreshPortal();
           } catch (err) {
             posToast(err.message, 'error');
-            if (btn) { btn.disabled = false; btn.textContent = '📤 Kirim Pengajuan & Bukti Transfer →'; }
+            if (btn) { btn.disabled = false; btn.textContent = '📤 Kirim Pengajuan Top-Up →'; }
           }
         });
       }
-    }
-
-    function openPosProofModal(proofUrl, reqNo) {
-      if (!proofUrl) return;
-      document.getElementById('posModalRoot').innerHTML = `
-        <div class="pos-modal-bg" onclick="if(event.target===this)closePosModal()">
-          <div class="pos-modal-card" style="max-width:560px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-              <div style="font-weight:800;font-size:15px;">📷 Bukti Transfer — ${esc(reqNo || '')}</div>
-              <button class="btn btn-ghost btn-sm" onclick="closePosModal()">✕</button>
-            </div>
-            <div style="text-align:center;background:rgba(15,23,42,0.5);padding:10px;border-radius:10px;border:1px solid var(--border);">
-              <img src="${esc(proofUrl)}" alt="Bukti Transfer" style="max-height:420px;max-width:100%;border-radius:6px;object-fit:contain;">
-            </div>
-            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
-              <a class="btn btn-ghost btn-sm" href="${esc(proofUrl)}" target="_blank">🔗 Buka Penuh</a>
-              <button class="btn btn-primary btn-sm" onclick="closePosModal()">Tutup</button>
-            </div>
-          </div>
-        </div>
-      `;
     }
 
     function selectPosPgChannel(code) {

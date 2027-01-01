@@ -1,19 +1,41 @@
 {
-    "app_version": "12.01",
+    "app_version": "12.02",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 11:11:13",
-    "fingerprint": "6e8bb631d9f0",
-    "latest_mtime": "2027-01-01 11:11:10",
+    "generated_at": "2027-01-01 11:31:42",
+    "fingerprint": "5386554576f9",
+    "latest_mtime": "2027-01-01 11:31:41",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "voucher_saldo": "v12.01",
-        "customer_billing": "v11.98",
-        "biller_ppob": "v11.98",
+        "voucher_saldo": "v12.02",
+        "customer_billing": "v11.99",
+        "biller_ppob": "v11.99",
         "cashbook_audit": "v11.99"
     },
     "commits": [
+        {
+            "hash": "1170de8",
+            "version": "",
+            "date": "2027-01-01 11:12",
+            "title": "v12.01: Audit Beli & Cetak Voucher POS (RADIUS auto-sync, password sync, prefix & duration preview)",
+            "modules": [
+                "voucher_saldo",
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Services/RadiusService.php",
+                "app/Services/ResellerService.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js"
+            ]
+        },
         {
             "hash": "24411de",
             "version": "",
@@ -287,26 +309,6 @@
                 "app/Core/QueueService.php",
                 "app/Routes/network.php",
                 "app/Services/BillingService.php"
-            ]
-        },
-        {
-            "hash": "482c0fa",
-            "version": "v11.85",
-            "date": "2026-12-31 23:35",
-            "title": "v11.85: unwrap system_hub routes to remove duplicate top tab bar",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "assets/js/app.js",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
             ]
         }
     ]

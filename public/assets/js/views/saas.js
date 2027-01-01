@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.01';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.02';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE
@@ -202,14 +202,14 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                   </div>
                   <div style="font-size:13px;font-weight:700;margin-top:4px;">${esc(i.plan_name || '-')} — <span class="mono" style="color:var(--emerald);">${fmtRp(i.amount)}</span></div>
                   <div class="text-muted" style="font-size:11.5px;">${esc(i.notes || '')}</div>
-                  ${i.reject_reason ? `<div style="font-size:11.5px;color:var(--rose);margin-top:4px;">⚠ Bukti ditolak: <b>${esc(i.reject_reason)}</b> — silakan unggah ulang atau bayar via Payment Gateway.</div>` : ''}
+                  ${i.reject_reason ? `<div style="font-size:11.5px;color:var(--rose);margin-top:4px;">⚠ Konfirmasi ditolak: <b>${esc(i.reject_reason)}</b> — silakan perbarui konfirmasi atau bayar via Payment Gateway.</div>` : ''}
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
                   ${i.status === 'unpaid' ? `
                     ${canPg ? `<button type="button" class="btn btn-primary btn-sm" onclick="Views.openTenantPayModal(${i.id}, 'pg')">💳 Bayar via Payment Gateway</button>` : ''}
-                    ${canManual ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.openTenantPayModal(${i.id}, 'manual')">🏦 Transfer Manual &amp; Upload Bukti</button>` : ''}
+                    ${canManual ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.openTenantPayModal(${i.id}, 'manual')">🏦 Transfer Manual</button>` : ''}
                   ` : `
-                    ${canManual ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.openTenantPayModal(${i.id}, 'manual')">↻ Update Bukti Transfer</button>` : '<span class="text-muted" style="font-size:11.5px;">Menunggu Verifikasi</span>'}
+                    ${canManual ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.openTenantPayModal(${i.id}, 'manual')">↻ Perbarui Konfirmasi</button>` : '<span class="text-muted" style="font-size:11.5px;">Menunggu Verifikasi</span>'}
                   `}
                 </div>
               </div>
@@ -1380,7 +1380,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
     tabBody = `
       ${Number(st.pending_verify_count || 0) > 0 ? `
         <div style="padding:10px 14px;border-radius:12px;border:1px solid rgba(245,158,11,0.45);background:rgba(245,158,11,0.08);margin-bottom:12px;font-size:12.5px;">
-          ⏳ Terdapat <b>${st.pending_verify_count} bukti transfer manual</b> dari penyewa menunggu validasi Anda untuk mengaktifkan / meng-upgrade paketnya.
+          ⏳ Terdapat <b>${st.pending_verify_count} konfirmasi transfer manual</b> dari penyewa menunggu validasi Anda untuk mengaktifkan / meng-upgrade paketnya.
         </div>
       ` : ''}
       <div class="toolbar" style="margin-bottom:12px;">
@@ -1404,12 +1404,12 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                 <td class="mono" style="font-size:11.5px;">${esc(i.due_date || '-')}</td>
                 <td>
                   ${i.status === 'pending_verification'
-                    ? `<span class="badge badge-gold">⏳ Verifikasi Bukti</span><div class="text-muted" style="font-size:10.5px;">${esc(i.sender_name || '')}</div>`
+                    ? `<span class="badge badge-gold">⏳ Verifikasi Transfer</span><div class="text-muted" style="font-size:10.5px;">${esc(i.sender_name || '')}</div>`
                     : statusBadge(i.status)}
                 </td>
                 <td class="text-right" style="white-space:nowrap;">
                   ${i.status === 'pending_verification' ? `
-                    <button type="button" class="btn btn-gold btn-sm" onclick="Views.openSaasProofReviewModal(${i.id})">🔍 Review Bukti</button>
+                    <button type="button" class="btn btn-gold btn-sm" onclick="Views.openSaasProofReviewModal(${i.id})">🔎 Detail</button>
                     <button type="button" class="btn btn-emerald btn-sm" onclick="Views.paySaasInvoice(${i.id})">✓ Setujui</button>
                   ` : (i.status === 'unpaid' ? `
                     <button type="button" class="btn btn-emerald btn-sm" onclick="Views.paySaasInvoice(${i.id})">✓ Lunas &amp; Aktifkan</button>
@@ -1839,7 +1839,6 @@ function openTenantPayModal(invId, initTab = 'pg') {
     return;
   }
   const feeOwner = opts.pg_fee_bearer === 'owner';
-  let proofDataUrl = '';
 
   openModal(`Pembayaran Tagihan SaaS — ${esc(inv.invoice_no)}`, `
     <div style="margin-bottom:12px;padding:12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -1852,7 +1851,7 @@ function openTenantPayModal(invId, initTab = 'pg') {
 
     <div class="segmented-tabs" style="margin-bottom:14px;">
       ${pgEnabled ? `<button type="button" class="segmented-tab ${activePayTab === 'pg' ? 'active' : ''}" id="tpTabPg">💳 Payment Gateway (Auto-Aktif)</button>` : ''}
-      ${manualEnabled ? `<button type="button" class="segmented-tab ${activePayTab === 'manual' ? 'active' : ''}" id="tpTabMan">🏦 Transfer Manual &amp; Upload Bukti</button>` : ''}
+      ${manualEnabled ? `<button type="button" class="segmented-tab ${activePayTab === 'manual' ? 'active' : ''}" id="tpTabMan">🏦 Transfer Manual</button>` : ''}
     </div>
 
     <!-- PANEL PAYMENT GATEWAY -->
@@ -1906,14 +1905,7 @@ function openTenantPayModal(invId, initTab = 'pg') {
         </div>
         <div class="form-group">
           <label class="form-label">No. Referensi / Berita Transfer</label>
-          <input class="input mono" name="payment_ref" value="${esc(inv.payment_ref || '')}" placeholder="Opsional">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Upload Foto / Screenshot Bukti Transfer *</label>
-          <input type="file" class="input" id="tpProofFile" accept="image/png,image/jpeg,image/webp" required>
-        </div>
-        <div class="form-group full" id="tpProofPrevWrap" style="display:none;text-align:center;">
-          <img id="tpProofPrevImg" src="" alt="Preview Bukti" style="max-height:170px;border-radius:10px;border:1px solid var(--border);">
+          <input class="input mono" name="payment_ref" value="${esc(inv.payment_ref || '')}" placeholder="Opsional (kode mutasi / jam transfer)">
         </div>
         <div class="form-group full">
           <label class="form-label">Catatan Tambahan</label>
@@ -1922,7 +1914,7 @@ function openTenantPayModal(invId, initTab = 'pg') {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Tutup</button>
-        <button type="submit" class="btn btn-gold">📤 Kirim Bukti Transfer untuk Verifikasi</button>
+        <button type="submit" class="btn btn-gold">📤 Kirim Konfirmasi Transfer</button>
       </div>
     </form>
   `, 650);
@@ -1964,38 +1956,14 @@ function openTenantPayModal(invId, initTab = 'pg') {
     } catch (err) { toast(err.message, 'error'); }
   });
 
-  document.getElementById('tpProofFile')?.addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      toast('Ukuran foto maksimal 2 MB.', 'error');
-      e.target.value = '';
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      proofDataUrl = String(reader.result || '');
-      const wrap = document.getElementById('tpProofPrevWrap');
-      const img = document.getElementById('tpProofPrevImg');
-      if (img) img.src = proofDataUrl;
-      if (wrap) wrap.style.display = 'block';
-    };
-    reader.readAsDataURL(file);
-  });
-
   document.getElementById('tpFormManual')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!proofDataUrl) {
-      toast('Pilih gambar bukti transfer terlebih dahulu.', 'error');
-      return;
-    }
     try {
       const fd = Object.fromEntries(new FormData(e.target).entries());
       fd.invoice_id = invId;
-      fd.proof_data_url = proofDataUrl;
       const res = await api('saas_tenant_manual_transfer', { method: 'POST', body: fd });
       closeModal();
-      toast(res.message || 'Bukti transfer dikirim!', 'success');
+      toast(res.message || 'Konfirmasi transfer dikirim!', 'success');
       navigate('saas_manager');
     } catch (err) { toast(err.message, 'error'); }
   });
@@ -2007,29 +1975,22 @@ function openSaasProofReviewModal(invId) {
     toast('Tagihan tidak ditemukan.', 'error');
     return;
   }
-  openModal(`Validasi Bukti Transfer — ${esc(i.invoice_no)}`, `
+  openModal(`Validasi Konfirmasi Transfer — ${esc(i.invoice_no)}`, `
     <div style="display:flex;flex-direction:column;gap:12px;">
-      <div style="padding:12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12.5px;">
+      <div style="padding:12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12.5px;line-height:1.6;">
         <div><b>ISP Penyewa:</b> ${esc(i.company_name || '-')} (<span class="mono">${esc(i.tenant_slug || '')}</span>)</div>
         <div><b>Target Paket:</b> ${esc(i.plan_name || '-')} • <span class="badge badge-muted">${esc((i.change_type || 'renew').toUpperCase())}</span></div>
         <div><b>Nominal Tagihan:</b> <b class="mono" style="color:var(--accent);">${fmtRp(i.amount)}</b></div>
         <div><b>Pengirim:</b> ${esc(i.sender_name || '-')} → <b>${esc(i.transfer_bank || '-')}</b></div>
         ${i.payment_ref ? `<div><b>No. Ref:</b> <span class="mono">${esc(i.payment_ref)}</span></div>` : ''}
+        ${i.notes ? `<div><b>Catatan:</b> ${esc(i.notes)}</div>` : ''}
       </div>
-      ${i.proof_url ? `
-        <div style="text-align:center;background:#0f172a;padding:10px;border-radius:10px;">
-          <a href="${esc(i.proof_url)}" target="_blank" rel="noopener">
-            <img src="${esc(i.proof_url)}" alt="Bukti Transfer" style="max-width:100%;max-height:360px;border-radius:8px;object-fit:contain;">
-          </a>
-          <div class="text-muted" style="font-size:11px;margin-top:6px;">Klik gambar untuk buka ukuran penuh.</div>
-        </div>
-      ` : '<div class="text-muted text-center">Tidak ada lampiran gambar.</div>'}
       <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn btn-danger btn-sm" onclick="Views.rejectSaasInvoicePrompt(${i.id})">✕ Tolak Bukti</button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="Views.rejectSaasInvoicePrompt(${i.id})">✕ Tolak</button>
         <button type="button" class="btn btn-emerald" onclick="App.closeModal(); Views.paySaasInvoice(${i.id})">✓ Setujui &amp; Aktifkan Paket Penyewa</button>
       </div>
     </div>
-  `, 620);
+  `, 560);
 }
 
 async function rejectSaasInvoicePrompt(invId) {

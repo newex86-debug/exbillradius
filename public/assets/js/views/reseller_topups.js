@@ -1,7 +1,7 @@
 /**
  * VizBill — Riwayat Isi Saldo Mitra (Persetujuan Top-Up Portal, Isi Saldo Deposit & Mutasi Buku Besar)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle } from './shared.js?v=12.01';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle } from './shared.js?v=12.02';
 
 let _rtTab = 'ledger';
 let _rtFilters = { reseller_id: '', tx_type: 'all', date_from: '', date_to: '', q: '' };
@@ -74,7 +74,6 @@ export async function reseller_topups(el, forcedTab = null) {
           ${pendingReqs.map(rq => `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border);flex-wrap:wrap;">
               <div style="display:flex;align-items:center;gap:10px;font-size:12px;">
-                ${safeTopupProof(rq.proof_url) ? `<img src="${esc(safeTopupProof(rq.proof_url))}" alt="Bukti" style="width:38px;height:38px;object-fit:cover;border-radius:6px;border:1px solid var(--border);cursor:pointer;flex-shrink:0;" onclick="Views.openTopupProofModal(${rq.id})">` : ''}
                 <div>
                   <span class="mono" style="font-weight:800;color:var(--accent);">${esc(rq.request_no)}</span>
                   • <b>${esc(rq.reseller_name)}</b> (${esc(rq.reseller_code)})
@@ -83,9 +82,7 @@ export async function reseller_topups(el, forcedTab = null) {
                 </div>
               </div>
               <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                ${safeTopupProof(rq.proof_url)
-                  ? `<button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.openTopupProofModal(${rq.id})">📷 Bukti TF</button>`
-                  : `<span class="badge badge-muted inv-tag-xs">⚠ Tanpa Bukti</span>`}
+                <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.openTopupProofModal(${rq.id})">🔎 Detail</button>
                 <button type="button" class="btn btn-emerald btn-sm inv-btn-xs" onclick="Views.reviewTopupRequestItem(${rq.id}, 'approve', '${escJs(rq.request_no)}')">✓ Setujui Top-Up</button>
                 <button type="button" class="btn btn-danger btn-sm inv-btn-xs" onclick="Views.reviewTopupRequestItem(${rq.id}, 'reject', '${escJs(rq.request_no)}')">✕ Tolak</button>
               </div>
@@ -261,7 +258,7 @@ export async function reseller_topups(el, forcedTab = null) {
                   <th>No Pengajuan &amp; Tanggal</th>
                   <th>Mitra</th>
                   <th>Bank &amp; Pengirim</th>
-                  <th>Bukti Transfer</th>
+                  <th>Detail</th>
                   <th class="text-right">Nominal</th>
                   <th>Status</th>
                   <th class="text-right">Aksi</th>
@@ -283,9 +280,7 @@ export async function reseller_topups(el, forcedTab = null) {
                       <div class="text-muted" style="font-size:11px;">Pengirim: ${esc(rq.sender_name || '-')}${rq.transfer_note ? ` • ${esc(rq.transfer_note)}` : ''}</div>
                     </td>
                     <td>
-                      ${safeTopupProof(rq.proof_url) ? `
-                        <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.openTopupProofModal(${rq.id})">📷 Lihat Bukti</button>
-                      ` : '<span class="badge badge-muted inv-tag-xs">—</span>'}
+                      <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.openTopupProofModal(${rq.id})">🔎 Detail</button>
                     </td>
                     <td class="text-right mono" style="font-weight:800;color:var(--emerald);">${fmtRp(rq.amount)}</td>
                     <td>
@@ -516,17 +511,11 @@ function openTopupDirectModal(preselectResellerId = null, preselectTxType = 'top
   });
 }
 
-function safeTopupProof(url) {
-  const u = String(url || '').trim();
-  return u.startsWith('uploads/reseller_topup_proofs/') ? u : '';
-}
-
 function openTopupProofModal(reqId) {
   const rq = (_rtCache.requests || []).find(x => Number(x.id) === Number(reqId));
   if (!rq) return;
-  const proof = safeTopupProof(rq.proof_url);
   const newBal = Number(rq.current_balance || 0) + Number(rq.amount || 0);
-  openModal(`📷 Verifikasi Bukti Transfer — ${esc(rq.request_no)}`, `
+  openModal(`🔎 Detail Pengajuan Top-Up — ${esc(rq.request_no)}`, `
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
       <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12px;">
         <div class="text-muted" style="font-size:10.5px;">Mitra Pengaju</div>
@@ -544,13 +533,7 @@ function openTopupProofModal(reqId) {
       ${rq.transfer_note ? `<div class="text-muted" style="margin-top:3px;">Catatan: ${esc(rq.transfer_note)}</div>` : ''}
       ${rq.reject_reason ? `<div style="color:var(--rose);margin-top:3px;">Alasan Ditolak: ${esc(rq.reject_reason)}</div>` : ''}
     </div>
-    ${proof ? `
-      <div style="text-align:center;background:#0f172a;padding:10px;border-radius:10px;border:1px solid var(--border);margin-bottom:12px;">
-        <img src="${esc(proof)}" alt="Bukti Transfer ${esc(rq.request_no)}" style="max-height:380px;max-width:100%;border-radius:6px;object-fit:contain;cursor:zoom-in;" onclick="window.open('${escJs(proof)}', '_blank')">
-      </div>
-    ` : '<div class="text-center text-muted" style="padding:24px;border:1px dashed var(--border);border-radius:10px;margin-bottom:12px;">Tidak ada lampiran bukti transfer.</div>'}
-    <div class="modal-footer-bar" style="justify-content:space-between;">
-      <div>${proof ? `<a class="btn btn-ghost btn-sm" href="${esc(proof)}" target="_blank">🔗 Buka Penuh</a>` : ''}</div>
+    <div class="modal-footer-bar" style="justify-content:flex-end;">
       <div style="display:flex;gap:8px;">
         <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Tutup</button>
         ${rq.status === 'pending' ? `
@@ -559,7 +542,7 @@ function openTopupProofModal(reqId) {
         ` : ''}
       </div>
     </div>
-  `, 600);
+  `, 560);
 }
 
 async function reviewTopupRequestItem(id, decision, reqNo, fromProofModal = false) {

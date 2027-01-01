@@ -1,7 +1,7 @@
 /**
  * VizBill — Penagihan Pelanggan (Menu Penagih / Kolektor Tagihan Internet)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=12.01';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, renderServiceActionToggle, renderSettlementDiscountBox, bindSettlementDiscountBox } from './shared.js?v=12.02';
 
 let _cbScope = 'global';
 let _cbTab = 'unpaid';
@@ -723,11 +723,11 @@ export async function customer_settlements(el, forcedTab = null) {
               </select>
             </div>
             <div>
-              <label class="fin-filter-lbl">Lampiran Bukti</label>
+              <label class="fin-filter-lbl">Sumber / Konfirmasi</label>
               <select id="csProofSel" class="input" onchange="Views.applyCustomerSettlementFilters()">
                 <option value="all" ${_csFilters.has_proof === 'all' ? 'selected' : ''}>Semua Setoran</option>
-                <option value="with_proof" ${_csFilters.has_proof === 'with_proof' ? 'selected' : ''}>📷 Ada Bukti Transfer</option>
-                <option value="without_proof" ${_csFilters.has_proof === 'without_proof' ? 'selected' : ''}>Tanpa Bukti</option>
+                <option value="with_proof" ${_csFilters.has_proof === 'with_proof' ? 'selected' : ''}>Dengan Info Transfer</option>
+                <option value="without_proof" ${_csFilters.has_proof === 'without_proof' ? 'selected' : ''}>Setoran Penagih</option>
               </select>
             </div>
             <div>
@@ -784,8 +784,8 @@ export async function customer_settlements(el, forcedTab = null) {
       <div class="card" style="padding:16px 18px;">
         <div class="card-header" style="margin-bottom:12px;align-items:center;flex-wrap:wrap;gap:10px;">
           <div>
-            <h3 class="card-title" style="margin:0;">Validasi Setoran &amp; Bukti Transfer Pelanggan</h3>
-            <div class="card-subtitle">Setoran penagih lapangan &amp; unggahan bukti transfer mandiri pelanggan diverifikasi di sini.</div>
+            <h3 class="card-title" style="margin:0;">Validasi Setoran &amp; Konfirmasi Transfer Pelanggan</h3>
+            <div class="card-subtitle">Setoran penagih lapangan &amp; konfirmasi transfer mandiri pelanggan diverifikasi di sini.</div>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <button id="csBatchValidateBtn" type="button" class="btn btn-emerald btn-sm" style="display:none;" onclick="Views.validateBatchCustSettlements()">✓ Validasi Terpilih (<span id="csBatchCnt">0</span>)</button>
@@ -815,11 +815,11 @@ export async function customer_settlements(el, forcedTab = null) {
                 const isCanc = r.validation_status === 'cancelled';
                 const isClient = r.source_type === 'client_area';
                 const isGateway = r.source_type === 'gateway';
-                const srcName = isClient ? 'Client Area (Upload)' : (r.received_by || 'Admin');
+                const srcName = isClient ? 'Client Area (Konfirmasi)' : (r.received_by || 'Admin');
                 const initials = srcName.trim().charAt(0).toUpperCase();
                 const waPhone = (r.phone || '').replace(/\D+/g, '').replace(/^0/, '62');
                 const waMsg = `Halo ${r.full_name}, pembayaran ${r.receipt_no} untuk ${r.invoice_no} sebesar ${fmtRp(r.amount)} ${isPend ? 'sedang dalam proses verifikasi admin' : 'telah divalidasi masuk kas'}. Terima kasih.`;
-                const safeProof = (r.proof_url && String(r.proof_url).startsWith('uploads/payment_proofs/')) ? String(r.proof_url) : '';
+                const hasTransferInfo = isClient || Boolean(r.transfer_bank || r.sender_name);
                 const isPartialSetor = Number(r.invoice_remaining || 0) > 0.01 && r.invoice_status !== 'paid';
 
                 return `
@@ -851,7 +851,7 @@ export async function customer_settlements(el, forcedTab = null) {
                       <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;">
                         <span class="badge badge-muted" style="font-size:10px;">${esc(r.method)}</span>
                         ${r.transfer_bank ? `<span class="badge badge-info" style="font-size:10px;">🏦 ${esc(r.transfer_bank)}</span>` : ''}
-                        ${safeProof ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 8px;font-size:10px;" onclick="Views.openCustomerProofModal(${r.id})">📷 Lihat Bukti</button>` : ''}
+                        ${hasTransferInfo ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 8px;font-size:10px;" onclick="Views.openCustomerProofModal(${r.id})">🔎 Detail Transfer</button>` : ''}
                       </div>
                       ${r.sender_name ? `<div class="text-muted" style="font-size:10.5px;margin-top:2px;">Pengirim: ${esc(r.sender_name)}</div>` : ''}
                     </td>
@@ -972,41 +972,32 @@ function openCustomerSettlementPrint(autoPrint = false) {
 
 function openCustomerProofModal(paymentId) {
   const r = _csRowsCache.find(x => Number(x.id) === Number(paymentId));
-  if (!r || !r.proof_url) {
-    toast('Lampiran bukti transfer tidak tersedia.', 'warning');
-    return;
-  }
-  const safeProof = String(r.proof_url).startsWith('uploads/payment_proofs/') ? String(r.proof_url) : '';
-  if (!safeProof) {
-    toast('Path bukti transfer tidak valid.', 'error');
+  if (!r) {
+    toast('Detail konfirmasi transfer tidak tersedia.', 'warning');
     return;
   }
   const isPend = r.validation_status === 'pending';
-  openModal(`📷 Bukti Transfer — ${esc(r.receipt_no)}`, `
+  openModal(`🔎 Detail Konfirmasi Transfer — ${esc(r.receipt_no)}`, `
     <div style="display:flex;flex-direction:column;gap:12px;">
-      <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12.5px;">
+      <div style="padding:12px 14px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12.5px;">
         <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
           <div><b>${esc(r.full_name)}</b> <span class="mono text-muted">(${esc(r.invoice_no)})</span></div>
           <div class="mono" style="font-weight:800;color:var(--emerald);">${fmtRp(r.amount)}</div>
         </div>
-        <div class="text-muted" style="font-size:11.5px;margin-top:4px;">
+        <div class="text-muted" style="font-size:12px;margin-top:6px;line-height:1.6;">
           Metode: <b>${esc(r.method)}</b>${r.transfer_bank ? ` • Bank: <b>${esc(r.transfer_bank)}</b>` : ''}${r.sender_name ? ` • Pengirim: <b>${esc(r.sender_name)}</b>` : ''}
+          ${r.reference_no ? `<br>No. Referensi: <span class="mono">${esc(r.reference_no)}</span>` : ''}
+          ${r.notes ? `<br>Catatan: ${esc(r.notes)}` : ''}
         </div>
       </div>
-      <div style="text-align:center;background:#0f172a;border-radius:12px;padding:10px;max-height:60vh;overflow:auto;">
-        <img src="${esc(safeProof)}" alt="Bukti Transfer ${esc(r.receipt_no)}" style="max-width:100%;max-height:54vh;border-radius:8px;object-fit:contain;">
-      </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <a class="btn btn-ghost btn-sm" href="${esc(safeProof)}" target="_blank" rel="noopener">↗ Buka Ukuran Penuh</a>
-        <div style="display:flex;gap:8px;">
-          ${isPend ? `
-            <button type="button" class="btn btn-ghost" style="color:var(--rose);" onclick="App.closeModal();Views.openCancelCustSettlementModal(${r.id}, '${escJs(r.receipt_no)}', '${escJs(r.full_name)}', ${r.amount})">✕ Tolak</button>
-            <button type="button" class="btn btn-emerald" onclick="App.closeModal();Views.validateCustomerSettlement(${r.id}, '${escJs(r.receipt_no)}', '${escJs(r.full_name)}', ${r.amount})">✓ Validasi Masuk Kas</button>
-          ` : '<button type="button" class="btn btn-ghost" onclick="App.closeModal()">Tutup</button>'}
-        </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        ${isPend ? `
+          <button type="button" class="btn btn-ghost" style="color:var(--rose);" onclick="App.closeModal();Views.openCancelCustSettlementModal(${r.id}, '${escJs(r.receipt_no)}', '${escJs(r.full_name)}', ${r.amount})">✕ Tolak</button>
+          <button type="button" class="btn btn-emerald" onclick="App.closeModal();Views.validateCustomerSettlement(${r.id}, '${escJs(r.receipt_no)}', '${escJs(r.full_name)}', ${r.amount})">✓ Validasi Masuk Kas</button>
+        ` : '<button type="button" class="btn btn-ghost" onclick="App.closeModal()">Tutup</button>'}
       </div>
     </div>
-  `, 620);
+  `, 540);
 }
 
 function syncSettlementSidebarBadges(badges) {

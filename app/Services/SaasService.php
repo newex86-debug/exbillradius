@@ -1007,21 +1007,12 @@ class SaasService
             throw new \InvalidArgumentException('Nama Pengirim Rekening dan Bank Tujuan wajib diisi.');
         }
 
-        $proofUrl = trim((string) ($inv['proof_url'] ?? ''));
-        $dataUri = trim((string) ($in['proof_data_url'] ?? ''));
-        if ($dataUri !== '') {
-            $proofUrl = $this->saveProofImage($invId, $dataUri);
-        }
-        if ($proofUrl === '') {
-            throw new \InvalidArgumentException('Upload foto / screenshot bukti transfer wajib dilampirkan.');
-        }
-
         $this->landlord->update('saas_invoices', [
             'status' => 'pending_verification',
             'payment_mode' => 'manual_transfer',
             'sender_name' => mb_substr($senderName, 0, 120),
             'transfer_bank' => mb_substr($transferBank, 0, 120),
-            'proof_url' => $proofUrl,
+            'proof_url' => '',
             'payment_ref' => mb_substr(trim((string) ($in['payment_ref'] ?? '')), 0, 100),
             'reject_reason' => '',
             'notes' => trim((string) ($in['notes'] ?? ($inv['notes'] ?? ''))),
@@ -1031,8 +1022,8 @@ class SaasService
             'id' => $invId,
             'invoice_no' => $inv['invoice_no'],
             'status' => 'pending_verification',
-            'proof_url' => $proofUrl,
-            'message' => "Bukti transfer {$inv['invoice_no']} berhasil dikirim! Menunggu validasi Admin Owner SaaS.",
+            'proof_url' => '',
+            'message' => "Konfirmasi transfer {$inv['invoice_no']} berhasil dikirim! Menunggu validasi Admin Owner SaaS.",
         ];
     }
 
@@ -1070,36 +1061,6 @@ class SaasService
             }
         }
         return $blockers;
-    }
-
-    private function saveProofImage(int $invId, string $dataUri): string
-    {
-        if (!preg_match('#^data:image/([a-zA-Z0-9.+-]+);base64,(.+)$#s', $dataUri, $m)) {
-            throw new \InvalidArgumentException('Format file bukti transfer harus berupa gambar (PNG/JPG/WEBP).');
-        }
-        $raw = base64_decode($m[2], true);
-        if ($raw === false || strlen($raw) < 16 || strlen($raw) > 2 * 1024 * 1024) {
-            throw new \InvalidArgumentException('Ukuran foto bukti transfer harus valid dan maksimal 2 MB.');
-        }
-        $imgInfo = @getimagesizefromstring($raw);
-        if (!$imgInfo || !in_array($imgInfo[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG, IMAGETYPE_WEBP, IMAGETYPE_GIF], true)) {
-            throw new \InvalidArgumentException('File bukti transfer bukan gambar yang valid.');
-        }
-        $ext = match ($imgInfo[2]) {
-            IMAGETYPE_PNG => 'png',
-            IMAGETYPE_WEBP => 'webp',
-            IMAGETYPE_GIF => 'gif',
-            default => 'jpg',
-        };
-        $dir = __DIR__ . '/../../uploads/saas_proofs';
-        if (!is_dir($dir)) {
-            mkdir($dir, 0775, true);
-        }
-        $name = 'saas_proof_' . $invId . '_' . date('YmdHis') . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
-        if (file_put_contents($dir . DIRECTORY_SEPARATOR . $name, $raw) === false) {
-            throw new \RuntimeException('Gagal menyimpan bukti transfer ke server.');
-        }
-        return 'uploads/saas_proofs/' . $name;
     }
 
     public function generateInfraGuide(int $tenantId): array

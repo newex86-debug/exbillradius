@@ -90,7 +90,7 @@ class SystemGuideService
                         'title' => 'Isi Saldo Deposit (Tunai / Transfer / Pengajuan Portal)',
                         'actor' => 'Admin / Mitra Reseller',
                         'menu'  => 'Mitra & Biller → Riwayat Isi Saldo',
-                        'desc'  => 'Admin input top-up Tunai/Transfer atau menyetujui pengajuan Top-Up Portal yang wajib melampirkan bukti transfer. Saldo mitra langsung bertambah dan kas masuk langsung tercatat di Buku Kas Global sebagai "Top-Up Reseller" (tidak perlu tunggu pemakaian voucher).',
+                        'desc'  => 'Admin input top-up Tunai/Transfer atau menyetujui pengajuan Top-Up Portal (info bank, pengirim & catatan). Saldo mitra langsung bertambah dan kas masuk langsung tercatat di Buku Kas Global sebagai "Top-Up Reseller" (tidak perlu tunggu pemakaian voucher).',
                     ],
                     [
                         'no'    => 2,
@@ -210,7 +210,7 @@ class SystemGuideService
                         'title' => 'Terima Setoran / Bayar Sebagian / Diskon / Client Area',
                         'actor' => 'Penagih / Pelanggan',
                         'menu'  => 'Terima Setoran / Portal Pelanggan',
-                        'desc'  => 'Penagih menginput pelunasan penuh, bayar sebagian (pilih Internet Nyala / Mati + diskon bila perlu), atau pelanggan unggah bukti transfer di Portal. Data berstatus pending di tabel payments dan terproteksi agar tidak bisa dilunasi ganda.',
+                        'desc'  => 'Penagih menginput pelunasan penuh, bayar sebagian (pilih Internet Nyala / Mati + diskon bila perlu), atau pelanggan mengirim konfirmasi transfer di Portal. Data berstatus pending di tabel payments dan terproteksi agar tidak bisa dilunasi ganda.',
                     ],
                     [
                         'no'    => 4,
