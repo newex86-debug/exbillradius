@@ -112,19 +112,24 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     .hero-visual::before { content: ''; position: absolute; inset: -6% -4%; background: radial-gradient(ellipse at 50% 46%, rgba(249, 115, 22, 0.28) 0%, rgba(249, 115, 22, 0.08) 46%, transparent 72%); filter: blur(28px); z-index: 0; pointer-events: none; }
     .hero-visual-stage { position: relative; z-index: 1; -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 88%, rgba(0, 0, 0, 0.65) 95%, transparent 100%); mask-image: linear-gradient(to bottom, #000 0%, #000 88%, rgba(0, 0, 0, 0.65) 95%, transparent 100%); }
     .hero-visual img { display: block; width: 100%; height: auto; border-radius: 0; object-fit: contain; filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.55)); }
-    .hero-trust { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; max-width: 1160px; margin: 0 auto; text-align: left; }
+    .hero-trust { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; max-width: 1160px; margin: 0 auto; text-align: left; }
     @media (max-width: 920px) {
       .hero-grid { grid-template-columns: 1fr; gap: 24px; }
       .hero-copy { text-align: center; }
       .hero p { margin-left: auto; margin-right: auto; }
       .hero-cta { justify-content: center; }
+      .hero-trust { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .site-nav-inner { flex-wrap: wrap; }
     }
-    .trust-pill { display: flex; align-items: flex-start; gap: 11px; padding: 13px 15px; border-radius: 14px; background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.09); backdrop-filter: blur(8px); transition: border-color .16s, background .16s, transform .16s; }
+    @media (max-width: 560px) {
+      .hero-trust { grid-template-columns: 1fr; }
+    }
+    .trust-pill { display: flex; align-items: center; gap: 13px; padding: 14px 16px; border-radius: 14px; background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.10); backdrop-filter: blur(8px); transition: border-color .16s, background .16s, transform .16s; }
     .trust-pill:hover { border-color: rgba(249, 115, 22, 0.45); background: rgba(249, 115, 22, 0.07); transform: translateY(-1px); }
-    .trust-ico { width: 32px; height: 32px; border-radius: 9px; background: rgba(249, 115, 22, 0.14); border: 1px solid rgba(249, 115, 22, 0.28); color: #fb923c; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
-    .trust-pill b { display: block; font-size: 12.5px; font-weight: 700; color: #f8fafc; margin-bottom: 2px; }
-    .trust-pill span { font-size: 11.5px; color: #94a3b8; line-height: 1.45; display: block; }
+    .trust-ico { width: 38px; height: 38px; border-radius: 10px; background: rgba(249, 115, 22, 0.15); border: 1px solid rgba(249, 115, 22, 0.32); color: #fb923c; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .trust-ico svg { display: block; width: 18px; height: 18px; stroke: currentColor; }
+    .trust-pill b { display: block; font-size: 13px; font-weight: 700; color: #f8fafc; margin-bottom: 2px; line-height: 1.3; }
+    .trust-pill > div > span { font-size: 11.5px; color: #94a3b8; line-height: 1.45; display: block; }
 
     /* Main Content Flow */
     .main-flow { padding: 52px 20px 72px; }
@@ -295,7 +300,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         </div>
         <div class="hero-visual">
           <div class="hero-visual-stage">
-            <img src="assets/img/exradius-hero-team.png?v=12.49" alt="EXRadius — Platform Cloud Billing ISP EXRadius Terintegrasi" loading="eager">
+            <img src="assets/img/exradius-hero-team.png?v=12.50" alt="EXRadius — Platform Cloud Billing ISP EXRadius Terintegrasi" loading="eager">
           </div>
         </div>
       </div>
