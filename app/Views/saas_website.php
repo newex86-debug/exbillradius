@@ -224,9 +224,8 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     .footer-links a { color: #94a3b8; text-decoration: none; font-weight: 600; transition: color .15s; }
     .footer-links a:hover { color: #fb923c; }
 
-    /* Workspace Lookup Modal */
+    /* Modal Backdrop */
     .ws-modal-backdrop { position: fixed; inset: 0; background: rgba(7, 9, 14, 0.78); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 18px; z-index: 90; }
-    .ws-modal { background: #fff; border-top: 3px solid var(--accent); border-radius: 20px; padding: 24px; max-width: 460px; width: 100%; box-shadow: 0 28px 60px rgba(2, 6, 23, 0.38); }
 
     @media (max-width: 780px) {
       .nav-links { display: none; }
@@ -278,7 +277,6 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
       </nav>
 
       <div class="nav-actions">
-        <button type="button" class="btn btn-ghost btn-sm" id="btnOpenWorkspaceFinder">🔑 Masuk Workspace ISP</button>
         <a class="btn btn-primary btn-sm" href="./?panel=1">Login</a>
       </div>
     </div>
@@ -298,7 +296,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         </div>
         <div class="hero-visual">
           <div class="hero-visual-stage">
-            <img src="assets/img/exradius-hero-team.jpg?v=12.44" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
+            <img src="assets/img/exradius-hero-team.jpg?v=12.45" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
           </div>
         </div>
       </div>
@@ -661,25 +659,6 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     </div>
   </div>
 
-  <!-- MODAL CARI WORKSPACE PENYEWA -->
-  <div class="ws-modal-backdrop" id="wsFinderModal" role="dialog" aria-modal="true" aria-labelledby="wsModalTitle">
-    <div class="ws-modal">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <h3 id="wsModalTitle" style="margin:0;font-size:17px;">🔑 Masuk ke Workspace ISP Anda</h3>
-        <button type="button" class="modal-x-btn" id="btnCloseWsModal" aria-label="Tutup">✕</button>
-      </div>
-      <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Masukkan <b>Subdomain / Slug</b> yang Anda daftarkan untuk menuju halaman login workspace ISP Anda.</p>
-      <form id="wsFinderForm">
-        <label for="wsSlugInput">Subdomain / Slug ISP *</label>
-        <input id="wsSlugInput" class="mono" required placeholder="Contoh: sirnajaya" pattern="[a-zA-Z0-9_-]{3,32}">
-        <div id="wsTargetPreview" class="mono" style="font-size:11.5px;color:var(--accent-dark);margin:6px 0 14px;">-</div>
-        <div style="display:flex;gap:8px;justify-content:flex-end;">
-          <button type="button" class="btn btn-outline-dark" id="btnCancelWsModal">Batal</button>
-          <button type="submit" class="btn btn-primary">Buka Workspace →</button>
-        </div>
-      </form>
-    </div>
-  </div>
 
   <script>
     const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -774,7 +753,6 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         if (regModal && regModal.style.display === 'flex') closeRegisterModal();
-        if (wsModal && wsModal.style.display === 'flex') closeWsModal();
       }
     });
     document.getElementById('btnToggleLookupBox')?.addEventListener('click', () => {
@@ -822,35 +800,6 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     });
     updateLeadSlugPreview();
 
-    // Workspace Finder Modal
-    const wsModal = document.getElementById('wsFinderModal');
-    const wsSlugInp = document.getElementById('wsSlugInput');
-    const wsTargetPrev = document.getElementById('wsTargetPreview');
-    const buildWorkspaceUrl = (raw) => {
-      const s = String(raw || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
-      if (!s) return '';
-      return rootDomain ? `${domProto}://${s}.${rootDomain}/` : `./?tenant=${encodeURIComponent(s)}`;
-    };
-    const updateWsPreview = () => {
-      if (!wsTargetPrev) return;
-      const s = String(wsSlugInp?.value || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
-      wsTargetPrev.textContent = s ? `Tujuan: ${buildWorkspaceUrl(s)}` : 'Masukkan minimal 3 karakter huruf/angka.';
-    };
-    document.getElementById('btnOpenWorkspaceFinder')?.addEventListener('click', () => {
-      if (wsModal) wsModal.style.display = 'flex';
-      updateWsPreview();
-      setTimeout(() => wsSlugInp?.focus(), 60);
-    });
-    const closeWsModal = () => { if (wsModal) wsModal.style.display = 'none'; };
-    document.getElementById('btnCloseWsModal')?.addEventListener('click', closeWsModal);
-    document.getElementById('btnCancelWsModal')?.addEventListener('click', closeWsModal);
-    wsModal?.addEventListener('click', (e) => { if (e.target === wsModal) closeWsModal(); });
-    wsSlugInp?.addEventListener('input', updateWsPreview);
-    document.getElementById('wsFinderForm')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const target = buildWorkspaceUrl(wsSlugInp?.value || '');
-      if (target) window.location.href = target;
-    });
 
     // Public Registration Status & Polling
     const stopStatusPoll = () => {
