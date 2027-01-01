@@ -14,7 +14,7 @@ class TenantContext
     private static ?array $resolved = null;
     private static ?Database $landlordDb = null;
     private static bool $previewMode = false;
-    private const LANDLORD_SCHEMA_VERSION = '2026_12_27_003_saas_cycle_pg';
+    private const LANDLORD_SCHEMA_VERSION = '2027_01_01_004_saas_storage_online';
     /** @var array<string, bool> */
     private static array $landlordReady = [];
 
@@ -58,13 +58,17 @@ class TenantContext
 
         $tenant = $landlord->queryOne(
             'SELECT t.*, p.code AS plan_code, p.name AS plan_name, p.price_monthly, p.price_yearly,
-                    p.max_customers, p.max_pppoe, p.max_hotspot, p.max_vouchers, p.max_routers, p.max_users
+                    p.max_customers, p.max_pppoe, p.max_hotspot, p.max_vouchers, p.max_routers, p.max_users,
+                    p.max_storage_accounts, p.max_online_users
              FROM saas_tenants t
              LEFT JOIN saas_plans p ON p.id = t.plan_id
              WHERE LOWER(t.slug) = LOWER(:s)
              LIMIT 1',
             [':s' => $slug]
         );
+        if ($tenant) {
+            $tenant = self::applyEffectiveLimits($tenant);
+        }
 
         if (!$tenant) {
             // Unknown slug -> safely fall back to default host unless running CLI test
@@ -220,15 +224,87 @@ class TenantContext
         return $cfg;
     }
 
+    public static function applyEffectiveLimits(array $row): array
+    {
+        $hasCustom = false;
+        foreach ([
+            'max_routers' => 'custom_max_routers',
+            'max_storage_accounts' => 'custom_max_storage_accounts',
+            'max_online_users' => 'custom_max_online_users',
+        ] as $planCol => $custCol) {
+            $raw = $row[$custCol] ?? null;
+            if ($raw !== null && $raw !== '') {
+                $row[$planCol] = max(0, (int) $raw);
+                $hasCustom = true;
+            } else {
+                $row[$planCol] = max(0, (int) ($row[$planCol] ?? 0));
+            }
+        }
+        $row['has_custom_limits'] = $hasCustom;
+        return $row;
+    }
+
+    public static function collectUsageCounts(Database $db): array
+    {
+        $cust = (int) ($db->queryOne("SELECT COUNT(*) AS c FROM customers WHERE status != 'terminated'")['c'] ?? 0);
+        $ppp = (int) ($db->queryOne("SELECT COUNT(*) AS c FROM customers WHERE status != 'terminated' AND COALESCE(service_type, 'pppoe') != 'hotspot'")['c'] ?? 0);
+        $hs = (int) ($db->queryOne("SELECT COUNT(*) AS c FROM customers WHERE status != 'terminated' AND service_type = 'hotspot'")['c'] ?? 0);
+        $vch = (int) ($db->queryOne("SELECT COUNT(*) AS c FROM vouchers WHERE status IN ('unused', 'active')")['c'] ?? 0);
+        $rtr = (int) ($db->queryOne('SELECT COUNT(*) AS c FROM routers')['c'] ?? 0);
+        $nas = 0;
+        try {
+            $nas = (int) ($db->queryOne('SELECT COUNT(*) AS c FROM nas')['c'] ?? 0);
+        } catch (\Throwable $e) {
+            $nas = 0;
+        }
+        $online = 0;
+        try {
+            $online = (int) ($db->queryOne('SELECT COUNT(*) AS c FROM radacct WHERE acctstoptime IS NULL')['c'] ?? 0);
+        } catch (\Throwable $e) {
+            $online = 0;
+        }
+        $usr = (int) ($db->queryOne('SELECT COUNT(*) AS c FROM users WHERE is_active = 1')['c'] ?? 0);
+
+        return [
+            'customers' => $cust,
+            'pppoe' => $ppp,
+            'hotspot' => $hs,
+            'vouchers' => $vch,
+            'storage_accounts' => $cust + $vch,
+            'online_users' => $online,
+            'routers' => max($rtr, $nas),
+            'routers_raw' => $rtr,
+            'nas_raw' => $nas,
+            'users' => $usr,
+        ];
+    }
+
     public static function checkQuota(Database $tenantDb, string $resource, int $addQty = 1): void
     {
         $ctx = self::current();
         if (!empty($ctx['is_landlord']) || empty($ctx['tenant'])) {
             return;
         }
-        $t = $ctx['tenant'];
+        $t = self::applyEffectiveLimits($ctx['tenant']);
         $planName = (string) ($t['plan_name'] ?? 'SaaS');
         $qty = max(1, $addQty);
+
+        if (in_array($resource, ['customers', 'pppoe', 'hotspot', 'vouchers'], true)) {
+            $maxStorage = (int) ($t['max_storage_accounts'] ?? 0);
+            if ($maxStorage > 0) {
+                $curCust = (int) ($tenantDb->queryOne("SELECT COUNT(*) AS c FROM customers WHERE status != 'terminated'")['c'] ?? 0);
+                $curVch = (int) ($tenantDb->queryOne("SELECT COUNT(*) AS c FROM vouchers WHERE status IN ('unused', 'active')")['c'] ?? 0);
+                $curStorage = $curCust + $curVch;
+                if (($curStorage + $qty) > $maxStorage) {
+                    $sisa = max(0, $maxStorage - $curStorage);
+                    throw new \RuntimeException(
+                        "Kuota Storage Username Paket {$planName} tidak mencukupi ({$curStorage}/"
+                        . number_format($maxStorage, 0, ',', '.') . ", sisa {$sisa}). "
+                        . 'Hapus voucher expired / nonaktifkan akun lama atau upgrade paket sewa SaaS Anda.'
+                    );
+                }
+            }
+        }
 
         if (in_array($resource, ['customers', 'pppoe', 'hotspot'], true)) {
             $maxCust = (int) ($t['max_customers'] ?? 0);
@@ -267,9 +343,24 @@ class TenantContext
         } elseif ($resource === 'routers') {
             $max = (int) ($t['max_routers'] ?? 0);
             if ($max > 0) {
-                $cur = (int) ($tenantDb->queryOne('SELECT COUNT(*) AS c FROM routers')['c'] ?? 0);
+                $rtrCnt = (int) ($tenantDb->queryOne('SELECT COUNT(*) AS c FROM routers')['c'] ?? 0);
+                $nasCnt = 0;
+                try {
+                    $nasCnt = (int) ($tenantDb->queryOne('SELECT COUNT(*) AS c FROM nas')['c'] ?? 0);
+                } catch (\Throwable $e) {
+                    $nasCnt = 0;
+                }
+                $cur = max($rtrCnt, $nasCnt);
                 if (($cur + $qty) > $max) {
-                    throw new \RuntimeException("Kuota Router MikroTik Paket {$planName} sudah penuh ({$cur}/{$max}). Hubungi admin SaaS untuk upgrade paket.");
+                    throw new \RuntimeException("Kuota Router / NAS Paket {$planName} sudah penuh ({$cur}/{$max} Slot MIKROTIK(NAS)). Upgrade paket sewa untuk menambah Router/NAS.");
+                }
+            }
+        } elseif ($resource === 'online') {
+            $maxOnline = (int) ($t['max_online_users'] ?? 0);
+            if ($maxOnline > 0) {
+                $curOnline = (int) ($tenantDb->queryOne('SELECT COUNT(*) AS c FROM radacct WHERE acctstoptime IS NULL')['c'] ?? 0);
+                if (($curOnline + $qty) > $maxOnline) {
+                    throw new \RuntimeException("Batas User Online HS/PPP Paket {$planName} penuh ({$curOnline}/{$maxOnline} Online). Putuskan sesi tidak aktif atau upgrade paket sewa SaaS.");
                 }
             }
         } elseif ($resource === 'users') {
@@ -457,6 +548,11 @@ class TenantContext
         Schema::ensureColumnExists($db, 'saas_plans', 'max_pppoe', $isMysql ? 'INT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0');
         Schema::ensureColumnExists($db, 'saas_plans', 'max_hotspot', $isMysql ? 'INT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0');
         Schema::ensureColumnExists($db, 'saas_plans', 'max_vouchers', $isMysql ? 'INT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0');
+        Schema::ensureColumnExists($db, 'saas_plans', 'max_storage_accounts', $isMysql ? 'INT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0');
+        Schema::ensureColumnExists($db, 'saas_plans', 'max_online_users', $isMysql ? 'INT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0');
+        Schema::ensureColumnExists($db, 'saas_tenants', 'custom_max_routers', $isMysql ? 'INT NULL DEFAULT NULL' : 'INTEGER NULL DEFAULT NULL');
+        Schema::ensureColumnExists($db, 'saas_tenants', 'custom_max_storage_accounts', $isMysql ? 'INT NULL DEFAULT NULL' : 'INTEGER NULL DEFAULT NULL');
+        Schema::ensureColumnExists($db, 'saas_tenants', 'custom_max_online_users', $isMysql ? 'INT NULL DEFAULT NULL' : 'INTEGER NULL DEFAULT NULL');
         Schema::ensureColumnExists($db, 'saas_tenants', 'subdomain_url', $isMysql ? "VARCHAR(200) DEFAULT ''" : "TEXT DEFAULT ''");
         Schema::ensureColumnExists($db, 'saas_tenants', 'dns_provider', $isMysql ? "VARCHAR(30) DEFAULT 'local'" : "TEXT DEFAULT 'local'");
         Schema::ensureColumnExists($db, 'saas_tenants', 'dns_status', $isMysql ? "VARCHAR(30) DEFAULT 'local_preview'" : "TEXT DEFAULT 'local_preview'");
@@ -486,13 +582,15 @@ class TenantContext
                 [
                     'code' => 'STARTER',
                     'name' => 'Starter ISP',
-                    'tagline' => 'Full Fitur Lengkap • Kapasitas 200 PPPoE, 50 Hotspot, 1.000 Voucher & 2 Router',
+                    'tagline' => '2 Slot MIKROTIK(NAS) • 3.000 Storage Username • 150 Online HS/PPP',
                     'price_monthly' => 150000,
                     'price_yearly' => 1500000,
-                    'max_customers' => 250,
-                    'max_pppoe' => 200,
-                    'max_hotspot' => 50,
-                    'max_vouchers' => 1000,
+                    'max_customers' => 0,
+                    'max_pppoe' => 0,
+                    'max_hotspot' => 0,
+                    'max_vouchers' => 0,
+                    'max_storage_accounts' => 3000,
+                    'max_online_users' => 150,
                     'max_routers' => 2,
                     'max_users' => 0,
                     'trial_days' => 7,
@@ -504,14 +602,16 @@ class TenantContext
                 [
                     'code' => 'PRO',
                     'name' => 'Business Pro',
-                    'tagline' => 'Full Fitur Lengkap • Kapasitas 750 PPPoE, 250 Hotspot, 5.000 Voucher & 8 Router',
-                    'price_monthly' => 350000,
-                    'price_yearly' => 3500000,
-                    'max_customers' => 1000,
-                    'max_pppoe' => 750,
-                    'max_hotspot' => 250,
-                    'max_vouchers' => 5000,
-                    'max_routers' => 8,
+                    'tagline' => '3 Slot MIKROTIK(NAS) • 10.000 Storage Username • 350 Online HS/PPP',
+                    'price_monthly' => 250000,
+                    'price_yearly' => 2500000,
+                    'max_customers' => 0,
+                    'max_pppoe' => 0,
+                    'max_hotspot' => 0,
+                    'max_vouchers' => 0,
+                    'max_storage_accounts' => 10000,
+                    'max_online_users' => 350,
+                    'max_routers' => 3,
                     'max_users' => 0,
                     'trial_days' => 7,
                     'badge_label' => 'Terlaris',
@@ -522,13 +622,15 @@ class TenantContext
                 [
                     'code' => 'ENTERPRISE',
                     'name' => 'Enterprise Unlimited',
-                    'tagline' => 'Full Fitur Lengkap • Kapasitas PPPoE, Hotspot, Voucher & Router Unlimited',
+                    'tagline' => 'Unlimited Slot MIKROTIK(NAS) • Unlimited Storage Username • Unlimited Online HS/PPP',
                     'price_monthly' => 750000,
                     'price_yearly' => 7500000,
                     'max_customers' => 0,
                     'max_pppoe' => 0,
                     'max_hotspot' => 0,
                     'max_vouchers' => 0,
+                    'max_storage_accounts' => 0,
+                    'max_online_users' => 0,
                     'max_routers' => 0,
                     'max_users' => 0,
                     'trial_days' => 14,
@@ -541,26 +643,61 @@ class TenantContext
             foreach ($plans as $pl) {
                 $db->insert('saas_plans', $pl);
             }
+            $db->insert('saas_settings', ['setting_key' => 'unified_features_v1', 'setting_value' => '1', 'updated_at' => $now]);
+            $db->insert('saas_settings', ['setting_key' => 'quota_model_v2_storage_online', 'setting_value' => '1', 'updated_at' => $now]);
         } else {
-            // Backfill sensible limits & unified equal features across seeded Starter/Pro/Enterprise once
-            $stRow = $db->queryOne("SELECT id, max_pppoe, max_hotspot, max_vouchers FROM saas_plans WHERE code = 'STARTER'");
-            if ($stRow && (int) $stRow['max_pppoe'] === 0 && (int) $stRow['max_hotspot'] === 0 && (int) $stRow['max_vouchers'] === 0) {
-                $db->update('saas_plans', ['max_pppoe' => 200, 'max_hotspot' => 50, 'max_vouchers' => 1000], 'id = :id', [':id' => $stRow['id']]);
-            }
-            $prRow = $db->queryOne("SELECT id, max_pppoe, max_hotspot, max_vouchers FROM saas_plans WHERE code = 'PRO'");
-            if ($prRow && (int) $prRow['max_pppoe'] === 0 && (int) $prRow['max_hotspot'] === 0 && (int) $prRow['max_vouchers'] === 0) {
-                $db->update('saas_plans', ['max_pppoe' => 750, 'max_hotspot' => 250, 'max_vouchers' => 5000], 'id = :id', [':id' => $prRow['id']]);
-            }
             $uniDone = $db->queryOne("SELECT setting_key FROM saas_settings WHERE setting_key = 'unified_features_v1'");
             if (!$uniDone) {
                 $db->execute(
                     "UPDATE saas_plans SET features_json = :fj, max_users = 0 WHERE code IN ('STARTER', 'PRO', 'ENTERPRISE')",
                     [':fj' => $unifiedJson]
                 );
-                $db->update('saas_plans', ['tagline' => 'Full Fitur Lengkap • Kapasitas 200 PPPoE, 50 Hotspot, 1.000 Voucher & 2 Router'], "code = 'STARTER'", []);
-                $db->update('saas_plans', ['tagline' => 'Full Fitur Lengkap • Kapasitas 750 PPPoE, 250 Hotspot, 5.000 Voucher & 8 Router'], "code = 'PRO'", []);
-                $db->update('saas_plans', ['tagline' => 'Full Fitur Lengkap • Kapasitas PPPoE, Hotspot, Voucher & Router Unlimited'], "code = 'ENTERPRISE'", []);
                 $db->insert('saas_settings', ['setting_key' => 'unified_features_v1', 'setting_value' => '1', 'updated_at' => date('Y-m-d H:i:s')]);
+            }
+            $qmDone = $db->queryOne("SELECT setting_key FROM saas_settings WHERE setting_key = 'quota_model_v2_storage_online'");
+            if (!$qmDone) {
+                $stRow = $db->queryOne("SELECT * FROM saas_plans WHERE code = 'STARTER'");
+                if ($stRow) {
+                    $stUpd = [
+                        'max_routers' => 2,
+                        'max_storage_accounts' => 3000,
+                        'max_online_users' => 150,
+                        'tagline' => '2 Slot MIKROTIK(NAS) • 3.000 Storage Username • 150 Online HS/PPP',
+                    ];
+                    if ((int) ($stRow['max_pppoe'] ?? 0) === 200 && (int) ($stRow['max_hotspot'] ?? 0) === 50 && (int) ($stRow['max_vouchers'] ?? 0) === 1000) {
+                        $stUpd['max_pppoe'] = 0;
+                        $stUpd['max_hotspot'] = 0;
+                        $stUpd['max_vouchers'] = 0;
+                        $stUpd['max_customers'] = 0;
+                    }
+                    $db->update('saas_plans', $stUpd, 'id = :id', [':id' => (int) $stRow['id']]);
+                }
+                $prRow = $db->queryOne("SELECT * FROM saas_plans WHERE code = 'PRO'");
+                if ($prRow) {
+                    $prUpd = [
+                        'max_routers' => 3,
+                        'max_storage_accounts' => 10000,
+                        'max_online_users' => 350,
+                        'tagline' => '3 Slot MIKROTIK(NAS) • 10.000 Storage Username • 350 Online HS/PPP',
+                    ];
+                    if ((int) ($prRow['max_pppoe'] ?? 0) === 750 && (int) ($prRow['max_hotspot'] ?? 0) === 250 && (int) ($prRow['max_vouchers'] ?? 0) === 5000) {
+                        $prUpd['max_pppoe'] = 0;
+                        $prUpd['max_hotspot'] = 0;
+                        $prUpd['max_vouchers'] = 0;
+                        $prUpd['max_customers'] = 0;
+                    }
+                    $db->update('saas_plans', $prUpd, 'id = :id', [':id' => (int) $prRow['id']]);
+                }
+                $enRow = $db->queryOne("SELECT id FROM saas_plans WHERE code = 'ENTERPRISE'");
+                if ($enRow) {
+                    $db->update('saas_plans', [
+                        'max_routers' => 0,
+                        'max_storage_accounts' => 0,
+                        'max_online_users' => 0,
+                        'tagline' => 'Unlimited Slot MIKROTIK(NAS) • Unlimited Storage Username • Unlimited Online HS/PPP',
+                    ], 'id = :id', [':id' => (int) $enRow['id']]);
+                }
+                $db->insert('saas_settings', ['setting_key' => 'quota_model_v2_storage_online', 'setting_value' => '1', 'updated_at' => date('Y-m-d H:i:s')]);
             }
         }
 

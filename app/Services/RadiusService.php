@@ -312,7 +312,7 @@ class RadiusService
         if ($secret === '') {
             $secret = bin2hex(random_bytes(10));
         }
-        $nasVendor = in_array((string) ($in['type'] ?? 'mikrotik'), ['mikrotik', 'other'], true) ? (string) $in['type'] : 'mikrotik';
+        $nasVendor = in_array((string) ($in['type'] ?? 'mikrotik'), ['mikrotik', 'other'], true) ? (string) ($in['type'] ?? 'mikrotik') : 'mikrotik';
         $coaPort = max(1, min(65535, (int) ($in['coa_port'] ?? 3799)));
         $popId = $popScope ?: (!empty($in['pop_id']) ? (int) $in['pop_id'] : 1);
         $rosVer = MikroTikScriptService::normalizeVersionKey($in['ros_version'] ?? 'auto', 'auto');
@@ -321,11 +321,14 @@ class RadiusService
         $now = date('Y-m-d H:i:s');
 
         $routerId = !empty($in['router_id']) ? (int) $in['router_id'] : ($existingNas['router_id'] ?? null);
+        $routerQuotaChecked = false;
         if (!$routerId) {
             $matchedRtr = $this->db->queryOne('SELECT id FROM routers WHERE LOWER(host) = LOWER(:h) OR LOWER(name) = LOWER(:n) LIMIT 1', [':h' => $nasname, ':n' => $shortname]);
             if ($matchedRtr) {
                 $routerId = (int) $matchedRtr['id'];
             } else {
+                \App\Core\TenantContext::checkQuota($this->db, 'routers', 1);
+                $routerQuotaChecked = true;
                 $routerId = $this->db->insert('routers', [
                     'name' => $shortname,
                     'host' => $nasname,
@@ -381,6 +384,9 @@ class RadiusService
         if ($id && $existingNas) {
             $this->db->update('nas', $data, 'id = :id', [':id' => $id]);
         } else {
+            if (!$routerQuotaChecked) {
+                \App\Core\TenantContext::checkQuota($this->db, 'routers', 1);
+            }
             $data['created_at'] = $now;
             $id = $this->db->insert('nas', $data);
         }

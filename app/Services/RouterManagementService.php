@@ -102,11 +102,11 @@ class RouterManagementService
             throw new \InvalidArgumentException('Nama Router wajib diisi.');
         }
 
-        $connType = in_array((string) ($in['connection_type'] ?? 'public_ip'), ['public_ip', 'vpn'], true)
-            ? (string) $in['connection_type']
-            : 'public_ip';
+        $rawConn = (string) ($in['connection_type'] ?? 'public_ip');
+        $connType = in_array($rawConn, ['public_ip', 'vpn'], true) ? $rawConn : 'public_ip';
+        $rawVpnType = (string) ($in['vpn_type'] ?? 'openvpn');
         $vpnType = $connType === 'vpn'
-            ? (in_array((string) ($in['vpn_type'] ?? 'openvpn'), ['openvpn', 'wireguard', 'sstp', 'l2tp'], true) ? (string) $in['vpn_type'] : 'openvpn')
+            ? (in_array($rawVpnType, ['openvpn', 'wireguard', 'sstp', 'l2tp'], true) ? $rawVpnType : 'openvpn')
             : '';
 
         $existing = $id ? $this->db->queryOne('SELECT * FROM routers WHERE id = :id', [':id' => $id]) : null;
@@ -175,7 +175,7 @@ class RouterManagementService
             'wan_gw_3' => trim((string) ($in['wan_gw_3'] ?? '')),
             'area_id' => $areaId,
             'area_name' => $areaName,
-            'noc_monitor_source' => in_array((string) ($in['noc_monitor_source'] ?? 'mikrotik_api'), ['mikrotik_api', 'snmp_v3'], true) ? (string) $in['noc_monitor_source'] : 'mikrotik_api',
+            'noc_monitor_source' => in_array((string) ($in['noc_monitor_source'] ?? 'mikrotik_api'), ['mikrotik_api', 'snmp_v3'], true) ? (string) ($in['noc_monitor_source'] ?? 'mikrotik_api') : 'mikrotik_api',
             'pic_employee_id' => $picEmpId,
             'pic_name' => $picName,
             'pic_role' => $picRole,
@@ -188,6 +188,7 @@ class RouterManagementService
         if ($id && $existing) {
             $this->db->update('routers', $data, 'id = :id', [':id' => $id]);
         } else {
+            \App\Core\TenantContext::checkQuota($this->db, 'routers', 1);
             $data['last_status_note'] = 'API terautentikasi; accounting mutakhir.';
             $data['created_at'] = $now;
             $id = $this->db->insert('routers', $data);

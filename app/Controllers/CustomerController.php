@@ -254,7 +254,8 @@ class CustomerController
             : 'pppoe';
         $isHotspot = $serviceType === 'hotspot';
 
-        if (!$id) {
+        $nextStatus = (string) ($in['status'] ?? ($existing['status'] ?? 'active'));
+        if (!$id || (($existing['status'] ?? '') === 'terminated' && $nextStatus !== 'terminated')) {
             try {
                 \App\Core\TenantContext::checkQuota($this->db, $isHotspot ? 'hotspot' : 'pppoe');
             } catch (\RuntimeException $e) {

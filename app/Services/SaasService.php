@@ -63,7 +63,8 @@ class SaasService
         $plans = $this->listPlans();
         $tenants = $this->landlord->query(
             'SELECT t.*, p.code AS plan_code, p.name AS plan_name, p.price_monthly, p.price_yearly,
-                    p.max_customers, p.max_pppoe, p.max_hotspot, p.max_vouchers, p.max_routers, p.max_users
+                    p.max_customers, p.max_pppoe, p.max_hotspot, p.max_vouchers, p.max_routers, p.max_users,
+                    p.max_storage_accounts, p.max_online_users
              FROM saas_tenants t
              LEFT JOIN saas_plans p ON p.id = t.plan_id
              ORDER BY t.id DESC'
@@ -76,6 +77,7 @@ class SaasService
         $mrr = 0.0;
 
         foreach ($tenants as &$t) {
+            $t = TenantContext::applyEffectiveLimits($t);
             $exp = substr((string) ($t['expires_at'] ?? ''), 0, 10);
             $isExp = ($exp !== '' && $exp < $today);
             $st = (string) ($t['status'] ?? 'trial');
@@ -185,20 +187,32 @@ class SaasService
         $maxHotspot = max(0, (int) ($in['max_hotspot'] ?? 0));
         $maxVouchers = max(0, (int) ($in['max_vouchers'] ?? 0));
         $maxRouters = max(0, (int) ($in['max_routers'] ?? 0));
+        $maxStorage = max(0, (int) ($in['max_storage_accounts'] ?? 0));
+        $maxOnline = max(0, (int) ($in['max_online_users'] ?? 0));
         $maxCust = isset($in['max_customers']) && $in['max_customers'] !== ''
             ? max(0, (int) $in['max_customers'])
             : (($maxPppoe === 0 || $maxHotspot === 0) ? 0 : ($maxPppoe + $maxHotspot));
 
+        $tagline = trim((string) ($in['tagline'] ?? ''));
+        if ($tagline === '') {
+            $rTxt = $maxRouters === 0 ? 'Unlimited Slot MIKROTIK(NAS)' : ($maxRouters . ' Slot MIKROTIK(NAS)');
+            $sTxt = $maxStorage === 0 ? 'Unlimited Storage Username' : (number_format($maxStorage, 0, ',', '.') . ' Storage Username');
+            $oTxt = $maxOnline === 0 ? 'Unlimited Online HS/PPP' : (number_format($maxOnline, 0, ',', '.') . ' Online HS/PPP');
+            $tagline = "{$rTxt} • {$sTxt} • {$oTxt}";
+        }
+
         $data = [
             'code' => $code,
             'name' => $name,
-            'tagline' => trim((string) ($in['tagline'] ?? '')),
+            'tagline' => $tagline,
             'price_monthly' => max(0, round((float) ($in['price_monthly'] ?? 0))),
             'price_yearly' => max(0, round((float) ($in['price_yearly'] ?? 0))),
             'max_customers' => $maxCust,
             'max_pppoe' => $maxPppoe,
             'max_hotspot' => $maxHotspot,
             'max_vouchers' => $maxVouchers,
+            'max_storage_accounts' => $maxStorage,
+            'max_online_users' => $maxOnline,
             'max_routers' => $maxRouters,
             'max_users' => max(0, (int) ($in['max_users'] ?? 0)),
             'trial_days' => max(0, (int) ($in['trial_days'] ?? 7)),
@@ -245,6 +259,20 @@ class SaasService
             ? (string) ($in['billing_cycle'] ?? $defaultCycle)
             : 'monthly';
 
+        $parseOverride = static function (array $src, string $key): ?int {
+            if (!array_key_exists($key, $src)) {
+                return null;
+            }
+            $raw = trim((string) ($src[$key] ?? ''));
+            if ($raw === '') {
+                return null;
+            }
+            return max(0, (int) $raw);
+        };
+        $custMaxRouters = $parseOverride($in, 'custom_max_routers');
+        $custMaxStorage = $parseOverride($in, 'custom_max_storage_accounts');
+        $custMaxOnline = $parseOverride($in, 'custom_max_online_users');
+
         if ($id) {
             $existing = $this->landlord->queryOne('SELECT * FROM saas_tenants WHERE id = :id', [':id' => $id]);
             if (!$existing) {
@@ -255,7 +283,7 @@ class SaasService
                 : (string) $existing['status'];
             $expiresAt = trim((string) ($in['expires_at'] ?? $existing['expires_at']));
 
-            $this->landlord->update('saas_tenants', [
+            $updTenant = [
                 'company_name' => $company,
                 'owner_name' => $owner,
                 'phone' => $phone,
@@ -266,7 +294,17 @@ class SaasService
                 'expires_at' => $expiresAt !== '' ? $expiresAt : $existing['expires_at'],
                 'notes' => trim((string) ($in['notes'] ?? ($existing['notes'] ?? ''))),
                 'updated_at' => date('Y-m-d H:i:s'),
-            ], 'id = :id', [':id' => $id]);
+            ];
+            if (array_key_exists('custom_max_routers', $in)) {
+                $updTenant['custom_max_routers'] = $custMaxRouters;
+            }
+            if (array_key_exists('custom_max_storage_accounts', $in)) {
+                $updTenant['custom_max_storage_accounts'] = $custMaxStorage;
+            }
+            if (array_key_exists('custom_max_online_users', $in)) {
+                $updTenant['custom_max_online_users'] = $custMaxOnline;
+            }
+            $this->landlord->update('saas_tenants', $updTenant, 'id = :id', [':id' => $id]);
 
             return ['id' => $id, 'slug' => $existing['slug']];
         }
@@ -325,6 +363,9 @@ class SaasService
             'radius_acct_port' => $acctPort,
             'radius_coa_port' => $coaPort,
             'vpn_subnet' => $vpnSubnet,
+            'custom_max_routers' => $custMaxRouters,
+            'custom_max_storage_accounts' => $custMaxStorage,
+            'custom_max_online_users' => $custMaxOnline,
             'notes' => trim((string) ($in['notes'] ?? '')),
             'created_at' => $now,
             'updated_at' => $now,
@@ -716,15 +757,8 @@ class SaasService
         if (!empty($ctx['is_landlord']) || empty($ctx['tenant'])) {
             return ['is_landlord' => true, 'slug' => 'default'];
         }
-        $t = $ctx['tenant'];
-        $usage = [
-            'customers' => (int) ($tenantDb->queryOne("SELECT COUNT(*) AS c FROM customers WHERE status != 'terminated'")['c'] ?? 0),
-            'pppoe' => (int) ($tenantDb->queryOne("SELECT COUNT(*) AS c FROM customers WHERE status != 'terminated' AND COALESCE(service_type, 'pppoe') != 'hotspot'")['c'] ?? 0),
-            'hotspot' => (int) ($tenantDb->queryOne("SELECT COUNT(*) AS c FROM customers WHERE status != 'terminated' AND service_type = 'hotspot'")['c'] ?? 0),
-            'vouchers' => (int) ($tenantDb->queryOne("SELECT COUNT(*) AS c FROM vouchers WHERE status IN ('unused', 'active')")['c'] ?? 0),
-            'routers' => (int) ($tenantDb->queryOne('SELECT COUNT(*) AS c FROM routers')['c'] ?? 0),
-            'users' => (int) ($tenantDb->queryOne('SELECT COUNT(*) AS c FROM users WHERE is_active = 1')['c'] ?? 0),
-        ];
+        $t = TenantContext::applyEffectiveLimits($ctx['tenant']);
+        $usage = TenantContext::collectUsageCounts($tenantDb);
 
         $plans = $this->listPlans(true);
         $curPlanId = (int) ($t['plan_id'] ?? 0);
@@ -783,8 +817,11 @@ class SaasService
                 'max_pppoe' => (int) ($t['max_pppoe'] ?? 0),
                 'max_hotspot' => (int) ($t['max_hotspot'] ?? 0),
                 'max_vouchers' => (int) ($t['max_vouchers'] ?? 0),
+                'max_storage_accounts' => (int) ($t['max_storage_accounts'] ?? 0),
+                'max_online_users' => (int) ($t['max_online_users'] ?? 0),
                 'max_routers' => (int) ($t['max_routers'] ?? 0),
                 'max_users' => (int) ($t['max_users'] ?? 0),
+                'has_custom_limits' => !empty($t['has_custom_limits']),
             ],
             'usage' => $usage,
             'available_plans' => $plans,
@@ -1047,11 +1084,13 @@ class SaasService
     private function checkPlanFit(array $usage, array $plan): array
     {
         $checks = [
+            ['Slot Router / NAS', $usage['routers'] ?? 0, (int) ($plan['max_routers'] ?? 0)],
+            ['Storage Username', $usage['storage_accounts'] ?? 0, (int) ($plan['max_storage_accounts'] ?? 0)],
+            ['User Online HS/PPP', $usage['online_users'] ?? 0, (int) ($plan['max_online_users'] ?? 0)],
             ['PPPoE', $usage['pppoe'] ?? 0, (int) ($plan['max_pppoe'] ?? 0)],
             ['Member Hotspot', $usage['hotspot'] ?? 0, (int) ($plan['max_hotspot'] ?? 0)],
             ['Stok Voucher', $usage['vouchers'] ?? 0, (int) ($plan['max_vouchers'] ?? 0)],
             ['Total Pelanggan', $usage['customers'] ?? 0, (int) ($plan['max_customers'] ?? 0)],
-            ['Router MikroTik', $usage['routers'] ?? 0, (int) ($plan['max_routers'] ?? 0)],
             ['Akun Staff', $usage['users'] ?? 0, (int) ($plan['max_users'] ?? 0)],
         ];
         $blockers = [];
@@ -2094,18 +2133,12 @@ FR;
         try {
             $cfg = TenantContext::buildTenantDbConfig($this->baseDbCfg, (string) $tenant['slug'], $tenant);
             if ($this->landlord->driver() === 'sqlite' && !is_file((string) $cfg['sqlite_path'])) {
-                return ['customers' => 0, 'routers' => 0, 'users' => 0, 'db_ready' => false];
+                return ['customers' => 0, 'pppoe' => 0, 'hotspot' => 0, 'vouchers' => 0, 'storage_accounts' => 0, 'online_users' => 0, 'routers' => 0, 'users' => 0, 'db_ready' => false];
             }
             $tDb = Database::createIsolatedConnection($cfg, false);
-            $cust = (int) ($tDb->queryOne("SELECT COUNT(*) AS c FROM customers WHERE status != 'terminated'")['c'] ?? 0);
-            $ppp = (int) ($tDb->queryOne("SELECT COUNT(*) AS c FROM customers WHERE status != 'terminated' AND COALESCE(service_type, 'pppoe') != 'hotspot'")['c'] ?? 0);
-            $hs = (int) ($tDb->queryOne("SELECT COUNT(*) AS c FROM customers WHERE status != 'terminated' AND service_type = 'hotspot'")['c'] ?? 0);
-            $vch = (int) ($tDb->queryOne("SELECT COUNT(*) AS c FROM vouchers WHERE status IN ('unused', 'active')")['c'] ?? 0);
-            $rtr = (int) ($tDb->queryOne('SELECT COUNT(*) AS c FROM routers')['c'] ?? 0);
-            $usr = (int) ($tDb->queryOne('SELECT COUNT(*) AS c FROM users WHERE is_active = 1')['c'] ?? 0);
-            return ['customers' => $cust, 'pppoe' => $ppp, 'hotspot' => $hs, 'vouchers' => $vch, 'routers' => $rtr, 'users' => $usr, 'db_ready' => true];
+            return TenantContext::collectUsageCounts($tDb) + ['db_ready' => true];
         } catch (\Throwable $e) {
-            return ['customers' => 0, 'pppoe' => 0, 'hotspot' => 0, 'vouchers' => 0, 'routers' => 0, 'users' => 0, 'db_ready' => false];
+            return ['customers' => 0, 'pppoe' => 0, 'hotspot' => 0, 'vouchers' => 0, 'storage_accounts' => 0, 'online_users' => 0, 'routers' => 0, 'users' => 0, 'db_ready' => false];
         }
     }
 }

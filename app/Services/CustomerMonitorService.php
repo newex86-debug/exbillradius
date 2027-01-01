@@ -605,6 +605,7 @@ class CustomerMonitorService
             : ($isHotspot ? ('10.5.50.' . random_int(12, 245)) : ('100.64.' . random_int(1, 30) . '.' . random_int(10, 250)));
 
         $sessPrefix = $isHotspot ? 'HS-' : 'PPP-';
+        \App\Core\TenantContext::checkQuota($this->db, 'online', 1);
         $this->db->insert('radacct', [
             'acctsessionid'    => $sessPrefix . strtoupper(bin2hex(random_bytes(4))),
             'acctuniqueid'     => bin2hex(random_bytes(8)),

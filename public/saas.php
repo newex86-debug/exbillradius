@@ -55,7 +55,7 @@ $h = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
     <section class="hero">
       <span class="pill">✦ FULL FITUR LENGKAP SAMA DI SEMUA PAKET — PEMBEDA HANYA KAPASITAS KUOTA</span>
       <h1>Sewa Aplikasi Billing ISP dengan Database &amp; RADIUS Terisolasi</h1>
-      <p style="color:var(--muted);margin:0;">Semua paket mendapatkan 100% fitur lengkap yang sama (FTTH, RADIUS VPN/IP Public, Remote ONT, POS Voucher, QRIS/VA &amp; Buku Kas Global). Yang membedakan hanya kuota <b>PPPoE</b>, <b>Hotspot/Member</b>, <b>Voucher Hotspot</b>, dan <b>Router</b>.</p>
+      <p style="color:var(--muted);margin:0;">Semua paket mendapatkan 100% fitur lengkap yang sama (FTTH, EXRadius VPN/IP Public, Remote OLT, POS Voucher, QRIS/VA &amp; Buku Kas Global). Yang membedakan hanya kapasitas <b>Router / NAS</b>, <b>Storage Username</b>, dan <b>User Online HS/PPP</b>.</p>
     </section>
 
     <section class="plans" id="plansGrid">
@@ -73,10 +73,9 @@ $h = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
             <div class="price mono">Rp <?= number_format((float) $p['price_monthly'], 0, ',', '.') ?> <span style="font-size:12px;color:var(--muted);font-weight:500;">/ bln</span></div>
             <div style="font-size:12px;color:var(--emerald);font-weight:700;margin-bottom:10px;">Gratis Uji Coba <?= (int) $p['trial_days'] ?> Hari • Full Fitur Lengkap</div>
             <div style="padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid var(--border);margin-bottom:12px;font-size:12.5px;">
-              <div style="display:flex;justify-content:space-between;margin-bottom:3px;"><span>PPPoE / Dedicated</span><b class="mono"><?= (int) ($p['max_pppoe'] ?? $p['max_customers'] ?? 0) === 0 ? 'Unlimited' : number_format((int) ($p['max_pppoe'] ?? $p['max_customers'])) ?></b></div>
-              <div style="display:flex;justify-content:space-between;margin-bottom:3px;"><span>Hotspot / Member</span><b class="mono"><?= (int) ($p['max_hotspot'] ?? 0) === 0 ? 'Unlimited' : number_format((int) ($p['max_hotspot'] ?? 0)) ?></b></div>
-              <div style="display:flex;justify-content:space-between;margin-bottom:3px;"><span>Voucher Hotspot</span><b class="mono"><?= (int) ($p['max_vouchers'] ?? 0) === 0 ? 'Unlimited' : number_format((int) ($p['max_vouchers'] ?? 0)) ?></b></div>
-              <div style="display:flex;justify-content:space-between;"><span>Router MikroTik</span><b class="mono"><?= (int) $p['max_routers'] === 0 ? 'Unlimited' : (int) $p['max_routers'] ?></b></div>
+              <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>Router / NAS</span><b class="mono" style="color:var(--emerald);"><?= (int) ($p['max_routers'] ?? 0) === 0 ? 'Unlimited' : ((int) $p['max_routers'] . ' Slot MIKROTIK(NAS)') ?></b></div>
+              <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>Storage akun</span><b class="mono" style="color:var(--emerald);"><?= (int) ($p['max_storage_accounts'] ?? 0) === 0 ? 'Unlimited' : (number_format((int) $p['max_storage_accounts'], 0, ',', '.') . ' Storage Username') ?></b></div>
+              <div style="display:flex;justify-content:space-between;"><span>User online</span><b class="mono" style="color:var(--emerald);"><?= (int) ($p['max_online_users'] ?? 0) === 0 ? 'Unlimited' : (number_format((int) $p['max_online_users'], 0, ',', '.') . ' Online HS/PPP') ?></b></div>
             </div>
             <ul style="padding-left:18px;margin:0 0 16px;font-size:12.5px;color:#334155;">
               <?php foreach (($p['features'] ?? []) as $feat): ?>

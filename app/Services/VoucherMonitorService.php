@@ -504,6 +504,7 @@ class VoucherMonitorService
 
             $openExists = $this->db->queryOne('SELECT radacctid FROM radacct WHERE username = :u AND acctstoptime IS NULL LIMIT 1', [':u' => $v['code']]);
             if (!$openExists) {
+                \App\Core\TenantContext::checkQuota($this->db, 'online', 1);
                 $this->db->insert('radacct', [
                     'acctsessionid'    => $sessId,
                     'acctuniqueid'     => bin2hex(random_bytes(8)),
