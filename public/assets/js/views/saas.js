@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.09';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.10';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE
@@ -48,13 +48,17 @@ function renderSaasFinSvg(series) {
     const x = padL + i * slotW + 6;
     const bw = Math.max(18, slotW - 14);
     const half = Math.floor((bw - 3) / 2);
-    const inH = Math.round((Number(m.in || 0) / maxVal) * ch);
-    const outH = Math.round((Number(m.out || 0) / maxVal) * ch);
+    const inVal = Number(m.in || 0);
+    const outVal = Number(m.out || 0);
+    const inH = inVal > 0 ? Math.max(4, Math.round((inVal / maxVal) * ch)) : 2;
+    const outH = outVal > 0 ? Math.max(4, Math.round((outVal / maxVal) * ch)) : 2;
+    const inFill = inVal > 0 ? '#059669' : 'rgba(148,163,184,0.28)';
+    const outFill = outVal > 0 ? '#e11d48' : 'rgba(148,163,184,0.28)';
     return `
       <g>
-        <title>${esc(m.ym)} • Masuk: ${fmtRp(m.in)} | Keluar: ${fmtRp(m.out)} | Laba: ${fmtRp(m.profit)}</title>
-        <rect x="${x}" y="${14 + ch - inH}" width="${half}" height="${Math.max(2, inH)}" rx="3" fill="#059669"></rect>
-        <rect x="${x + half + 3}" y="${14 + ch - outH}" width="${half}" height="${Math.max(2, outH)}" rx="3" fill="#e11d48" opacity="0.82"></rect>
+        <title>${esc(m.ym)} • Masuk: ${fmtRp(inVal)} | Keluar: ${fmtRp(outVal)} | Laba: ${fmtRp(m.profit)}</title>
+        <rect x="${x}" y="${14 + ch - inH}" width="${half}" height="${inH}" rx="2" fill="${inFill}"></rect>
+        <rect x="${x + half + 3}" y="${14 + ch - outH}" width="${half}" height="${outH}" rx="2" fill="${outFill}" opacity="${outVal > 0 ? '0.84' : '1'}"></rect>
         <text x="${x + bw / 2}" y="${h - 8}" text-anchor="middle" font-size="10" fill="#64748b" font-family="JetBrains Mono, monospace">${esc(m.label)}</text>
       </g>`;
   }).join('');
@@ -1114,9 +1118,11 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                   <option value="owner" ${pgCfg.pg_fee_bearer === 'owner' ? 'selected' : ''}>Ditanggung Owner SaaS (Penyewa bayar pas sesuai harga paket)</option>
                 </select>
               </div>
-              <div class="form-group full" style="display:flex;align-items:center;gap:8px;">
-                <input type="checkbox" id="pgAutoApproveChk" ${pgCfg.auto_approve_pg !== false ? 'checked' : ''} style="width:auto;">
-                <label for="pgAutoApproveChk" style="margin:0;font-size:12px;cursor:pointer;">Otomatis aktifkan / perpanjang paket penyewa seketika webhook PG valid diterima</label>
+              <div class="form-group full" style="margin-bottom:2px;">
+                <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;margin:0;">
+                  <input type="checkbox" id="pgAutoApproveChk" ${pgCfg.auto_approve_pg !== false ? 'checked' : ''} style="width:auto;">
+                  <span>Otomatis aktifkan / perpanjang paket penyewa seketika webhook PG valid diterima</span>
+                </label>
               </div>
               <div class="form-group full">
                 <label class="form-label">URL Webhook Callback (Tempel di Dashboard Provider)</label>
@@ -1138,13 +1144,13 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
           <div class="card" style="padding:16px;background:var(--bg-elevated);margin:0;display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
             <div>
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
-                <div style="font-weight:800;font-size:14px;">🏦 2. Transfer Bank Manual &amp; Upload Bukti</div>
+                <div style="font-weight:800;font-size:14px;">🏦 2. Transfer Bank Manual &amp; Konfirmasi</div>
                 <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;cursor:pointer;">
                   <input type="checkbox" id="pgManualEnabledChk" ${pgCfg.manual_transfer_enabled !== false ? 'checked' : ''} style="width:auto;">
                   <span>Aktifkan Manual</span>
                 </label>
               </div>
-              <div class="text-muted" style="font-size:11.5px;margin-bottom:10px;">Rekening tujuan resmi yang ditampilkan saat penyewa memilih pembayaran via Transfer Manual &amp; Upload Bukti.</div>
+              <div class="text-muted" style="font-size:11.5px;margin-bottom:10px;">Rekening tujuan resmi yang ditampilkan saat penyewa memilih pembayaran via Transfer Bank Manual &amp; Konfirmasi.</div>
 
               <div id="pgBankRowsWrap" style="display:flex;flex-direction:column;gap:8px;">
                 ${bankList.map((b) => `
@@ -1281,9 +1287,11 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                     <label class="form-label">API Token (Permission: Zone → DNS → Edit)</label>
                     <input class="input mono" type="text" name="cf_api_token" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" style="-webkit-text-security:disc;" placeholder="${domCfg.has_cf_token ? ('Tersimpan: ' + esc(domCfg.cf_api_token_masked) + ' (kosongkan jika tetap)') : 'Paste Cloudflare API Token'}">
                   </div>
-                  <div class="form-group full" style="display:flex;align-items:center;gap:8px;margin:0;">
-                    <input type="checkbox" id="domCfProxy" name="cf_proxied" value="1" ${domCfg.cf_proxied ? 'checked' : ''} style="width:auto;">
-                    <label for="domCfProxy" style="margin:0;font-size:12px;cursor:pointer;">Aktifkan Cloudflare Proxy (Orange Cloud / Auto-SSL &amp; Anti-DDoS)</label>
+                  <div class="form-group full" style="margin:0;">
+                    <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;margin:0;">
+                      <input type="checkbox" id="domCfProxy" name="cf_proxied" value="1" ${domCfg.cf_proxied ? 'checked' : ''} style="width:auto;">
+                      <span>Aktifkan Cloudflare Proxy (Orange Cloud / Auto-SSL &amp; Anti-DDoS)</span>
+                    </label>
                   </div>
                 </div>
               </div>
@@ -1306,9 +1314,11 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
               </div>
             </div>
 
-            <div class="form-group full" style="display:flex;align-items:center;gap:8px;">
-              <input type="checkbox" id="domAutoDel" name="auto_delete_dns" value="1" ${domCfg.auto_delete_dns !== false ? 'checked' : ''} style="width:auto;">
-              <label for="domAutoDel" style="margin:0;font-size:12px;cursor:pointer;">Otomatis hapus record DNS subdomain ketika tenant dihapus permanen (Mode API / Webhook)</label>
+            <div class="form-group full" style="margin-bottom:2px;">
+              <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;margin:0;">
+                <input type="checkbox" id="domAutoDel" name="auto_delete_dns" value="1" ${domCfg.auto_delete_dns !== false ? 'checked' : ''} style="width:auto;">
+                <span>Otomatis hapus record DNS subdomain ketika tenant dihapus permanen (Mode API / Webhook)</span>
+              </label>
             </div>
           </div>
 
@@ -2573,7 +2583,10 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
           });
         }
       }
-      toast('Harga jual paket SaaS berhasil diperbarui di database!', 'success');
+      const cfgPayload = gatherInput();
+      const cfgRes = await api('saas_calc_save', { method: 'POST', body: cfgPayload });
+      if (cfgRes?.data) _saasCache.calc_config = cfgRes.data;
+      toast('Harga jual paket SaaS & konfigurasi kalkulator berhasil disinkronkan!', 'success');
       navigate('saas_manager');
     } catch (err) { toast(err.message, 'error'); }
   });
@@ -2650,7 +2663,10 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
           is_active: pObj.is_active ?? 1,
         },
       });
-      toast(`Kuota & harga paket "${pObj.name}" berhasil diperbarui!`, 'success');
+      const cfgPayload = gatherInput();
+      const cfgRes = await api('saas_calc_save', { method: 'POST', body: cfgPayload });
+      if (cfgRes?.data) _saasCache.calc_config = cfgRes.data;
+      toast(`Kuota, harga & tarif patokan paket "${pObj.name}" berhasil disimpan!`, 'success');
       navigate('saas_manager');
     } catch (err) { toast(err.message, 'error'); }
   });

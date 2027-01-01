@@ -6417,15 +6417,16 @@ table.psb-table .psb-addr {
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
-  padding: 7px 13px;
+  padding: 6px 10px;
   border-radius: 10px;
   cursor: pointer;
   transition: all 0.15s ease;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  white-space: nowrap;
 }
 .saas-tab-btn:hover {
   background: var(--bg-card);

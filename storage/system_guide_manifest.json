@@ -1,17 +1,39 @@
 {
-    "app_version": "12.09",
+    "app_version": "12.10",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 12:50:22",
-    "fingerprint": "9848e7731c03",
-    "latest_mtime": "2027-01-01 12:50:20",
+    "generated_at": "2027-01-01 13:07:54",
+    "fingerprint": "0bc01d687eb1",
+    "latest_mtime": "2027-01-01 13:07:52",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.09",
-        "biller_ppob": "v12.09"
+        "customer_billing": "v12.10",
+        "biller_ppob": "v12.10",
+        "cashbook_audit": "v12.10"
     },
     "commits": [
+        {
+            "hash": "1539196",
+            "version": "",
+            "date": "2027-01-01 12:50",
+            "title": "v12.09: fix fmtLim ReferenceError pada kalkulator SaaS dan verifikasi runtime seluruh 8 tab SaaS",
+            "modules": [
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js",
+                "assets/js/views/finance.js"
+            ]
+        },
         {
             "hash": "8f5b7cd",
             "version": "",
@@ -293,26 +315,6 @@
                 "assets/js/views.js",
                 "assets/js/views/biller_master.js",
                 "assets/js/views/bookings.js"
-            ]
-        },
-        {
-            "hash": "47df96f",
-            "version": "v11.94",
-            "date": "2027-01-01 02:44",
-            "title": "v11.94: Full-screen PON & Daftar ONT workspace with inline customer name & ONT edit",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Controllers/NetworkController.php",
-                "app/Routes/network.php",
-                "app/Services/OltRemoteService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js"
             ]
         }
     ]
