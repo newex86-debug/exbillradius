@@ -138,16 +138,16 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     .sec-head h2 { margin: 0 0 8px; font-size: clamp(20px, 2.4vw, 27px); font-weight: 800; letter-spacing: -0.025em; color: var(--text); }
     .sec-head p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
 
-    /* Features Grid */
-    .feat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; margin-bottom: 64px; }
-    .feat-card { position: relative; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 22px; box-shadow: 0 6px 20px rgba(17, 20, 28, 0.04); transition: transform .16s, border-color .16s, box-shadow .16s; }
-    .feat-card:hover { transform: translateY(-2px); border-color: rgba(249, 115, 22, 0.45); box-shadow: 0 14px 30px rgba(17, 20, 28, 0.08); }
-    .feat-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
-    .feat-icon { width: 42px; height: 42px; border-radius: 11px; background: linear-gradient(135deg, rgba(249, 115, 22, 0.14), rgba(249, 115, 22, 0.05)); border: 1px solid rgba(249, 115, 22, 0.24); color: var(--accent-dark); display: flex; align-items: center; justify-content: center; }
-    .feat-idx { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; color: #cbd5e1; transition: color .16s; }
-    .feat-card:hover .feat-idx { color: var(--accent); }
-    .feat-card h3 { margin: 0 0 6px; font-size: 15px; font-weight: 800; letter-spacing: -0.015em; }
-    .feat-card p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.55; }
+    /* Features 12-Tile Showcase Grid */
+    .feat-grid-12 { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; margin-bottom: 64px; }
+    .feat-tile { position: relative; overflow: hidden; background: radial-gradient(circle at 50% 0%, rgba(249, 115, 22, 0.09), transparent 65%), linear-gradient(165deg, #0c0f17 0%, #151a27 100%); border: 1.5px solid rgba(249, 115, 22, 0.34); border-radius: 16px; padding: 20px 12px 18px; min-height: 144px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; box-shadow: 0 10px 24px rgba(11, 13, 19, 0.14); transition: transform .16s, border-color .16s, box-shadow .16s; }
+    .feat-tile:hover { transform: translateY(-3px); border-color: #f97316; box-shadow: 0 16px 32px rgba(249, 115, 22, 0.22), 0 0 0 1px rgba(249, 115, 22, 0.25); }
+    .feat-tile-ico { display: flex; align-items: center; justify-content: center; width: 52px; height: 48px; }
+    .feat-tile-ico svg { width: 46px; height: 46px; display: block; transition: transform .18s ease; }
+    .feat-tile:hover .feat-tile-ico svg { transform: scale(1.06); }
+    .feat-tile h3 { margin: 0; font-size: 13px; font-weight: 700; line-height: 1.35; color: #f8fafc; letter-spacing: -0.01em; }
+    @media (max-width: 1024px) { .feat-grid-12 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 560px) { .feat-grid-12 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; } }
 
     /* Billing Toggle */
     .cycle-switch-wrap { display: flex; justify-content: center; margin-bottom: 26px; }
@@ -300,7 +300,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         </div>
         <div class="hero-visual">
           <div class="hero-visual-stage">
-            <img src="assets/img/exradius-hero-team.png?v=12.50" alt="EXRadius — Platform Cloud Billing ISP EXRadius Terintegrasi" loading="eager">
+            <img src="assets/img/exradius-hero-team.png?v=12.51" alt="EXRadius — Platform Cloud Billing ISP EXRadius Terintegrasi" loading="eager">
           </div>
         </div>
       </div>
@@ -326,62 +326,72 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
   </section>
 
   <main class="container main-flow">
-    <!-- 6 FITUR UTAMA -->
+    <!-- 12 MODUL TERINTEGRASI -->
     <section id="fitur">
       <div class="sec-head">
         <div class="sec-kicker">FITUR LENGKAP DI SEMUA PAKET</div>
         <h2>Satu Sistem Terintegrasi untuk Operasional ISP Modern</h2>
         <p>Tidak perlu rakit server RADIUS atau bikin skrip billing manual. Semua modul profesional langsung aktif sejak hari pertama.</p>
       </div>
-      <div class="feat-grid">
-        <article class="feat-card">
-          <div class="feat-top">
-            <div class="feat-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg></div>
-            <span class="feat-idx">01</span>
-          </div>
-          <h3>EXRadius &amp; Script MikroTik Pintar</h3>
-          <p>Generator skrip otomatis untuk RouterOS v6/v7 (single ISP maupun multi-WAN 2+ ISP), CoA Disconnect, serta pantauan sesi online real-time.</p>
-        </article>
-        <article class="feat-card">
-          <div class="feat-top">
-            <div class="feat-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
-            <span class="feat-idx">02</span>
-          </div>
-          <h3>Billing PPPoE, Prorata &amp; Auto-Isolir</h3>
-          <p>Siklus tagihan tanggal tetap/anniversary, diskon pelunasan, janji bayar, isolir otomatis saat telat bayar, dan unisolir instan setelah lunas.</p>
-        </article>
-        <article class="feat-card">
-          <div class="feat-top">
-            <div class="feat-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></div>
-            <span class="feat-idx">03</span>
-          </div>
-          <h3>Remote OLT &amp; Peta Topologi FTTH</h3>
-          <p>Kelola OLT EPON/GPON (Hioso, Hisfocus, VSOL, HSGQ, ZTE, C-Data) via VPN NAT, manajemen port ODP, serta Radar Tikor GPS interaktif.</p>
-        </article>
-        <article class="feat-card">
-          <div class="feat-top">
-            <div class="feat-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg></div>
-            <span class="feat-idx">04</span>
-          </div>
-          <h3>Hotspot Voucher, POS &amp; Mitra Biller</h3>
-          <p>Generate batch voucher massal, cetak thermal, portal pelanggan mandiri, aplikasi POS Mitra Reseller kasbon/konsinyasi &amp; loket biller.</p>
-        </article>
-        <article class="feat-card">
-          <div class="feat-top">
-            <div class="feat-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/></svg></div>
-            <span class="feat-idx">05</span>
-          </div>
-          <h3>Payment Gateway &amp; Pembukuan Kas</h3>
-          <p>Integrasi Tripay, Midtrans, Xendit &amp; Duitku (QRIS/VA/Alfamart), Buku Kas multi-rekening, laporan laba rugi serta pajak PPN, BHP &amp; USO.</p>
-        </article>
-        <article class="feat-card">
-          <div class="feat-top">
-            <div class="feat-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
-            <span class="feat-idx">06</span>
-          </div>
-          <h3>SDM, Payroll Teknisi &amp; RBAC 8 Role</h3>
-          <p>Gaji, BPJS, insentif pasang baru (PSB) &amp; kolektor, hingga pembatasan akses 8 role default (NOC, Finance, Collector, Sales, Teknisi, CS).</p>
-        </article>
+      <?php
+      $featureTiles = [
+          [
+              'label' => "Manajemen\nPelanggan",
+              'svg'   => '<svg viewBox="0 0 48 48" fill="none"><circle cx="15" cy="18" r="5" fill="#f8fafc"/><path d="M7 33c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5v2H7v-2Z" fill="#f8fafc"/><circle cx="34" cy="17" r="4.5" fill="#f97316"/><path d="M27 32c0-3.8 3.1-6.5 7-6.5s7 2.7 7 6.5v2H27v-2Z" fill="#f97316"/><circle cx="24" cy="15" r="5.6" fill="#ffffff" stroke="#0e1118" stroke-width="1.5"/><path d="M14 36c0-5.2 4.5-8.5 10-8.5s10 3.3 10 8.5v2H14v-2Z" fill="#ffffff" stroke="#0e1118" stroke-width="1.5"/></svg>',
+          ],
+          [
+              'label' => "Billing &\nPembayaran",
+              'svg'   => '<svg viewBox="0 0 48 48" fill="none"><rect x="9" y="6" width="24" height="32" rx="3" fill="#ffffff"/><rect x="13" y="11" width="6" height="6" rx="1" fill="#f97316"/><rect x="21" y="12" width="8" height="2" rx="1" fill="#1e293b"/><rect x="21" y="16" width="6" height="2" rx="1" fill="#94a3b8"/><rect x="13" y="21" width="14" height="2" rx="1" fill="#cbd5e1"/><rect x="13" y="25" width="10" height="2" rx="1" fill="#f97316"/><rect x="13" y="29" width="8" height="2" rx="1" fill="#cbd5e1"/><path d="M32 21l8 3.8v6.7c0 5-3.4 9.1-8 10.5-4.6-1.4-8-5.5-8-10.5v-6.7L32 21Z" fill="#f97316" stroke="#0e1118" stroke-width="1.5"/><text x="32" y="34" text-anchor="middle" fill="#ffffff" font-family="Inter,sans-serif" font-size="9.5" font-weight="800">Rp</text></svg>',
+          ],
+          [
+              'label' => "Laporan\nPPN, BHP USO",
+              'svg'   => '<svg viewBox="0 0 48 48" fill="none"><rect x="9" y="26" width="6.5" height="13" rx="1.5" fill="#f97316"/><rect x="20.5" y="21" width="6.5" height="18" rx="1.5" fill="#fb923c"/><rect x="32" y="16" width="6.5" height="23" rx="1.5" fill="#ffffff"/><path d="M9 21l9-7 7 5 11-10" stroke="#f97316" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 9h6v6" stroke="#f97316" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          ],
+          [
+              'label' => "Data Jaringan\n(ODP & Maps)",
+              'svg'   => '<svg viewBox="0 0 48 48" fill="none"><path d="M24 19v6M11 25h26M11 25v5M24 25v5M37 25v5" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/><rect x="17" y="7" width="14" height="12" rx="3" fill="#ffffff"/><circle cx="24" cy="13" r="3.5" fill="#f97316"/><circle cx="11" cy="35" r="5" fill="#ffffff"/><circle cx="11" cy="35" r="2.2" fill="#f97316"/><circle cx="24" cy="35" r="5.5" fill="#f97316"/><circle cx="37" cy="35" r="5" fill="#ffffff"/><circle cx="37" cy="35" r="2.2" fill="#f97316"/></svg>',
+          ],
+          [
+              'label' => "Tiket &\nLayanan",
+              'svg'   => '<svg viewBox="0 0 48 48" fill="none"><path d="M12 24v-2a12 12 0 0 1 24 0v2" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/><rect x="8.5" y="21" width="5.5" height="10.5" rx="2.7" fill="#f97316"/><rect x="34" y="21" width="5.5" height="10.5" rx="2.7" fill="#f97316"/><circle cx="24" cy="22" r="5.5" fill="#ffffff"/><path d="M36 31.5v2a4.5 4.5 0 0 1-4.5 4.5H26" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/><rect x="22" y="36.2" width="6" height="3.6" rx="1.8" fill="#f97316"/></svg>',
+          ],
+          [
+              'label' => "Portal Reseller\n& Loket Biller",
+              'svg'   => '<svg viewBox="0 0 48 48" fill="none"><circle cx="14" cy="18" r="4.5" fill="#ffffff"/><path d="M7 33c0-3.8 3.1-6.5 7-6.5s7 2.7 7 6.5v2H7v-2Z" fill="#ffffff"/><circle cx="34" cy="18" r="4.5" fill="#ffffff"/><path d="M27 33c0-3.8 3.1-6.5 7-6.5s7 2.7 7 6.5v2H27v-2Z" fill="#ffffff"/><circle cx="24" cy="15" r="5.6" fill="#ffffff" stroke="#0e1118" stroke-width="1.4"/><path d="M14 37c0-5.4 4.5-8.8 10-8.8s10 3.4 10 8.8v2H14v-2Z" fill="#f97316" stroke="#0e1118" stroke-width="1.4"/></svg>',
+          ],
+          [
+              'label' => "Portal\nPelanggan",
+              'svg'   => '<svg viewBox="0 0 48 48" fill="none"><rect x="7" y="9" width="34" height="26" rx="3.5" fill="#ffffff"/><rect x="7" y="9" width="34" height="6.5" rx="2" fill="#1e293b"/><circle cx="11.5" cy="12.2" r="1.3" fill="#f97316"/><circle cx="15.5" cy="12.2" r="1.3" fill="#fb923c"/><circle cx="19.5" cy="12.2" r="1.3" fill="#94a3b8"/><circle cx="24" cy="24.5" r="7.5" fill="#f97316"/><circle cx="24" cy="22.3" r="2.6" fill="#ffffff"/><path d="M19.2 29c.8-2.1 2.6-3.2 4.8-3.2s4 1.1 4.8 3.2" fill="#ffffff"/><path d="M17 39h14" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/></svg>',
+          ],
+          [
+              'label' => "Manajemen\nVoucher",
+              'svg'   => '<svg viewBox="0 0 48 48" fill="none"><path d="M7 16a2 2 0 0 1 2-2h30a2 2 0 0 1 2 2v4.5a3.5 3.5 0 0 0 0 7V32a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-4.5a3.5 3.5 0 0 0 0-7V16Z" fill="#f97316"/><path d="M17.5 22.5a9.2 9.2 0 0 1 13 0M20.2 25.5a5.4 5.4 0 0 1 7.6 0" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round"/><circle cx="24" cy="29" r="1.7" fill="#ffffff"/><line x1="33" y1="16" x2="33" y2="32" stroke="#0e1118" stroke-width="1.8" stroke-dasharray="2.5 2.5"/></svg>',
+          ],
+          [
+              'label' => "Multi\nCabang/Area",
+              'svg'   => '<svg viewBox="0 0 48 48" fill="none"><path d="M24 19v6M11 25h26M11 25v5M24 25v5M37 25v5" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/><circle cx="24" cy="13" r="5.5" fill="#ffffff"/><circle cx="24" cy="13" r="2.4" fill="#f97316"/><circle cx="11" cy="35" r="5" fill="#ffffff"/><circle cx="11" cy="35" r="2.2" fill="#f97316"/><circle cx="24" cy="35" r="5.5" fill="#f97316"/><circle cx="37" cy="35" r="5" fill="#ffffff"/><circle cx="37" cy="35" r="2.2" fill="#f97316"/></svg>',
+          ],
+          [
+              'label' => "Payroll &\nInsentif Karyawan",
+              'svg'   => '<svg viewBox="0 0 48 48" fill="none"><rect x="8" y="11" width="32" height="28" rx="4" fill="#ffffff"/><path d="M8 15a4 4 0 0 1 4-4h24a4 4 0 0 1 4 4v5H8v-5Z" fill="#f97316"/><rect x="14" y="7" width="3.5" height="7" rx="1.7" fill="#ffffff"/><rect x="30.5" y="7" width="3.5" height="7" rx="1.7" fill="#ffffff"/><rect x="13" y="24" width="5" height="4.5" rx="1" fill="#1e293b"/><rect x="21.5" y="24" width="5" height="4.5" rx="1" fill="#f97316"/><rect x="30" y="24" width="5" height="4.5" rx="1" fill="#1e293b"/><rect x="13" y="31" width="5" height="4.5" rx="1" fill="#94a3b8"/><rect x="21.5" y="31" width="5" height="4.5" rx="1" fill="#1e293b"/><rect x="30" y="31" width="5" height="4.5" rx="1" fill="#f97316"/></svg>',
+          ],
+          [
+              'label' => "Otomatisasi\nOperasional",
+              'svg'   => '<svg viewBox="0 0 48 48" fill="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M21.2 8.2a2 2 0 0 1 2-1.7h1.6a2 2 0 0 1 2 1.7l.4 2.4a13 13 0 0 1 3.1 1.3l2-1.4a2 2 0 0 1 2.5.2l1.2 1.2a2 2 0 0 1 .2 2.5l-1.4 2a13 13 0 0 1 1.3 3.1l2.4.4a2 2 0 0 1 1.7 2v1.6a2 2 0 0 1-1.7 2l-2.4.4a13 13 0 0 1-1.3 3.1l1.4 2a2 2 0 0 1-.2 2.5l-1.2 1.2a2 2 0 0 1-2.5.2l-2-1.4a13 13 0 0 1-3.1 1.3l-.4 2.4a2 2 0 0 1-2 1.7h-1.6a2 2 0 0 1-2-1.7l-.4-2.4a13 13 0 0 1-3.1-1.3l-2 1.4a2 2 0 0 1-2.5-.2l-1.2-1.2a2 2 0 0 1-.2-2.5l1.4-2a13 13 0 0 1-1.3-3.1l-2.4-.4a2 2 0 0 1-1.7-2v-1.6a2 2 0 0 1 1.7-2l2.4-.4a13 13 0 0 1 1.3-3.1l-1.4-2a2 2 0 0 1 .2-2.5l1.2-1.2a2 2 0 0 1 2.5-.2l2 1.4a13 13 0 0 1 3.1-1.3l.4-2.4ZM24 18a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z" fill="#ffffff"/><circle cx="24" cy="24" r="3.4" fill="#f97316"/></svg>',
+          ],
+          [
+              'label' => "Aman, Stabil\n& Scalable",
+              'svg'   => '<svg viewBox="0 0 48 48" fill="none"><path d="M24 6L9.5 11.8v11.5c0 9.6 6.2 17.5 14.5 20.2 8.3-2.7 14.5-10.6 14.5-20.2V11.8L24 6Z" fill="#f97316"/><path d="M24 9.2L12.5 13.8v9.5c0 7.7 4.9 14.2 11.5 16.5 6.6-2.3 11.5-8.8 11.5-16.5v-9.5L24 9.2Z" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1.5"/><path d="M17.5 24.5l4.4 4.4 8.8-9.2" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          ],
+      ];
+      ?>
+      <div class="feat-grid-12">
+        <?php foreach ($featureTiles as $tile): ?>
+          <article class="feat-tile">
+            <div class="feat-tile-ico" aria-hidden="true"><?= $tile['svg'] ?></div>
+            <h3><?= nl2br($h($tile['label']), false) ?></h3>
+          </article>
+        <?php endforeach; ?>
       </div>
     </section>
 

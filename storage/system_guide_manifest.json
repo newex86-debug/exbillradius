@@ -1,17 +1,37 @@
 {
-    "app_version": "12.50",
+    "app_version": "12.51",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-02 02:39:12",
-    "fingerprint": "6897d878cda9",
-    "latest_mtime": "2027-01-02 02:39:08",
+    "generated_at": "2027-01-02 02:47:35",
+    "fingerprint": "4d72321e5dd4",
+    "latest_mtime": "2027-01-02 02:47:32",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.50",
-        "biller_ppob": "v12.50"
+        "customer_billing": "v12.51",
+        "biller_ppob": "v12.51"
     },
     "commits": [
+        {
+            "hash": "5770701",
+            "version": "",
+            "date": "2027-01-02 02:39",
+            "title": "v12.50: fix trust-pill CSS specificity so trust icons stay centered and orange",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "b469a0a",
             "version": "",
@@ -276,26 +296,6 @@
             "version": "",
             "date": "2027-01-02 00:47",
             "title": "v12.36: rename Panel Owner button to Login on website navbar and footer",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "c8d3164",
-            "version": "",
-            "date": "2027-01-02 00:41",
-            "title": "v12.35: refine hero title and tighten website typography scale",
             "modules": [
                 "customer_billing",
                 "biller_ppob"
