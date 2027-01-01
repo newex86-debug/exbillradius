@@ -1,8 +1,8 @@
 /**
  * VizBill — Keuangan & Profitabilitas Voucher Hotspot
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=12.18';
-import { system_guide } from './system_guide.js?v=12.18';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=12.19';
+import { system_guide } from './system_guide.js?v=12.19';
 
 let _vfTab = 'wallets'; // 'wallets' | 'monitoring' | 'ledger' | 'profiles' | 'expenses'
 let _vfWalletFilter = 'all'; // 'all' | 'saldo' | 'piutang'
@@ -427,7 +427,7 @@ export async function voucher_finance(el, forcedTab = null) {
             </div>
             <div style="display:flex;align-items:center;gap:6px;font-size:12px;">
               <span class="text-muted">Tampilkan:</span>
-              <select class="input" style="padding:4px 8px;font-size:11.5px;width:auto;" onchange="Views.setVfMonPageSize(this.value)">
+              <select class="input input-sm" style="width:auto;min-width:92px;" onchange="Views.setVfMonPageSize(this.value)">
                 <option value="10" ${_vfMonPageSize === 10 ? 'selected' : ''}>10 / hal</option>
                 <option value="25" ${_vfMonPageSize === 25 ? 'selected' : ''}>25 / hal</option>
                 <option value="50" ${_vfMonPageSize === 50 ? 'selected' : ''}>50 / hal</option>
@@ -1157,7 +1157,7 @@ function renderResellerVouchersModalBody(keepSearchFocus = false) {
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:11.5px;">
       <div style="display:flex;align-items:center;gap:8px;">
         <span class="text-muted">Hal. <b>${st.page} / ${totPages}</b> (${filtered.length} voucher dimuat)</span>
-        <select class="input" style="padding:3px 8px;font-size:11px;width:auto;" onchange="Views.setVfVcrPageSize(this.value)">
+        <select class="input input-sm" style="width:auto;min-width:92px;" onchange="Views.setVfVcrPageSize(this.value)">
           ${[15, 25, 50, 100].map(sz => `<option value="${sz}" ${st.pageSize === sz ? 'selected' : ''}>${sz} / hal</option>`).join('')}
         </select>
       </div>

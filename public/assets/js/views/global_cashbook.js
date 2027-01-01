@@ -1,7 +1,7 @@
 /**
  * VizBill — Keuangan & Buku Kas Global (Terpadu: Multi-Akun Kas, Mutasi Saldo Berjalan & Laporan Laba Rugi)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=12.18';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=12.19';
 
 let _gcbTab = 'ledger'; // 'ledger' | 'report'
 let _gcbFilters = {
@@ -372,7 +372,7 @@ export async function global_cashbook(el, forcedTab = null) {
             <div class="card-subtitle" style="font-size:11px;">Menampilkan <b>${totalRows}</b> mutasi tervalidasi berurutan kronologis</div>
           </div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-            <select id="gcbPageSizeSel" class="input" style="width:auto;padding:4px 8px;font-size:11.5px;" onchange="Views.changeGlobalCashbookPageSize(this.value)">
+            <select id="gcbPageSizeSel" class="input input-sm" style="width:auto;min-width:92px;" onchange="Views.changeGlobalCashbookPageSize(this.value)">
               <option value="15" ${_gcbPageSize === 15 ? 'selected' : ''}>15 / hal</option>
               <option value="25" ${_gcbPageSize === 25 ? 'selected' : ''}>25 / hal</option>
               <option value="50" ${_gcbPageSize === 50 ? 'selected' : ''}>50 / hal</option>

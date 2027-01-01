@@ -1,7 +1,7 @@
 /**
  * VizBill — Voucher Online & Offline Monitor + RADIUS/MikroTik Action Center
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=12.18';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=12.19';
 
 let _vmTab = 'online';
 let _vmChannel = 'all'; // 'all' | 'konsinyasi' | 'reseller' | 'office'
@@ -279,7 +279,7 @@ export async function voucher_monitor(el, forcedTab = null, isExpiredRoute = fal
             </div>
             <div class="text-muted" style="font-size:11.5px;margin-left:auto;">
               Menampilkan <b>${rowsAll.length ? `${vmStartIdx + 1}–${Math.min(vmStartIdx + _vmPageSize, rowsAll.length)}` : 0}</b> dari <b>${rowsAll.length}</b> voucher${totalItemsAll > rowsAll.length ? ` (total: ${totalItemsAll})` : ''}
-              <select id="vmPageSizeSel" class="input" style="width:auto;padding:3px 7px;font-size:11px;margin-left:6px;" onchange="Views.changeVoucherMonitorPageSize(this.value)">
+              <select id="vmPageSizeSel" class="input input-sm" style="width:auto;min-width:92px;margin-left:6px;" onchange="Views.changeVoucherMonitorPageSize(this.value)">
                 <option value="25" ${_vmPageSize === 25 ? 'selected' : ''}>25 / hal</option>
                 <option value="50" ${_vmPageSize === 50 ? 'selected' : ''}>50 / hal</option>
                 <option value="100" ${_vmPageSize === 100 ? 'selected' : ''}>100 / hal</option>
@@ -465,7 +465,7 @@ export async function voucher_monitor(el, forcedTab = null, isExpiredRoute = fal
           </div>
           <div class="text-muted" style="font-size:11.5px;margin-left:auto;">
             Menampilkan <b>${rowsAll.length ? `${vmStartIdx + 1}–${Math.min(vmStartIdx + _vmPageSize, rowsAll.length)}` : 0}</b> dari <b>${rowsAll.length}</b> voucher${totalItemsAll > rowsAll.length ? ` (total: ${totalItemsAll})` : ''}
-            <select id="vmPageSizeSel" class="input" style="width:auto;padding:3px 7px;font-size:11px;margin-left:6px;" onchange="Views.changeVoucherMonitorPageSize(this.value)">
+            <select id="vmPageSizeSel" class="input input-sm" style="width:auto;min-width:92px;margin-left:6px;" onchange="Views.changeVoucherMonitorPageSize(this.value)">
               <option value="25" ${_vmPageSize === 25 ? 'selected' : ''}>25 / hal</option>
               <option value="50" ${_vmPageSize === 50 ? 'selected' : ''}>50 / hal</option>
               <option value="100" ${_vmPageSize === 100 ? 'selected' : ''}>100 / hal</option>

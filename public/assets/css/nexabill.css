@@ -1402,8 +1402,23 @@ table.data-table tbody tr:hover {
   color: var(--text-primary);
   font-family: inherit;
   font-size: 13px;
+  line-height: 1.4;
   outline: none;
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+select.input {
+  min-height: 36px;
+  height: auto;
+  padding: 6.5px 11px;
+  line-height: 1.4;
+}
+.input-sm,
+select.input.input-sm {
+  min-height: 34px;
+  height: auto;
+  padding: 5.5px 10px;
+  font-size: 12px;
+  line-height: 1.38;
 }
 .input:hover:not(:disabled):not([readonly]),
 select.input:hover:not(:disabled),
@@ -2901,9 +2916,11 @@ table.data-table td.text-center { text-align: center; }
 }
 .psb-filter-search .input {
   width: 100%;
-  height: 30px;
-  padding: 5px 9px 5px 28px;
-  font-size: 11.5px;
+  min-height: 36px;
+  height: auto;
+  padding: 6.5px 10px 6.5px 28px;
+  font-size: 12px;
+  line-height: 1.4;
 }
 .psb-filter-search-ico {
   position: absolute;
@@ -2915,11 +2932,15 @@ table.data-table td.text-center { text-align: center; }
   pointer-events: none;
 }
 .psb-filter-sel {
-  flex: 0 1 155px;
-  min-width: 130px;
-  height: 30px;
-  padding: 4px 8px;
-  font-size: 11.5px;
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 168px;
+  max-width: 240px;
+  min-height: 36px;
+  height: auto;
+  padding: 6.5px 12px;
+  font-size: 12px;
+  line-height: 1.4;
 }
 .psb-filter-btns {
   display: flex;
@@ -2929,9 +2950,10 @@ table.data-table td.text-center { text-align: center; }
   margin-left: auto;
 }
 .psb-filter-btns .btn-sm {
-  height: 30px;
-  padding: 0 9px;
-  font-size: 11px;
+  min-height: 36px;
+  height: auto;
+  padding: 0 12px;
+  font-size: 11.5px;
 }
 .psb-active-filters {
   display: flex;
@@ -4369,19 +4391,24 @@ table.psb-table .psb-addr {
 .odp-radar-paste {
   flex: 1 1 220px;
   min-width: 180px;
-  height: 30px;
-  padding: 4px 9px;
-  font-size: 11px;
+  min-height: 34px;
+  height: auto;
+  padding: 6px 10px;
+  font-size: 11.5px;
+  line-height: 1.38;
 }
 .odp-radar-coord-inp {
   flex: 0 1 118px;
   min-width: 100px;
-  height: 30px;
-  padding: 4px 8px;
-  font-size: 11px;
+  min-height: 34px;
+  height: auto;
+  padding: 6px 9px;
+  font-size: 11.5px;
+  line-height: 1.38;
 }
 .odp-radar-gps-btn {
-  height: 30px !important;
+  min-height: 34px !important;
+  height: auto !important;
   padding: 0 10px !important;
   font-size: 11px !important;
   flex-shrink: 0;
@@ -4670,9 +4697,11 @@ table.psb-table .psb-addr {
 }
 .cm-search-input {
   width: 220px;
-  height: 31px !important;
+  min-height: 35px !important;
+  height: auto !important;
   font-size: 12px !important;
-  padding: 4px 10px !important;
+  line-height: 1.38 !important;
+  padding: 6px 10px !important;
 }
 .cm-mode-strip {
   display: flex;

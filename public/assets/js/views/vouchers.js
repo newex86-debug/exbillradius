@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=12.18';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=12.19';
 
 // =========================================================================
 // 8. HOTSPOT & VOUCHER GENERATOR (SMART MIKHMON-CLASS ENGINE)
@@ -299,7 +299,7 @@ async function vouchers(el, overrideFilter = null) {
           <span class="badge ${_voucherFilter.status === 'live_offline' ? 'badge-primary' : 'badge-danger'} inv-tag-xs" style="cursor:pointer;" onclick="Views.quickFilterVoucherStatus('live_offline')">● Offline (${liveOfflineCnt})</span>
           <div style="margin-left:auto;display:flex;align-items:center;gap:8px;">
             <span class="text-muted" style="font-size:11px;">Real-time RADIUS</span>
-            <select id="vcrPageSizeSel" class="input" style="width:auto;padding:3px 8px;font-size:11.5px;" onchange="Views.changeVoucherPageSize(this.value)">
+            <select id="vcrPageSizeSel" class="input input-sm" style="width:auto;min-width:92px;" onchange="Views.changeVoucherPageSize(this.value)">
               <option value="25" ${_vcrPageSize === 25 ? 'selected' : ''}>25 / hal</option>
               <option value="50" ${_vcrPageSize === 50 ? 'selected' : ''}>50 / hal</option>
               <option value="100" ${_vcrPageSize === 100 ? 'selected' : ''}>100 / hal</option>

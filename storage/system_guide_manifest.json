@@ -1,19 +1,38 @@
 {
-    "app_version": "12.18",
+    "app_version": "12.19",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 15:06:06",
-    "fingerprint": "28942ab98e21",
-    "latest_mtime": "2027-01-01 15:05:13",
+    "generated_at": "2027-01-01 15:18:05",
+    "fingerprint": "62ae59695609",
+    "latest_mtime": "2027-01-01 15:18:03",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "biller_ppob": "v12.18",
-        "voucher_saldo": "v12.18",
-        "office_voucher": "v12.18",
-        "customer_billing": "v12.18"
+        "biller_ppob": "v12.19",
+        "voucher_saldo": "v12.19",
+        "office_voucher": "v12.19",
+        "customer_billing": "v12.19"
     },
     "commits": [
+        {
+            "hash": "57b3f6d",
+            "version": "",
+            "date": "2027-01-01 15:06",
+            "title": "v12.18: 7 default access roles (RBAC), customizable role permission matrix, user role switcher & sidebar/API route guards",
+            "modules": [
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Controllers/OperationsController.php",
+                "app/Core/Auth.php",
+                "app/Core/Router.php",
+                "app/Routes/operations.php",
+                "assets/js/app.js",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js"
+            ]
+        },
         {
             "hash": "45364d1",
             "version": "",
@@ -297,26 +316,6 @@
                 "assets/js/views/biller_master.js",
                 "assets/js/views/bookings.js",
                 "assets/js/views/customer_billing.js"
-            ]
-        },
-        {
-            "hash": "d55f580",
-            "version": "",
-            "date": "2027-01-01 11:53",
-            "title": "v12.03: Terapkan kuota fleksibel & editable (3 Slot MIKROTIK/NAS, 10.000 Storage Username, 350 Online HS/PPP + custom override)",
-            "modules": [
-                "voucher_saldo",
-                "customer_billing"
-            ],
-            "changed_files": [
-                "app/Controllers/CustomerController.php",
-                "app/Core/TenantContext.php",
-                "app/Services/CustomerMonitorService.php",
-                "app/Services/RadiusService.php",
-                "app/Services/RouterManagementService.php",
-                "app/Services/SaasService.php",
-                "app/Services/VoucherMonitorService.php",
-                "assets/js/views.js"
             ]
         }
     ]
