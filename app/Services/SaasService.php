@@ -128,6 +128,14 @@ class SaasService
             }
         }
 
+        $registrations = $this->listRegistrations();
+        $pendingRegCount = 0;
+        foreach ($registrations as $rg) {
+            if (($rg['status'] ?? '') === 'pending') {
+                $pendingRegCount++;
+            }
+        }
+
         return [
             'stats' => [
                 'total_tenants' => count($tenants),
@@ -135,6 +143,7 @@ class SaasService
                 'trial_tenants' => $trialCount,
                 'suspended_tenants' => $suspendedCount,
                 'pending_verify_count' => $pendingVerifyCount,
+                'pending_registrations' => $pendingRegCount,
                 'mrr_amount' => round($mrr),
                 'paid_this_month' => round($paidThisMonth),
                 'unpaid_total' => round($unpaidTotal),
@@ -142,6 +151,7 @@ class SaasService
             'tenants' => $tenants,
             'plans' => $plans,
             'invoices' => $invoices,
+            'registrations' => $registrations,
             'calc_config' => $this->getCalculatorConfig(),
             'domain_config' => $this->domainSvc->getConfig(true),
             'billing_cycle_config' => $this->getBillingCycleConfig(),
@@ -2540,6 +2550,410 @@ FR;
             return TenantContext::collectUsageCounts($tDb) + ['db_ready' => true];
         } catch (\Throwable $e) {
             return ['customers' => 0, 'pppoe' => 0, 'hotspot' => 0, 'vouchers' => 0, 'storage_accounts' => 0, 'online_users' => 0, 'routers' => 0, 'users' => 0, 'db_ready' => false];
+        }
+    }
+
+    private function normalizePhoneDigits(string $raw): string
+    {
+        $digits = preg_replace('/[^0-9]/', '', $raw) ?? '';
+        if (str_starts_with($digits, '0')) {
+            $digits = '62' . substr($digits, 1);
+        }
+        return $digits;
+    }
+
+    private function buildRegistrationActivationUrl(string $token): string
+    {
+        $domCfg = $this->domainSvc->getConfig(false);
+        $rootDomain = trim((string) ($domCfg['root_domain'] ?? ''));
+        $proto = ($domCfg['protocol'] ?? 'https') === 'http' ? 'http' : 'https';
+        if ($rootDomain !== '') {
+            return "{$proto}://{$rootDomain}/?reg_token=" . urlencode($token) . '#daftar';
+        }
+        $host = trim((string) ($_SERVER['HTTP_HOST'] ?? ''));
+        if ($host !== '') {
+            $reqProto = ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')) ? 'https' : 'http';
+            $scriptDir = rtrim(str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/'))), '/');
+            return "{$reqProto}://{$host}{$scriptDir}/?reg_token=" . urlencode($token) . '#daftar';
+        }
+        return './?reg_token=' . urlencode($token) . '#daftar';
+    }
+
+    private function validateCandidateSlug(string $rawSlug, ?int $ignoreRegId = null): string
+    {
+        $slug = TenantContext::cleanSlug($rawSlug);
+        $reserved = ['default', 'owner', 'admin', 'www', 'api', 'app', 'panel', 'localhost', 'mail', 'ftp'];
+        if ($slug === '' || strlen($slug) < 3 || in_array($slug, $reserved, true)) {
+            throw new \InvalidArgumentException('Subdomain / Slug minimal 3 huruf atau angka dan tidak boleh memakai nama sistem.');
+        }
+        $dupTenant = $this->landlord->queryOne('SELECT id FROM saas_tenants WHERE LOWER(slug) = LOWER(:s)', [':s' => $slug]);
+        if ($dupTenant) {
+            throw new \InvalidArgumentException("Subdomain '{$slug}' sudah terdaftar sebagai penyewa aktif. Pilih subdomain lain.");
+        }
+        $dupReg = $this->landlord->queryOne(
+            "SELECT id, reg_code, phone, status FROM saas_registrations
+             WHERE LOWER(desired_slug) = LOWER(:s) AND status IN ('pending', 'approved', 'completing') LIMIT 1",
+            [':s' => $slug]
+        );
+        if ($dupReg && (int) $dupReg['id'] !== (int) $ignoreRegId) {
+            throw new \InvalidArgumentException("Subdomain '{$slug}' sedang dalam antrean pendaftaran lain ({$dupReg['reg_code']}). Pilih subdomain lain atau cek status pendaftaran Anda.");
+        }
+        return $slug;
+    }
+
+    public function listRegistrations(): array
+    {
+        $rows = $this->landlord->query(
+            "SELECT r.*, p.name AS plan_name, p.code AS plan_code, p.price_monthly, p.price_yearly,
+                    t.slug AS tenant_slug, t.subdomain_url
+             FROM saas_registrations r
+             LEFT JOIN saas_plans p ON p.id = r.plan_id
+             LEFT JOIN saas_tenants t ON t.id = r.approved_tenant_id
+             ORDER BY CASE r.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 WHEN 'completing' THEN 1 WHEN 'completed' THEN 2 ELSE 3 END, r.id DESC
+             LIMIT 200"
+        );
+        foreach ($rows as &$r) {
+            $r['activation_url'] = (($r['status'] ?? '') === 'approved' && !empty($r['approval_token']))
+                ? $this->buildRegistrationActivationUrl((string) $r['approval_token'])
+                : '';
+        }
+        unset($r);
+        return $rows;
+    }
+
+    public function submitRegistrationRequest(array $in, string $ip = ''): array
+    {
+        $company = trim((string) ($in['company_name'] ?? ''));
+        $owner = trim((string) ($in['owner_name'] ?? ''));
+        $phone = trim((string) ($in['phone'] ?? ''));
+        $email = trim((string) ($in['email'] ?? ''));
+        $city = trim((string) ($in['city'] ?? ''));
+        $notes = trim((string) ($in['notes'] ?? ''));
+        $planId = (int) ($in['plan_id'] ?? 0);
+        $cycle = in_array((string) ($in['billing_cycle'] ?? 'monthly'), ['monthly', 'yearly'], true)
+            ? (string) $in['billing_cycle']
+            : 'monthly';
+
+        if ($company === '' || $owner === '') {
+            throw new \InvalidArgumentException('Nama ISP / Perusahaan dan Nama Pemilik wajib diisi.');
+        }
+        $phoneDigits = $this->normalizePhoneDigits($phone);
+        if (strlen($phoneDigits) < 8) {
+            throw new \InvalidArgumentException('Nomor WhatsApp aktif wajib diisi minimal 8 digit.');
+        }
+        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            throw new \InvalidArgumentException('Format alamat email tidak valid.');
+        }
+
+        $plan = $this->landlord->queryOne('SELECT * FROM saas_plans WHERE id = :id AND is_active = 1', [':id' => $planId]);
+        if (!$plan) {
+            $plan = $this->landlord->queryOne('SELECT * FROM saas_plans WHERE is_active = 1 ORDER BY id ASC LIMIT 1');
+        }
+        if (!$plan) {
+            throw new \InvalidArgumentException('Paket sewa SaaS belum tersedia.');
+        }
+
+        $rawSlug = trim((string) ($in['desired_slug'] ?? ($in['slug'] ?? $company)));
+        $slug = TenantContext::cleanSlug($rawSlug);
+
+        // If the same phone already has a pending/approved registration for this slug, guide them cleanly
+        $existingSame = $this->landlord->queryOne(
+            "SELECT * FROM saas_registrations WHERE LOWER(desired_slug) = LOWER(:s) AND status IN ('pending', 'approved') LIMIT 1",
+            [':s' => $slug]
+        );
+        if ($existingSame && $this->normalizePhoneDigits((string) $existingSame['phone']) === $phoneDigits) {
+            throw new \InvalidArgumentException(
+                "Pengajuan Anda dengan kode {$existingSame['reg_code']} sudah tercatat (status: "
+                . strtoupper((string) $existingSame['status'])
+                . "). Gunakan fitur Cek Status di bawah untuk melanjutkan."
+            );
+        }
+
+        $slug = $this->validateCandidateSlug($slug);
+        $regCode = 'REG-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(2)));
+        $approvalToken = bin2hex(random_bytes(24));
+        $now = date('Y-m-d H:i:s');
+
+        $id = $this->landlord->insert('saas_registrations', [
+            'reg_code' => $regCode,
+            'approval_token' => $approvalToken,
+            'plan_id' => (int) $plan['id'],
+            'billing_cycle' => $cycle,
+            'company_name' => $company,
+            'desired_slug' => $slug,
+            'owner_name' => $owner,
+            'phone' => $phone,
+            'email' => $email,
+            'city' => $city,
+            'notes' => $notes,
+            'status' => 'pending',
+            'reject_reason' => '',
+            'reviewed_by' => '',
+            'reviewed_at' => null,
+            'approved_tenant_id' => null,
+            'completed_at' => null,
+            'ip_address' => substr($ip, 0, 60),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return [
+            'id' => $id,
+            'reg_code' => $regCode,
+            'status' => 'pending',
+            'company_name' => $company,
+            'desired_slug' => $slug,
+            'owner_name' => $owner,
+            'phone' => $phone,
+            'email' => $email,
+            'city' => $city,
+            'plan_id' => (int) $plan['id'],
+            'plan_name' => $plan['name'],
+            'billing_cycle' => $cycle,
+            'created_at' => $now,
+        ];
+    }
+
+    public function checkRegistrationStatus(array $in): array
+    {
+        $token = trim((string) ($in['token'] ?? ($in['reg_token'] ?? '')));
+        $regCode = strtoupper(trim((string) ($in['reg_code'] ?? '')));
+        $phone = $this->normalizePhoneDigits((string) ($in['phone'] ?? ''));
+
+        $row = null;
+        if ($token !== '') {
+            $row = $this->landlord->queryOne(
+                'SELECT r.*, p.name AS plan_name, p.code AS plan_code, t.slug AS tenant_slug, t.subdomain_url
+                 FROM saas_registrations r
+                 LEFT JOIN saas_plans p ON p.id = r.plan_id
+                 LEFT JOIN saas_tenants t ON t.id = r.approved_tenant_id
+                 WHERE r.approval_token = :tok LIMIT 1',
+                [':tok' => $token]
+            );
+        } elseif ($regCode !== '' && $phone !== '') {
+            $cand = $this->landlord->queryOne(
+                'SELECT r.*, p.name AS plan_name, p.code AS plan_code, t.slug AS tenant_slug, t.subdomain_url
+                 FROM saas_registrations r
+                 LEFT JOIN saas_plans p ON p.id = r.plan_id
+                 LEFT JOIN saas_tenants t ON t.id = r.approved_tenant_id
+                 WHERE UPPER(r.reg_code) = :rc LIMIT 1',
+                [':rc' => $regCode]
+            );
+            if ($cand && $this->normalizePhoneDigits((string) ($cand['phone'] ?? '')) === $phone) {
+                $row = $cand;
+            }
+        } else {
+            throw new \InvalidArgumentException('Masukkan Kode Pengajuan dan Nomor WhatsApp (atau buka link persetujuan dari Admin Owner).');
+        }
+
+        if (!$row) {
+            throw new \InvalidArgumentException('Data pengajuan tidak ditemukan atau Nomor WhatsApp tidak cocok.');
+        }
+
+        // Release stale completing lock older than 120 seconds
+        if (($row['status'] ?? '') === 'completing' && strtotime((string) ($row['updated_at'] ?? '')) < (time() - 120)) {
+            $this->landlord->update('saas_registrations', [
+                'status' => 'approved',
+                'updated_at' => date('Y-m-d H:i:s'),
+            ], 'id = :id', [':id' => (int) $row['id']]);
+            $row['status'] = 'approved';
+        }
+
+        $st = (string) ($row['status'] ?? 'pending');
+        $out = [
+            'reg_code' => $row['reg_code'],
+            'status' => $st,
+            'company_name' => $row['company_name'],
+            'desired_slug' => $row['desired_slug'],
+            'plan_id' => (int) $row['plan_id'],
+            'plan_name' => $row['plan_name'] ?? '-',
+            'plan_code' => $row['plan_code'] ?? '',
+            'billing_cycle' => $row['billing_cycle'] ?? 'monthly',
+            'created_at' => $row['created_at'],
+            'reviewed_at' => $row['reviewed_at'] ?? null,
+            'reject_reason' => $st === 'rejected' ? (string) ($row['reject_reason'] ?? '') : '',
+        ];
+
+        // Prefill payload & approval_token are ONLY returned once Admin Owner has approved
+        if ($st === 'approved') {
+            $out['approval_token'] = (string) $row['approval_token'];
+            $out['owner_name'] = (string) $row['owner_name'];
+            $out['phone'] = (string) $row['phone'];
+            $out['email'] = (string) ($row['email'] ?? '');
+            $out['city'] = (string) ($row['city'] ?? '');
+        } elseif ($st === 'completed') {
+            $slug = (string) ($row['tenant_slug'] ?: $row['desired_slug']);
+            $out['slug'] = $slug;
+            $out['subdomain_url'] = (string) ($row['subdomain_url'] ?? '');
+            $out['preview_url'] = './?tenant=' . urlencode($slug);
+            $out['completed_at'] = $row['completed_at'] ?? null;
+        }
+
+        return $out;
+    }
+
+    public function approveRegistration(int $id, array $in, string $reviewer = 'Admin Owner'): array
+    {
+        $row = $this->landlord->queryOne('SELECT * FROM saas_registrations WHERE id = :id LIMIT 1', [':id' => $id]);
+        if (!$row) {
+            throw new \RuntimeException('Data pengajuan pendaftaran tidak ditemukan.');
+        }
+        if (($row['status'] ?? '') === 'completed') {
+            throw new \InvalidArgumentException('Pengajuan ini sudah diaktifkan menjadi workspace.');
+        }
+
+        $planId = !empty($in['plan_id']) ? (int) $in['plan_id'] : (int) $row['plan_id'];
+        $plan = $this->landlord->queryOne('SELECT * FROM saas_plans WHERE id = :id AND is_active = 1', [':id' => $planId]);
+        if (!$plan) {
+            throw new \InvalidArgumentException('Paket sewa SaaS yang dipilih tidak valid / nonaktif.');
+        }
+
+        $cycle = in_array((string) ($in['billing_cycle'] ?? $row['billing_cycle']), ['monthly', 'yearly'], true)
+            ? (string) ($in['billing_cycle'] ?? $row['billing_cycle'])
+            : (string) $row['billing_cycle'];
+        $desiredSlug = trim((string) ($in['desired_slug'] ?? $row['desired_slug']));
+        $cleanSlug = $this->validateCandidateSlug($desiredSlug, $id);
+        $now = date('Y-m-d H:i:s');
+
+        $this->landlord->update('saas_registrations', [
+            'plan_id' => $planId,
+            'billing_cycle' => $cycle,
+            'desired_slug' => $cleanSlug,
+            'status' => 'approved',
+            'reject_reason' => '',
+            'reviewed_by' => $reviewer,
+            'reviewed_at' => $now,
+            'updated_at' => $now,
+        ], 'id = :id', [':id' => $id]);
+
+        $activationUrl = $this->buildRegistrationActivationUrl((string) $row['approval_token']);
+        return [
+            'id' => $id,
+            'reg_code' => $row['reg_code'],
+            'status' => 'approved',
+            'plan_id' => $planId,
+            'plan_name' => $plan['name'],
+            'billing_cycle' => $cycle,
+            'desired_slug' => $cleanSlug,
+            'company_name' => $row['company_name'],
+            'owner_name' => $row['owner_name'],
+            'phone' => $row['phone'],
+            'activation_url' => $activationUrl,
+            'message' => "Pengajuan {$row['reg_code']} ({$row['company_name']}) disetujui! Pendaftar kini dapat melengkapi form pembuatan database.",
+        ];
+    }
+
+    public function rejectRegistration(int $id, string $reason = '', string $reviewer = 'Admin Owner'): array
+    {
+        $row = $this->landlord->queryOne('SELECT * FROM saas_registrations WHERE id = :id LIMIT 1', [':id' => $id]);
+        if (!$row) {
+            throw new \RuntimeException('Data pengajuan pendaftaran tidak ditemukan.');
+        }
+        if (($row['status'] ?? '') === 'completed') {
+            throw new \InvalidArgumentException('Tidak dapat menolak pengajuan yang sudah aktif menjadi workspace.');
+        }
+        $now = date('Y-m-d H:i:s');
+        $cleanReason = trim($reason) !== '' ? trim($reason) : 'Pengajuan belum memenuhi verifikasi Admin Owner.';
+        $this->landlord->update('saas_registrations', [
+            'status' => 'rejected',
+            'reject_reason' => $cleanReason,
+            'reviewed_by' => $reviewer,
+            'reviewed_at' => $now,
+            'updated_at' => $now,
+        ], 'id = :id', [':id' => $id]);
+
+        return [
+            'id' => $id,
+            'reg_code' => $row['reg_code'],
+            'status' => 'rejected',
+            'message' => "Pengajuan {$row['reg_code']} ditolak.",
+        ];
+    }
+
+    public function deleteRegistration(int $id): void
+    {
+        $row = $this->landlord->queryOne('SELECT id, reg_code FROM saas_registrations WHERE id = :id LIMIT 1', [':id' => $id]);
+        if (!$row) {
+            throw new \RuntimeException('Data pengajuan pendaftaran tidak ditemukan.');
+        }
+        $this->landlord->execute('DELETE FROM saas_registrations WHERE id = :id', [':id' => $id]);
+    }
+
+    public function completeApprovedRegistration(array $in): array
+    {
+        $token = trim((string) ($in['approval_token'] ?? ''));
+        if ($token === '') {
+            throw new \InvalidArgumentException('Pendaftaran wajib melalui persetujuan Admin Owner terlebih dahulu.');
+        }
+
+        $reg = $this->landlord->queryOne('SELECT * FROM saas_registrations WHERE approval_token = :tok LIMIT 1', [':tok' => $token]);
+        if (!$reg) {
+            throw new \InvalidArgumentException('Token persetujuan pendaftaran tidak valid atau kedaluwarsa.');
+        }
+
+        $st = (string) ($reg['status'] ?? '');
+        if ($st === 'pending') {
+            throw new \InvalidArgumentException('Pengajuan Anda masih menunggu persetujuan Admin Owner.');
+        }
+        if ($st === 'rejected') {
+            throw new \InvalidArgumentException('Pengajuan ini ditolak oleh Admin Owner: ' . ($reg['reject_reason'] ?: 'Hubungi Admin Owner.'));
+        }
+        if ($st === 'completed') {
+            throw new \InvalidArgumentException('Workspace untuk pengajuan ini sudah pernah dibuat. Silakan langsung login ke workspace Anda.');
+        }
+
+        $now = date('Y-m-d H:i:s');
+        if ($st === 'completing') {
+            if (strtotime((string) ($reg['updated_at'] ?? '')) >= (time() - 60)) {
+                throw new \InvalidArgumentException('Aktivasi workspace sedang diproses, harap tunggu sebentar.');
+            }
+            $this->landlord->update('saas_registrations', ['status' => 'approved', 'updated_at' => $now], 'id = :id', [':id' => (int) $reg['id']]);
+        }
+
+        $locked = $this->landlord->execute(
+            "UPDATE saas_registrations SET status = 'completing', updated_at = :now WHERE id = :id AND status = 'approved'",
+            [':now' => $now, ':id' => (int) $reg['id']]
+        );
+        if ($locked !== 1) {
+            throw new \InvalidArgumentException('Status persetujuan telah berubah atau sedang diproses.');
+        }
+
+        try {
+            // Enforce Admin-Owner-approved plan & cycle while allowing confirmed/prefilled contact & admin credentials
+            $payload = [
+                'id' => 0,
+                'status' => 'trial',
+                'plan_id' => (int) $reg['plan_id'],
+                'billing_cycle' => (string) $reg['billing_cycle'],
+                'company_name' => trim((string) ($in['company_name'] ?? '')) ?: (string) $reg['company_name'],
+                'slug' => trim((string) ($in['slug'] ?? '')) ?: (string) $reg['desired_slug'],
+                'owner_name' => trim((string) ($in['owner_name'] ?? '')) ?: (string) $reg['owner_name'],
+                'phone' => trim((string) ($in['phone'] ?? '')) ?: (string) $reg['phone'],
+                'email' => array_key_exists('email', $in) ? trim((string) $in['email']) : (string) ($reg['email'] ?? ''),
+                'admin_username' => trim((string) ($in['admin_username'] ?? 'admin')) ?: 'admin',
+                'admin_password' => (string) ($in['admin_password'] ?? ''),
+                'notes' => trim("Dari pengajuan disetujui {$reg['reg_code']} oleh {$reg['reviewed_by']}"),
+            ];
+            $res = $this->saveTenant($payload);
+
+            $doneAt = date('Y-m-d H:i:s');
+            $this->landlord->update('saas_registrations', [
+                'status' => 'completed',
+                'desired_slug' => $res['slug'],
+                'approved_tenant_id' => (int) $res['id'],
+                'completed_at' => $doneAt,
+                'updated_at' => $doneAt,
+            ], 'id = :id', [':id' => (int) $reg['id']]);
+
+            $res['reg_code'] = $reg['reg_code'];
+            return $res;
+        } catch (\Throwable $e) {
+            // Release lock back to 'approved' so user can fix input validation and retry cleanly
+            $this->landlord->update('saas_registrations', [
+                'status' => 'approved',
+                'updated_at' => date('Y-m-d H:i:s'),
+            ], 'id = :id', [':id' => (int) $reg['id']]);
+            throw $e;
         }
     }
 }

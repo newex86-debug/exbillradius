@@ -1,17 +1,37 @@
 {
-    "app_version": "12.36",
+    "app_version": "12.37",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-02 00:47:56",
-    "fingerprint": "0cbee5420a37",
-    "latest_mtime": "2027-01-02 00:47:49",
+    "generated_at": "2027-01-02 01:05:05",
+    "fingerprint": "ff2f203925ca",
+    "latest_mtime": "2027-01-02 01:04:42",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.36",
-        "biller_ppob": "v12.36"
+        "customer_billing": "v12.37",
+        "biller_ppob": "v12.37"
     },
     "commits": [
+        {
+            "hash": "19c2eed",
+            "version": "",
+            "date": "2027-01-02 00:47",
+            "title": "v12.36: rename Panel Owner button to Login on website navbar and footer",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "c8d3164",
             "version": "",
@@ -290,26 +310,6 @@
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "e1c7bbe",
-            "version": "",
-            "date": "2027-01-01 15:42",
-            "title": "v12.21: add default Sales / Marketing RBAC role and sync across staff, payroll & PSB",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Controllers/OperationsController.php",
-                "app/Core/Auth.php",
-                "app/Core/Schema.php",
-                "app/Services/PayrollService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js"
             ]
         }
     ]

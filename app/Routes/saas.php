@@ -5,11 +5,18 @@ use App\Core\Container;
 use App\Core\Router;
 
 return static function (Router $router): void {
-    // Public SaaS Pricing & Self-Service Tenant Provisioning
+    // Public SaaS Pricing, Pre-Registration & Approved Tenant Provisioning
     $router->publicRoute('saas_public_plans', fn (Container $c) => $c->get('saasCtrl')->publicPlans());
+    $router->publicRoute('saas_registration_submit', fn (Container $c) => $c->get('saasCtrl')->submitRegistration());
+    $router->publicRoute('saas_registration_status', fn (Container $c) => $c->get('saasCtrl')->registrationStatus());
     $router->publicRoute('saas_public_register', fn (Container $c) => $c->get('saasCtrl')->publicRegister());
     $router->publicRoute('saas_subscription_status', fn (Container $c) => $c->get('saasCtrl')->subscriptionStatus());
     $router->publicRoute('saas_pg_webhook', fn (Container $c) => $c->get('saasCtrl')->pgWebhook());
+
+    // Landlord Registration Approval Queue (Superadmin)
+    $router->authRoute('saas_registration_approve', fn (Container $c, array $actor) => $c->get('saasCtrl')->approveRegistration($actor));
+    $router->authRoute('saas_registration_reject', fn (Container $c, array $actor) => $c->get('saasCtrl')->rejectRegistration($actor));
+    $router->authRoute('saas_registration_delete', fn (Container $c, array $actor) => $c->get('saasCtrl')->deleteRegistration(Router::idParam(), $actor));
 
     // Tenant Self-Service Upgrade, Downgrade & Payment (PG + Manual Transfer)
     $router->authRoute('saas_tenant_plan_change', fn (Container $c, array $actor) => $c->get('saasCtrl')->tenantPlanChange($actor));

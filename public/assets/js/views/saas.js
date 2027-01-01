@@ -1,10 +1,10 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.32';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.37';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE
 // =========================================================================
 const SAAS_TAB_STORAGE_KEY = 'vizbill_saas_tab';
-const SAAS_VALID_TABS = ['tenants', 'plans', 'invoices', 'billing_cycle', 'payment_gateway', 'finance', 'domain', 'calculator'];
+const SAAS_VALID_TABS = ['tenants', 'registrations', 'plans', 'invoices', 'billing_cycle', 'payment_gateway', 'finance', 'domain', 'calculator'];
 function loadSavedSaasTab() {
   try {
     const t = sessionStorage.getItem(SAAS_TAB_STORAGE_KEY) || 'tenants';
@@ -21,6 +21,7 @@ function saveActiveSaasTab(tab) {
 let _saasTab = loadSavedSaasTab();
 let _saasSearch = '';
 let _saasStatusFilter = 'all';
+let _saasRegFilter = 'all';
 let _tenantCycle = 'monthly';
 let _tenantSubCache = null;
 let _saasFinFilters = {
@@ -479,6 +480,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
   const tenants = _saasCache.tenants || [];
   const plans = _saasCache.plans || [];
   const invoices = _saasCache.invoices || [];
+  const registrations = _saasCache.registrations || [];
   const calcCfg = _saasCache.calc_config || {};
   const domCfg = _saasCache.domain_config || {};
   const bcCfg = _saasCache.billing_cycle_config || {};
@@ -594,6 +596,95 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
               </tr>
               `;
             }).join('') : `<tr><td colspan="6" class="text-center text-muted" style="padding:34px;">Belum ada penyewa ISP terdaftar. Klik <b>+ Tambah Penyewa ISP</b> atau bagikan portal pendaftaran mandiri <a href="saas.php" target="_blank"><b>saas.php</b></a>.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } else if (_saasTab === 'registrations') {
+    const filteredRegs = registrations.filter(r => _saasRegFilter === 'all' || String(r.status || '') === _saasRegFilter);
+    const regBadge = (r) => {
+      const s = String(r.status || 'pending');
+      if (s === 'pending') return '<span class="badge badge-warning">⏳ Menunggu Approval</span>';
+      if (s === 'approved' || s === 'completing') return '<span class="badge badge-info">✅ Disetujui • Siap Aktivasi</span>';
+      if (s === 'completed') return '<span class="badge badge-success">🚀 Selesai Aktif</span>';
+      return '<span class="badge badge-danger">✕ Ditolak</span>';
+    };
+    tabBody = `
+      <div class="toolbar" style="margin-bottom:12px;gap:10px;flex-wrap:wrap;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <select id="saasRegFilterSel" class="input" style="max-width:240px;">
+            <option value="all" ${_saasRegFilter === 'all' ? 'selected' : ''}>Semua Status (${registrations.length})</option>
+            <option value="pending" ${_saasRegFilter === 'pending' ? 'selected' : ''}>Menunggu Approval (${registrations.filter(r => r.status === 'pending').length})</option>
+            <option value="approved" ${_saasRegFilter === 'approved' ? 'selected' : ''}>Disetujui - Belum Aktivasi (${registrations.filter(r => r.status === 'approved').length})</option>
+            <option value="completed" ${_saasRegFilter === 'completed' ? 'selected' : ''}>Selesai Aktif (${registrations.filter(r => r.status === 'completed').length})</option>
+            <option value="rejected" ${_saasRegFilter === 'rejected' ? 'selected' : ''}>Ditolak (${registrations.filter(r => r.status === 'rejected').length})</option>
+          </select>
+          <span class="text-muted" style="font-size:12px;">Pendaftar baru dari website wajib disetujui Admin Owner terlebih dahulu agar form pembuatan database otomatis terbuka &amp; terisi.</span>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>KODE &amp; WAKTU</th>
+              <th>CALON PENYEWA &amp; SUBDOMAIN</th>
+              <th>OWNER / KONTAK</th>
+              <th>PAKET DIMINTA</th>
+              <th>STATUS</th>
+              <th class="text-right">AKSI</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filteredRegs.length ? filteredRegs.map(r => {
+              const s = String(r.status || 'pending');
+              const slugShow = r.tenant_slug || r.desired_slug || '-';
+              return `
+              <tr>
+                <td>
+                  <div class="mono" style="font-weight:800;font-size:12px;color:var(--accent);">${esc(r.reg_code)}</div>
+                  <div class="mono text-muted" style="font-size:10.5px;">${esc((r.created_at || '').slice(0, 16))}</div>
+                </td>
+                <td>
+                  <div style="font-weight:800;font-size:13px;">${esc(r.company_name)}</div>
+                  <div class="mono" style="font-size:11.5px;color:var(--accent);">${esc(slugShow)}${rootDom ? '.' + esc(rootDom) : ''}</div>
+                  ${r.city ? `<div class="text-muted" style="font-size:11px;">📍 ${esc(r.city)}</div>` : ''}
+                  ${r.notes ? `<div class="text-muted" style="font-size:10.5px;max-width:260px;">"${esc(r.notes)}"</div>` : ''}
+                </td>
+                <td>
+                  <div style="font-weight:700;font-size:12.5px;">👤 ${esc(r.owner_name)}</div>
+                  <div class="mono text-muted" style="font-size:11px;">📱 ${esc(r.phone || '-')}</div>
+                  ${r.email ? `<div class="text-muted" style="font-size:11px;">✉ ${esc(r.email)}</div>` : ''}
+                </td>
+                <td>
+                  <div style="font-weight:700;font-size:12.5px;">${esc(r.plan_name || '-')}</div>
+                  <div class="text-muted" style="font-size:11px;">${r.billing_cycle === 'yearly' ? 'Tahunan' : 'Bulanan'}</div>
+                </td>
+                <td>
+                  ${regBadge(r)}
+                  ${s === 'rejected' && r.reject_reason ? `<div class="text-muted" style="font-size:10.5px;margin-top:3px;max-width:190px;">${esc(r.reject_reason)}</div>` : ''}
+                  ${s !== 'pending' && r.reviewed_by ? `<div class="text-muted" style="font-size:10px;margin-top:2px;">Oleh ${esc(r.reviewed_by)}</div>` : ''}
+                </td>
+                <td class="text-right" style="white-space:nowrap;">
+                  <div style="display:inline-flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+                    ${s === 'pending' ? `
+                      <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openApproveRegistrationModal(${r.id})">✓ Setujui</button>
+                      <button type="button" class="btn btn-danger btn-sm" onclick="Views.rejectSaasRegistrationPrompt(${r.id})">✕ Tolak</button>
+                    ` : (s === 'approved' ? `
+                      <button type="button" class="btn btn-primary btn-sm" onclick="Views.copySaasActivationLink(${r.id})">📋 Salin Link Form</button>
+                      <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openWaRegistrationLink(${r.id})">💬 Kirim WA</button>
+                      <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openApproveRegistrationModal(${r.id})">Edit</button>
+                      <button type="button" class="btn btn-danger btn-sm" onclick="Views.rejectSaasRegistrationPrompt(${r.id})">Tolak</button>
+                    ` : (s === 'completed' ? `
+                      <a class="btn btn-primary btn-sm" href="./?tenant=${encodeURIComponent(slugShow)}">👁 Buka</a>
+                      <button type="button" class="btn btn-ghost btn-sm" onclick="Views.deleteSaasRegistration(${r.id}, '${escJs(r.reg_code)}')">🗑</button>
+                    ` : `
+                      <button type="button" class="btn btn-emerald btn-sm" onclick="Views.openApproveRegistrationModal(${r.id})">↺ Setujui Ulang</button>
+                      <button type="button" class="btn btn-danger btn-sm" onclick="Views.deleteSaasRegistration(${r.id}, '${escJs(r.reg_code)}')">✕</button>
+                    `))}
+                  </div>
+                </td>
+              </tr>`;
+            }).join('') : `<tr><td colspan="6" class="text-center text-muted" style="padding:32px;">Belum ada pengajuan pendaftaran calon penyewa pada filter ini.</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -1783,9 +1874,17 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
       </div>
     </div>
 
+    ${Number(st.pending_registrations || 0) > 0 ? `
+      <div style="padding:11px 14px;border-radius:12px;border:1px solid rgba(249,115,22,0.45);background:rgba(249,115,22,0.09);margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div style="font-size:12.5px;"><b>📝 Ada ${st.pending_registrations} pengajuan pendaftaran ISP baru</b> menunggu persetujuan Admin Owner agar pendaftar bisa lanjut otomatis ke form aktivasi database.</div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="Views.switchSaasTab('registrations')">Buka Antrean Daftar →</button>
+      </div>
+    ` : ''}
+
     <div class="card">
       <div class="saas-nav-bar">
         ${tabBtn('tenants', `🏢 Daftar Penyewa (${tenants.length})`)}
+        ${tabBtn('registrations', `📝 Antrean Daftar (${registrations.length})${Number(st.pending_registrations || 0) > 0 ? ` <span style="margin-left:4px;padding:1px 6px;border-radius:99px;background:#f97316;color:#fff;font-size:10px;font-weight:900;">${st.pending_registrations}</span>` : ''}`)}
         ${tabBtn('plans', `📦 Paket Sewa (${plans.length})`)}
         ${tabBtn('invoices', `🧾 Tagihan Sewa (${invoices.length})`)}
         ${tabBtn('billing_cycle', `⏳ Siklus Tagih`)}
@@ -1812,6 +1911,10 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
   }
   document.getElementById('saasStatusSel')?.addEventListener('change', (e) => {
     _saasStatusFilter = e.target.value;
+    saas_manager(el);
+  });
+  document.getElementById('saasRegFilterSel')?.addEventListener('change', (e) => {
+    _saasRegFilter = e.target.value;
     saas_manager(el);
   });
 
@@ -3550,6 +3653,140 @@ async function voidSaasFinanceEntry(id, entryNo) {
   } catch (err) { toast(err.message, 'error'); }
 }
 
+function getSaasRegById(id) {
+  return (_saasCache?.registrations || []).find(r => Number(r.id) === Number(id)) || null;
+}
+
+function buildSaasRegWaHref(phone, regCode, companyName, planName, activationUrl) {
+  let d = String(phone || '').replace(/[^0-9]/g, '');
+  if (d.startsWith('0')) d = '62' + d.slice(1);
+  if (d.length < 8) return '';
+  const msg = `Halo! Pengajuan pendaftaran EXRadius SaaS Cloud Anda (${regCode} — ${companyName}, Paket ${planName}) telah *DISETUJUI* oleh Admin Owner.\n\nSilakan klik link berikut untuk melanjutkan pengisian form aktivasi database & workspace (data Anda sudah terisi otomatis):\n${activationUrl}`;
+  return `https://wa.me/${d}?text=${encodeURIComponent(msg)}`;
+}
+
+function openApproveRegistrationModal(id) {
+  const r = getSaasRegById(id);
+  if (!r) return toast('Data pengajuan tidak ditemukan.', 'error');
+  const plans = _saasCache.plans || [];
+  openModal(`✅ Setujui Pengajuan Pendaftaran — ${esc(r.reg_code)}`, `
+    <form id="saasApproveRegForm">
+      <input type="hidden" name="id" value="${r.id}">
+      <div style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);margin-bottom:12px;font-size:12px;">
+        <div><b>ISP:</b> ${esc(r.company_name)} • <b>Pemilik:</b> ${esc(r.owner_name)}</div>
+        <div class="text-muted"><b>WA:</b> ${esc(r.phone || '-')} • <b>Email:</b> ${esc(r.email || '-')} ${r.city ? '• <b>Kota:</b> ' + esc(r.city) : ''}</div>
+        ${r.notes ? `<div class="text-muted" style="margin-top:3px;"><b>Catatan:</b> ${esc(r.notes)}</div>` : ''}
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Paket Sewa yang Disetujui *</label>
+          <select class="input" name="plan_id" required>
+            ${plans.map(p => `<option value="${p.id}" ${Number(r.plan_id) === Number(p.id) ? 'selected' : ''}>${esc(p.name)} (${fmtRp(p.price_monthly)}/bln)</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Siklus Langganan *</label>
+          <select class="input" name="billing_cycle" required>
+            <option value="monthly" ${(r.billing_cycle || 'monthly') === 'monthly' ? 'selected' : ''}>Bulanan</option>
+            <option value="yearly" ${r.billing_cycle === 'yearly' ? 'selected' : ''}>Tahunan</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Subdomain / Slug Akses Disetujui *</label>
+          <input class="input mono" name="desired_slug" required value="${esc(r.desired_slug || '')}" pattern="[a-zA-Z0-9_-]{3,32}">
+          <div class="text-muted" style="font-size:11px;margin-top:3px;">Data paket, siklus, subdomain, nama ISP, pemilik, WA &amp; email akan otomatis terisi di form lanjutan pendaftar.</div>
+        </div>
+      </div>
+      <div id="saasApproveResult"></div>
+      <div id="saasApproveActions" style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px;">
+        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
+        <button type="submit" class="btn btn-emerald" id="btnConfirmApproveReg">✓ Setujui &amp; Buka Akses Form Lanjutan</button>
+      </div>
+    </form>
+  `, 560);
+  document.getElementById('saasApproveRegForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btnConfirmApproveReg');
+    btn.disabled = true;
+    try {
+      const fd = Object.fromEntries(new FormData(e.target).entries());
+      const res = await api('saas_registration_approve', { method: 'POST', body: fd });
+      const d = res.data || {};
+      toast(res.message || 'Pengajuan disetujui.', 'success');
+      const waHref = buildSaasRegWaHref(d.phone || r.phone, d.reg_code || r.reg_code, d.company_name || r.company_name, d.plan_name || r.plan_name || '-', d.activation_url || '');
+      document.getElementById('saasApproveActions').style.display = 'none';
+      document.getElementById('saasApproveResult').innerHTML = `
+        <div style="margin-top:12px;padding:14px;border-radius:12px;background:rgba(16,185,129,0.09);border:1px solid rgba(16,185,129,0.35);">
+          <div style="font-weight:800;color:var(--emerald);margin-bottom:6px;">✅ Disetujui! Form lanjutan siap diisi pendaftar.</div>
+          <div class="text-muted" style="font-size:11.5px;margin-bottom:8px;">Pendaftar yang membuka website otomatis lanjut ke form aktivasi, atau kirimkan link di bawah ini:</div>
+          <input class="input mono" readonly value="${esc(d.activation_url || '')}" style="font-size:11.5px;margin-bottom:10px;" onclick="this.select()">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" id="btnCopyApprLink">📋 Salin Link Form</button>
+            ${waHref ? `<a class="btn btn-emerald btn-sm" href="${esc(waHref)}" target="_blank" rel="noopener">💬 Kirim via WhatsApp</a>` : ''}
+            <button type="button" class="btn btn-ghost btn-sm" onclick="App.closeModal()">Tutup</button>
+          </div>
+        </div>
+      `;
+      document.getElementById('btnCopyApprLink')?.addEventListener('click', () => copyCode(d.activation_url || ''));
+      navigate('saas_manager');
+    } catch (err) {
+      btn.disabled = false;
+      toast(err.message, 'error');
+    }
+  });
+}
+
+function copySaasActivationLink(id) {
+  const r = getSaasRegById(id);
+  if (!r || !r.activation_url) return toast('Link aktivasi belum tersedia.', 'error');
+  copyCode(r.activation_url);
+}
+
+function openWaRegistrationLink(id) {
+  const r = getSaasRegById(id);
+  if (!r || !r.activation_url) return toast('Link aktivasi belum tersedia.', 'error');
+  const href = buildSaasRegWaHref(r.phone, r.reg_code, r.company_name, r.plan_name || '-', r.activation_url);
+  if (!href) return toast('Nomor WhatsApp pendaftar tidak valid.', 'warning');
+  window.open(href, '_blank', 'noopener');
+}
+
+function rejectSaasRegistrationPrompt(id) {
+  const r = getSaasRegById(id);
+  if (!r) return;
+  openModal(`✕ Tolak Pengajuan — ${esc(r.reg_code)}`, `
+    <form id="saasRejectRegForm">
+      <input type="hidden" name="id" value="${r.id}">
+      <div class="form-group">
+        <label class="form-label">Alasan Penolakan untuk ${esc(r.company_name)} *</label>
+        <input class="input" name="reason" required placeholder="Contoh: Subdomain tidak sesuai / data kontak perlu konfirmasi ulang">
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:10px;">
+        <button type="button" class="btn btn-ghost" onclick="App.closeModal()">Batal</button>
+        <button type="submit" class="btn btn-danger">Tolak Pengajuan</button>
+      </div>
+    </form>
+  `, 460);
+  document.getElementById('saasRejectRegForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const fd = Object.fromEntries(new FormData(e.target).entries());
+      const res = await api('saas_registration_reject', { method: 'POST', body: fd });
+      closeModal();
+      toast(res.message || 'Pengajuan ditolak.', 'warning');
+      navigate('saas_manager');
+    } catch (err) { toast(err.message, 'error'); }
+  });
+}
+
+async function deleteSaasRegistration(id, regCode) {
+  if (!confirm(`Hapus data pengajuan "${regCode}"?`)) return;
+  try {
+    const res = await api('saas_registration_delete', { method: 'DELETE', params: { id } });
+    toast(res.message || 'Pengajuan dihapus.', 'warning');
+    navigate('saas_manager');
+  } catch (err) { toast(err.message, 'error'); }
+}
+
 export const exportsMap = {
   saas_manager,
   saas_calculator,
@@ -3558,6 +3795,11 @@ export const exportsMap = {
   openSaasTenantModalById,
   setSaasTenantStatus,
   deleteSaasTenant,
+  openApproveRegistrationModal,
+  copySaasActivationLink,
+  openWaRegistrationLink,
+  rejectSaasRegistrationPrompt,
+  deleteSaasRegistration,
   openSaasPlanModal,
   openSaasPlanModalById,
   deleteSaasPlan,

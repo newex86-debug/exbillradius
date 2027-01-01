@@ -44,6 +44,7 @@ class Router
         $bypassSuspend = [
             'auth_me', 'auth_login', 'auth_logout',
             'saas_subscription_status', 'saas_public_plans', 'saas_public_register',
+            'saas_registration_submit', 'saas_registration_status',
             'saas_tenant_plan_change', 'saas_tenant_pg_create', 'saas_tenant_pg_confirm', 'saas_tenant_manual_transfer',
             'health',
         ];

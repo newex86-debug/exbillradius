@@ -552,6 +552,30 @@ HTML;
             updated_at {$dt}
         ){$engine}");
 
+        $db->execute("CREATE TABLE IF NOT EXISTS saas_registrations (
+            id {$pk},
+            reg_code {$str(32)} UNIQUE NOT NULL,
+            approval_token {$str(80)} UNIQUE NOT NULL,
+            plan_id {$int} NOT NULL,
+            billing_cycle {$str(20)} NOT NULL DEFAULT 'monthly',
+            company_name {$str(140)} NOT NULL,
+            desired_slug {$str(40)} NOT NULL,
+            owner_name {$str(120)} NOT NULL,
+            phone {$str(40)} NOT NULL,
+            email {$str(120)} DEFAULT '',
+            city {$str(100)} DEFAULT '',
+            notes {$txt},
+            status {$str(25)} NOT NULL DEFAULT 'pending',
+            reject_reason {$txt},
+            reviewed_by {$str(120)} DEFAULT '',
+            reviewed_at {$dt},
+            approved_tenant_id {$int},
+            completed_at {$dt},
+            ip_address {$str(64)} DEFAULT '',
+            created_at {$dt},
+            updated_at {$dt}
+        ){$engine}");
+
         $db->execute("CREATE TABLE IF NOT EXISTS saas_invoices (
             id {$pk},
             invoice_no {$str(60)} UNIQUE NOT NULL,

@@ -38,16 +38,54 @@ class SaasController
         ]);
     }
 
+    public function submitRegistration(): never
+    {
+        $ipKey = \App\Core\RateLimiter::clientIp();
+        $retry = \App\Core\RateLimiter::retryAfter('saas_registration_submit', $ipKey, 6, 900);
+        if ($retry > 0) {
+            Response::error("Terlalu banyak pengajuan dari jaringan Anda. Coba lagi dalam {$retry} detik.", 429);
+        }
+        try {
+            $res = $this->saas->submitRegistrationRequest(Response::input(), $ipKey);
+            \App\Core\RateLimiter::hit('saas_registration_submit', $ipKey, 900);
+            Response::ok($res, "Pengajuan {$res['reg_code']} berhasil dikirim dan menunggu persetujuan Admin Owner.");
+        } catch (\InvalidArgumentException $e) {
+            Response::error($e->getMessage(), 422);
+        } catch (\Throwable $e) {
+            Response::error(Response::safeExceptionMessage($e), 400);
+        }
+    }
+
+    public function registrationStatus(): never
+    {
+        $ipKey = \App\Core\RateLimiter::clientIp();
+        $retry = \App\Core\RateLimiter::retryAfter('saas_registration_status', $ipKey, 45, 300);
+        if ($retry > 0) {
+            Response::error("Terlalu banyak pemeriksaan status. Coba lagi dalam {$retry} detik.", 429);
+        }
+        try {
+            $in = array_merge($_GET, Response::input());
+            $res = $this->saas->checkRegistrationStatus($in);
+            \App\Core\RateLimiter::hit('saas_registration_status', $ipKey, 300);
+            Response::ok($res);
+        } catch (\InvalidArgumentException $e) {
+            \App\Core\RateLimiter::hit('saas_registration_status', $ipKey, 300);
+            Response::error($e->getMessage(), 422);
+        } catch (\Throwable $e) {
+            Response::error(Response::safeExceptionMessage($e), 400);
+        }
+    }
+
     public function publicRegister(): never
     {
         $ipKey = \App\Core\RateLimiter::clientIp();
         $retry = \App\Core\RateLimiter::retryAfter('saas_public_register', $ipKey, 5, 900);
         if ($retry > 0) {
-            Response::error("Terlalu banyak pendaftaran dari jaringan Anda. Coba lagi dalam {$retry} detik.", 429);
+            Response::error("Terlalu banyak percobaan aktivasi dari jaringan Anda. Coba lagi dalam {$retry} detik.", 429);
         }
         try {
             $raw = Response::input();
-            $allowed = ['plan_id', 'company_name', 'slug', 'owner_name', 'phone', 'email', 'billing_cycle', 'admin_username', 'admin_password'];
+            $allowed = ['approval_token', 'plan_id', 'company_name', 'slug', 'owner_name', 'phone', 'email', 'billing_cycle', 'admin_username', 'admin_password'];
             $in = [];
             foreach ($allowed as $key) {
                 if (array_key_exists($key, $raw)) {
@@ -56,13 +94,57 @@ class SaasController
             }
             $in['id'] = 0;
             $in['status'] = 'trial';
-            $res = $this->saas->saveTenant($in);
+            $res = $this->saas->completeApprovedRegistration($in);
             \App\Core\RateLimiter::hit('saas_public_register', $ipKey, 900);
-            Response::ok($res, "Pendaftaran SaaS berhasil! Subdomain '{$res['slug']}' siap digunakan.");
+            Response::ok($res, "Workspace '{$res['slug']}' berhasil diaktifkan! Siap digunakan.");
         } catch (\InvalidArgumentException $e) {
             Response::error($e->getMessage(), 422);
         } catch (\Throwable $e) {
             Response::error(Response::safeExceptionMessage($e), 400);
+        }
+    }
+
+    public function approveRegistration(array $actor): never
+    {
+        $this->requireLandlordOwner($actor);
+        try {
+            $in = Response::input();
+            $id = (int) ($in['id'] ?? 0);
+            $res = $this->saas->approveRegistration($id, $in, (string) ($actor['full_name'] ?? 'Admin Owner'));
+            $this->auth->audit((int) $actor['id'], $actor['full_name'], 'SAAS_REG_APPROVE', "Menyetujui pengajuan pendaftaran {$res['reg_code']} ({$res['company_name']})", 'saas_registrations', $id);
+            Response::ok($res, $res['message']);
+        } catch (\InvalidArgumentException $e) {
+            Response::error($e->getMessage(), 422);
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 400);
+        }
+    }
+
+    public function rejectRegistration(array $actor): never
+    {
+        $this->requireLandlordOwner($actor);
+        try {
+            $in = Response::input();
+            $id = (int) ($in['id'] ?? 0);
+            $res = $this->saas->rejectRegistration($id, (string) ($in['reason'] ?? ''), (string) ($actor['full_name'] ?? 'Admin Owner'));
+            $this->auth->audit((int) $actor['id'], $actor['full_name'], 'SAAS_REG_REJECT', "Menolak pengajuan pendaftaran {$res['reg_code']}", 'saas_registrations', $id);
+            Response::ok($res, $res['message']);
+        } catch (\InvalidArgumentException $e) {
+            Response::error($e->getMessage(), 422);
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 400);
+        }
+    }
+
+    public function deleteRegistration(int $id, array $actor): never
+    {
+        $this->requireLandlordOwner($actor);
+        try {
+            $this->saas->deleteRegistration($id);
+            $this->auth->audit((int) $actor['id'], $actor['full_name'], 'SAAS_REG_DELETE', "Menghapus antrean pendaftaran #{$id}", 'saas_registrations', $id);
+            Response::ok(['id' => $id], 'Data pengajuan pendaftaran dihapus.');
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 400);
         }
     }
 

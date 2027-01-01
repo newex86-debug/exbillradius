@@ -212,6 +212,7 @@ class Auth
             'pops', 'packages', 'odps', 'router_resources', 'master_references',
             'branding_get', 'system_guide', 'whatsapp_send',
             'saas_subscription_status', 'saas_public_plans', 'saas_public_register',
+            'saas_registration_submit', 'saas_registration_status',
             'portal_login', 'portal_logout', 'portal_dashboard', 'portal_pay', 'portal_upload_proof', 'portal_ticket',
             'pg_public_channels', 'pg_public_create', 'pg_public_status', 'pg_public_simulate',
             'hotspot_portal_catalog', 'hotspot_portal_buy',
