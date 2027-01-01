@@ -40,6 +40,11 @@ class SaasController
 
     public function publicRegister(): never
     {
+        $ipKey = \App\Core\RateLimiter::clientIp();
+        $retry = \App\Core\RateLimiter::retryAfter('saas_public_register', $ipKey, 5, 900);
+        if ($retry > 0) {
+            Response::error("Terlalu banyak pendaftaran dari jaringan Anda. Coba lagi dalam {$retry} detik.", 429);
+        }
         try {
             $raw = Response::input();
             $allowed = ['plan_id', 'company_name', 'slug', 'owner_name', 'phone', 'email', 'billing_cycle', 'admin_username', 'admin_password'];
@@ -52,11 +57,12 @@ class SaasController
             $in['id'] = 0;
             $in['status'] = 'trial';
             $res = $this->saas->saveTenant($in);
+            \App\Core\RateLimiter::hit('saas_public_register', $ipKey, 900);
             Response::ok($res, "Pendaftaran SaaS berhasil! Subdomain '{$res['slug']}' siap digunakan.");
         } catch (\InvalidArgumentException $e) {
             Response::error($e->getMessage(), 422);
         } catch (\Throwable $e) {
-            Response::error($e->getMessage(), 400);
+            Response::error(Response::safeExceptionMessage($e), 400);
         }
     }
 

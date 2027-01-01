@@ -24,10 +24,18 @@ return static function (Router $router): void {
     // Staff Auth
     $router->publicRoute('auth_login', function (Container $c): void {
         $in = Response::input();
-        $u = $c->get('auth')->login((string) ($in['username'] ?? ''), (string) ($in['password'] ?? ''));
+        $username = trim((string) ($in['username'] ?? ''));
+        $rateKey = \App\Core\RateLimiter::clientIp() . '|' . strtolower($username);
+        $retry = \App\Core\RateLimiter::retryAfter('staff_login', $rateKey, 10, 300);
+        if ($retry > 0) {
+            Response::error("Terlalu banyak percobaan login gagal. Coba lagi dalam {$retry} detik.", 429);
+        }
+        $u = $c->get('auth')->login($username, (string) ($in['password'] ?? ''));
         if (!$u) {
+            \App\Core\RateLimiter::hit('staff_login', $rateKey, 300);
             Response::error('Username atau password salah.', 401);
         }
+        \App\Core\RateLimiter::clear('staff_login', $rateKey);
         Response::ok($u, 'Login berhasil.');
     });
 

@@ -33,9 +33,20 @@ if ($ajax !== '') {
     try {
         if ($ajax === 'login') {
             $in = Response::input();
-            $agent = $resellerSvc->authenticateReseller((string) ($in['identifier'] ?? ''), (string) ($in['pin'] ?? ''));
+            $ident = trim((string) ($in['identifier'] ?? ''));
+            $rateKey = \App\Core\RateLimiter::clientIp() . '|' . strtolower($ident);
+            $retry = \App\Core\RateLimiter::retryAfter('reseller_login', $rateKey, 10, 300);
+            if ($retry > 0) {
+                Response::error("Terlalu banyak percobaan login gagal. Coba lagi dalam {$retry} detik.", 429);
+            }
+            $agent = $resellerSvc->authenticateReseller($ident, (string) ($in['pin'] ?? ''));
             if (!$agent) {
+                \App\Core\RateLimiter::hit('reseller_login', $rateKey, 300);
                 Response::error('Kode Mitra / No HP atau PIN salah, atau akun sedang nonaktif.', 401);
+            }
+            \App\Core\RateLimiter::clear('reseller_login', $rateKey);
+            if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
+                @session_regenerate_id(true);
             }
             $_SESSION['reseller_id'] = (int) $agent['id'];
             Response::ok($agent, "Selamat datang kembali, {$agent['name']}!");

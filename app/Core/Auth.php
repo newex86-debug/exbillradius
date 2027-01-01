@@ -81,9 +81,25 @@ class Auth
     public function __construct(Database $db)
     {
         $this->db = $db;
+        self::startSessionSafe(TenantContext::sessionName());
+    }
+
+    public static function startSessionSafe(string $sessionName): void
+    {
         if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
-            $sessName = TenantContext::sessionName();
-            session_name($sessName);
+            @ini_set('session.use_strict_mode', '1');
+            @ini_set('session.cookie_httponly', '1');
+            $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                || (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https')
+                || ((int) ($_SERVER['SERVER_PORT'] ?? 80) === 443);
+            session_set_cookie_params([
+                'lifetime' => 0,
+                'path'     => '/',
+                'secure'   => $isHttps,
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+            session_name($sessionName);
             session_start();
         }
     }
@@ -244,6 +260,9 @@ class Auth
         }
 
         $this->db->update('users', ['last_login' => date('Y-m-d H:i:s')], 'id = :id', [':id' => $user['id']]);
+        if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
+            @session_regenerate_id(true);
+        }
         $_SESSION['user_id'] = (int) $user['id'];
         $_SESSION['role'] = $user['role'];
 
@@ -324,7 +343,7 @@ class Auth
                 'entity_type' => $entityType,
                 'entity_id'   => $entityId,
                 'details'     => $details,
-                'ip_address'  => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
+                'ip_address'  => RateLimiter::clientIp(),
                 'created_at'  => date('Y-m-d H:i:s'),
             ]);
         } catch (\Throwable $e) {

@@ -1819,6 +1819,12 @@ class OperationsController
             Response::error('Masukkan ID Pelanggan / No HP dan PIN Portal Anda.');
         }
 
+        $rateKey = \App\Core\RateLimiter::clientIp() . '|' . strtolower($identifier);
+        $retry = \App\Core\RateLimiter::retryAfter('portal_login', $rateKey, 10, 300);
+        if ($retry > 0) {
+            Response::error("Terlalu banyak percobaan masuk gagal. Silakan tunggu {$retry} detik.", 429);
+        }
+
         $cleanPhone = preg_replace('/[^0-9]/', '', $identifier);
         if (str_starts_with($cleanPhone, '0')) {
             $cleanPhone = '62' . substr($cleanPhone, 1);
@@ -1829,9 +1835,14 @@ class OperationsController
             [':id' => $identifier, ':ph' => $cleanPhone ?: $identifier, ':em' => $identifier, ':pin' => $pin]
         );
         if (!$cust) {
-            Response::error('ID Pelanggan / Nomor HP atau PIN tidak cocok. (Demo: NXB-2026-0007 / PIN: 123456)', 401);
+            \App\Core\RateLimiter::hit('portal_login', $rateKey, 300);
+            Response::error('ID Pelanggan / Nomor HP atau PIN tidak cocok.', 401);
         }
 
+        \App\Core\RateLimiter::clear('portal_login', $rateKey);
+        if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
+            @session_regenerate_id(true);
+        }
         $_SESSION['portal_customer_id'] = (int) $cust['id'];
         Response::ok(['customer_id' => (int) $cust['id'], 'full_name' => $cust['full_name']], 'Selamat datang di Portal Pelanggan!');
     }

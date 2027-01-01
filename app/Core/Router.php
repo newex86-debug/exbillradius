@@ -57,6 +57,10 @@ class Router
         }
 
         $route = $this->routes[$action];
+        $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+        if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
+            $this->enforceSameOrigin($route['auth']);
+        }
         $actor = null;
         $popScope = null;
         if ($route['auth']) {
@@ -82,5 +86,32 @@ class Router
         }
         $in = Response::input();
         return (int) ($in[$key] ?? 0);
+    }
+
+    private function enforceSameOrigin(bool $requireForAuth): void
+    {
+        if (!$requireForAuth || PHP_SAPI === 'cli') {
+            return;
+        }
+        $serverHost = strtolower(preg_replace('/:\d+$/', '', trim((string) ($_SERVER['HTTP_HOST'] ?? ''))));
+        if ($serverHost === '') {
+            return;
+        }
+        $header = trim((string) ($_SERVER['HTTP_ORIGIN'] ?? ''));
+        if ($header === '') {
+            $header = trim((string) ($_SERVER['HTTP_REFERER'] ?? ''));
+        }
+        if ($header === '') {
+            return;
+        }
+        $reqHost = strtolower((string) (parse_url($header, PHP_URL_HOST) ?? ''));
+        if ($reqHost === '') {
+            return;
+        }
+        $localLoop = ['localhost', '127.0.0.1', '::1'];
+        $same = ($reqHost === $serverHost) || (in_array($reqHost, $localLoop, true) && in_array($serverHost, $localLoop, true));
+        if (!$same) {
+            Response::error('Permintaan lintas-origin tidak diizinkan (verifikasi keamanan CSRF).', 403);
+        }
     }
 }

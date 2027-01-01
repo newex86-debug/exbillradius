@@ -165,7 +165,10 @@ window.App = (() => {
     } catch (_) {}
   }
 
-  async function api(action, { method = 'GET', body = null, params = {}, signal } = {}) {
+  async function api(action, { method = 'GET', body = null, params = {}, signal, timeoutMs = 30000 } = {}) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new Error('Tidak ada koneksi internet. Periksa jaringan Anda.');
+    }
     const url = new URL('api.php', window.location.href);
     url.searchParams.set('action', action);
     if (state.selectedPopId && !('pop_id' in params) && !action.startsWith('auth_')) {
@@ -175,19 +178,42 @@ window.App = (() => {
       if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v);
     });
 
-    const opts = { method, headers: {}, signal };
+    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timedOut = false;
+    const onExtAbort = () => { if (ac) ac.abort(); };
+    if (signal && ac) {
+      if (signal.aborted) ac.abort();
+      else signal.addEventListener('abort', onExtAbort, { once: true });
+    }
+    const timer = (ac && timeoutMs > 0) ? setTimeout(() => { timedOut = true; ac.abort(); }, timeoutMs) : null;
+
+    const opts = { method, headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ac ? ac.signal : signal };
     if (body !== null) {
       opts.headers['Content-Type'] = 'application/json';
       opts.body = JSON.stringify(body);
     }
 
-    const res = await fetch(url.toString(), opts).catch(error => {
-      if (error.name === 'AbortError') throw error;
+    let res;
+    try {
+      res = await fetch(url.toString(), opts);
+    } catch (error) {
+      if (timedOut) {
+        throw new Error('Koneksi ke server timeout (30 detik). Periksa jaringan lalu coba lagi.');
+      }
+      if (error && error.name === 'AbortError') throw error;
       throw new Error('Tidak dapat terhubung ke server. Periksa koneksi dan coba lagi.');
-    });
-    const json = await res.json().catch(() => ({ success: false, message: 'Respons server tidak valid.' }));
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (signal && ac) signal.removeEventListener('abort', onExtAbort);
+    }
+
+    const fallbackMsg = res.status === 429
+      ? 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.'
+      : (res.status >= 502 ? `Server sedang sibuk (${res.status}). Silakan coba lagi.` : 'Respons server tidak valid.');
+    const json = await res.json().catch(() => ({ success: false, message: fallbackMsg }));
     if (!res.ok || !json.success) {
       if (res.status === 401 && action !== 'auth_login') {
+        state.user = null;
         showAuthOverlay();
       } else if (res.status === 402 && json.tenant_suspended) {
         state.tenantInfo = { ...(state.tenantInfo || {}), suspended: true, suspend_reason: json.message || state.tenantInfo?.suspend_reason || '' };
@@ -263,12 +289,35 @@ window.App = (() => {
     return res?.data || null;
   }
 
-  async function uploadFile(action, formData) {
+  async function uploadFile(action, formData, timeoutMs = 60000) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new Error('Tidak ada koneksi internet. Gagal mengunggah file.');
+    }
     const url = new URL('api.php', window.location.href);
     url.searchParams.set('action', action);
-    const res = await fetch(url.toString(), { method: 'POST', body: formData });
+    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timedOut = false;
+    const timer = (ac && timeoutMs > 0) ? setTimeout(() => { timedOut = true; ac.abort(); }, timeoutMs) : null;
+    let res;
+    try {
+      res = await fetch(url.toString(), {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        body: formData,
+        ...(ac ? { signal: ac.signal } : {}),
+      });
+    } catch (_) {
+      if (timedOut) throw new Error('Upload timeout. Silakan coba lagi.');
+      throw new Error('Gagal terhubung ke server saat mengunggah file.');
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
     const json = await res.json().catch(() => ({ success: false, message: 'Respons server tidak valid.' }));
     if (!res.ok || !json.success) {
+      if (res.status === 401) {
+        state.user = null;
+        showAuthOverlay();
+      }
       throw new Error(json.message || 'Gagal mengunggah file.');
     }
     return json;
@@ -1325,6 +1374,26 @@ window.App = (() => {
     applyNavGroupState();
     applyBookingSubmenuState();
     applyNetworkSubmenuState();
+
+    // Double-submit burst shield & network status guards
+    const _formLastSubmit = new WeakMap();
+    document.addEventListener('submit', (e) => {
+      const form = e.target;
+      if (!(form instanceof HTMLFormElement) || form.id === 'loginForm') return;
+      const nowTs = Date.now();
+      const prevTs = _formLastSubmit.get(form) || 0;
+      if (nowTs - prevTs < 750) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
+      _formLastSubmit.set(form, nowTs);
+    }, { capture: true, signal });
+    window.addEventListener('offline', () => toast('Koneksi internet terputus.', 'warning'), { signal });
+    window.addEventListener('online', () => toast('Koneksi internet tersambung kembali.', 'success'), { signal });
+    window.addEventListener('unhandledrejection', (ev) => {
+      if (ev?.reason?.name === 'AbortError') ev.preventDefault();
+    }, { signal });
 
     // Global Escape key closes active modal or drawer cleanly
     document.addEventListener('keydown', (e) => {
