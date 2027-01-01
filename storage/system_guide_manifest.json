@@ -1,17 +1,37 @@
 {
-    "app_version": "12.23",
+    "app_version": "12.24",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 15:51:27",
-    "fingerprint": "096004b050a3",
-    "latest_mtime": "2027-01-01 15:51:25",
+    "generated_at": "2027-01-01 15:57:12",
+    "fingerprint": "63b7da0c72d3",
+    "latest_mtime": "2027-01-01 15:57:11",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.23",
-        "biller_ppob": "v12.23"
+        "customer_billing": "v12.24",
+        "biller_ppob": "v12.24"
     },
     "commits": [
+        {
+            "hash": "d94f63b",
+            "version": "",
+            "date": "2027-01-01 15:51",
+            "title": "v12.23: add per-tier and monthly modal cost breakdown in SaaS Excel table",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "assets/css/nexabill.css",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "0cfaf50",
             "version": "",
@@ -294,26 +314,6 @@
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js",
                 "assets/js/views/finance.js"
-            ]
-        },
-        {
-            "hash": "8f5b7cd",
-            "version": "",
-            "date": "2027-01-01 12:40",
-            "title": "v12.08: sinkronisasi dua arah Paket Sewa 6 Tier & Kalkulator Modal Margin (tarif satuan, auto-scale beban online, margin per paket)",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Services/SaasService.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
             ]
         }
     ]

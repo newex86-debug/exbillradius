@@ -1,7 +1,7 @@
 /**
  * VizBill — Master Biller (Konfigurasi Tarif Biller, POS Loket Bayar Tagihan & Riwayat Transaksi Biller)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=12.23';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=12.24';
 
 let _bmTab = 'master';
 let _bmFilters = { status: 'all', reseller_id: '', q: '' };

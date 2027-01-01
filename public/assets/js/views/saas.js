@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.23';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.24';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE
@@ -156,8 +156,11 @@ function computeSaasVpsCapacity(spec = {}, opts = {}) {
   const cpuMaxTenants = Math.max(2, Math.floor(usableCpu * 11));
   const ramMaxOnline = Math.round(usableRamMb * 1.1);
   const ramPerTenantMb = 140 + (0.35 * avgConcurrentPerTenant);
+  const ramPerTenantMbInt = Math.round(ramPerTenantMb);
+  const diskPerTenantMb = 450;
+  const cpuPerTenant = Number(Math.max(1 / 11, avgConcurrentPerTenant / (hasDedicatedRadius ? 2500 : 1800)).toFixed(2));
   const ramMaxTenants = Math.max(2, Math.floor(usableRamMb / ramPerTenantMb));
-  const diskMaxTenants = Math.max(2, Math.floor((usableDiskGb * 1024) / 450));
+  const diskMaxTenants = Math.max(2, Math.floor((usableDiskGb * 1024) / diskPerTenantMb));
 
   const safeOnline = Math.max(200, Math.min(cpuMaxOnline, ramMaxOnline));
   const onlineMaxTenants = Math.max(1, Math.floor(safeOnline / avgConcurrentPerTenant));
@@ -170,11 +173,12 @@ function computeSaasVpsCapacity(spec = {}, opts = {}) {
 
   const cpuUsedPct = Math.round(((simTenants / Math.max(1, cpuMaxTenants)) * 55 + (simConcurrent / Math.max(1, cpuMaxOnline)) * 45));
   const ramUsedPct = Math.round(((simTenants * ramPerTenantMb) / usableRamMb) * 100);
-  const diskUsedPct = Math.round(((simTenants * 450) / (usableDiskGb * 1024)) * 100);
+  const diskUsedPct = Math.round(((simTenants * diskPerTenantMb) / (usableDiskGb * 1024)) * 100);
   const neededNodes = Math.max(1, Math.ceil(Math.max(simTenants / safeTenants, simConcurrent / safeOnline)));
 
   return {
     cpu, ram, disk,
+    cpuPerTenant, ramPerTenantMb: ramPerTenantMbInt, diskPerTenantMb,
     cpuMaxOnline, cpuMaxTenants, ramMaxOnline, ramMaxTenants, diskMaxTenants,
     safeOnline, safeTenants, bottleneck,
     cpuUsedPct, ramUsedPct, diskUsedPct,
@@ -728,6 +732,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
             <button type="button" class="btn btn-emerald btn-sm" id="btnCalcExportCsv" title="Unduh tabel dalam format file Excel (.csv)">📥 Download Excel (.csv)</button>
           </div>
         </div>
+        <div id="calcVpsOverCapBanner" style="display:none;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:rgba(225,29,72,0.08);border:1.5px solid rgba(225,29,72,0.45);font-size:12px;line-height:1.5;"></div>
         <div class="table-wrap">
           <table class="saas-excel-tbl" id="calcExcelTable">
             <thead>
@@ -2567,6 +2572,10 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
         oShort: Number(p.max_online_users || 0) === 0 ? '>6rb' : fmtNumId(p.max_online_users),
         capPerVps: tierVps.safeTenants,
         capBottleneck: tierVps.bottleneck,
+        cpuPerTenant: tierVps.cpuPerTenant,
+        ramPerTenantMb: tierVps.ramPerTenantMb,
+        diskPerTenantMb: tierVps.diskPerTenantMb,
+        isRowOverVps: qty > tierVps.safeTenants,
         unitInfra: shareInfra,
         unitOps: directPerTenant,
         unitPctCost: tierPctCost,
@@ -2582,9 +2591,39 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     });
 
     const totalVpsNeeded = 1 + scaleNodes;
+    const isOverCapacity = scaleNodes > 0 || vpsCap.neededNodes > 1 || vpsCap.cpuUsedPct > 100 || vpsCap.ramUsedPct > 100 || vpsCap.diskUsedPct > 100;
+    const overMetrics = [];
+    if (vpsCap.cpuUsedPct > 100) overMetrics.push(`CPU ${vpsCap.cpuUsedPct}%`);
+    if (vpsCap.ramUsedPct > 100) overMetrics.push(`RAM ${vpsCap.ramUsedPct}%`);
+    if (vpsCap.diskUsedPct > 100) overMetrics.push(`Disk ${vpsCap.diskUsedPct}%`);
+    if (totalTenants > vpsCap.safeTenants) overMetrics.push(`${totalTenants} penyewa > maks ${vpsCap.safeTenants}/VPS`);
+    if (scaleInfo.effConcurrent > vpsCap.safeOnline) overMetrics.push(`${fmtNumId(scaleInfo.effConcurrent)} online > maks ${fmtNumId(vpsCap.safeOnline)}/VPS`);
+
+    const overBannerEl = document.getElementById('calcVpsOverCapBanner');
+    if (overBannerEl) {
+      if (isOverCapacity) {
+        overBannerEl.style.display = 'flex';
+        overBannerEl.innerHTML = `
+          <div>
+            <b style="color:var(--rose);">🚨 PERINGATAN: Beban Melebihi Kapasitas 1× VPS (${vpsCap.cpu} vCPU / ${vpsCap.ram} GB RAM / ${vpsCap.disk} GB NVMe)</b>
+            <div style="margin-top:2px;color:var(--text-secondary);">
+              Batas terlampaui pada: <b class="mono">${overMetrics.join(' • ') || 'Kapasitas Node'}</b>.
+              ${scaleNodes > 0
+                ? `Sistem otomatis menghitung kebutuhan <b>${totalVpsNeeded}× VPS</b> (+${scaleNodes} node tambahan = <b>${fmtRp(scaleCost)}/bln</b>), atau Anda dapat menaikkan <b>Spec VPS</b> di Langkah 1.`
+                : 'Segera tingkatkan <b>Spec VPS</b> atau kurangi jumlah penyewa per node agar performa tidak melambat.'}
+            </div>
+          </div>
+          <span class="badge badge-danger mono" style="align-self:center;">OVERLOAD • Butuh ${Math.max(totalVpsNeeded, vpsCap.neededNodes)}× VPS</span>
+        `;
+      } else {
+        overBannerEl.style.display = 'none';
+        overBannerEl.innerHTML = '';
+      }
+    }
+
     const exSpecEl = document.getElementById('calcExcelSpecStrip');
     if (exSpecEl) {
-      exSpecEl.textContent = `Spec Aktif: ${vpsCap.cpu} vCPU • ${vpsCap.ram} GB RAM • ${vpsCap.disk} GB NVMe (Biaya VPS ${fmtRp(c.vps_app_cost)}/bln) → 1× VPS muat ±${vpsCap.safeTenants} penyewa campuran / ${fmtNumId(vpsCap.safeOnline)} online (Kebutuhan simulasi: ${totalVpsNeeded}× VPS)`;
+      exSpecEl.textContent = `Spec Aktif: ${vpsCap.cpu} vCPU • ${vpsCap.ram} GB RAM • ${vpsCap.disk} GB NVMe (Pemakaian rata-rata/penyewa: ~${vpsCap.cpuPerTenant.toFixed(2)} vCPU • ${vpsCap.ramPerTenantMb} MB RAM • ${vpsCap.diskPerTenantMb} MB NVMe) → Muat ±${vpsCap.safeTenants} penyewa campuran`;
     }
     const exBody = document.getElementById('calcExcelTbody');
     if (exBody) {
@@ -2592,16 +2631,20 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
         const mCls = rw.unitNet < 0 ? 'badge-danger' : (rw.marginPctRow < 50 ? 'badge-warning' : 'badge-success');
         const netColor = rw.rowNetTotal >= 0 ? 'var(--emerald)' : 'var(--rose)';
         const unitNetColor = rw.unitNet >= 0 ? 'var(--emerald)' : 'var(--rose)';
+        const capBadge = rw.isRowOverVps
+          ? `<span class="badge badge-danger" title="Qty simulasi (${rw.qty}) melebihi kapasitas 1× VPS (±${rw.capPerVps})">⚠ Over (${rw.qty}/${rw.capPerVps})</span>`
+          : `<span class="badge badge-info">±${rw.capPerVps} penyewa</span>`;
         return `
-          <tr>
+          <tr${rw.isRowOverVps ? ' style="background:rgba(225,29,72,0.06);"' : ''}>
             <td class="mono text-center text-muted">${rw.no}</td>
             <td>
               <b>${esc(rw.name)}</b>
               <div class="mono text-muted" style="font-size:10px;">${rw.rShort} Rtr • ${rw.ppShort} PPP • ${rw.vShort} Vcr • ${rw.oShort} Onl</div>
             </td>
             <td class="text-center mono">
-              <span class="badge badge-info">±${rw.capPerVps} penyewa</span>
-              <div class="text-muted" style="font-size:9.5px;margin-top:2px;">Batas: ${esc(rw.capBottleneck)}</div>
+              ${capBadge}
+              <div class="text-muted" style="font-size:9.5px;margin-top:2px;">~${rw.cpuPerTenant.toFixed(2)}vCPU • ${rw.ramPerTenantMb}MB RAM • ${rw.diskPerTenantMb}MB</div>
+              <div class="text-muted" style="font-size:9px;">Batas: ${esc(rw.capBottleneck)}</div>
             </td>
             <td class="text-right mono text-muted">${fmtRp(rw.unitInfra)}</td>
             <td class="text-right mono text-muted">${fmtRp(rw.unitOps)}</td>
@@ -2612,7 +2655,7 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
               <span style="font-weight:700;color:${unitNetColor};">${fmtRp(rw.unitNet)}</span>
               <span class="badge ${mCls}" style="font-size:9.5px;padding:1px 5px;margin-left:4px;">${rw.marginPctRow.toFixed(0)}%</span>
             </td>
-            <td class="text-center mono"><b>${rw.qty}</b></td>
+            <td class="text-center mono"${rw.isRowOverVps ? ' style="color:var(--rose);font-weight:800;"' : ''}><b>${rw.qty}</b></td>
             <td class="text-right mono text-muted">${fmtRp(rw.rowCostTotal)}</td>
             <td class="text-right mono" style="font-weight:700;color:var(--accent);">${fmtRp(rw.rowRevTotal)}</td>
             <td class="text-right mono" style="font-weight:800;color:${netColor};">${fmtRp(rw.rowNetTotal)}</td>
@@ -2626,11 +2669,17 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     const avgNetUnit = totalTenants > 0 ? (netProfit / totalTenants) : 0;
     if (exFoot) {
       const totNetColor = netProfit >= 0 ? 'var(--emerald)' : 'var(--rose)';
+      const footCapBadge = isOverCapacity
+        ? `<span class="badge badge-danger">🚨 OVER (${totalTenants}/${vpsCap.safeTenants}) → ${totalVpsNeeded}× VPS</span>`
+        : `<span class="badge badge-success">✓ Muat (${totalTenants}/${vpsCap.safeTenants} di 1× VPS)</span>`;
       exFoot.innerHTML = `
         <tr>
           <td class="text-center mono">∑</td>
           <td>TOTAL / RATA-RATA (${totalTenants} penyewa)</td>
-          <td class="text-center mono">${scaleNodes > 0 ? `±${vpsCap.safeTenants}/VPS (Perlu ${totalVpsNeeded}×)` : `±${vpsCap.safeTenants} penyewa / 1× VPS`}</td>
+          <td class="text-center mono">
+            ${footCapBadge}
+            <div class="text-muted" style="font-size:9.5px;margin-top:2px;">Avg: ~${vpsCap.cpuPerTenant.toFixed(2)}vCPU • ${vpsCap.ramPerTenantMb}MB RAM • ${vpsCap.diskPerTenantMb}MB</div>
+          </td>
           <td class="text-right mono text-muted">${fmtRp(avgInfraUnit)}</td>
           <td class="text-right mono text-muted">${fmtRp(directPerTenant)}</td>
           <td class="text-right mono text-muted">${fmtRp(avgPctUnit)}</td>
@@ -2674,14 +2723,20 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
 
     const vpsVerEl = document.getElementById('calcVpsVerdict');
     const vpsMetEl = document.getElementById('calcVpsMeters');
+    const vpsCapBoxEl = document.getElementById('calcVpsCapBox');
+    if (vpsCapBoxEl) {
+      vpsCapBoxEl.style.borderColor = isOverCapacity ? 'rgba(225,29,72,0.55)' : 'var(--border-strong)';
+      vpsCapBoxEl.style.background = isOverCapacity ? 'rgba(225,29,72,0.05)' : 'var(--bg-elevated)';
+    }
     if (vpsVerEl) {
-      const ok1 = scaleNodes === 0 && vpsCap.neededNodes <= 1;
+      const ok1 = !isOverCapacity;
       vpsVerEl.innerHTML = ok1
         ? `<span class="badge badge-success">✓ Cukup 1× VPS</span> Muat <b>±${vpsCap.safeTenants} penyewa</b> / <b>${fmtNumId(vpsCap.safeOnline)}</b> online (Batas: ${vpsCap.bottleneck})`
-        : `<span class="badge badge-warning">⚠ Butuh ${totalVpsNeeded}× VPS (+${scaleNodes} tambahan)</span> 1 VPS muat <b>±${vpsCap.safeTenants} penyewa</b> / <b>${fmtNumId(vpsCap.safeOnline)}</b> online`;
+        : `<span class="badge badge-danger">🚨 OVER • Butuh ${Math.max(totalVpsNeeded, vpsCap.neededNodes)}× VPS (+${Math.max(scaleNodes, vpsCap.neededNodes - 1)} tambahan)</span> 1 VPS muat <b>±${vpsCap.safeTenants} penyewa</b> / <b>${fmtNumId(vpsCap.safeOnline)}</b> online`;
     }
     if (vpsMetEl) {
-      vpsMetEl.textContent = `Beban vs 1× VPS: CPU ${vpsCap.cpuUsedPct}% (${vpsCap.cpu}vCPU) • RAM ${vpsCap.ramUsedPct}% (${vpsCap.ram}GB) • Disk ${vpsCap.diskUsedPct}% (${vpsCap.disk}GB NVMe)`;
+      vpsMetEl.textContent = `Beban vs 1× VPS: CPU ${vpsCap.cpuUsedPct}% (${vpsCap.cpu}vCPU) • RAM ${vpsCap.ramUsedPct}% (${vpsCap.ram}GB) • Disk ${vpsCap.diskUsedPct}% (${vpsCap.disk}GB NVMe) • Rata-rata ~${vpsCap.cpuPerTenant.toFixed(2)}vCPU / ${vpsCap.ramPerTenantMb}MB RAM / 450MB per penyewa`;
+      vpsMetEl.style.color = isOverCapacity ? 'var(--rose)' : '';
     }
     const totalCapex = c.capex_setup + extraCapexOneTime;
     const paybackMonths = totalCapex > 0 && netProfit > 0 ? (totalCapex / netProfit) : 0;
@@ -2761,7 +2816,7 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
       } else {
         advice = `Dengan <b>${totalTenants} penyewa</b>, uang masuk <b>${fmtRp(rawRevenue)}/bln</b> dikurangi modal <b>${fmtRp(totalOpex)}/bln</b> → sisa untung bersih di kantong Anda <b>${fmtRp(netProfit)}/bln</b> (${fmtRp(netProfit * 12)}/tahun). Cukup dapat <b>${bepTenants} penyewa</b> saja, biaya bulanan sudah aman tertutup!`;
       }
-      advEl.innerHTML = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">${badge}<span>${advice}</span></div>`;
+      advEl.innerHTML = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">${badge}<span>${advice}</span></div>${isOverCapacity ? `<div style="margin-top:6px;padding:6px 10px;border-radius:8px;background:rgba(225,29,72,0.08);border:1px solid rgba(225,29,72,0.35);color:var(--rose);font-size:12px;">🚨 <b>Peringatan Kapasitas VPS:</b> Total beban simulasi (${overMetrics.join(', ') || 'melebihi 1 node'}) melewati batas aman 1× VPS. Rekomendasi: siapkan <b>${Math.max(totalVpsNeeded, vpsCap.neededNodes)}× VPS</b> atau naikkan Spec VPS di kiri.</div>` : ''}`;
     }
 
     // Projection rows
@@ -2794,17 +2849,19 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     const sh = rootEl._lastExcelSheet;
     if (!sh) return '';
     const q = (v) => sep === ',' ? `"${String(v ?? '').replace(/"/g, '""')}"` : String(v ?? '').replace(/\t|\n/g, ' ');
-    const header = ['No', 'Paket Sewa', 'Kapasitas 1x VPS (Penyewa)', 'Modal Server / Penyewa', 'Ops WA PG Sup / Penyewa', 'Komisi & Pajak / Penyewa', 'Total Modal / Penyewa', 'Harga Sewa / Bln', 'Untung / Penyewa', 'Margin (%)', 'Qty', 'Total Modal / Bln', 'Total Sewa / Bln', 'Total Untung / Bln'];
+    const header = ['No', 'Paket Sewa', 'Kapasitas 1x VPS (Penyewa)', 'Spec per Penyewa (vCPU / RAM MB / Disk MB)', 'Modal Server / Penyewa', 'Ops WA PG Sup / Penyewa', 'Komisi & Pajak / Penyewa', 'Total Modal / Penyewa', 'Harga Sewa / Bln', 'Untung / Penyewa', 'Margin (%)', 'Qty', 'Total Modal / Bln', 'Total Sewa / Bln', 'Total Untung / Bln'];
     const lines = [
       [`Spec VPS: ${sh.vpsCap.cpu} vCPU / ${sh.vpsCap.ram} GB RAM / ${sh.vpsCap.disk} GB NVMe (Muat ±${sh.vpsCap.safeTenants} penyewa campuran / ${sh.vpsCap.safeOnline} online | Butuh ${sh.totalVpsNeeded}x VPS)`].map(q).join(sep),
       header.map(q).join(sep),
       ...sh.rows.map(rw => [
-        rw.no, rw.name, rw.capPerVps, Math.round(rw.unitInfra), Math.round(rw.unitOps), Math.round(rw.unitPctCost), Math.round(rw.unitCost), Math.round(rw.unitPrice),
+        rw.no, rw.name, rw.capPerVps, `${rw.cpuPerTenant.toFixed(2)} vCPU / ${rw.ramPerTenantMb} MB / ${rw.diskPerTenantMb} MB`,
+        Math.round(rw.unitInfra), Math.round(rw.unitOps), Math.round(rw.unitPctCost), Math.round(rw.unitCost), Math.round(rw.unitPrice),
         Math.round(rw.unitNet), rw.marginPctRow.toFixed(1), rw.qty,
         Math.round(rw.rowCostTotal), Math.round(rw.rowRevTotal), Math.round(rw.rowNetTotal),
       ].map(q).join(sep)),
       [
-        'TOTAL', 'Semua Paket', sh.vpsCap.safeTenants, Math.round(sh.totals.avgInfraUnit), Math.round(sh.totals.directPerTenant), Math.round(sh.totals.avgPctUnit), Math.round(sh.totals.unitCost), Math.round(sh.totals.arpu),
+        'TOTAL', 'Semua Paket', sh.vpsCap.safeTenants, `${sh.vpsCap.cpuPerTenant.toFixed(2)} vCPU / ${sh.vpsCap.ramPerTenantMb} MB / ${sh.vpsCap.diskPerTenantMb} MB`,
+        Math.round(sh.totals.avgInfraUnit), Math.round(sh.totals.directPerTenant), Math.round(sh.totals.avgPctUnit), Math.round(sh.totals.unitCost), Math.round(sh.totals.arpu),
         Math.round(sh.totals.totalTenants > 0 ? sh.totals.netProfit / sh.totals.totalTenants : 0),
         sh.totals.marginPct.toFixed(1), sh.totals.totalTenants,
         Math.round(sh.totals.totalOpex), Math.round(sh.totals.rawRevenue), Math.round(sh.totals.netProfit),
