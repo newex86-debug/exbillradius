@@ -58,7 +58,7 @@ $h = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
     <section class="hero">
       <span class="pill">✦ FULL FITUR LENGKAP SAMA DI SEMUA PAKET — PEMBEDA HANYA KAPASITAS SKALA</span>
       <h1>Sewa Aplikasi Billing ISP dengan Database &amp; EXRadius Terisolasi</h1>
-      <p style="color:#cbd5e1;margin:0;font-size:15px;">Semua paket mendapatkan 100% fitur lengkap yang sama (FTTH, EXRadius VPN/IP Public, Remote OLT, POS Voucher, QRIS/VA &amp; Buku Kas Global). Yang membedakan hanya kapasitas <b>Router / NAS</b>, <b>Storage Username</b>, dan <b>User Online HS/PPP</b>.</p>
+      <p style="color:#cbd5e1;margin:0;font-size:15px;">Semua paket mendapatkan 100% fitur lengkap yang sama (FTTH, EXRadius VPN/IP Public, Remote OLT, POS Voucher, QRIS/VA &amp; Buku Kas Global). Yang membedakan hanya kapasitas <b>Router MikroTik</b>, <b>PPPoE/DHCP</b>, <b>Voucher</b>, dan <b>User Online</b>.</p>
     </section>
   </div>
 
@@ -78,10 +78,14 @@ $h = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
             <div style="font-size:12.5px;color:var(--muted);"><?= $h($p['tagline']) ?></div>
             <div class="price mono">Rp <?= number_format((float) $p['price_monthly'], 0, ',', '.') ?> <span style="font-size:12px;color:var(--muted);font-weight:500;">/ bln</span></div>
             <div style="font-size:12px;color:var(--emerald);font-weight:700;margin-bottom:10px;">Gratis Uji Coba <?= (int) $p['trial_days'] ?> Hari • Full Fitur Lengkap</div>
-            <div style="padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid var(--border);margin-bottom:12px;font-size:12.5px;">
-              <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>Router / NAS</span><b class="mono" style="color:var(--emerald);"><?= (int) ($p['max_routers'] ?? 0) === 0 ? 'Lebih dari 30 NAS' : ((int) $p['max_routers'] . ' Slot MIKROTIK(NAS)') ?></b></div>
-              <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>Storage akun</span><b class="mono" style="color:var(--emerald);"><?= (int) ($p['max_storage_accounts'] ?? 0) === 0 ? 'Lebih dari 100.000 username' : (number_format((int) $p['max_storage_accounts'], 0, ',', '.') . ' Storage Username') ?></b></div>
-              <div style="display:flex;justify-content:space-between;"><span>User online</span><b class="mono" style="color:var(--emerald);"><?= (int) ($p['max_online_users'] ?? 0) === 0 ? 'Lebih dari 7.200 online' : (number_format((int) $p['max_online_users'], 0, ',', '.') . ' Online HS/PPP') ?></b></div>
+            <div style="padding:12px 14px;border-radius:10px;background:#f8fafc;border:1px solid var(--border);margin-bottom:12px;">
+              <div style="font-size:11px;font-weight:800;letter-spacing:0.04em;color:var(--accent);text-transform:uppercase;margin-bottom:8px;">FITUR UTAMA:</div>
+              <div style="display:flex;flex-direction:column;gap:6px;font-size:13px;color:#334155;">
+                <div><span style="color:#4f46e5;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_routers'] ?? 0) === 0 ? '&gt; 30 Router MikroTik' : ((int) $p['max_routers'] . ' Router MikroTik') ?></div>
+                <div><span style="color:#4f46e5;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_pppoe'] ?? 0) === 0 ? '&gt; 5.000 PPPoE/DHCP' : (number_format((int) $p['max_pppoe'], 0, ',', '.') . ' PPPoE/DHCP') ?></div>
+                <div><span style="color:#4f46e5;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_vouchers'] ?? 0) === 0 ? '&gt; 100.000 Voucher' : (number_format((int) $p['max_vouchers'], 0, ',', '.') . ' Voucher') ?></div>
+                <div style="font-weight:800;color:#0f172a;"><span style="color:#4f46e5;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_online_users'] ?? 0) === 0 ? '&gt; 6.000 User Online' : (number_format((int) $p['max_online_users'], 0, ',', '.') . ' User Online') ?></div>
+              </div>
             </div>
             <ul style="padding-left:18px;margin:0 0 16px;font-size:12.5px;color:#334155;">
               <?php foreach (($p['features'] ?? []) as $feat): ?>

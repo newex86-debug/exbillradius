@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.14';
+import { api, fmtRp, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, copyCode, state, renderExecutiveTiles, EXEC_ICONS } from './shared.js?v=12.15';
 
 // =========================================================================
 // 19. COMMERCIAL ISP SAAS & MULTI-TENANT OWNER CONSOLE
@@ -35,9 +35,34 @@ let _saasCache = { stats: {}, tenants: [], plans: [], invoices: [], calc_config:
 
 const fmtNumId = (v) => Number(v || 0).toLocaleString('id-ID');
 const fmtLim = (v) => Number(v || 0) === 0 ? '∞' : fmtNumId(v);
-const fmtRouterSpec = (v) => Number(v || 0) === 0 ? 'Lebih dari 30 NAS' : `${fmtNumId(v)} Slot MIKROTIK(NAS)`;
-const fmtStorageSpec = (v) => Number(v || 0) === 0 ? 'Lebih dari 100.000 username' : `${fmtNumId(v)} Storage Username`;
-const fmtOnlineSpec = (v) => Number(v || 0) === 0 ? 'Lebih dari 7.200 online' : `${fmtNumId(v)} Online HS/PPP`;
+const fmtRouterSpec = (v) => Number(v || 0) === 0 ? '> 30 Router MikroTik' : `${fmtNumId(v)} Router MikroTik`;
+const fmtPppoeSpec = (v) => Number(v || 0) === 0 ? '> 5.000 PPPoE/DHCP' : `${fmtNumId(v)} PPPoE/DHCP`;
+const fmtVoucherSpec = (v) => Number(v || 0) === 0 ? '> 100.000 Voucher' : `${fmtNumId(v)} Voucher`;
+const fmtOnlineSpec = (v) => Number(v || 0) === 0 ? '> 6.000 User Online' : `${fmtNumId(v)} User Online`;
+
+function renderSaasMainQuotaChecklist(p) {
+  return `
+    <div class="saas-spec-list" style="margin-bottom:8px;">
+      <div style="font-size:10.5px;font-weight:800;letter-spacing:0.05em;color:var(--accent);text-transform:uppercase;margin-bottom:4px;">FITUR UTAMA:</div>
+      <div class="saas-spec-row" style="justify-content:flex-start;gap:7px;">
+        <span style="color:var(--accent);font-weight:900;">✓</span>
+        <span class="mono" style="font-size:12.5px;">${fmtRouterSpec(p.max_routers)}</span>
+      </div>
+      <div class="saas-spec-row" style="justify-content:flex-start;gap:7px;">
+        <span style="color:var(--accent);font-weight:900;">✓</span>
+        <span class="mono" style="font-size:12.5px;">${fmtPppoeSpec(p.max_pppoe)}</span>
+      </div>
+      <div class="saas-spec-row" style="justify-content:flex-start;gap:7px;">
+        <span style="color:var(--accent);font-weight:900;">✓</span>
+        <span class="mono" style="font-size:12.5px;">${fmtVoucherSpec(p.max_vouchers)}</span>
+      </div>
+      <div class="saas-spec-row" style="justify-content:flex-start;gap:7px;">
+        <span style="color:var(--accent);font-weight:900;">✓</span>
+        <span class="mono" style="font-size:12.5px;font-weight:800;">${fmtOnlineSpec(p.max_online_users)}</span>
+      </div>
+    </div>
+  `;
+}
 
 function buildSaasFinUrl(base) {
   const sp = new URLSearchParams({
@@ -93,9 +118,10 @@ function renderSaasFinSvg(series) {
 function getSaasQuotaRates() {
   const qr = _saasCache?.calc_config?.quota_rates || {};
   return {
-    baseFee: Math.max(0, Number(qr.base_fee ?? qr.baseFee ?? 35000)),
+    baseFee: Math.max(0, Number(qr.base_fee ?? qr.baseFee ?? 55000)),
     perRouter: Math.max(0, Number(qr.per_router ?? qr.perRouter ?? 20000)),
-    perStorage: Math.max(0, Number(qr.per_storage ?? qr.perStorage ?? 2)),
+    perPppoe: Math.max(0, Number(qr.per_pppoe ?? qr.perPppoe ?? 100)),
+    perVoucher: Math.max(0, Number(qr.per_voucher ?? qr.perVoucher ?? 2)),
     perOnline: Math.max(0, Number(qr.per_online ?? qr.perOnline ?? 100)),
   };
 }
@@ -156,33 +182,36 @@ function computeSaasVpsCapacity(spec = {}, opts = {}) {
 
 function estimateSaasPriceFromQuota(q = {}, rates = null) {
   const r = rates || getSaasQuotaRates();
-  const baseFee = Math.max(0, Number(r.baseFee ?? r.base_fee ?? 35000));
+  const baseFee = Math.max(0, Number(r.baseFee ?? r.base_fee ?? 55000));
   const perRouter = Math.max(0, Number(r.perRouter ?? r.per_router ?? 20000));
-  const perStorage = Math.max(0, Number(r.perStorage ?? r.per_storage ?? 2));
+  const perPppoe = Math.max(0, Number(r.perPppoe ?? r.per_pppoe ?? 100));
+  const perVoucher = Math.max(0, Number(r.perVoucher ?? r.per_voucher ?? 2));
   const perOnline = Math.max(0, Number(r.perOnline ?? r.per_online ?? 100));
 
   const nRouter = Math.max(0, Number(q.max_routers || 0));
-  const nStorage = Math.max(0, Number(q.max_storage_accounts || 0));
+  const nPppoe = Math.max(0, Number(q.max_pppoe || 0));
+  const nVoucher = Math.max(0, Number(q.max_vouchers || 0));
   const nOnline = Math.max(0, Number(q.max_online_users || 0));
 
-  if (nRouter === 0 && nStorage === 0 && nOnline === 0) {
+  if (nRouter === 0 && nPppoe === 0 && nVoucher === 0 && nOnline === 0) {
     return {
-      suggested: 750000,
-      yearly: 7500000,
+      suggested: 2500000,
+      yearly: 25000000,
       isUnlimited: true,
-      breakdown: { baseFee, routerCost: 0, storageCost: 0, onlineCost: 0 },
+      breakdown: { baseFee, routerCost: 0, pppoeCost: 0, voucherCost: 0, onlineCost: 0 },
     };
   }
   const routerCost = nRouter * perRouter;
-  const storageCost = nStorage * perStorage;
+  const pppoeCost = nPppoe * perPppoe;
+  const voucherCost = nVoucher * perVoucher;
   const onlineCost = nOnline * perOnline;
-  const raw = baseFee + routerCost + storageCost + onlineCost;
+  const raw = baseFee + routerCost + pppoeCost + voucherCost + onlineCost;
   const suggested = Math.max(50000, Math.round(raw / 5000) * 5000);
   return {
     suggested,
     yearly: suggested * 10,
     isUnlimited: false,
-    breakdown: { baseFee, routerCost, storageCost, onlineCost },
+    breakdown: { baseFee, routerCost, pppoeCost, voucherCost, onlineCost },
   };
 }
 
@@ -252,35 +281,45 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
             </div>
             <a class="btn btn-ghost btn-sm" href="./?tenant=default">↩ Panel Owner SaaS</a>
           </div>
-          <div class="grid-3" style="gap:12px;">
+          <div class="grid-kpi" style="gap:12px;">
             ${[
               {
-                lbl: 'ROUTER / NAS',
+                lbl: 'ROUTER MIKROTIK',
                 icon: '📡',
                 used: Number(usg.routers || 0),
                 max: Number(lim.max_routers || 0),
                 fmtUsed: Number(usg.routers || 0).toLocaleString('id-ID'),
-                maxLabel: Number(lim.max_routers || 0) === 0 ? 'Lebih dari 30 NAS (Unlimited)' : `${fmtLim(lim.max_routers)} Slot MIKROTIK(NAS)`,
+                maxLabel: fmtRouterSpec(lim.max_routers),
                 color: 'var(--emerald)',
                 sub: 'Router & Tunnel VPN/Public aktif',
               },
               {
-                lbl: 'STORAGE AKUN (USERNAME)',
-                icon: '🗂️',
-                used: Number(usg.storage_accounts || 0),
-                max: Number(lim.max_storage_accounts || 0),
-                fmtUsed: Number(usg.storage_accounts || 0).toLocaleString('id-ID'),
-                maxLabel: Number(lim.max_storage_accounts || 0) === 0 ? 'Lebih dari 100.000 username' : `${fmtLim(lim.max_storage_accounts)} Storage Username`,
+                lbl: 'PPPOE / DHCP',
+                icon: '🌐',
+                used: Number(usg.pppoe || 0),
+                max: Number(lim.max_pppoe || 0),
+                fmtUsed: Number(usg.pppoe || 0).toLocaleString('id-ID'),
+                maxLabel: fmtPppoeSpec(lim.max_pppoe),
                 color: 'var(--accent)',
-                sub: `PPPoE ${usg.pppoe || 0} • Hotspot ${usg.hotspot || 0} • Voucher ${usg.vouchers || 0}`,
+                sub: `Hotspot Member: ${usg.hotspot || 0}`,
               },
               {
-                lbl: 'USER ONLINE HS / PPP',
+                lbl: 'VOUCHER HOTSPOT',
+                icon: '🎟',
+                used: Number(usg.vouchers || 0),
+                max: Number(lim.max_vouchers || 0),
+                fmtUsed: Number(usg.vouchers || 0).toLocaleString('id-ID'),
+                maxLabel: fmtVoucherSpec(lim.max_vouchers),
+                color: '#8b5cf6',
+                sub: 'Stok & voucher aktif beredar',
+              },
+              {
+                lbl: 'USER ONLINE',
                 icon: '⚡',
                 used: Number(usg.online_users || 0),
                 max: Number(lim.max_online_users || 0),
                 fmtUsed: Number(usg.online_users || 0).toLocaleString('id-ID'),
-                maxLabel: Number(lim.max_online_users || 0) === 0 ? 'Lebih dari 7.200 online' : `${fmtLim(lim.max_online_users)} Online HS/PPP`,
+                maxLabel: fmtOnlineSpec(lim.max_online_users),
                 color: 'var(--gold)',
                 sub: 'Sesi aktif bersamaan di EXRadius',
               },
@@ -338,7 +377,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
             <div>
               <h3 style="margin:0 0 2px;font-size:15px;">🚀 Upgrade / Downgrade Paket Sewa</h3>
-              <div class="text-muted" style="font-size:12px;">Semua paket mendapat <b>100% fitur lengkap yang sama</b> — pembeda hanya kapasitas <b>Router/NAS</b>, <b>Storage Username</b> &amp; <b>User Online HS/PPP</b>.</div>
+              <div class="text-muted" style="font-size:12px;">Semua paket mendapat <b>100% fitur lengkap yang sama</b> — pembeda hanya kapasitas <b>Router MikroTik</b>, <b>PPPoE/DHCP</b>, <b>Voucher</b> &amp; <b>User Online</b>.</div>
             </div>
             <div class="segmented-tabs">
               <button type="button" class="segmented-tab ${!isYr ? 'active' : ''}" onclick="Views.setTenantCycle('monthly')">Bulanan (30 Hr)</button>
@@ -372,11 +411,7 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                   <div class="saas-tier-pricebox" style="margin-bottom:10px;">
                     <div class="mono" style="font-size:21px;font-weight:800;color:var(--accent);">${fmtRp(price)} <span class="text-muted" style="font-size:11.5px;font-weight:500;">/ ${isYr ? 'tahun' : 'bulan'}</span></div>
                   </div>
-                  <div class="saas-spec-list" style="margin-bottom:8px;">
-                    <div class="saas-spec-row"><span class="saas-spec-lbl">📡 Router / NAS</span><span class="saas-spec-val mono">${fmtRouterSpec(p.max_routers)}</span></div>
-                    <div class="saas-spec-row"><span class="saas-spec-lbl">🗂️ Storage akun</span><span class="saas-spec-val mono">${fmtStorageSpec(p.max_storage_accounts)}</span></div>
-                    <div class="saas-spec-row"><span class="saas-spec-lbl">⚡ User online</span><span class="saas-spec-val mono">${fmtOnlineSpec(p.max_online_users)}</span></div>
-                  </div>
+                  ${renderSaasMainQuotaChecklist(p)}
                   ${!p.can_fit ? `
                     <div style="padding:8px 10px;border-radius:8px;background:rgba(244,63,94,0.1);border:1px solid rgba(244,63,94,0.3);color:var(--rose);font-size:11px;">
                       ⚠ Pemakaian melebihi kuota: <b>${esc((p.blockers || []).join(', '))}</b>
@@ -519,12 +554,12 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                 <td>
                   <div style="font-weight:700;font-size:12.5px;">${esc(t.plan_name || '-')} <span class="text-muted" style="font-weight:500;">(${t.billing_cycle === 'yearly' ? 'Tahunan' : 'Bulanan'})</span> ${t.has_custom_limits ? '<span class="badge badge-info" style="font-size:9.5px;padding:1px 6px;">Custom Kuota</span>' : ''}</div>
                   <div class="mono text-muted" style="font-size:11px;margin-top:3px;">
-                    NAS: <b>${u.routers || 0}/${fmtLim(t.max_routers)}</b> •
-                    Storage: <b>${Number(u.storage_accounts || 0).toLocaleString('id-ID')}/${fmtLim(t.max_storage_accounts)}</b> •
-                    Online: <b>${u.online_users || 0}/${fmtLim(t.max_online_users)}</b>
+                    Router: <b>${u.routers || 0}/${fmtLim(t.max_routers)}</b> •
+                    PPPoE/DHCP: <b>${fmtNumId(u.pppoe || 0)}/${fmtLim(t.max_pppoe)}</b>
                   </div>
-                  <div class="text-muted" style="font-size:10.5px;margin-top:2px;">
-                    PPPoE ${u.pppoe || 0} • Hotspot ${u.hotspot || 0} • Voucher ${u.vouchers || 0}
+                  <div class="mono text-muted" style="font-size:10.5px;margin-top:2px;">
+                    Voucher: <b>${fmtNumId(u.vouchers || 0)}/${fmtLim(t.max_vouchers)}</b> •
+                    Online: <b>${u.online_users || 0}/${fmtLim(t.max_online_users)}</b>
                   </div>
                 </td>
                 <td>
@@ -608,26 +643,11 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                 <div class="mono text-muted" style="font-size:11px;margin-top:4px;">Tahunan: <b>${fmtRp(p.price_yearly)}</b></div>
               </div>
 
-              <div class="saas-spec-list">
-                <div class="saas-spec-row">
-                  <span class="saas-spec-lbl">📡 Router / NAS</span>
-                  <span class="saas-spec-val mono">${fmtRouterSpec(p.max_routers)}</span>
-                </div>
-                <div class="saas-spec-row">
-                  <span class="saas-spec-lbl">🗂️ Storage akun</span>
-                  <span class="saas-spec-val mono">${fmtStorageSpec(p.max_storage_accounts)}</span>
-                </div>
-                <div class="saas-spec-row">
-                  <span class="saas-spec-lbl">⚡ User online</span>
-                  <span class="saas-spec-val mono">${fmtOnlineSpec(p.max_online_users)}</span>
-                </div>
-              </div>
+              ${renderSaasMainQuotaChecklist(p)}
 
-              ${(Number(p.max_pppoe || 0) > 0 || Number(p.max_hotspot || 0) > 0 || Number(p.max_vouchers || 0) > 0) ? `
-                <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:10px;">
-                  ${Number(p.max_pppoe || 0) > 0 ? `<span class="badge badge-info mono">Cap PPPoE: ${fmtLim(p.max_pppoe)}</span>` : ''}
-                  ${Number(p.max_hotspot || 0) > 0 ? `<span class="badge badge-success mono">Cap Hotspot: ${fmtLim(p.max_hotspot)}</span>` : ''}
-                  ${Number(p.max_vouchers || 0) > 0 ? `<span class="badge badge-gold mono">Cap Voucher: ${fmtLim(p.max_vouchers)}</span>` : ''}
+              ${Number(p.max_users || 0) > 0 ? `
+                <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;">
+                  <span class="badge badge-muted mono">Staff Max: ${fmtLim(p.max_users)}</span>
                 </div>
               ` : ''}
             </div>
@@ -886,13 +906,14 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
                   const qtyDefaults = { STARTER: 10, PRO: 6, BUSINESS: 3, SCALE: 2, ISP_30: 1, ENTERPRISE: 1 };
                   const defQty = countsByCode[p.code] !== undefined ? Number(countsByCode[p.code]) : (qtyDefaults[p.code] ?? 1);
                   const rShort = Number(p.max_routers || 0) === 0 ? '>30' : p.max_routers;
-                  const sShort = Number(p.max_storage_accounts || 0) === 0 ? '>100rb' : (Number(p.max_storage_accounts) >= 1000 ? `${Math.round(Number(p.max_storage_accounts) / 1000)}rb` : p.max_storage_accounts);
-                  const oShort = Number(p.max_online_users || 0) === 0 ? '>7,2rb' : Number(p.max_online_users).toLocaleString('id-ID');
+                  const ppShort = Number(p.max_pppoe || 0) === 0 ? '>5rb' : Number(p.max_pppoe).toLocaleString('id-ID');
+                  const vShort = Number(p.max_vouchers || 0) === 0 ? '>100rb' : `${Math.round(Number(p.max_vouchers) / 1000)}rb`;
+                  const oShort = Number(p.max_online_users || 0) === 0 ? '>6rb' : Number(p.max_online_users).toLocaleString('id-ID');
                   return `
                   <tr data-calc-plan-row="${p.id}" data-plan-code="${esc(p.code)}" data-plan-name="${esc(p.name)}">
                     <td>
                       <b style="font-size:12px;">${esc(p.name)}</b>
-                      <div class="mono text-muted" style="font-size:10px;white-space:nowrap;">${rShort} NAS • ${sShort} • ${oShort} Onl</div>
+                      <div class="mono text-muted" style="font-size:10px;white-space:nowrap;">${rShort} Rtr • ${ppShort} PPP • ${vShort} Vcr • ${oShort} Onl</div>
                     </td>
                     <td>
                       <input type="number" min="0" step="10000" class="input mono calc-plan-price calc-inp" data-plan-id="${p.id}" data-plan-code="${esc(p.code)}" data-official-price="${Math.round(Number(p.price_monthly || 0))}" value="${Math.round(Number(p.price_monthly || 0))}" style="width:94px;padding:5px 6px;font-size:11.5px;">
@@ -913,10 +934,11 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
             </table>
           </div>
 
-          <div id="calcLoadSummary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;padding:10px 12px;border-radius:10px;background:var(--bg-card);border:1px solid var(--border);margin-bottom:12px;font-size:11px;">
-            <div><span class="text-muted">Total Slot MIKROTIK:</span> <b class="mono" id="calcLoadRouters">0</b></div>
-            <div><span class="text-muted">Total Storage Akun:</span> <b class="mono" id="calcLoadStorage">0</b></div>
-            <div><span class="text-muted">Beban Online HS/PPP:</span> <b class="mono" id="calcLoadOnline">0</b></div>
+          <div id="calcLoadSummary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;padding:10px 12px;border-radius:10px;background:var(--bg-card);border:1px solid var(--border);margin-bottom:12px;font-size:11px;">
+            <div><span class="text-muted">Total Router:</span> <b class="mono" id="calcLoadRouters">0</b></div>
+            <div><span class="text-muted">Total PPPoE/DHCP:</span> <b class="mono" id="calcLoadPppoe">0</b></div>
+            <div><span class="text-muted">Total Voucher:</span> <b class="mono" id="calcLoadVouchers">0</b></div>
+            <div><span class="text-muted">Beban User Online:</span> <b class="mono" id="calcLoadOnline">0</b></div>
             <div><span class="text-muted">Upgrade Node VPS:</span> <b class="mono" id="calcLoadNodes">0 node</b></div>
           </div>
 
@@ -973,8 +995,8 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
       <div class="card" style="padding:16px 18px;border:1.5px solid var(--accent-soft, rgba(99,102,241,0.28));background:var(--bg-elevated);">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
           <div>
-            <b style="font-size:15px;">⚖️ Penentu Harga Paket dari Kuota (Router / NAS, Storage Username, Online HS/PPP)</b>
-            <div class="text-muted" style="font-size:12px;">Hitung patokan harga jual sewa per paket berdasarkan batas Router, Storage Username &amp; User Online yang diberikan, lalu simpan langsung ke database paket.</div>
+            <b style="font-size:15px;">⚖️ Penentu Harga Paket dari Kuota (Router MikroTik, PPPoE/DHCP, Voucher, User Online)</b>
+            <div class="text-muted" style="font-size:12px;">Hitung patokan harga jual sewa per paket berdasarkan 4 Fitur Utama (Router, PPPoE/DHCP, Voucher &amp; User Online), lalu simpan langsung ke database paket.</div>
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <select id="qEstTargetPlan" class="input" style="max-width:220px;">
@@ -989,16 +1011,20 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
             <div style="font-size:11.5px;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px;">A. Batasan Kuota Yang Diberikan (0 = Unlimited / Custom)</div>
             <div class="form-grid" style="gap:10px;">
               <div class="form-group">
-                <label class="form-label">Router / NAS (Slot MIKROTIK)</label>
-                <input type="number" min="0" step="1" id="qeMaxRouters" class="input mono qe-inp" value="${plans[0]?.max_routers ?? 3}">
+                <label class="form-label">Router MikroTik (0=∞)</label>
+                <input type="number" min="0" step="1" id="qeMaxRouters" class="input mono qe-inp" value="${plans[0]?.max_routers ?? 2}">
               </div>
               <div class="form-group">
-                <label class="form-label">Storage akun (Storage Username)</label>
-                <input type="number" min="0" step="1000" id="qeMaxStorage" class="input mono qe-inp" value="${plans[0]?.max_storage_accounts ?? 10000}">
+                <label class="form-label">PPPoE/DHCP (0=∞)</label>
+                <input type="number" min="0" step="50" id="qeMaxPppoe" class="input mono qe-inp" value="${plans[0]?.max_pppoe ?? 200}">
               </div>
-              <div class="form-group full">
-                <label class="form-label">User online (Online HS/PPP)</label>
-                <input type="number" min="0" step="50" id="qeMaxOnline" class="input mono qe-inp" value="${plans[0]?.max_online_users ?? 350}">
+              <div class="form-group">
+                <label class="form-label">Voucher (0=∞)</label>
+                <input type="number" min="0" step="500" id="qeMaxVouchers" class="input mono qe-inp" value="${plans[0]?.max_vouchers ?? 5000}">
+              </div>
+              <div class="form-group">
+                <label class="form-label">User Online (0=∞)</label>
+                <input type="number" min="0" step="50" id="qeMaxOnline" class="input mono qe-inp" value="${plans[0]?.max_online_users ?? 250}">
               </div>
             </div>
           </div>
@@ -1008,21 +1034,25 @@ async function saas_manager(el, forcedTab = null, keepSearchFocus = false) {
             <div class="form-grid" style="gap:10px;">
               <div class="form-group">
                 <label class="form-label">Biaya Dasar Sistem / Tenant (Rp)</label>
-                <input type="number" min="0" step="5000" id="qeRateBase" class="input mono qe-inp" value="${Math.round(Number(calcCfg.quota_rates?.base_fee ?? 35000))}">
+                <input type="number" min="0" step="5000" id="qeRateBase" class="input mono qe-inp" value="${Math.round(Number(calcCfg.quota_rates?.base_fee ?? 55000))}">
               </div>
               <div class="form-group">
-                <label class="form-label">Tarif per Slot Router NAS (Rp)</label>
+                <label class="form-label">Tarif per Router MikroTik (Rp)</label>
                 <input type="number" min="0" step="5000" id="qeRateRouter" class="input mono qe-inp" value="${Math.round(Number(calcCfg.quota_rates?.per_router ?? 20000))}">
               </div>
               <div class="form-group">
-                <label class="form-label">Tarif per Storage Username (Rp)</label>
-                <input type="number" min="0" step="1" id="qeRateStorage" class="input mono qe-inp" value="${Math.round(Number(calcCfg.quota_rates?.per_storage ?? 2))}">
+                <label class="form-label">Tarif per PPPoE/DHCP (Rp)</label>
+                <input type="number" min="0" step="10" id="qeRatePppoe" class="input mono qe-inp" value="${Math.round(Number(calcCfg.quota_rates?.per_pppoe ?? 100))}">
               </div>
               <div class="form-group">
-                <label class="form-label">Tarif per User Online HS/PPP (Rp)</label>
+                <label class="form-label">Tarif per Voucher (Rp)</label>
+                <input type="number" min="0" step="1" id="qeRateVoucher" class="input mono qe-inp" value="${Math.round(Number(calcCfg.quota_rates?.per_voucher ?? 2))}">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Tarif per User Online (Rp)</label>
                 <input type="number" min="0" step="10" id="qeRateOnline" class="input mono qe-inp" value="${Math.round(Number(calcCfg.quota_rates?.per_online ?? 100))}">
               </div>
-              <div class="form-group full">
+              <div class="form-group">
                 <label class="form-label">💡 Rekomendasi Harga Paket</label>
                 <div id="qeResultBox" class="input mono" style="background:var(--bg-card);font-weight:800;color:var(--emerald);display:flex;align-items:center;">Rp 0 / bulan</div>
               </div>
@@ -2313,7 +2343,8 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     const baseQr = getSaasQuotaRates();
     const qeBase = document.getElementById('qeRateBase');
     const qeRouter = document.getElementById('qeRateRouter');
-    const qeStorage = document.getElementById('qeRateStorage');
+    const qePppoe = document.getElementById('qeRatePppoe');
+    const qeVoucher = document.getElementById('qeRateVoucher');
     const qeOnline = document.getElementById('qeRateOnline');
     return {
       vps_app_cost: numVal('ciVpsApp'),
@@ -2341,8 +2372,10 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
       quota_rates: {
         base_fee: qeBase ? Math.max(0, Math.round(Number(qeBase.value || 0))) : baseQr.baseFee,
         per_router: qeRouter ? Math.max(0, Math.round(Number(qeRouter.value || 0))) : baseQr.perRouter,
-        per_storage: qeStorage ? Math.max(0, Math.round(Number(qeStorage.value || 0))) : baseQr.perStorage,
+        per_pppoe: qePppoe ? Math.max(0, Math.round(Number(qePppoe.value || 0))) : baseQr.perPppoe,
+        per_voucher: qeVoucher ? Math.max(0, Math.round(Number(qeVoucher.value || 0))) : baseQr.perVoucher,
         per_online: qeOnline ? Math.max(0, Math.round(Number(qeOnline.value || 0))) : baseQr.perOnline,
+        per_storage: 0,
       },
       counts_by_code: countsByCode,
       price_by_code: priceByCode,
@@ -2368,7 +2401,8 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     let totalTenants = 0;
     let rawRevenue = 0;
     let totalRoutersSold = 0;
-    let totalStorageSold = 0;
+    let totalPppoeSold = 0;
+    let totalVouchersSold = 0;
     let totalOnlineSold = 0;
     let totalOnlineWeight = 0;
     let hasUnlimitedTenant = false;
@@ -2379,13 +2413,15 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
       const pr = c.price_by_code[code] || 0;
       const rowRev = qty * pr * promoMult;
       const rCap = Number(p.max_routers || 0);
-      const sCap = Number(p.max_storage_accounts || 0);
+      const ppCap = Number(p.max_pppoe || 0);
+      const vCap = Number(p.max_vouchers || 0);
       const oCap = Number(p.max_online_users || 0);
-      if (qty > 0 && (rCap === 0 || sCap === 0 || oCap === 0)) hasUnlimitedTenant = true;
+      if (qty > 0 && (rCap === 0 || ppCap === 0 || vCap === 0 || oCap === 0)) hasUnlimitedTenant = true;
       totalTenants += qty;
       rawRevenue += rowRev;
       totalRoutersSold += qty * rCap;
-      totalStorageSold += qty * sCap;
+      totalPppoeSold += qty * ppCap;
+      totalVouchersSold += qty * vCap;
       totalOnlineSold += qty * oCap;
       totalOnlineWeight += qty * (oCap > 0 ? oCap : 10000);
       const cell = document.querySelector(`[data-calc-row-rev="${CSS.escape(code)}"]`);
@@ -2449,11 +2485,13 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     });
 
     const lrEl = document.getElementById('calcLoadRouters');
-    const lsEl = document.getElementById('calcLoadStorage');
+    const lpEl = document.getElementById('calcLoadPppoe');
+    const lvEl = document.getElementById('calcLoadVouchers');
     const loEl = document.getElementById('calcLoadOnline');
     const lnEl = document.getElementById('calcLoadNodes');
     if (lrEl) lrEl.textContent = `${fmtNumId(totalRoutersSold)}${hasUnlimitedTenant ? '+' : ''}`;
-    if (lsEl) lsEl.textContent = `${fmtNumId(totalStorageSold)}${hasUnlimitedTenant ? '+' : ''}`;
+    if (lpEl) lpEl.textContent = `${fmtNumId(totalPppoeSold)}${hasUnlimitedTenant ? '+' : ''}`;
+    if (lvEl) lvEl.textContent = `${fmtNumId(totalVouchersSold)}${hasUnlimitedTenant ? '+' : ''}`;
     if (loEl) loEl.textContent = `${fmtNumId(scaleInfo.effConcurrent)} (~${c.online_concurrency_pct}% dr ${fmtNumId(totalOnlineSold)}${hasUnlimitedTenant ? '+' : ''})`;
     if (lnEl) lnEl.textContent = scaleNodes > 0 ? `${scaleNodes} node (${scaleInfo.trigger})` : '0 node (Aman)';
 
@@ -2665,7 +2703,8 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     const liveRates = {
       baseFee: numVal('qeRateBase'),
       perRouter: numVal('qeRateRouter'),
-      perStorage: numVal('qeRateStorage'),
+      perPppoe: numVal('qeRatePppoe'),
+      perVoucher: numVal('qeRateVoucher'),
       perOnline: numVal('qeRateOnline'),
     };
     let updated = 0;
@@ -2766,22 +2805,25 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     const pid = Number(targetPlanSel?.value || 0);
     const pObj = plans.find(x => Number(x.id) === pid);
     if (!pObj) return;
-    setVal('qeMaxRouters', pObj.max_routers ?? 3);
-    setVal('qeMaxStorage', pObj.max_storage_accounts ?? 10000);
-    setVal('qeMaxOnline', pObj.max_online_users ?? 350);
+    setVal('qeMaxRouters', pObj.max_routers ?? 2);
+    setVal('qeMaxPppoe', pObj.max_pppoe ?? 200);
+    setVal('qeMaxVouchers', pObj.max_vouchers ?? 5000);
+    setVal('qeMaxOnline', pObj.max_online_users ?? 250);
     recalcQuotaPrice();
   };
   const recalcQuotaPrice = () => {
     const est = estimateSaasPriceFromQuota(
       {
         max_routers: numVal('qeMaxRouters'),
-        max_storage_accounts: numVal('qeMaxStorage'),
+        max_pppoe: numVal('qeMaxPppoe'),
+        max_vouchers: numVal('qeMaxVouchers'),
         max_online_users: numVal('qeMaxOnline'),
       },
       {
         baseFee: numVal('qeRateBase'),
         perRouter: numVal('qeRateRouter'),
-        perStorage: numVal('qeRateStorage'),
+        perPppoe: numVal('qeRatePppoe'),
+        perVoucher: numVal('qeRateVoucher'),
         perOnline: numVal('qeRateOnline'),
       }
     );
@@ -2791,7 +2833,7 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     if (bdBox) {
       bdBox.textContent = est.isUnlimited
         ? 'Mode Unlimited / Custom (semua kuota 0) → Disarankan harga tier Enterprise.'
-        : `Rincian: Dasar ${fmtRp(est.breakdown.baseFee)} + Router NAS ${fmtRp(est.breakdown.routerCost)} + Storage ${fmtRp(est.breakdown.storageCost)} + Online HS/PPP ${fmtRp(est.breakdown.onlineCost)}`;
+        : `Rincian: Dasar ${fmtRp(est.breakdown.baseFee)} + Router ${fmtRp(est.breakdown.routerCost)} + PPPoE ${fmtRp(est.breakdown.pppoeCost)} + Voucher ${fmtRp(est.breakdown.voucherCost)} + Online ${fmtRp(est.breakdown.onlineCost)}`;
     }
     return est;
   };
@@ -2803,9 +2845,10 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
     if (!pObj) return;
     const est = recalcQuotaPrice();
     const maxR = numVal('qeMaxRouters');
-    const maxS = numVal('qeMaxStorage');
+    const maxPp = numVal('qeMaxPppoe');
+    const maxV = numVal('qeMaxVouchers');
     const maxO = numVal('qeMaxOnline');
-    if (!confirm(`Simpan kuota (${fmtRouterSpec(maxR)}, ${fmtStorageSpec(maxS)}, ${fmtOnlineSpec(maxO)}) dan harga ${fmtRp(est.suggested)}/bln ke paket "${pObj.name}"?`)) return;
+    if (!confirm(`Simpan kuota (${fmtRouterSpec(maxR)}, ${fmtPppoeSpec(maxPp)}, ${fmtVoucherSpec(maxV)}, ${fmtOnlineSpec(maxO)}) dan harga ${fmtRp(est.suggested)}/bln ke paket "${pObj.name}"?`)) return;
     try {
       await api('saas_plan_save', {
         method: 'POST',
@@ -2817,12 +2860,12 @@ function wireSaasCalculator(rootEl, plans, tenants, initExtraExpenses = []) {
           price_monthly: est.suggested,
           price_yearly: est.yearly,
           max_routers: maxR,
-          max_storage_accounts: maxS,
+          max_pppoe: maxPp,
+          max_vouchers: maxV,
           max_online_users: maxO,
-          max_customers: pObj.max_customers ?? 0,
-          max_pppoe: pObj.max_pppoe ?? 0,
+          max_storage_accounts: 0,
+          max_customers: 0,
           max_hotspot: pObj.max_hotspot ?? 0,
-          max_vouchers: pObj.max_vouchers ?? 0,
           max_users: pObj.max_users ?? 0,
           trial_days: pObj.trial_days,
           badge_label: pObj.badge_label,
@@ -2885,20 +2928,25 @@ function openSaasTenantModal(existing = null) {
         `}
         <div class="form-group full" style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);">
           <div style="font-size:11.5px;font-weight:800;color:var(--accent);margin-bottom:6px;">🎛️ Override Kuota Khusus Penyewa Ini (Opsional — Kosongkan = Ikuti Paket Sewa)</div>
-          <div class="grid-3" style="gap:8px;">
+          <div class="grid-2" style="gap:8px;">
             <div>
-              <label class="form-label">Slot MIKROTIK(NAS) (0=∞)</label>
+              <label class="form-label">Router MikroTik (0=∞)</label>
               <input class="input mono" type="number" min="0" name="custom_max_routers" value="${t.custom_max_routers !== null && t.custom_max_routers !== undefined && t.custom_max_routers !== '' ? t.custom_max_routers : ''}" placeholder="Ikut paket (${t.max_routers ?? 0})">
             </div>
             <div>
-              <label class="form-label">Storage Username (0=∞)</label>
-              <input class="input mono" type="number" min="0" name="custom_max_storage_accounts" value="${t.custom_max_storage_accounts !== null && t.custom_max_storage_accounts !== undefined && t.custom_max_storage_accounts !== '' ? t.custom_max_storage_accounts : ''}" placeholder="Ikut paket (${t.max_storage_accounts ?? 0})">
+              <label class="form-label">PPPoE/DHCP (0=∞)</label>
+              <input class="input mono" type="number" min="0" name="custom_max_pppoe" value="${t.custom_max_pppoe !== null && t.custom_max_pppoe !== undefined && t.custom_max_pppoe !== '' ? t.custom_max_pppoe : ''}" placeholder="Ikut paket (${t.max_pppoe ?? 0})">
             </div>
             <div>
-              <label class="form-label">User Online HS/PPP (0=∞)</label>
+              <label class="form-label">Voucher (0=∞)</label>
+              <input class="input mono" type="number" min="0" name="custom_max_vouchers" value="${t.custom_max_vouchers !== null && t.custom_max_vouchers !== undefined && t.custom_max_vouchers !== '' ? t.custom_max_vouchers : ''}" placeholder="Ikut paket (${t.max_vouchers ?? 0})">
+            </div>
+            <div>
+              <label class="form-label">User Online (0=∞)</label>
               <input class="input mono" type="number" min="0" name="custom_max_online_users" value="${t.custom_max_online_users !== null && t.custom_max_online_users !== undefined && t.custom_max_online_users !== '' ? t.custom_max_online_users : ''}" placeholder="Ikut paket (${t.max_online_users ?? 0})">
             </div>
           </div>
+          <input type="hidden" name="custom_max_storage_accounts" value="">
         </div>
         <div class="form-group full"><label class="form-label">Catatan Internal</label><input class="input" name="notes" value="${esc(t.notes || '')}" placeholder="Keterangan server VPN, kontrak, dll."></div>
       </div>
@@ -2955,23 +3003,26 @@ async function deleteSaasTenant(id, name) {
 
 function openSaasPlanModal(existing = null) {
   const p = existing || {};
-  const hasGranular = Number(p.max_pppoe || 0) > 0 || Number(p.max_hotspot || 0) > 0 || Number(p.max_vouchers || 0) > 0 || Number(p.max_users || 0) > 0;
+  const hasExtraCap = Number(p.max_hotspot || 0) > 0 || Number(p.max_users || 0) > 0;
   openModal(p.id ? `Edit Paket Sewa — ${esc(p.name)}` : 'Tambah Paket Sewa SaaS Baru', `
     <form id="saasPlanForm">
       <input type="hidden" name="id" value="${p.id || ''}">
+      <input type="hidden" id="spMaxStorage" name="max_storage_accounts" value="0">
+      <input type="hidden" id="spMaxCust" name="max_customers" value="0">
       <div class="form-grid">
         <div class="form-group"><label class="form-label">Kode Paket *</label><input class="input mono" name="code" required value="${esc(p.code || '')}" placeholder="PRO"></div>
-        <div class="form-group"><label class="form-label">Nama Paket *</label><input class="input" name="name" required value="${esc(p.name || '')}" placeholder="Business Pro"></div>
-        <div class="form-group"><label class="form-label">Harga Bulanan (Rp)</label><input class="input mono" type="number" min="0" id="spPriceMo" name="price_monthly" value="${Math.round(Number(p.price_monthly ?? 250000))}"></div>
-        <div class="form-group"><label class="form-label">Harga Tahunan (Rp)</label><input class="input mono" type="number" min="0" id="spPriceYr" name="price_yearly" value="${Math.round(Number(p.price_yearly ?? 2500000))}"></div>
+        <div class="form-group"><label class="form-label">Nama Paket *</label><input class="input" name="name" required value="${esc(p.name || '')}" placeholder="Pro"></div>
+        <div class="form-group"><label class="form-label">Harga Bulanan (Rp)</label><input class="input mono" type="number" min="0" id="spPriceMo" name="price_monthly" value="${Math.round(Number(p.price_monthly ?? 150000))}"></div>
+        <div class="form-group"><label class="form-label">Harga Tahunan (Rp)</label><input class="input mono" type="number" min="0" id="spPriceYr" name="price_yearly" value="${Math.round(Number(p.price_yearly ?? 1500000))}"></div>
 
-        <div class="form-group"><label class="form-label">Router / NAS (Slot MIKROTIK, 0=∞)</label><input class="input mono sp-q-inp" type="number" min="0" id="spMaxRouters" name="max_routers" value="${p.max_routers ?? 3}"></div>
-        <div class="form-group"><label class="form-label">Storage akun (Storage Username, 0=∞)</label><input class="input mono sp-q-inp" type="number" min="0" id="spMaxStorage" name="max_storage_accounts" value="${p.max_storage_accounts ?? 10000}"></div>
-        <div class="form-group"><label class="form-label">User online (Online HS/PPP, 0=∞)</label><input class="input mono sp-q-inp" type="number" min="0" id="spMaxOnline" name="max_online_users" value="${p.max_online_users ?? 350}"></div>
+        <div class="form-group"><label class="form-label">Router MikroTik (0=∞)</label><input class="input mono sp-q-inp" type="number" min="0" id="spMaxRouters" name="max_routers" value="${p.max_routers ?? 2}"></div>
+        <div class="form-group"><label class="form-label">PPPoE/DHCP (0=∞)</label><input class="input mono sp-q-inp" type="number" min="0" id="spMaxPppoe" name="max_pppoe" value="${p.max_pppoe ?? 200}"></div>
+        <div class="form-group"><label class="form-label">Voucher (0=∞)</label><input class="input mono sp-q-inp" type="number" min="0" id="spMaxVouchers" name="max_vouchers" value="${p.max_vouchers ?? 5000}"></div>
+        <div class="form-group"><label class="form-label">User Online (0=∞)</label><input class="input mono sp-q-inp" type="number" min="0" id="spMaxOnline" name="max_online_users" value="${p.max_online_users ?? 250}"></div>
         <div class="form-group"><label class="form-label">Durasi Trial (Hari)</label><input class="input mono" type="number" min="0" name="trial_days" value="${p.trial_days ?? 7}"></div>
         <div class="form-group"><label class="form-label">Badge Label (Opsional)</label><input class="input" name="badge_label" value="${esc(p.badge_label || '')}" placeholder="Terlaris / Hemat"></div>
-        <div class="form-group" style="display:flex;align-items:flex-end;">
-          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;padding:8px 0;">
+        <div class="form-group full" style="display:flex;align-items:center;">
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;padding:4px 0;">
             <input type="checkbox" name="is_active" value="1" ${Number(p.is_active ?? 1) === 1 ? 'checked' : ''}> Aktif &amp; Tampilkan di Portal
           </label>
         </div>
@@ -2988,19 +3039,16 @@ function openSaasPlanModal(existing = null) {
         </div>
 
         <div class="form-group full">
-          <details ${hasGranular ? 'open' : ''} style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);">
-            <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--text-secondary);">⚙️ Batas Spesifik Opsional (Kosong/0 = Bebas dibagi di Pool Storage Username)</summary>
+          <details ${hasExtraCap ? 'open' : ''} style="padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);">
+            <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--text-secondary);">⚙️ Batas Tambahan Opsional (Member Hotspot &amp; Akun Staff)</summary>
             <div class="form-grid" style="margin-top:10px;">
-              <div class="form-group"><label class="form-label">Cap PPPoE (0=Pool Storage)</label><input class="input mono" type="number" min="0" id="spMaxPppoe" name="max_pppoe" value="${p.max_pppoe ?? 0}"></div>
-              <div class="form-group"><label class="form-label">Cap Hotspot / Member (0=Pool Storage)</label><input class="input mono" type="number" min="0" id="spMaxHotspot" name="max_hotspot" value="${p.max_hotspot ?? 0}"></div>
-              <div class="form-group"><label class="form-label">Cap Voucher Hotspot (0=Pool Storage)</label><input class="input mono" type="number" min="0" id="spMaxVouchers" name="max_vouchers" value="${p.max_vouchers ?? 0}"></div>
+              <div class="form-group"><label class="form-label">Cap Member Hotspot Non-Voucher (0=∞)</label><input class="input mono" type="number" min="0" id="spMaxHotspot" name="max_hotspot" value="${p.max_hotspot ?? 0}"></div>
               <div class="form-group"><label class="form-label">Cap Staff / Admin (0=Unlimited)</label><input class="input mono" type="number" min="0" name="max_users" value="${p.max_users ?? 0}"></div>
-              <input type="hidden" id="spMaxCust" name="max_customers" value="${p.max_customers ?? 0}">
             </div>
           </details>
         </div>
 
-        <div class="form-group full"><label class="form-label">Tagline (Kosong = Otomatis dari Kuota)</label><input class="input" name="tagline" value="${esc(p.tagline || '')}" placeholder="Otomatis mengikuti Slot Router, Storage Username & Online HS/PPP"></div>
+        <div class="form-group full"><label class="form-label">Tagline (Kosong = Otomatis dari Kuota)</label><input class="input" name="tagline" value="${esc(p.tagline || '')}" placeholder="Otomatis mengikuti Router MikroTik, PPPoE/DHCP, Voucher &amp; User Online"></div>
         <div class="form-group full"><label class="form-label">Daftar Fitur (Sama di Semua Paket • 1 baris per poin)</label><textarea class="input" name="features_text" rows="4">${esc(((p.features && p.features.length) ? p.features : (_saasCache.plans?.[0]?.features || [])).join('\n'))}</textarea></div>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
@@ -3010,19 +3058,16 @@ function openSaasPlanModal(existing = null) {
     </form>
   `, 700);
   const updatePlanSuggest = () => {
-    const mp = Number(document.getElementById('spMaxPppoe')?.value || 0);
-    const mh = Number(document.getElementById('spMaxHotspot')?.value || 0);
-    const mcEl = document.getElementById('spMaxCust');
-    if (mcEl) mcEl.value = (mp === 0 || mh === 0) ? 0 : (mp + mh);
     const rates = getSaasQuotaRates();
     const maxO = Number(document.getElementById('spMaxOnline')?.value || 0);
     const est = estimateSaasPriceFromQuota({
       max_routers: document.getElementById('spMaxRouters')?.value,
-      max_storage_accounts: document.getElementById('spMaxStorage')?.value,
+      max_pppoe: document.getElementById('spMaxPppoe')?.value,
+      max_vouchers: document.getElementById('spMaxVouchers')?.value,
       max_online_users: maxO,
     }, rates);
     const fLbl = document.getElementById('spRateFormulaLbl');
-    if (fLbl) fLbl.textContent = `PATOKAN KALKULATOR (Router × ${fmtRp(rates.perRouter)} + Storage × ${fmtRp(rates.perStorage)} + Online × ${fmtRp(rates.perOnline)} + Dasar ${fmtRp(rates.baseFee)})`;
+    if (fLbl) fLbl.textContent = `PATOKAN KALKULATOR (Router × ${fmtRp(rates.perRouter)} + PPPoE × ${fmtRp(rates.perPppoe)} + Voucher × ${fmtRp(rates.perVoucher)} + Online × ${fmtRp(rates.perOnline)} + Dasar ${fmtRp(rates.baseFee)})`;
     const elS = document.getElementById('spSuggestPrice');
     if (elS) elS.textContent = `${fmtRp(est.suggested)} / bln (${fmtRp(est.yearly)} / thn)`;
 

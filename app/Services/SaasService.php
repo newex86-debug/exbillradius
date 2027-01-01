@@ -196,10 +196,11 @@ class SaasService
 
         $tagline = trim((string) ($in['tagline'] ?? ''));
         if ($tagline === '') {
-            $rTxt = $maxRouters === 0 ? 'Lebih dari 30 NAS' : ($maxRouters . ' Slot MIKROTIK(NAS)');
-            $sTxt = $maxStorage === 0 ? 'Lebih dari 100.000 username' : (number_format($maxStorage, 0, ',', '.') . ' Storage Username');
-            $oTxt = $maxOnline === 0 ? 'Lebih dari 7.200 online' : (number_format($maxOnline, 0, ',', '.') . ' Online HS/PPP');
-            $tagline = "{$rTxt} • {$sTxt} • {$oTxt}";
+            $rTxt = $maxRouters === 0 ? '> 30 Router MikroTik' : ($maxRouters . ' Router MikroTik');
+            $pTxt = $maxPppoe === 0 ? '> 5.000 PPPoE/DHCP' : (number_format($maxPppoe, 0, ',', '.') . ' PPPoE/DHCP');
+            $vTxt = $maxVouchers === 0 ? '> 100.000 Voucher' : (number_format($maxVouchers, 0, ',', '.') . ' Voucher');
+            $oTxt = $maxOnline === 0 ? '> 6.000 User Online' : (number_format($maxOnline, 0, ',', '.') . ' User Online');
+            $tagline = "{$rTxt} • {$pTxt} • {$vTxt} • {$oTxt}";
         }
 
         $data = [
@@ -288,6 +289,8 @@ class SaasService
             return max(0, (int) $raw);
         };
         $custMaxRouters = $parseOverride($in, 'custom_max_routers');
+        $custMaxPppoe = $parseOverride($in, 'custom_max_pppoe');
+        $custMaxVouchers = $parseOverride($in, 'custom_max_vouchers');
         $custMaxStorage = $parseOverride($in, 'custom_max_storage_accounts');
         $custMaxOnline = $parseOverride($in, 'custom_max_online_users');
 
@@ -315,6 +318,12 @@ class SaasService
             ];
             if (array_key_exists('custom_max_routers', $in)) {
                 $updTenant['custom_max_routers'] = $custMaxRouters;
+            }
+            if (array_key_exists('custom_max_pppoe', $in)) {
+                $updTenant['custom_max_pppoe'] = $custMaxPppoe;
+            }
+            if (array_key_exists('custom_max_vouchers', $in)) {
+                $updTenant['custom_max_vouchers'] = $custMaxVouchers;
             }
             if (array_key_exists('custom_max_storage_accounts', $in)) {
                 $updTenant['custom_max_storage_accounts'] = $custMaxStorage;
@@ -382,6 +391,8 @@ class SaasService
             'radius_coa_port' => $coaPort,
             'vpn_subnet' => $vpnSubnet,
             'custom_max_routers' => $custMaxRouters,
+            'custom_max_pppoe' => $custMaxPppoe,
+            'custom_max_vouchers' => $custMaxVouchers,
             'custom_max_storage_accounts' => $custMaxStorage,
             'custom_max_online_users' => $custMaxOnline,
             'notes' => trim((string) ($in['notes'] ?? '')),
@@ -1102,12 +1113,12 @@ class SaasService
     private function checkPlanFit(array $usage, array $plan): array
     {
         $checks = [
-            ['Slot Router / NAS', $usage['routers'] ?? 0, (int) ($plan['max_routers'] ?? 0)],
+            ['Router MikroTik', $usage['routers'] ?? 0, (int) ($plan['max_routers'] ?? 0)],
+            ['PPPoE/DHCP', $usage['pppoe'] ?? 0, (int) ($plan['max_pppoe'] ?? 0)],
+            ['Voucher', $usage['vouchers'] ?? 0, (int) ($plan['max_vouchers'] ?? 0)],
+            ['User Online', $usage['online_users'] ?? 0, (int) ($plan['max_online_users'] ?? 0)],
             ['Storage Username', $usage['storage_accounts'] ?? 0, (int) ($plan['max_storage_accounts'] ?? 0)],
-            ['User Online HS/PPP', $usage['online_users'] ?? 0, (int) ($plan['max_online_users'] ?? 0)],
-            ['PPPoE', $usage['pppoe'] ?? 0, (int) ($plan['max_pppoe'] ?? 0)],
             ['Member Hotspot', $usage['hotspot'] ?? 0, (int) ($plan['max_hotspot'] ?? 0)],
-            ['Stok Voucher', $usage['vouchers'] ?? 0, (int) ($plan['max_vouchers'] ?? 0)],
             ['Total Pelanggan', $usage['customers'] ?? 0, (int) ($plan['max_customers'] ?? 0)],
             ['Akun Staff', $usage['users'] ?? 0, (int) ($plan['max_users'] ?? 0)],
         ];
@@ -1196,10 +1207,12 @@ FR;
             'target_margin_pct' => 60,
             'promo_discount_pct' => 0,
             'quota_rates' => [
-                'base_fee' => 35000,
+                'base_fee' => 55000,
                 'per_router' => 20000,
-                'per_storage' => 2,
+                'per_pppoe' => 100,
+                'per_voucher' => 2,
                 'per_online' => 100,
+                'per_storage' => 0,
             ],
             'vps_spec' => [
                 'preset' => '4c_8g',
@@ -1262,8 +1275,8 @@ FR;
         $cur['promo_discount_pct'] = min(90, (float) ($cur['promo_discount_pct'] ?? 0));
 
         if (!empty($in['quota_rates']) && is_array($in['quota_rates'])) {
-            $qr = $cur['quota_rates'] ?? ['base_fee' => 35000, 'per_router' => 20000, 'per_storage' => 2, 'per_online' => 100];
-            foreach (['base_fee', 'per_router', 'per_storage', 'per_online'] as $rk) {
+            $qr = $cur['quota_rates'] ?? ['base_fee' => 55000, 'per_router' => 20000, 'per_pppoe' => 100, 'per_voucher' => 2, 'per_online' => 100, 'per_storage' => 0];
+            foreach (['base_fee', 'per_router', 'per_pppoe', 'per_voucher', 'per_online', 'per_storage'] as $rk) {
                 if (array_key_exists($rk, $in['quota_rates'])) {
                     $qr[$rk] = max(0, round((float) $in['quota_rates'][$rk]));
                 }

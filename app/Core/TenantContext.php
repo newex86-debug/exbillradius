@@ -14,7 +14,7 @@ class TenantContext
     private static ?array $resolved = null;
     private static ?Database $landlordDb = null;
     private static bool $previewMode = false;
-    private const LANDLORD_SCHEMA_VERSION = '2027_01_01_005_saas_six_tiers';
+    private const LANDLORD_SCHEMA_VERSION = '2027_01_01_006_saas_four_specs';
     /** @var array<string, bool> */
     private static array $landlordReady = [];
 
@@ -229,6 +229,8 @@ class TenantContext
         $hasCustom = false;
         foreach ([
             'max_routers' => 'custom_max_routers',
+            'max_pppoe' => 'custom_max_pppoe',
+            'max_vouchers' => 'custom_max_vouchers',
             'max_storage_accounts' => 'custom_max_storage_accounts',
             'max_online_users' => 'custom_max_online_users',
         ] as $planCol => $custCol) {
@@ -551,6 +553,8 @@ class TenantContext
         Schema::ensureColumnExists($db, 'saas_plans', 'max_storage_accounts', $isMysql ? 'INT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0');
         Schema::ensureColumnExists($db, 'saas_plans', 'max_online_users', $isMysql ? 'INT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0');
         Schema::ensureColumnExists($db, 'saas_tenants', 'custom_max_routers', $isMysql ? 'INT NULL DEFAULT NULL' : 'INTEGER NULL DEFAULT NULL');
+        Schema::ensureColumnExists($db, 'saas_tenants', 'custom_max_pppoe', $isMysql ? 'INT NULL DEFAULT NULL' : 'INTEGER NULL DEFAULT NULL');
+        Schema::ensureColumnExists($db, 'saas_tenants', 'custom_max_vouchers', $isMysql ? 'INT NULL DEFAULT NULL' : 'INTEGER NULL DEFAULT NULL');
         Schema::ensureColumnExists($db, 'saas_tenants', 'custom_max_storage_accounts', $isMysql ? 'INT NULL DEFAULT NULL' : 'INTEGER NULL DEFAULT NULL');
         Schema::ensureColumnExists($db, 'saas_tenants', 'custom_max_online_users', $isMysql ? 'INT NULL DEFAULT NULL' : 'INTEGER NULL DEFAULT NULL');
         Schema::ensureColumnExists($db, 'saas_tenants', 'subdomain_url', $isMysql ? "VARCHAR(200) DEFAULT ''" : "TEXT DEFAULT ''");
@@ -580,73 +584,85 @@ class TenantContext
         $sixTiers = [
             [
                 'code' => 'STARTER',
-                'name' => 'Starter 3 NAS',
-                'tagline' => '3 Slot MIKROTIK(NAS) • 10.000 Storage Username • 350 Online HS/PPP',
+                'name' => 'Starter',
+                'tagline' => '2 Router MikroTik • 200 PPPoE/DHCP • 5.000 Voucher • 250 User Online',
                 'price_monthly' => 150000,
                 'price_yearly' => 1500000,
-                'max_routers' => 3,
-                'max_storage_accounts' => 10000,
-                'max_online_users' => 350,
+                'max_routers' => 2,
+                'max_pppoe' => 200,
+                'max_vouchers' => 5000,
+                'max_online_users' => 250,
+                'max_storage_accounts' => 0,
                 'trial_days' => 7,
                 'badge_label' => 'Hemat',
             ],
             [
                 'code' => 'PRO',
-                'name' => 'Pro 6 NAS',
-                'tagline' => '6 Slot MIKROTIK(NAS) • 20.000 Storage Username • 800 Online HS/PPP',
+                'name' => 'Pro',
+                'tagline' => '5 Router MikroTik • 500 PPPoE/DHCP • 15.000 Voucher • 600 User Online',
                 'price_monthly' => 300000,
                 'price_yearly' => 3000000,
-                'max_routers' => 6,
-                'max_storage_accounts' => 20000,
-                'max_online_users' => 800,
+                'max_routers' => 5,
+                'max_pppoe' => 500,
+                'max_vouchers' => 15000,
+                'max_online_users' => 600,
+                'max_storage_accounts' => 0,
                 'trial_days' => 7,
                 'badge_label' => 'Terlaris',
             ],
             [
                 'code' => 'BUSINESS',
-                'name' => 'Business 12 NAS',
-                'tagline' => '12 Slot MIKROTIK(NAS) • 40.000 Storage Username • 1.800 Online HS/PPP',
+                'name' => 'Business',
+                'tagline' => '10 Router MikroTik • 1.200 PPPoE/DHCP • 35.000 Voucher • 1.500 User Online',
                 'price_monthly' => 550000,
                 'price_yearly' => 5500000,
-                'max_routers' => 12,
-                'max_storage_accounts' => 40000,
-                'max_online_users' => 1800,
+                'max_routers' => 10,
+                'max_pppoe' => 1200,
+                'max_vouchers' => 35000,
+                'max_online_users' => 1500,
+                'max_storage_accounts' => 0,
                 'trial_days' => 7,
                 'badge_label' => 'Populer',
             ],
             [
                 'code' => 'SCALE',
-                'name' => 'Scale 18 NAS',
-                'tagline' => '18 Slot MIKROTIK(NAS) • 60.000 Storage Username • 3.600 Online HS/PPP',
+                'name' => 'Scale',
+                'tagline' => '18 Router MikroTik • 2.500 PPPoE/DHCP • 60.000 Voucher • 3.000 User Online',
                 'price_monthly' => 850000,
                 'price_yearly' => 8500000,
                 'max_routers' => 18,
-                'max_storage_accounts' => 60000,
-                'max_online_users' => 3600,
+                'max_pppoe' => 2500,
+                'max_vouchers' => 60000,
+                'max_online_users' => 3000,
+                'max_storage_accounts' => 0,
                 'trial_days' => 7,
                 'badge_label' => 'ISP Menengah',
             ],
             [
                 'code' => 'ISP_30',
-                'name' => 'ISP 30 NAS',
-                'tagline' => '30 Slot MIKROTIK(NAS) • 100.000 Storage Username • 7.200 Online HS/PPP',
+                'name' => 'ISP Pro',
+                'tagline' => '30 Router MikroTik • 5.000 PPPoE/DHCP • 100.000 Voucher • 6.000 User Online',
                 'price_monthly' => 1400000,
                 'price_yearly' => 14000000,
                 'max_routers' => 30,
-                'max_storage_accounts' => 100000,
-                'max_online_users' => 7200,
+                'max_pppoe' => 5000,
+                'max_vouchers' => 100000,
+                'max_online_users' => 6000,
+                'max_storage_accounts' => 0,
                 'trial_days' => 14,
                 'badge_label' => 'ISP Besar',
             ],
             [
                 'code' => 'ENTERPRISE',
-                'name' => 'Enterprise Custom (>30 NAS)',
-                'tagline' => 'Lebih dari 30 NAS • Lebih dari 100.000 username • Lebih dari 7.200 online',
+                'name' => 'Enterprise Custom',
+                'tagline' => '> 30 Router MikroTik • > 5.000 PPPoE/DHCP • > 100.000 Voucher • > 6.000 User Online',
                 'price_monthly' => 2500000,
                 'price_yearly' => 25000000,
                 'max_routers' => 0,
-                'max_storage_accounts' => 0,
+                'max_pppoe' => 0,
+                'max_vouchers' => 0,
                 'max_online_users' => 0,
+                'max_storage_accounts' => 0,
                 'trial_days' => 14,
                 'badge_label' => 'Unlimited / Custom',
             ],
@@ -656,9 +672,7 @@ class TenantContext
             foreach ($sixTiers as $tier) {
                 $db->insert('saas_plans', $tier + [
                     'max_customers' => 0,
-                    'max_pppoe' => 0,
                     'max_hotspot' => 0,
-                    'max_vouchers' => 0,
                     'max_users' => 0,
                     'features_json' => $unifiedJson,
                     'is_active' => 1,
@@ -668,6 +682,7 @@ class TenantContext
             $db->insert('saas_settings', ['setting_key' => 'unified_features_v1', 'setting_value' => '1', 'updated_at' => $now]);
             $db->insert('saas_settings', ['setting_key' => 'quota_model_v2_storage_online', 'setting_value' => '1', 'updated_at' => $now]);
             $db->insert('saas_settings', ['setting_key' => 'quota_model_v3_six_tiers', 'setting_value' => '1', 'updated_at' => $now]);
+            $db->insert('saas_settings', ['setting_key' => 'quota_model_v4_four_specs', 'setting_value' => '1', 'updated_at' => $now]);
         } else {
             $uniDone = $db->queryOne("SELECT setting_key FROM saas_settings WHERE setting_key = 'unified_features_v1'");
             if (!$uniDone) {
@@ -677,16 +692,14 @@ class TenantContext
                 );
                 $db->insert('saas_settings', ['setting_key' => 'unified_features_v1', 'setting_value' => '1', 'updated_at' => $now]);
             }
-            $qm3Done = $db->queryOne("SELECT setting_key FROM saas_settings WHERE setting_key = 'quota_model_v3_six_tiers'");
-            if (!$qm3Done) {
+            $qm4Done = $db->queryOne("SELECT setting_key FROM saas_settings WHERE setting_key = 'quota_model_v4_four_specs'");
+            if (!$qm4Done) {
                 foreach ($sixTiers as $tier) {
                     $ex = $db->queryOne('SELECT id FROM saas_plans WHERE UPPER(code) = :c LIMIT 1', [':c' => $tier['code']]);
                     if ($ex) {
                         $db->update('saas_plans', $tier + [
                             'max_customers' => 0,
-                            'max_pppoe' => 0,
                             'max_hotspot' => 0,
-                            'max_vouchers' => 0,
                             'max_users' => 0,
                             'features_json' => $unifiedJson,
                             'is_active' => 1,
@@ -694,9 +707,7 @@ class TenantContext
                     } else {
                         $db->insert('saas_plans', $tier + [
                             'max_customers' => 0,
-                            'max_pppoe' => 0,
                             'max_hotspot' => 0,
-                            'max_vouchers' => 0,
                             'max_users' => 0,
                             'features_json' => $unifiedJson,
                             'is_active' => 1,
@@ -704,7 +715,10 @@ class TenantContext
                         ]);
                     }
                 }
-                $db->insert('saas_settings', ['setting_key' => 'quota_model_v3_six_tiers', 'setting_value' => '1', 'updated_at' => $now]);
+                if (!$db->queryOne("SELECT setting_key FROM saas_settings WHERE setting_key = 'quota_model_v3_six_tiers'")) {
+                    $db->insert('saas_settings', ['setting_key' => 'quota_model_v3_six_tiers', 'setting_value' => '1', 'updated_at' => $now]);
+                }
+                $db->insert('saas_settings', ['setting_key' => 'quota_model_v4_four_specs', 'setting_value' => '1', 'updated_at' => $now]);
             }
         }
 
