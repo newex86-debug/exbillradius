@@ -1,4 +1,4 @@
-import { api, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, navigate } from './shared.js?v=12.26';
+import { api, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, navigate } from './shared.js?v=12.27';
 
 let _tktTab = 'all';
 let _tktCache = [];

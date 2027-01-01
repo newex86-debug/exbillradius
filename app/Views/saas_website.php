@@ -1,0 +1,697 @@
+<?php
+/**
+ * EXRadius SaaS Cloud — Official Commercial Website & Instant Tenant Provisioning Portal
+ */
+$saas = new \App\Services\SaasService();
+$ctx = \App\Core\TenantContext::current();
+$isTenantHost = empty($ctx['is_landlord']) && (($ctx['slug'] ?? 'default') !== 'default');
+$plans = $saas->listPlans(true);
+$domCfg = $saas->getDomainConfig(false);
+$rootDomain = (string) ($domCfg['root_domain'] ?? '');
+$rawHost = strtolower(preg_replace('/:\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? '')));
+$hostWithoutWww = preg_replace('/^www\./', '', $rawHost);
+$isPublicHost = $hostWithoutWww !== '' && $hostWithoutWww !== 'localhost' && !filter_var($hostWithoutWww, FILTER_VALIDATE_IP);
+$effectiveDomain = $rootDomain !== '' ? $rootDomain : ($isPublicHost ? $hostWithoutWww : '');
+$proto = ($domCfg['protocol'] ?? '') !== '' ? (($domCfg['protocol'] === 'http') ? 'http' : 'https') : ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ? 'https' : 'http');
+
+$dbMain = \App\Core\Database::getInstance();
+$brand = (new \App\Services\BrandingService($dbMain))->getConfig();
+$favUrl = trim((string) ($brand['effective_favicon'] ?? ''));
+$logoUrl = trim((string) ($brand['effective_app_logo'] ?? ($brand['app_logo_url'] ?? '')));
+$brandName = trim((string) ($brand['isp_name'] ?? 'EXRadius')) ?: 'EXRadius';
+$waRaw = preg_replace('/[^0-9]/', '', (string) ($brand['isp_phone'] ?? ''));
+if (str_starts_with($waRaw, '0')) {
+    $waRaw = '62' . substr($waRaw, 1);
+}
+$waHref = (strlen($waRaw) >= 9) ? ('https://wa.me/' . $waRaw . '?text=' . rawurlencode('Halo Admin EXRadius, saya ingin konsultasi sewa aplikasi billing ISP & EXRadius Cloud.')) : '';
+
+$mainPlatformUrl = $effectiveDomain !== '' ? "{$proto}://{$effectiveDomain}/" : './?tenant=default';
+
+$tierSubtitles = [
+    'STARTER'    => 'Untuk RT-RW Net Pemula & Skala Awal',
+    'PRO'        => 'Pilihan Terbaik ISP Berkembang',
+    'BUSINESS'   => 'Untuk Jaringan Multi-POP Menengah',
+    'SCALE'      => 'Kapasitas Besar ISP Regional',
+    'ISP_30'     => 'Performa Maksimal Infrastruktur Besar',
+    'ENTERPRISE' => 'Skala Tanpa Batas & Dedicated Support',
+];
+$h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EXRadius SaaS Cloud — Aplikasi Billing ISP, EXRadius &amp; Remote OLT Terisolasi</title>
+  <meta name="description" content="Sewa aplikasi billing ISP cloud terisolasi dengan database per tenant, EXRadius VPN/IP Public, Auto-Isolir MikroTik, Remote OLT EPON/GPON, Peta FTTH ODP, POS Voucher, QRIS/VA &amp; Buku Kas Global.">
+  <meta property="og:title" content="EXRadius SaaS Cloud — Platform Billing ISP &amp; RADIUS Terisolasi">
+  <meta property="og:description" content="Aktifkan workspace billing ISP Anda dalam hitungan detik. Full fitur lengkap, database &amp; EXRadius terisolasi per penyewa.">
+  <meta property="og:type" content="website">
+  <?php if ($favUrl !== ''): ?><link rel="icon" href="<?= $h($favUrl) ?>"><?php endif; ?>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #070d1b;
+      --surface: #f4f7fb;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #4f46e5;
+      --accent-2: #0284c7;
+      --emerald: #059669;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; background: var(--surface); color: var(--text); line-height: 1.55; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .container { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+
+    /* Sticky Navbar */
+    .site-nav { position: sticky; top: 0; z-index: 40; background: rgba(7, 13, 27, 0.94); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(56, 189, 248, 0.16); color: #fff; }
+    .site-nav-inner { max-width: 1180px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    .nav-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; font-weight: 800; font-size: 17px; letter-spacing: -0.02em; }
+    .nav-brand img { height: 30px; width: auto; border-radius: 7px; object-fit: contain; }
+    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 13.5px; font-weight: 600; }
+    .nav-links a { color: #cbd5e1; text-decoration: none; transition: color .15s; }
+    .nav-links a:hover { color: #38bdf8; }
+    .nav-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* Buttons */
+    .btn { border: none; border-radius: 10px; padding: 10px 16px; font-weight: 700; font-size: 13.5px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-family: inherit; transition: transform .12s, box-shadow .15s, opacity .15s; }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary { background: linear-gradient(135deg, #4f46e5, #2563eb); color: #fff; box-shadow: 0 6px 18px rgba(37, 99, 235, 0.28); }
+    .btn-primary:hover { opacity: 0.95; }
+    .btn-emerald { background: linear-gradient(135deg, #059669, #10b981); color: #fff; box-shadow: 0 6px 18px rgba(5, 150, 105, 0.24); }
+    .btn-ghost { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.22); color: #fff; }
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.14); }
+    .btn-outline-dark { background: #fff; border: 1px solid var(--border); color: #0f172a; }
+    .btn-outline-dark:hover { background: #f8fafc; border-color: #cbd5e1; }
+    .btn-sm { padding: 7px 12px; font-size: 12.5px; }
+
+    /* Hero */
+    .hero-wrap { background: radial-gradient(circle at 18% 15%, rgba(56, 189, 248, 0.16), transparent 45%), linear-gradient(135deg, #070d1b 0%, #12214b 56%, #1e1b4b 100%); color: #f8fafc; padding: 54px 20px 84px; text-align: center; border-bottom: 1px solid rgba(56, 189, 248, 0.18); }
+    .hero { max-width: 840px; margin: 0 auto; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 99px; background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 12px; font-weight: 700; margin-bottom: 16px; }
+    .hero h1 { margin: 0 0 14px; font-size: clamp(28px, 4.4vw, 44px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
+    .hero p { color: #cbd5e1; margin: 0 auto 24px; font-size: 15.5px; max-width: 720px; }
+    .hero-cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 34px; }
+    .hero-trust { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; max-width: 920px; margin: 0 auto; text-align: left; }
+    .trust-pill { padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(148, 163, 184, 0.2); }
+    .trust-pill b { display: block; font-size: 13px; color: #fff; margin-bottom: 2px; }
+    .trust-pill span { font-size: 11.5px; color: #94a3b8; }
+
+    /* Main Content Overlap */
+    .main-flow { margin-top: -38px; padding-bottom: 64px; }
+    .sec-head { text-align: center; max-width: 700px; margin: 0 auto 28px; }
+    .sec-kicker { font-size: 11.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+    .sec-head h2 { margin: 0 0 8px; font-size: clamp(22px, 3vw, 30px); font-weight: 800; letter-spacing: -0.02em; }
+    .sec-head p { margin: 0; color: var(--muted); font-size: 14px; }
+
+    /* Features Grid */
+    .feat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; margin-bottom: 56px; }
+    .feat-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05); }
+    .feat-icon { width: 40px; height: 40px; border-radius: 11px; background: rgba(79, 70, 229, 0.1); color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 20px; margin-bottom: 12px; }
+    .feat-card h3 { margin: 0 0 6px; font-size: 15.5px; font-weight: 800; }
+    .feat-card p { margin: 0; font-size: 13px; color: var(--muted); }
+
+    /* Billing Toggle */
+    .cycle-switch-wrap { display: flex; justify-content: center; margin-bottom: 24px; }
+    .cycle-switch { display: inline-flex; padding: 4px; background: #e2e8f0; border-radius: 12px; gap: 4px; }
+    .cycle-btn { border: none; border-radius: 9px; padding: 8px 16px; font-size: 13px; font-weight: 700; cursor: pointer; background: transparent; color: #475569; font-family: inherit; }
+    .cycle-btn.active { background: #fff; color: var(--text); box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08); }
+    .save-tag { display: inline-block; margin-left: 4px; padding: 2px 7px; border-radius: 99px; background: rgba(5, 150, 105, 0.14); color: var(--emerald); font-size: 10.5px; font-weight: 800; }
+
+    /* Plans Grid */
+    .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 18px; margin-bottom: 56px; }
+    .plan-card { position: relative; overflow: hidden; background: var(--card); border: 1.5px solid var(--border); border-radius: 18px; padding: 22px; display: flex; flex-direction: column; justify-content: space-between; transition: transform .16s, border-color .16s, box-shadow .16s; cursor: pointer; box-shadow: 0 6px 22px rgba(15, 23, 42, 0.05); }
+    .plan-card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, #38bdf8, #6366f1); }
+    .plan-card:hover { transform: translateY(-3px); box-shadow: 0 16px 34px rgba(15, 23, 42, 0.10); }
+    .plan-card.selected { border-color: var(--accent); box-shadow: 0 16px 36px rgba(79, 70, 229, 0.18); transform: translateY(-3px); }
+    .price { font-size: 26px; font-weight: 800; color: var(--accent); margin: 10px 0 4px; }
+
+    /* Steps */
+    .steps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 52px; }
+    .step-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
+    .step-num { display: inline-flex; width: 30px; height: 30px; border-radius: 99px; background: #0f172a; color: #fff; font-weight: 800; font-size: 13px; align-items: center; justify-content: center; margin-bottom: 10px; }
+
+    /* Form */
+    .form-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 20px; padding: 28px; max-width: 820px; margin: 0 auto 56px; box-shadow: 0 16px 34px rgba(15, 23, 42, 0.07); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 5px; color: #334155; }
+    input, select { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); font-size: 13.5px; font-family: inherit; background: #fff; color: var(--text); }
+    input:focus, select:focus { outline: 2px solid rgba(79, 70, 229, 0.25); border-color: var(--accent); }
+    .ok-box { padding: 20px; border-radius: 14px; background: rgba(5, 150, 105, 0.08); border: 1.5px solid rgba(5, 150, 105, 0.35); margin-top: 18px; }
+
+    /* FAQ */
+    .faq-wrap { max-width: 820px; margin: 0 auto 28px; display: flex; flex-direction: column; gap: 10px; }
+    .faq-item { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 18px; }
+    .faq-item summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--text); list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .faq-item summary::-webkit-details-marker { display: none; }
+    .faq-item summary::after { content: '+'; font-size: 18px; color: var(--accent); font-weight: 800; }
+    .faq-item[open] summary::after { content: '−'; }
+    .faq-item p { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+
+    /* Footer */
+    .site-footer { background: #070d1b; color: #cbd5e1; border-top: 1px solid rgba(56, 189, 248, 0.16); padding: 34px 20px; }
+    .footer-inner { max-width: 1180px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; font-size: 13px; }
+    .footer-links { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+    .footer-links a { color: #94a3b8; text-decoration: none; font-weight: 600; }
+    .footer-links a:hover { color: #38bdf8; }
+
+    /* Workspace Lookup Modal */
+    .ws-modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 18px; z-index: 90; }
+    .ws-modal { background: #fff; border-radius: 18px; padding: 24px; max-width: 460px; width: 100%; box-shadow: 0 24px 48px rgba(2, 6, 23, 0.25); }
+
+    @media (max-width: 760px) {
+      .nav-links { display: none; }
+      .hero-wrap { padding: 38px 16px 68px; }
+      .form-card { padding: 20px; }
+    }
+  </style>
+</head>
+<body>
+<?php if ($isTenantHost): ?>
+  <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#070d1b;">
+    <div style="background:#fff;border-radius:20px;padding:28px;max-width:480px;width:100%;text-align:center;box-shadow:0 24px 48px rgba(0,0,0,0.3);">
+      <div style="font-size:34px;margin-bottom:8px;">🏢</div>
+      <h2 style="margin:0 0 8px;font-size:20px;">Anda Berada di Workspace Penyewa</h2>
+      <p style="color:#64748b;font-size:13.5px;margin:0 0 18px;">
+        Halaman ini adalah workspace billing milik <b class="mono"><?= $h($ctx['slug'] ?? '') ?></b>. Pendaftaran penyewa baru tersedia melalui portal utama platform.
+      </p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <a class="btn btn-primary" href="./">← Kembali ke Aplikasi Saya</a>
+        <a class="btn btn-outline-dark" href="<?= $h($mainPlatformUrl) ?>">🌐 Portal Utama EXRadius</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
+<?php return; endif; ?>
+
+  <header class="site-nav">
+    <div class="site-nav-inner">
+      <a class="nav-brand" href="./">
+        <?php if ($logoUrl !== ''): ?>
+          <img src="<?= $h($logoUrl) ?>" alt="<?= $h($brandName) ?>">
+        <?php else: ?>
+          <span>💼</span>
+        <?php endif; ?>
+        <span>EXRadius <span style="color:#38bdf8;">SaaS Cloud</span></span>
+      </a>
+
+      <nav class="nav-links" aria-label="Navigasi Website">
+        <a href="#fitur">Fitur Lengkap</a>
+        <a href="#harga">Paket &amp; Harga</a>
+        <a href="#cara-mulai">Cara Mulai</a>
+        <a href="#daftar">Daftar Gratis</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnOpenWorkspaceFinder">🔑 Masuk Workspace ISP</button>
+        <a class="btn btn-primary btn-sm" href="./?panel=1">Panel Owner / Login</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero-wrap">
+    <div class="hero">
+      <span class="pill">✦ FULL FITUR LENGKAP SAMA DI SEMUA PAKET — PEMBEDA HANYA KAPASITAS SKALA</span>
+      <h1>Sewa Aplikasi Billing ISP dengan Database &amp; EXRadius Terisolasi</h1>
+      <p>Kelola PPPoE, Hotspot Voucher, Auto-Isolir MikroTik, Remote OLT Multi-Brand, Peta Topologi FTTH ODP, Payment Gateway QRIS/VA hingga Buku Kas &amp; Payroll Teknisi dalam satu platform cloud siap pakai.</p>
+      <div class="hero-cta">
+        <a class="btn btn-emerald" href="#daftar" style="padding:12px 22px;font-size:14.5px;">🚀 Buat Workspace &amp; Trial Gratis</a>
+        <a class="btn btn-ghost" href="#harga" style="padding:12px 20px;font-size:14.5px;">💎 Lihat 6 Pilihan Paket</a>
+      </div>
+      <div class="hero-trust">
+        <div class="trust-pill"><b>🗄️ Isolasi DB-per-Tenant</b><span>Database terpisah &amp; aman tiap penyewa</span></div>
+        <div class="trust-pill"><b>📡 Dedicated EXRadius</b><span>Support VPN Tunnel &amp; IP Public MikroTik</span></div>
+        <div class="trust-pill"><b>💳 QRIS &amp; VA Otomatis</b><span>Pelanggan bayar langsung unisolir &lt;15 detik</span></div>
+        <div class="trust-pill"><b>⚡ Aktif Instan Otomatis</b><span>Subdomain &amp; admin siap pakai dalam detik</span></div>
+      </div>
+    </div>
+  </section>
+
+  <main class="container main-flow">
+    <!-- 6 FITUR UTAMA -->
+    <section id="fitur" style="padding-top:14px;">
+      <div class="sec-head" style="margin-top:26px;">
+        <div class="sec-kicker">FITUR LENGKAP DI SEMUA PAKET</div>
+        <h2>Satu Sistem Terintegrasi untuk Operasional ISP Modern</h2>
+        <p>Tidak perlu rakit server RADIUS atau bikin skrip billing manual. Semua modul profesional langsung aktif sejak hari pertama.</p>
+      </div>
+      <div class="feat-grid">
+        <article class="feat-card">
+          <div class="feat-icon">📡</div>
+          <h3>EXRadius &amp; Script MikroTik Pintar</h3>
+          <p>Generator skrip otomatis untuk RouterOS v6/v7 (single ISP maupun multi-WAN 2+ ISP), CoA Disconnect, serta pantauan sesi online real-time.</p>
+        </article>
+        <article class="feat-card">
+          <div class="feat-icon">⚡</div>
+          <h3>Billing PPPoE, Prorata &amp; Auto-Isolir</h3>
+          <p>Siklus tagihan tanggal tetap/anniversary, diskon pelunasan, janji bayar, isolir otomatis saat telat bayar, dan unisolir instan setelah lunas.</p>
+        </article>
+        <article class="feat-card">
+          <div class="feat-icon">🔌</div>
+          <h3>Remote OLT &amp; Peta Topologi FTTH</h3>
+          <p>Kelola OLT EPON/GPON (Hioso, Hisfocus, VSOL, HSGQ, ZTE, C-Data) via VPN NAT, manajemen port ODP, serta Radar Tikor GPS interaktif.</p>
+        </article>
+        <article class="feat-card">
+          <div class="feat-icon">🎟️</div>
+          <h3>Hotspot Voucher, POS &amp; Mitra Biller</h3>
+          <p>Generate batch voucher massal, cetak thermal, portal pelanggan mandiri, aplikasi POS Mitra Reseller kasbon/konsinyasi &amp; loket biller.</p>
+        </article>
+        <article class="feat-card">
+          <div class="feat-icon">💳</div>
+          <h3>Payment Gateway &amp; Pembukuan Kas</h3>
+          <p>Integrasi Tripay, Midtrans, Xendit &amp; Duitku (QRIS/VA/Alfamart), Buku Kas multi-rekening, laporan laba rugi serta pajak PPN, BHP &amp; USO.</p>
+        </article>
+        <article class="feat-card">
+          <div class="feat-icon">🛡️</div>
+          <h3>SDM, Payroll Teknisi &amp; RBAC 8 Role</h3>
+          <p>Gaji, BPJS, insentif pasang baru (PSB) &amp; kolektor, hingga pembatasan akses 8 role default (NOC, Finance, Collector, Sales, Teknisi, CS).</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- PAKET & HARGA -->
+    <section id="harga">
+      <div class="sec-head">
+        <div class="sec-kicker">HARGA TRANSPARAN SESUAI SKALA</div>
+        <h2>Pilih Kapasitas Paket Sewa ISP Anda</h2>
+        <p>Mulai hemat dan upgrade kapan saja secara prorata tanpa kehilangan data pelanggan.</p>
+      </div>
+
+      <div class="cycle-switch-wrap">
+        <div class="cycle-switch" role="tablist" aria-label="Pilih Siklus Tagihan">
+          <button type="button" class="cycle-btn active" data-cycle="monthly">Tagihan Bulanan</button>
+          <button type="button" class="cycle-btn" data-cycle="yearly">Tagihan Tahunan <span class="save-tag">Hemat 2 Bulan</span></button>
+        </div>
+      </div>
+
+      <div class="plans" id="plansGrid">
+        <?php foreach ($plans as $idx => $p):
+          $pMo = (float) ($p['price_monthly'] ?? 0);
+          $pYr = (float) ($p['price_yearly'] ?? ($pMo * 10));
+          $saveYr = max(0, ($pMo * 12) - $pYr);
+          $rawTag = trim((string) ($p['tagline'] ?? ''));
+          $tierCode = strtoupper((string) ($p['code'] ?? ''));
+          $displaySub = ($rawTag === '' || str_contains($rawTag, '•'))
+              ? ($tierSubtitles[$tierCode] ?? 'Full Fitur Billing ISP & EXRadius Terisolasi')
+              : $rawTag;
+        ?>
+          <div class="plan-card <?= $idx === 1 ? 'selected' : '' ?>"
+               data-plan-id="<?= (int) $p['id'] ?>"
+               data-price-monthly="<?= (int) round($pMo) ?>"
+               data-price-yearly="<?= (int) round($pYr) ?>">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="mono" style="font-size:12px;font-weight:700;color:var(--accent);"><?= $h($p['code']) ?></span>
+                <?php if (!empty($p['badge_label'])): ?>
+                  <span style="padding:2px 8px;border-radius:99px;background:rgba(79,70,229,0.12);color:var(--accent);font-size:11px;font-weight:700;"><?= $h($p['badge_label']) ?></span>
+                <?php endif; ?>
+              </div>
+              <h3 style="margin:6px 0 4px;font-size:19px;"><?= $h($p['name']) ?></h3>
+              <div style="font-size:12.5px;color:var(--muted);min-height:19px;"><?= $h($displaySub) ?></div>
+              <div class="price mono">
+                <span class="js-plan-price">Rp <?= number_format($pMo, 0, ',', '.') ?></span>
+                <span class="js-plan-unit" style="font-size:12px;color:var(--muted);font-weight:500;">/ bln</span>
+              </div>
+              <div class="js-plan-yr-save" style="display:none;font-size:11.5px;color:var(--accent-2);font-weight:700;margin-bottom:2px;">Hemat Rp <?= number_format($saveYr, 0, ',', '.') ?> per tahun dibanding bayar bulanan</div>
+              <div style="font-size:12px;color:var(--emerald);font-weight:700;margin-bottom:10px;">Gratis Uji Coba <?= (int) $p['trial_days'] ?> Hari • Full Fitur Lengkap</div>
+              <div style="padding:12px 14px;border-radius:10px;background:#f8fafc;border:1px solid var(--border);margin-bottom:12px;">
+                <div style="font-size:11px;font-weight:800;letter-spacing:0.04em;color:var(--accent);text-transform:uppercase;margin-bottom:8px;">FITUR UTAMA:</div>
+                <div style="display:flex;flex-direction:column;gap:6px;font-size:13px;color:#334155;">
+                  <div><span style="color:#4f46e5;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_routers'] ?? 0) === 0 ? '&gt; 30 Router MikroTik' : ((int) $p['max_routers'] . ' Router MikroTik') ?></div>
+                  <div><span style="color:#4f46e5;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_pppoe'] ?? 0) === 0 ? '&gt; 5.000 PPPoE/DHCP' : (number_format((int) $p['max_pppoe'], 0, ',', '.') . ' PPPoE/DHCP') ?></div>
+                  <div><span style="color:#4f46e5;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_vouchers'] ?? 0) === 0 ? '&gt; 100.000 Voucher' : (number_format((int) $p['max_vouchers'], 0, ',', '.') . ' Voucher') ?></div>
+                  <div style="font-weight:800;color:#0f172a;"><span style="color:#4f46e5;font-weight:900;margin-right:6px;">✓</span> <?= (int) ($p['max_online_users'] ?? 0) === 0 ? '&gt; 6.000 User Online' : (number_format((int) $p['max_online_users'], 0, ',', '.') . ' User Online') ?></div>
+                </div>
+              </div>
+              <ul style="padding-left:18px;margin:0 0 16px;font-size:12.5px;color:#334155;">
+                <?php foreach (($p['features'] ?? []) as $feat): ?>
+                  <li><?= $h($feat) ?></li>
+                <?php endforeach; ?>
+              </ul>
+            </div>
+            <button type="button" class="btn btn-primary select-plan-btn" data-plan-id="<?= (int) $p['id'] ?>">Pilih Paket <?= $h($p['name']) ?></button>
+          </div>
+        <?php endforeach; ?>
+      </div>
+    </section>
+
+    <!-- CARA MULAI -->
+    <section id="cara-mulai">
+      <div class="sec-head">
+        <div class="sec-kicker">ONBOARDING INSTAN</div>
+        <h2>Aktif Dalam 3 Langkah Mudah</h2>
+      </div>
+      <div class="steps-grid">
+        <div class="step-card">
+          <div class="step-num">1</div>
+          <h3 style="margin:0 0 6px;font-size:15px;">Isi Nama ISP &amp; Subdomain</h3>
+          <p style="margin:0;font-size:13px;color:var(--muted);">Pilih paket sesuai kebutuhan Anda lalu tentukan alamat subdomain khusus untuk perusahaan Anda.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">2</div>
+          <h3 style="margin:0 0 6px;font-size:15px;">Workspace Siap Otomatis</h3>
+          <p style="margin:0;font-size:13px;color:var(--muted);">Sistem langsung menyiapkan database terisolasi, akun administrator, serta subdomain aktif dalam hitungan detik.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">3</div>
+          <h3 style="margin:0 0 6px;font-size:15px;">Tempel Script ke MikroTik</h3>
+          <p style="margin:0;font-size:13px;color:var(--muted);">Salin skrip EXRadius v6/v7 ke terminal MikroTik Anda, hubungkan OLT/pelanggan, dan tagihan berjalan otomatis.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FORM DAFTAR INSTAN -->
+    <section class="form-card" id="daftar">
+      <h2 style="margin:0 0 4px;font-size:21px;">🚀 Daftar &amp; Aktifkan Workspace ISP Instan</h2>
+      <p style="margin:0 0 18px;font-size:13px;color:var(--muted);">Sistem otomatis menyiapkan database terisolasi &amp; akun administrator untuk ISP Anda.</p>
+
+      <form id="saasSignupForm">
+        <div class="grid-2">
+          <div>
+            <label for="planSelect">Pilih Paket Sewa *</label>
+            <select id="planSelect" name="plan_id" required>
+              <?php foreach ($plans as $idx => $p): ?>
+                <option value="<?= (int) $p['id'] ?>"
+                        data-mo="<?= (int) round((float) ($p['price_monthly'] ?? 0)) ?>"
+                        data-yr="<?= (int) round((float) ($p['price_yearly'] ?? ((float) $p['price_monthly'] * 10))) ?>"
+                        <?= $idx === 1 ? 'selected' : '' ?>>
+                  <?= $h($p['name']) ?> (Rp <?= number_format((float) $p['price_monthly'], 0, ',', '.') ?>/bln)
+                </option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+          <div>
+            <label for="cycleSelect">Siklus Langganan *</label>
+            <select id="cycleSelect" name="billing_cycle" required>
+              <option value="monthly" selected>Bulanan (Bayar Tiap Bulan)</option>
+              <option value="yearly">Tahunan (Hemat 2 Bulan / ~17%)</option>
+            </select>
+          </div>
+          <div>
+            <label for="compInput">Nama ISP / RT-RW Net *</label>
+            <input id="compInput" name="company_name" required placeholder="Contoh: PT Sirnajaya Net">
+          </div>
+          <div>
+            <label for="slugInput">Subdomain / Slug Akses *</label>
+            <input id="slugInput" class="mono" name="slug" required placeholder="sirnajaya" pattern="[a-zA-Z0-9_-]{3,32}" title="3-32 karakter huruf, angka, garis bawah, atau strip">
+            <div id="slugDomainPreview" class="mono" style="font-size:11.5px;color:var(--accent);margin-top:4px;">
+              <?= $effectiveDomain !== '' ? "🌐 Alamat akses: {$proto}://[subdomain]." . $h($effectiveDomain) : '🔗 Mode uji lokal: ./?tenant=[subdomain]' ?>
+            </div>
+          </div>
+          <div>
+            <label for="ownerInp">Nama Pemilik / PIC *</label>
+            <input id="ownerInp" name="owner_name" required placeholder="Nama lengkap Anda">
+          </div>
+          <div>
+            <label for="phoneInp">Nomor WhatsApp *</label>
+            <input id="phoneInp" class="mono" name="phone" required placeholder="081234567890">
+          </div>
+          <div>
+            <label for="emailInp">Email</label>
+            <input id="emailInp" type="email" name="email" placeholder="admin@ispanda.id">
+          </div>
+          <div>
+            <label for="adminUserInp">Username Admin Login *</label>
+            <input id="adminUserInp" class="mono" name="admin_username" required value="admin">
+          </div>
+          <div>
+            <label for="adminPassInp">Password Admin (Min. 6 Karakter) *</label>
+            <input id="adminPassInp" class="mono" type="password" name="admin_password" required minlength="6" placeholder="******">
+          </div>
+        </div>
+        <div style="margin-top:18px;">
+          <button type="submit" id="btnSignup" class="btn btn-primary" style="width:100%;padding:13px;font-size:14.5px;">⚡ Buat Database &amp; Mulai Trial Gratis</button>
+        </div>
+      </form>
+      <div id="signupResult"></div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq">
+      <div class="sec-head">
+        <div class="sec-kicker">TANYA JAWAB (FAQ)</div>
+        <h2>Pertanyaan yang Sering Diajukan</h2>
+      </div>
+      <div class="faq-wrap">
+        <details class="faq-item" open>
+          <summary>Apakah data pelanggan antar penyewa benar-benar terpisah?</summary>
+          <p>Ya. Setiap penyewa mendapatkan database dan konteks autentikasi EXRadius sendiri yang terisolasi penuh, lengkap dengan logo dan identitas ISP masing-masing.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Apakah MikroTik saya wajib memiliki IP Public?</summary>
+          <p>Tidak wajib. Di dalam aplikasi tersedia integrasi EXRadius serta dukungan tunnel VPN/NAT untuk router di belakang CGNAT maupun router ber-IP Public, termasuk untuk remote OLT.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Bagaimana jika jumlah pelanggan bertambah dan kuota paket penuh?</summary>
+          <p>Anda bisa melakukan upgrade paket kapan saja langsung dari menu <b>Paket, Kuota &amp; Tagihan</b> dengan perhitungan prorata sisa masa aktif, tanpa mematikan layanan pelanggan yang sudah berjalan.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Apakah masa trial sudah berisi semua fitur lengkap?</summary>
+          <p>Ya, seluruh paket (Starter hingga Enterprise) sudah aktif 100% fitur lengkap termasuk FTTH ODP, Remote OLT, Voucher Hotspot POS, Payment Gateway, Pembukuan Kas, dan Payroll Teknisi.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>
+        <b style="color:#fff;">💼 EXRadius SaaS Cloud</b> — Platform Billing ISP &amp; RADIUS Terisolasi
+        <div style="font-size:12px;color:#94a3b8;margin-top:2px;">© <?= date('Y') ?> <?= $h($brandName) ?>. Seluruh hak cipta dilindungi.</div>
+      </div>
+      <div class="footer-links">
+        <a href="#fitur">Fitur</a>
+        <a href="#harga">Harga</a>
+        <a href="./?panel=1">Panel Owner</a>
+        <a href="portal.php" target="_blank" rel="noopener">Portal Pelanggan</a>
+        <a href="reseller.php" target="_blank" rel="noopener">Portal Mitra</a>
+        <?php if ($waHref !== ''): ?>
+          <a class="btn btn-emerald btn-sm" href="<?= $h($waHref) ?>" target="_blank" rel="noopener" style="color:#fff;">💬 WhatsApp Sales</a>
+        <?php endif; ?>
+      </div>
+    </div>
+  </footer>
+
+  <!-- MODAL CARI WORKSPACE PENYEWA -->
+  <div class="ws-modal-backdrop" id="wsFinderModal" role="dialog" aria-modal="true" aria-labelledby="wsModalTitle">
+    <div class="ws-modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 id="wsModalTitle" style="margin:0;font-size:17px;">🔑 Masuk ke Workspace ISP Anda</h3>
+        <button type="button" class="btn btn-outline-dark btn-sm" id="btnCloseWsModal">✕</button>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Masukkan <b>Subdomain / Slug</b> yang Anda daftarkan untuk menuju halaman login workspace ISP Anda.</p>
+      <form id="wsFinderForm">
+        <label for="wsSlugInput">Subdomain / Slug ISP *</label>
+        <input id="wsSlugInput" class="mono" required placeholder="Contoh: sirnajaya" pattern="[a-zA-Z0-9_-]{3,32}">
+        <div id="wsTargetPreview" class="mono" style="font-size:11.5px;color:var(--accent);margin:6px 0 14px;">-</div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" class="btn btn-outline-dark" id="btnCancelWsModal">Batal</button>
+          <button type="submit" class="btn btn-primary">Buka Workspace →</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    const fmtIdr = (n) => 'Rp ' + Math.round(Number(n || 0)).toLocaleString('id-ID');
+    const rootDomain = <?= json_encode($effectiveDomain) ?>;
+    const domProto = <?= json_encode($proto) ?>;
+
+    // Billing cycle toggle syncs pricing cards & form select
+    const planSel = document.getElementById('planSelect');
+    const cycleSel = document.getElementById('cycleSelect');
+    let activeCycle = 'monthly';
+
+    const syncCycleUI = (cycle) => {
+      activeCycle = cycle === 'yearly' ? 'yearly' : 'monthly';
+      if (cycleSel) cycleSel.value = activeCycle;
+      document.querySelectorAll('.cycle-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-cycle') === activeCycle));
+      document.querySelectorAll('.plan-card').forEach(card => {
+        const mo = Number(card.getAttribute('data-price-monthly') || 0);
+        const yr = Number(card.getAttribute('data-price-yearly') || (mo * 10));
+        const pEl = card.querySelector('.js-plan-price');
+        const uEl = card.querySelector('.js-plan-unit');
+        const sEl = card.querySelector('.js-plan-yr-save');
+        if (pEl) pEl.textContent = fmtIdr(activeCycle === 'yearly' ? yr : mo);
+        if (uEl) uEl.textContent = activeCycle === 'yearly' ? '/ thn' : '/ bln';
+        if (sEl) sEl.style.display = activeCycle === 'yearly' && (mo * 12 > yr) ? 'block' : 'none';
+      });
+      if (planSel) {
+        [...planSel.options].forEach(opt => {
+          const mo = Number(opt.getAttribute('data-mo') || 0);
+          const yr = Number(opt.getAttribute('data-yr') || 0);
+          const nm = opt.textContent.split('(')[0].trim();
+          opt.textContent = activeCycle === 'yearly'
+            ? `${nm} (${fmtIdr(yr)}/thn)`
+            : `${nm} (${fmtIdr(mo)}/bln)`;
+        });
+      }
+    };
+    document.querySelectorAll('.cycle-btn').forEach(btn => {
+      btn.addEventListener('click', () => syncCycleUI(btn.getAttribute('data-cycle')));
+    });
+    cycleSel?.addEventListener('change', () => syncCycleUI(cycleSel.value));
+
+    const syncSelectedCard = (pid) => {
+      document.querySelectorAll('.plan-card').forEach(c => c.classList.toggle('selected', String(c.getAttribute('data-plan-id')) === String(pid)));
+    };
+    document.querySelectorAll('.plan-card').forEach(card => {
+      card.addEventListener('click', (ev) => {
+        const pid = card.getAttribute('data-plan-id');
+        if (planSel && pid) planSel.value = pid;
+        syncSelectedCard(pid);
+        if (ev.target && ev.target.closest('.select-plan-btn')) {
+          document.getElementById('saasSignupForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(() => document.getElementById('compInput')?.focus(), 250);
+        }
+      });
+    });
+    planSel?.addEventListener('change', () => syncSelectedCard(planSel.value));
+
+    // Slug live preview
+    const compInp = document.getElementById('compInput');
+    const slugInp = document.getElementById('slugInput');
+    const slugPrev = document.getElementById('slugDomainPreview');
+    let slugTouched = false;
+    const updateSlugPreview = () => {
+      if (!slugPrev) return;
+      const clean = (slugInp.value || '').toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'sirnajaya';
+      slugPrev.textContent = rootDomain
+        ? `🌐 Alamat akses otomatis: ${domProto}://${clean}.${rootDomain} (atau ./?tenant=${clean})`
+        : `🔗 Preview lokal: ./?tenant=${clean}`;
+    };
+    slugInp?.addEventListener('input', () => { slugTouched = true; updateSlugPreview(); });
+    compInp?.addEventListener('input', () => {
+      if (slugTouched || !slugInp) return;
+      slugInp.value = compInp.value.toLowerCase().replace(/^pt\s+|^cv\s+/i, '').replace(/[^a-z0-9]+/g, '').slice(0, 20);
+      updateSlugPreview();
+    });
+    updateSlugPreview();
+
+    // Workspace Finder Modal
+    const wsModal = document.getElementById('wsFinderModal');
+    const wsSlugInp = document.getElementById('wsSlugInput');
+    const wsTargetPrev = document.getElementById('wsTargetPreview');
+    const buildWorkspaceUrl = (raw) => {
+      const s = String(raw || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      if (!s) return '';
+      return rootDomain ? `${domProto}://${s}.${rootDomain}/` : `./?tenant=${encodeURIComponent(s)}`;
+    };
+    const updateWsPreview = () => {
+      if (!wsTargetPrev) return;
+      const s = String(wsSlugInp?.value || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      wsTargetPrev.textContent = s ? `Tujuan: ${buildWorkspaceUrl(s)}` : 'Masukkan minimal 3 karakter huruf/angka.';
+    };
+    document.getElementById('btnOpenWorkspaceFinder')?.addEventListener('click', () => {
+      if (wsModal) wsModal.style.display = 'flex';
+      updateWsPreview();
+      setTimeout(() => wsSlugInp?.focus(), 60);
+    });
+    const closeWsModal = () => { if (wsModal) wsModal.style.display = 'none'; };
+    document.getElementById('btnCloseWsModal')?.addEventListener('click', closeWsModal);
+    document.getElementById('btnCancelWsModal')?.addEventListener('click', closeWsModal);
+    wsModal?.addEventListener('click', (e) => { if (e.target === wsModal) closeWsModal(); });
+    wsSlugInp?.addEventListener('input', updateWsPreview);
+    document.getElementById('wsFinderForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const target = buildWorkspaceUrl(wsSlugInp?.value || '');
+      if (target) window.location.href = target;
+    });
+
+    // Public Registration Submit
+    document.getElementById('saasSignupForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btnSignup');
+      const box = document.getElementById('signupResult');
+      const payload = Object.fromEntries(new FormData(e.target).entries());
+      const credsSnapshot = {
+        user: String(payload.admin_username || 'admin'),
+        pass: String(payload.admin_password || ''),
+      };
+      btn.disabled = true;
+      btn.textContent = 'Menyiapkan database & subdomain penyewa...';
+      const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ac ? setTimeout(() => ac.abort(), 30000) : null;
+      try {
+        const res = await fetch('api.php?action=saas_public_register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+          body: JSON.stringify(payload),
+          ...(ac ? { signal: ac.signal } : {}),
+        });
+        const json = await res.json().catch(() => ({ success: false, message: 'Respons server tidak valid.' }));
+        if (!res.ok || !json.success) throw new Error(json.message || 'Gagal mendaftar.');
+        const d = json.data;
+        const mainUrl = (d.fqdn && d.subdomain_url) ? d.subdomain_url : d.preview_url;
+        const dnsNote = d.dns_status === 'provisioned'
+          ? '✅ Record DNS subdomain otomatis dibuat via API penyedia domain.'
+          : (d.dns_status === 'wildcard_ready'
+            ? '⚡ Subdomain Wildcard (*.domain) langsung aktif otomatis.'
+            : (d.dns_status === 'failed'
+              ? `⚠ Auto-DNS gagal (${escHtml(d.dns_error || 'cek API')}), gunakan link alternatif di bawah.`
+              : '🔗 Workspace siap digunakan — klik tombol di bawah untuk login.'));
+        box.innerHTML = `
+          <div class="ok-box">
+            <div style="font-weight:800;font-size:16px;color:var(--emerald);margin-bottom:6px;">✅ Workspace ${escHtml(d.company_name)} Siap Digunakan!</div>
+            <div style="font-size:13px;margin-bottom:8px;">
+              Alamat Subdomain: <code class="mono">${escHtml(d.fqdn || (d.slug + ' (preview)'))}</code> • Database: <code class="mono">${escHtml(d.db_name)}</code> • Trial hingga: <b>${escHtml(d.expires_at)}</b>
+            </div>
+            <div style="padding:10px 12px;border-radius:10px;background:#fff;border:1px solid var(--border);margin-bottom:10px;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+              <div class="mono">
+                Username: <b>${escHtml(credsSnapshot.user)}</b> • Password: <b id="resCredPass" data-masked="1">••••••</b>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="btn btn-outline-dark btn-sm" id="btnToggleCredPass">👁 Lihat</button>
+                <button type="button" class="btn btn-outline-dark btn-sm" id="btnCopyCreds">📋 Salin Data Login</button>
+              </div>
+            </div>
+            <div style="font-size:12px;color:#334155;margin-bottom:12px;">${dnsNote}</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <a class="btn btn-primary" href="${escHtml(mainUrl)}">🚀 Buka ${escHtml(d.fqdn ? d.fqdn : 'Workspace Penyewa')} →</a>
+              ${d.fqdn && d.preview_url ? `<a class="btn btn-outline-dark" href="${escHtml(d.preview_url)}">Link Alternatif (?tenant=${escHtml(d.slug)})</a>` : ''}
+            </div>
+          </div>
+        `;
+        const passEl = document.getElementById('resCredPass');
+        document.getElementById('btnToggleCredPass')?.addEventListener('click', (ev) => {
+          if (!passEl) return;
+          const isMasked = passEl.getAttribute('data-masked') === '1';
+          passEl.textContent = isMasked ? credsSnapshot.pass : '••••••';
+          passEl.setAttribute('data-masked', isMasked ? '0' : '1');
+          ev.target.textContent = isMasked ? '🙈 Sembunyi' : '👁 Lihat';
+        });
+        document.getElementById('btnCopyCreds')?.addEventListener('click', async (ev) => {
+          const txt = `Workspace EXRadius: ${d.company_name}\nURL: ${mainUrl}\nUsername: ${credsSnapshot.user}\nPassword: ${credsSnapshot.pass}`;
+          try {
+            await navigator.clipboard.writeText(txt);
+            ev.target.textContent = '✓ Tersalin';
+          } catch (_) {
+            ev.target.textContent = 'Salin Manual';
+          }
+        });
+        e.target.reset();
+        slugTouched = false;
+        syncCycleUI(activeCycle);
+        syncSelectedCard(planSel?.value);
+        updateSlugPreview();
+      } catch (err) {
+        const msg = err?.name === 'AbortError' ? 'Waktu tunggu habis (30 detik). Silakan periksa daftar penyewa atau coba lagi.' : (err?.message || 'Gagal mendaftar.');
+        box.innerHTML = `<div style="margin-top:14px;padding:12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:13px;">✕ ${escHtml(msg)}</div>`;
+      } finally {
+        if (timer) clearTimeout(timer);
+        btn.disabled = false;
+        btn.textContent = '⚡ Buat Database & Mulai Trial Gratis';
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,19 +1,39 @@
 {
-    "app_version": "12.26",
+    "app_version": "12.27",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-01 16:29:25",
-    "fingerprint": "826ceed51924",
-    "latest_mtime": "2027-01-01 16:29:22",
+    "generated_at": "2027-01-01 22:43:58",
+    "fingerprint": "c551ddbc743b",
+    "latest_mtime": "2027-01-01 22:43:56",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "system_core": "v12.26",
-        "customer_billing": "v12.26",
-        "biller_ppob": "v12.26",
-        "cashbook_audit": "v12.26"
+        "customer_billing": "v12.27",
+        "biller_ppob": "v12.27",
+        "system_core": "v12.27",
+        "cashbook_audit": "v12.27"
     },
     "commits": [
+        {
+            "hash": "b2141e8",
+            "version": "",
+            "date": "2027-01-01 16:31",
+            "title": "v12.26: add smart non-intrusive tenant billing payment alert strip and topbar indicator",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Services/SaasService.php",
+                "assets/css/nexabill.css",
+                "assets/js/app.js",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js"
+            ]
+        },
         {
             "hash": "a525708",
             "version": "",
@@ -295,26 +315,6 @@
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js",
                 "assets/js/views/finance.js"
-            ]
-        },
-        {
-            "hash": "95d24c4",
-            "version": "",
-            "date": "2027-01-01 13:15",
-            "title": "v12.11: rapihkan grid Langkah 2 agar anti-terpotong, kalibrasi tarif kuota ke 6 tier resmi & asumsi concurrency online 40%",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Services/SaasService.php",
-                "assets/css/nexabill.css",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js"
             ]
         }
     ]
