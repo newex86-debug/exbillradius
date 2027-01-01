@@ -287,7 +287,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
       <div class="hero-grid">
         <div class="hero-copy">
           <span class="pill"><span class="live-dot"></span> ENTERPRISE ISP CLOUD PLATFORM — ISOLASI DEDICATED PER TENANT</span>
-          <h1>Platform Cloud Billing ISP &amp; <span style="color:#fb923c;">EXRadius</span> Terintegrasi</h1>
+          <h1>Platform Cloud Billing ISP <span style="color:#fb923c;">EXRadius</span> Terintegrasi</h1>
           <p>Otomatisasi penagihan PPPoE &amp; Voucher, Auto-Isolir MikroTik, Remote OLT multi-brand, topologi FTTH ODP, Payment Gateway QRIS/VA hingga pembukuan keuangan dalam satu infrastruktur terisolasi.</p>
           <div class="hero-cta">
             <button type="button" class="btn btn-primary js-open-register-modal" style="padding:10px 20px;font-size:13px;">Ajukan Akun Trial Gratis →</button>
@@ -296,7 +296,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         </div>
         <div class="hero-visual">
           <div class="hero-visual-stage">
-            <img src="assets/img/exradius-hero-billing.jpg?v=12.47" alt="EXRadius — Platform Billing ISP &amp; EXRadius Terintegrasi" loading="eager">
+            <img src="assets/img/exradius-hero-billing.jpg?v=12.48" alt="EXRadius — Platform Billing ISP &amp; EXRadius Terintegrasi" loading="eager">
           </div>
         </div>
       </div>
