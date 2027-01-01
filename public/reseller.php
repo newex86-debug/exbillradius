@@ -96,7 +96,7 @@ if ($ajax !== '') {
                     Response::error('Akun Anda tidak memiliki akses Loket Biller.', 403);
                 }
                 $q = trim((string) ($_GET['q'] ?? ''));
-                Response::ok($resellerSvc->searchPayableInvoices($q, null));
+                Response::ok($resellerSvc->searchPayableInvoices($q, null, true));
 
             case 'pay_bill':
                 $in = Response::input();
@@ -547,7 +547,7 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
         if (POS.tab === 'biller' && !canBiller) POS.tab = 'voucher';
         if ((POS.tab === 'voucher' || POS.tab === 'stock') && !canVoucher) POS.tab = 'biller';
 
-        if (canBiller && POS.tab === 'biller' && !POS.bills.length) {
+        if (canBiller && POS.tab === 'biller' && POS.billQuery.trim().length >= 2 && !POS.bills.length) {
           const bRes = await posApi('search_bills', { params: { q: POS.billQuery } });
           POS.bills = bRes.data || [];
         }
@@ -559,7 +559,7 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
 
     function switchPosTab(tab) {
       POS.tab = tab;
-      if (tab === 'biller' && !POS.bills.length) {
+      if (tab === 'biller' && POS.billQuery.trim().length >= 2 && !POS.bills.length) {
         posApi('search_bills', { params: { q: POS.billQuery } }).then(r => { POS.bills = r.data || []; renderPos(); }).catch(() => renderPos());
       } else {
         renderPos();
@@ -626,12 +626,20 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
         <div class="grid-2" style="gap:16px;align-items:start;">
           <div>
             <div style="display:flex;gap:8px;margin-bottom:10px;">
-              <input id="pBillQ" class="input" style="flex:1;padding:8px 12px;" value="${esc(POS.billQuery)}" placeholder="🔍 Cari No Invoice, Kode Plg, Nama, WA, PPPoE..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchPosBills();}">
+              <input id="pBillQ" class="input" style="flex:1;padding:8px 12px;" value="${esc(POS.billQuery)}" placeholder="🔍 Ketik No Invoice, ID Pelanggan, Nama, WA, atau PPPoE..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchPosBills();}">
               <button class="btn btn-primary btn-sm" onclick="searchPosBills()">Cari</button>
-              ${POS.billQuery ? `<button class="btn btn-ghost btn-sm" onclick="POS.billQuery='';searchPosBills();">Reset</button>` : ''}
+              ${POS.billQuery ? `<button class="btn btn-ghost btn-sm" onclick="POS.billQuery='';POS.bills=[];POS.selectedBill=null;renderPos();">Reset</button>` : ''}
             </div>
             <div style="max-height:430px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">
-              ${POS.bills.length ? POS.bills.map(b => {
+              ${POS.billQuery.trim().length < 2 ? `
+                <div style="text-align:center;padding:38px 18px;border:1px dashed var(--border);border-radius:12px;background:rgba(148,163,184,0.04);">
+                  <div style="font-size:28px;margin-bottom:8px;">🔍</div>
+                  <div style="font-weight:800;font-size:13.5px;color:var(--text-primary);margin-bottom:4px;">Cari Tagihan Pelanggan</div>
+                  <div class="text-muted" style="font-size:12px;max-width:340px;margin:0 auto;line-height:1.5;">
+                    Demi privasi data pelanggan, daftar tagihan hanya muncul setelah Anda mencari <b>No. Invoice</b>, <b>Kode Pelanggan</b>, <b>Nama</b>, <b>No. WA</b>, atau <b>Username PPPoE</b>.
+                  </div>
+                </div>
+              ` : (POS.bills.length ? POS.bills.map(b => {
                 const active = POS.selectedBill && Number(POS.selectedBill.id) === Number(b.id);
                 return `
                   <div class="bill-item ${active ? 'active' : ''}" onclick="pickPosBill(${b.id})">
@@ -651,7 +659,7 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
                     </div>
                   </div>
                 `;
-              }).join('') : '<div class="text-center text-muted" style="padding:30px;">Tidak ada tagihan belum lunas ditemukan.</div>'}
+              }).join('') : '<div class="text-center text-muted" style="padding:30px;">Tidak ada tagihan belum lunas yang cocok dengan kata kunci tersebut.</div>')}
             </div>
           </div>
 
@@ -739,7 +747,9 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
             const res = await posApi('pay_bill', { method: 'POST', body: { invoice_id: POS.selectedBill.id, pay_amount: Number(elAmt.value || 0), notes: document.getElementById('pbNotes').value } });
             POS.lastReceipt = res.data;
             POS.selectedBill = null;
-            POS.bills = (await posApi('search_bills', { params: { q: POS.billQuery } })).data || [];
+            POS.bills = POS.billQuery.trim().length >= 2
+              ? ((await posApi('search_bills', { params: { q: POS.billQuery } })).data || [])
+              : [];
             posToast(res.message, 'success');
             await refreshPortal();
           } catch (err) {
@@ -755,6 +765,15 @@ $isLoggedIn = !empty($_SESSION['reseller_id']);
       try {
         const inp = document.getElementById('pBillQ');
         if (inp) POS.billQuery = inp.value.trim();
+        POS.selectedBill = null;
+        if (POS.billQuery.length < 2) {
+          POS.bills = [];
+          renderPos();
+          if (POS.billQuery.length > 0) {
+            posToast('Masukkan minimal 2 karakter untuk mencari tagihan pelanggan.', 'info');
+          }
+          return;
+        }
         const res = await posApi('search_bills', { params: { q: POS.billQuery } });
         POS.bills = res.data || [];
         renderPos();

@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate } from './shared.js?v=11.99';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate } from './shared.js?v=12.00';
 
 // =========================================================================
 // HR, GAJI, BPJS, INSENTIF/POTONGAN, MASTER KATEGORI & AUTO TRANSFER SUITE

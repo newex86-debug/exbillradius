@@ -960,9 +960,12 @@ class ResellerService
         ];
     }
 
-    public function searchPayableInvoices(string $q, ?int $popId = null): array
+    public function searchPayableInvoices(string $q, ?int $popId = null, bool $requireQuery = false): array
     {
         $q = trim($q);
+        if ($requireQuery && mb_strlen($q) < 2) {
+            return [];
+        }
         $where = ["i.status IN ('unpaid','overdue','partial')"];
         $params = [];
         if ($popId) {
