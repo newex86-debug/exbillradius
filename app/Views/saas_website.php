@@ -110,8 +110,8 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     .hero-cta { display: flex; gap: 12px; justify-content: flex-start; flex-wrap: wrap; }
     .hero-visual { position: relative; background: transparent; border: none; padding: 0; border-radius: 0; box-shadow: none; }
     .hero-visual::before { content: ''; position: absolute; inset: -10% -6%; background: radial-gradient(ellipse at 52% 48%, rgba(249, 115, 22, 0.26) 0%, rgba(249, 115, 22, 0.07) 48%, transparent 72%); filter: blur(26px); z-index: 0; pointer-events: none; }
-    .hero-visual-stage { position: relative; z-index: 1; -webkit-mask-image: radial-gradient(closest-side at 50% 48%, #000 58%, rgba(0, 0, 0, 0.78) 76%, rgba(0, 0, 0, 0.22) 91%, transparent 100%); mask-image: radial-gradient(closest-side at 50% 48%, #000 58%, rgba(0, 0, 0, 0.78) 76%, rgba(0, 0, 0, 0.22) 91%, transparent 100%); }
-    .hero-visual-stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(closest-side at 50% 48%, transparent 64%, rgba(11, 13, 19, 0.42) 86%, rgba(11, 13, 19, 0.92) 100%); }
+    .hero-visual-stage { position: relative; z-index: 1; -webkit-mask-image: radial-gradient(ellipse 52% 50% at 50% 50%, #000 72%, rgba(0, 0, 0, 0.85) 86%, rgba(0, 0, 0, 0.25) 95%, transparent 100%); mask-image: radial-gradient(ellipse 52% 50% at 50% 50%, #000 72%, rgba(0, 0, 0, 0.85) 86%, rgba(0, 0, 0, 0.25) 95%, transparent 100%); }
+    .hero-visual-stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 52% 50% at 50% 50%, transparent 74%, rgba(11, 13, 19, 0.35) 90%, rgba(11, 13, 19, 0.92) 100%); }
     .hero-visual img { display: block; width: 100%; height: auto; border-radius: 0; object-fit: cover; filter: contrast(1.03) saturate(1.04); }
     .hero-trust { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; max-width: 1160px; margin: 0 auto; text-align: left; }
     @media (max-width: 920px) {
@@ -296,7 +296,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         </div>
         <div class="hero-visual">
           <div class="hero-visual-stage">
-            <img src="assets/img/exradius-hero-team.jpg?v=12.45" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
+            <img src="assets/img/exradius-hero-billing.jpg?v=12.46" alt="EXRadius — Platform Billing ISP &amp; EXRadius Terintegrasi" loading="eager">
           </div>
         </div>
       </div>
