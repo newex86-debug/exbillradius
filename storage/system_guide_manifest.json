@@ -1,17 +1,37 @@
 {
-    "app_version": "12.42",
+    "app_version": "12.43",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-02 01:44:13",
-    "fingerprint": "14463d238456",
-    "latest_mtime": "2027-01-02 01:44:11",
+    "generated_at": "2027-01-02 01:46:59",
+    "fingerprint": "87e005b0b2c6",
+    "latest_mtime": "2027-01-02 01:46:57",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.42",
-        "biller_ppob": "v12.42"
+        "customer_billing": "v12.43",
+        "biller_ppob": "v12.43"
     },
     "commits": [
+        {
+            "hash": "73868d3",
+            "version": "",
+            "date": "2027-01-02 01:44",
+            "title": "v12.42: convert public registration form into click-to-open modal with executive CTA",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "e5a247a",
             "version": "",
@@ -289,26 +309,6 @@
                 "assets/js/views/customer_billing.js",
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js"
-            ]
-        },
-        {
-            "hash": "d937df2",
-            "version": "",
-            "date": "2027-01-01 22:44",
-            "title": "v12.27: launch full EXRadius SaaS Cloud website at root and /saas.php with yearly toggle & workspace finder",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
             ]
         }
     ]

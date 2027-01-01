@@ -75,7 +75,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     .site-nav { position: sticky; top: 0; z-index: 40; background: rgba(11, 13, 19, 0.94); backdrop-filter: blur(14px); border-bottom: 1px solid rgba(249, 115, 22, 0.24); box-shadow: 0 4px 24px rgba(0, 0, 0, 0.28); color: #fff; }
     .site-nav-inner { max-width: 1180px; margin: 0 auto; padding: 11px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: nowrap; }
     .nav-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; font-weight: 800; font-size: 16.5px; letter-spacing: -0.02em; white-space: nowrap; }
-    .nav-brand img { height: 38px; width: auto; object-fit: contain; background: transparent; padding: 0; border: none; border-radius: 0; box-shadow: none; }
+    .nav-brand img { height: 26px; width: auto; object-fit: contain; background: transparent; padding: 0; border: none; border-radius: 0; box-shadow: none; }
     .nav-brand img[data-logo-tone="dark"],
     .nav-brand img[data-logo-tone="balanced"] { filter: invert(1) hue-rotate(180deg) saturate(1.28) brightness(1.14) contrast(1.06); mix-blend-mode: lighten; }
     .nav-links { display: flex; align-items: center; gap: 20px; font-size: 13px; font-weight: 600; white-space: nowrap; }
@@ -285,7 +285,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         </div>
         <div class="hero-visual">
           <div class="hero-visual-stage">
-            <img src="assets/img/exradius-hero-team.jpg?v=12.42" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
+            <img src="assets/img/exradius-hero-team.jpg?v=12.43" alt="EXRadius — Intelligence Behind Your Network" loading="eager">
           </div>
         </div>
       </div>
