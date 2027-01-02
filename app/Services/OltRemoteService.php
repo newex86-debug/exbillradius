@@ -57,7 +57,7 @@ class OltRemoteService
             'tech_models' => [
                 'EPON' => ['HA7302CS (2-PON EPON)', 'HA7304 (4-PON EPON)', 'HA7308 (8-PON EPON)', 'HA7004T'],
             ],
-            'defaults' => ['pon_tech' => 'EPON', 'pon_ports' => 4, 'web_port' => 80, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'admin'],
+            'defaults' => ['pon_tech' => 'EPON', 'pon_ports' => 4, 'web_protocol' => 'http', 'web_port' => 80, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'admin'],
             'prompt' => 'EPON(config)#',
             'quick_cmds' => [
                 ['label' => 'Show ONU Info', 'cmd' => 'show onu info 0/1 all'],
@@ -83,7 +83,7 @@ class OltRemoteService
                 'EPON' => ['HS-E08 (8-PON EPON)', 'HS-GQ4100 (4-PON EPON)', 'HS-E16 (16-PON EPON)'],
                 'GPON' => ['HS-G08 (8-PON GPON)', 'HS-G16 (16-PON GPON)'],
             ],
-            'defaults' => ['pon_tech' => 'EPON', 'pon_ports' => 8, 'web_port' => 80, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'admin'],
+            'defaults' => ['pon_tech' => 'EPON', 'pon_ports' => 8, 'web_protocol' => 'http', 'web_port' => 80, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'admin'],
             'prompt' => 'HS-OLT#',
             'quick_cmds' => [
                 ['label' => 'ONU Status All', 'cmd' => 'show onu status all'],
@@ -116,7 +116,7 @@ class OltRemoteService
                 'EPON' => ['V1600D4 (4-PON EPON)', 'V1600D8 (8-PON EPON)', 'V1600D16 (16-PON EPON)'],
                 'GPON' => ['V1600G0 (4-PON GPON)', 'V1600G1-B (8-PON GPON)', 'V1600G2 (16-PON GPON)'],
             ],
-            'defaults' => ['pon_tech' => 'EPON', 'pon_ports' => 8, 'web_port' => 80, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'admin'],
+            'defaults' => ['pon_tech' => 'EPON', 'pon_ports' => 8, 'web_protocol' => 'http', 'web_port' => 80, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'admin'],
             'prompt' => 'VSOL_OLT(config)#',
             'quick_cmds' => [
                 ['label' => 'OPM Diagnostics', 'cmd' => 'show onu opm-diag all'],
@@ -150,7 +150,7 @@ class OltRemoteService
                 'GPON' => ['HSGQ-G04 (4-PON GPON)', 'HSGQ-G08 (8-PON GPON)', 'HSGQ-G16 (16-PON GPON)'],
                 'XG-PON' => ['HSGQ-X04 (4-PON XGS-PON)', 'HSGQ-X08 (8-PON XGS-PON)'],
             ],
-            'defaults' => ['pon_tech' => 'EPON', 'pon_ports' => 8, 'web_port' => 80, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'admin'],
+            'defaults' => ['pon_tech' => 'EPON', 'pon_ports' => 8, 'web_protocol' => 'http', 'web_port' => 80, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'admin'],
             'prompt' => 'HSGQ(config)#',
             'quick_cmds' => [
                 ['label' => 'Show ONU Info', 'cmd' => 'show onu info all'],
@@ -185,7 +185,7 @@ class OltRemoteService
                 'XG-PON' => ['ZXA10 C600 (XG-PON)', 'ZXA10 C650'],
                 'Combo' => ['ZXA10 C600 (Combo PON)', 'ZXA10 C320 Dual Card'],
             ],
-            'defaults' => ['pon_tech' => 'GPON', 'pon_ports' => 16, 'web_port' => 443, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'zte'],
+            'defaults' => ['pon_tech' => 'GPON', 'pon_ports' => 16, 'web_protocol' => 'https', 'web_port' => 443, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'zte'],
             'prompt' => 'ZXAN#',
             'quick_cmds' => [
                 ['label' => 'GPON ONU State', 'cmd' => 'show gpon onu state gpon-olt_1/1/1'],
@@ -218,7 +218,7 @@ class OltRemoteService
                 'GPON' => ['FD1608S (8-PON GPON)', 'FD1616S (16-PON GPON)', 'FD1604S (4-PON GPON)'],
                 'EPON' => ['FD1208S (8-PON EPON)', 'FD1216S (16-PON EPON)', 'FD1104S (4-PON EPON)'],
             ],
-            'defaults' => ['pon_tech' => 'GPON', 'pon_ports' => 8, 'web_port' => 8080, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'root'],
+            'defaults' => ['pon_tech' => 'GPON', 'pon_ports' => 8, 'web_protocol' => 'http', 'web_port' => 8080, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'root'],
             'prompt' => 'CDATA(config)#',
             'quick_cmds' => [
                 ['label' => 'Show ONT Info', 'cmd' => 'show ont info 0/0 1 all'],
@@ -253,7 +253,7 @@ class OltRemoteService
                 'XG-PON' => ['Huawei MA5800 X15', 'FiberHome AN6000'],
                 'Combo' => ['Global Hybrid EPON+GPON Chassis'],
             ],
-            'defaults' => ['pon_tech' => 'EPON', 'pon_ports' => 8, 'web_port' => 80, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'admin'],
+            'defaults' => ['pon_tech' => 'EPON', 'pon_ports' => 8, 'web_protocol' => 'http', 'web_port' => 80, 'telnet_port' => 23, 'ssh_port' => 22, 'snmp_port' => 161, 'username' => 'admin'],
             'prompt' => 'OLT-GLOBAL#',
             'quick_cmds' => [
                 ['label' => 'Show Interface Brief', 'cmd' => 'show interface brief'],
@@ -313,14 +313,19 @@ class OltRemoteService
         $sql .= ' ORDER BY o.id ASC';
         $raw = $this->db->query($sql, $params);
 
-        // Customer & ODP cross-reference for instant health telemetry
+        // Customer & ODP cross-reference scoped per OLT where possible
         $odpsByPop = [];
-        foreach ($this->db->query('SELECT id, code, name, olt_name, pop_id, used_ports, total_ports, avg_rx_dbm FROM odp_nodes') as $odp) {
+        foreach ($this->db->query('SELECT id, code, name, olt_id, olt_name, pop_id, used_ports, total_ports, avg_rx_dbm FROM odp_nodes') as $odp) {
             $odpsByPop[(int) ($odp['pop_id'] ?: 1)][] = $odp;
         }
         $custsByPop = [];
         foreach ($this->db->query("SELECT id, customer_code, full_name, pop_id, odp_id, area, ont_serial, ont_name, rx_power_dbm, is_online, status FROM customers WHERE status != 'terminated'") as $c) {
             $custsByPop[(int) ($c['pop_id'] ?: 1)][] = $c;
+        }
+        $oltsCountByPop = [];
+        foreach ($raw as $ro) {
+            $pKey = (int) ($ro['pop_id'] ?: 1);
+            $oltsCountByPop[$pKey] = ($oltsCountByPop[$pKey] ?? 0) + 1;
         }
 
         $total = count($raw);
@@ -351,8 +356,25 @@ class OltRemoteService
             }
 
             $pid = (int) ($o['pop_id'] ?: 1);
-            $matchedCusts = $custsByPop[$pid] ?? [];
-            $matchedOdps = array_filter($odpsByPop[$pid] ?? [], static fn ($d) => str_contains(strtolower((string) ($d['olt_name'] ?? '')), strtolower((string) $o['brand'])) || count($raw) <= 3);
+            $popOdps = $odpsByPop[$pid] ?? [];
+            $matchedOdps = array_values(array_filter($popOdps, static function ($d) use ($o): bool {
+                if (!empty($d['olt_id']) && (int) $d['olt_id'] === (int) $o['id']) {
+                    return true;
+                }
+                $on = strtolower(trim((string) ($d['olt_name'] ?? '')));
+                $nm = strtolower(trim((string) ($o['name'] ?? '')));
+                $brLow = strtolower(trim((string) ($o['brand'] ?? '')));
+                return $on !== '' && ($on === $nm || ($brLow !== '' && str_contains($on, $brLow)));
+            }));
+            $matchedOdpIds = array_map(static fn ($d) => (int) $d['id'], $matchedOdps);
+            $popCusts = $custsByPop[$pid] ?? [];
+            if (!empty($matchedOdpIds)) {
+                $matchedCusts = array_values(array_filter($popCusts, static fn ($c) => in_array((int) ($c['odp_id'] ?? 0), $matchedOdpIds, true)));
+            } elseif (($oltsCountByPop[$pid] ?? 1) <= 1) {
+                $matchedCusts = $popCusts;
+            } else {
+                $matchedCusts = [];
+            }
 
             $onCnt = 0;
             $losCnt = 0;
@@ -437,7 +459,7 @@ class OltRemoteService
             $connMode = 'vpn_mikrotik_nat';
         }
 
-        $routerId = !empty($in['router_id']) ? (int) $in['router_id'] : null;
+        $routerId = ($connMode === 'vpn_mikrotik_nat' && !empty($in['router_id'])) ? (int) $in['router_id'] : null;
         $router = $routerId ? $this->db->queryOne('SELECT id, pop_id, host, vpn_ip FROM routers WHERE id = :id', [':id' => $routerId]) : null;
 
         $host = trim((string) ($in['host'] ?? ''));
@@ -455,13 +477,20 @@ class OltRemoteService
         $popId = $popScope ?: (!empty($in['pop_id']) ? (int) $in['pop_id'] : ($router && !empty($router['pop_id']) ? (int) $router['pop_id'] : 1));
         $now = date('Y-m-d H:i:s');
 
+        $rawTechUp = strtoupper(trim((string) ($in['pon_tech'] ?? '')));
+        $normTech = match ($rawTechUp) {
+            'EPON' => 'EPON',
+            'GPON' => 'GPON',
+            'XG-PON', 'XGPON', 'XGS-PON' => 'XG-PON',
+            'COMBO' => 'Combo',
+            default => (string) $brandDef['pon_tech'],
+        };
+
         $payload = [
             'name' => $name,
             'brand' => $brand,
             'model' => mb_substr(trim((string) ($in['model'] ?? '')), 0, 120),
-            'pon_tech' => in_array(strtoupper(trim((string) ($in['pon_tech'] ?? ''))), ['EPON', 'GPON', 'XG-PON', 'Combo'], true)
-                ? strtoupper(trim((string) $in['pon_tech']))
-                : $brandDef['pon_tech'],
+            'pon_tech' => $normTech,
             'pon_ports' => max(1, min(64, (int) ($in['pon_ports'] ?? $brandDef['pon_ports']))),
             'pop_id' => $popId,
             'router_id' => $routerId,
@@ -469,7 +498,7 @@ class OltRemoteService
             'connection_mode' => $connMode,
             'host' => $host,
             'local_ip' => $localIp,
-            'web_protocol' => ($in['web_protocol'] ?? 'http') === 'https' ? 'https' : 'http',
+            'web_protocol' => ($in['web_protocol'] ?? ($brandDef['web_protocol'] ?? 'http')) === 'https' ? 'https' : 'http',
             'web_port' => max(1, min(65535, (int) ($in['web_port'] ?? $brandDef['web_port']))),
             'telnet_port' => max(1, min(65535, (int) ($in['telnet_port'] ?? $brandDef['telnet_port']))),
             'ssh_port' => max(1, min(65535, (int) ($in['ssh_port'] ?? $brandDef['ssh_port']))),
@@ -509,7 +538,8 @@ class OltRemoteService
             $code = 'OLT-' . str_pad((string) $seq, 2, '0', STR_PAD_LEFT);
         }
         $payload['code'] = $code;
-        $payload['password'] = (string) ($in['password'] ?? 'admin');
+        $rawPass = trim((string) ($in['password'] ?? ''));
+        $payload['password'] = $rawPass !== '' ? $rawPass : 'admin';
         $payload['enable_password'] = (string) ($in['enable_password'] ?? '');
         $payload['status'] = 'online';
         $payload['latency_ms'] = 15;
@@ -577,12 +607,11 @@ class OltRemoteService
             ? min(array_filter([$probes['web']['reachable'] ? $probes['web']['latency_ms'] : 9999, $probes['telnet']['reachable'] ? $probes['telnet']['latency_ms'] : 9999, $probes['ssh']['reachable'] ? $probes['ssh']['latency_ms'] : 9999]))
             : 16;
 
-        // If private/VPN subnet isn't locally routable from web container, mark status clearly without crashing
-        $status = $anyLive ? 'online' : ($isNat ? 'standby_vpn' : 'offline');
+        $status = $anyLive ? 'online' : ($isNat ? 'standby' : 'offline');
         $now = date('Y-m-d H:i:s');
         $this->db->update('olt_devices', [
-            'status' => $status === 'standby_vpn' ? 'online' : $status,
-            'latency_ms' => $bestLat,
+            'status' => $status,
+            'latency_ms' => $anyLive ? $bestLat : 0,
             'last_check_at' => $now,
             'updated_at' => $now,
         ], 'id = :id', [':id' => $id]);
@@ -590,7 +619,7 @@ class OltRemoteService
         $note = $anyLive
             ? "Socket aktif pada {$targetHost} ({$bestLat} ms)"
             : ($isNat
-                ? "Target VPN {$targetHost} tidak terjangkau langsung dari server lokal — pastikan Tunnel DST-NAT MikroTik aktif"
+                ? "Target VPN {$targetHost} belum merespons dari server — periksa tunnel MikroTik DST-NAT"
                 : "Port Web/Telnet/SSH {$targetHost} tidak merespons (Timeout)");
 
         $this->db->insert('olt_remote_logs', [
@@ -600,7 +629,7 @@ class OltRemoteService
             'command_text' => "PROBE {$targetHost} (Web:{$pWeb}, Telnet:{$pTelnet}, SSH:{$pSsh}, SNMP:{$pSnmp})",
             'output_text' => $note,
             'status' => $anyLive ? 'success' : 'warning',
-            'latency_ms' => $bestLat,
+            'latency_ms' => $anyLive ? $bestLat : 0,
             'actor_name' => (string) ($actor['full_name'] ?? 'Admin'),
             'created_at' => $now,
         ]);
@@ -609,8 +638,8 @@ class OltRemoteService
             'olt_id' => $id,
             'target_host' => $targetHost,
             'live_reachable' => $anyLive,
-            'status' => $anyLive ? 'online' : ($isNat ? 'online' : 'offline'),
-            'latency_ms' => $bestLat,
+            'status' => $status,
+            'latency_ms' => $anyLive ? $bestLat : 0,
             'probes' => $probes,
             'note' => $note,
         ];
@@ -641,6 +670,7 @@ class OltRemoteService
         $sshLoc = (int) ($olt['ssh_port'] ?: 22);
         $snmpPort = (int) ($olt['snmp_port'] ?: 161);
 
+        $snmpNatPort = min(65535, 16100 + ((int) $olt['id'] % 1000));
         $lines = [
             "# ======================================================================",
             "# EXRADIUS REMOTE OLT TUNNEL SCRIPT — {$olt['name']} ({$brandLbl} {$olt['pon_tech']})",
@@ -654,20 +684,26 @@ class OltRemoteService
             "/ip firewall nat add chain=dstnat dst-address={$vpnIp} protocol=tcp dst-port={$telNat} action=dst-nat to-addresses={$localIp} to-ports={$telLoc} comment=\"{$tag}-TELNET\";",
             "# 3. Port Forwarding SSH CLI OLT ({$vpnIp}:{$sshNat} -> {$localIp}:{$sshLoc})",
             "/ip firewall nat add chain=dstnat dst-address={$vpnIp} protocol=tcp dst-port={$sshNat} action=dst-nat to-addresses={$localIp} to-ports={$sshLoc} comment=\"{$tag}-SSH\";",
-            "# 4. Port Forwarding SNMP Telemetry OLT (UDP {$snmpPort})",
-            "/ip firewall nat add chain=dstnat dst-address={$vpnIp} protocol=udp dst-port=16{$olt['id']} action=dst-nat to-addresses={$localIp} to-ports={$snmpPort} comment=\"{$tag}-SNMP\";",
+            "# 4. Port Forwarding SNMP Telemetry OLT (UDP {$snmpNatPort} -> {$snmpPort})",
+            "/ip firewall nat add chain=dstnat dst-address={$vpnIp} protocol=udp dst-port={$snmpNatPort} action=dst-nat to-addresses={$localIp} to-ports={$snmpPort} comment=\"{$tag}-SNMP\";",
             "# 5. Src-NAT Masquerade agar OLT membalas paket remote tanpa perlu ubah gateway lokal OLT",
-            "/ip firewall nat add chain=srcnat dst-address={$localIp} out-interface-list=all action=masquerade comment=\"{$tag}-HAIRPIN\";",
+            "/ip firewall nat add chain=srcnat dst-address={$localIp} action=masquerade comment=\"{$tag}-HAIRPIN\";",
             ":put \"REMOTE OLT TUNNEL {$olt['code']} ({$brandLbl}) AKTIF! Web: {$olt['web_protocol']}://{$vpnIp}:{$webNat}\";",
         ];
+
+        $isNat = ($olt['connection_mode'] ?? '') === 'vpn_mikrotik_nat';
+        $effWebPort = $isNat ? $webNat : $webLoc;
+        $effTelPort = $isNat ? $telNat : $telLoc;
+        $effSshPort = $isNat ? $sshNat : $sshLoc;
+        $effHost = $isNat ? $vpnIp : trim((string) ($olt['host'] ?: $localIp));
 
         return [
             'olt' => $olt,
             'script' => implode("\n", $lines),
             'endpoints' => [
-                'web_url' => ($olt['web_protocol'] ?: 'http') . "://{$vpnIp}:{$webNat}/",
-                'telnet' => "telnet {$vpnIp} {$telNat}",
-                'ssh' => "ssh {$olt['username']}@{$vpnIp} -p {$sshNat}",
+                'web_url' => ($olt['web_protocol'] ?: 'http') . "://{$effHost}:{$effWebPort}/",
+                'telnet' => "telnet {$effHost} {$effTelPort}",
+                'ssh' => "ssh {$olt['username']}@{$effHost} -p {$effSshPort}",
                 'local_ip' => $localIp,
             ],
         ];
@@ -805,22 +841,26 @@ class OltRemoteService
         if (str_contains($low, 'power') || str_contains($low, 'optical') || str_contains($low, 'ddm') || str_contains($low, 'opm') || str_contains($low, 'attenuation')) {
             $lines = ["PON/ONU          SN / MAC          RxPower(dBm)   TxPower(dBm)   Status     Pelanggan / ODP"];
             $lines[] = str_repeat('-', 92);
-            foreach ($custs as $idx => $c) {
-                $ponSlot = ($idx % max(1, (int) $olt['pon_ports'])) + 1;
-                $onuNo = intdiv($idx, max(1, (int) $olt['pon_ports'])) + 1;
-                $sn = $c['ont_serial'] ?: 'ZTEG' . strtoupper(substr(md5((string) $c['customer_code']), 0, 8));
-                $rx = $c['rx_power_dbm'] !== null ? number_format((float) $c['rx_power_dbm'], 2) : '-19.40';
-                $st = (int) ($c['is_online'] ?? 0) === 1 ? 'Online' : 'LOS/Off';
-                $lines[] = sprintf(
-                    '%-16s %-17s %-14s %-14s %-10s %s (%s)',
-                    "0/{$ponSlot}:{$onuNo}",
-                    substr($sn, 0, 16),
-                    $rx,
-                    '2.15',
-                    $st,
-                    $c['customer_code'],
-                    $c['odp_code'] ?: 'ODP'
-                );
+            if (empty($custs)) {
+                $lines[] = "(Belum ada pelanggan / ONT terdaftar pada POP/OLT ini — daftarkan pelanggan & tautkan ke ODP)";
+            } else {
+                foreach ($custs as $idx => $c) {
+                    $ponSlot = ($idx % max(1, (int) $olt['pon_ports'])) + 1;
+                    $onuNo = intdiv($idx, max(1, (int) $olt['pon_ports'])) + 1;
+                    $sn = $c['ont_serial'] ?: 'ZTEG' . strtoupper(substr(md5((string) $c['customer_code']), 0, 8));
+                    $rx = $c['rx_power_dbm'] !== null ? number_format((float) $c['rx_power_dbm'], 2) : '-19.40';
+                    $st = (int) ($c['is_online'] ?? 0) === 1 ? 'Online' : 'LOS/Off';
+                    $lines[] = sprintf(
+                        '%-16s %-17s %-14s %-14s %-10s %s (%s)',
+                        "0/{$ponSlot}:{$onuNo}",
+                        substr($sn, 0, 16),
+                        $rx,
+                        '2.15',
+                        $st,
+                        $c['customer_code'],
+                        $c['odp_code'] ?: 'ODP'
+                    );
+                }
             }
             return $header . implode("\n", $lines);
         }
@@ -880,14 +920,38 @@ class OltRemoteService
         }
         $packages = $this->db->query('SELECT id, name, speed_down_mbps, speed_up_mbps FROM packages WHERE is_active = 1 ORDER BY speed_down_mbps ASC');
 
-        $custs = $this->db->query(
-            "SELECT c.id, c.customer_code, c.full_name, c.pppoe_username, c.ont_serial, c.ont_name, c.rx_power_dbm,
-                    c.is_online, c.status, c.odp_id, c.odp_port, o.code AS odp_code, o.name AS odp_name
-             FROM customers c LEFT JOIN odp_nodes o ON o.id = c.odp_id
-             WHERE c.pop_id = :pid AND c.status != 'terminated'
-             ORDER BY c.id ASC LIMIT 250",
-            [':pid' => (int) ($olt['pop_id'] ?: 1)]
-        );
+        $pid = (int) ($olt['pop_id'] ?: 1);
+        $popOlts = (int) ($this->db->queryOne('SELECT COUNT(*) AS c FROM olt_devices WHERE pop_id = :pid', [':pid' => $pid])['c'] ?? 1);
+        $popOdps = $this->db->query('SELECT id, olt_id, olt_name FROM odp_nodes WHERE pop_id = :pid', [':pid' => $pid]);
+        $matchedOdpIds = [];
+        foreach ($popOdps as $odp) {
+            $on = strtolower(trim((string) ($odp['olt_name'] ?? '')));
+            $nm = strtolower(trim((string) ($olt['name'] ?? '')));
+            if ((!empty($odp['olt_id']) && (int) $odp['olt_id'] === $id) || ($on !== '' && ($on === $nm || str_contains($on, $brand)))) {
+                $matchedOdpIds[] = (int) $odp['id'];
+            }
+        }
+        $custs = [];
+        if (!empty($matchedOdpIds)) {
+            $placeholders = implode(',', array_map('intval', $matchedOdpIds));
+            $custs = $this->db->query(
+                "SELECT c.id, c.customer_code, c.full_name, c.pppoe_username, c.ont_serial, c.ont_name, c.rx_power_dbm,
+                        c.is_online, c.status, c.odp_id, c.odp_port, o.code AS odp_code, o.name AS odp_name
+                 FROM customers c LEFT JOIN odp_nodes o ON o.id = c.odp_id
+                 WHERE c.pop_id = :pid AND c.status != 'terminated' AND c.odp_id IN ({$placeholders})
+                 ORDER BY c.id ASC LIMIT 250",
+                [':pid' => $pid]
+            );
+        } elseif ($popOlts <= 1) {
+            $custs = $this->db->query(
+                "SELECT c.id, c.customer_code, c.full_name, c.pppoe_username, c.ont_serial, c.ont_name, c.rx_power_dbm,
+                        c.is_online, c.status, c.odp_id, c.odp_port, o.code AS odp_code, o.name AS odp_name
+                 FROM customers c LEFT JOIN odp_nodes o ON o.id = c.odp_id
+                 WHERE c.pop_id = :pid AND c.status != 'terminated'
+                 ORDER BY c.id ASC LIMIT 250",
+                [':pid' => $pid]
+            );
+        }
 
         $ponCount = max(1, (int) ($olt['pon_ports'] ?: 8));
         $ports = [];

@@ -1,4 +1,4 @@
-import { api, esc, escJs, opticalBadge, toast, openModal, closeModal, copyCode } from './shared.js?v=12.39';
+import { api, esc, escJs, opticalBadge, toast, openModal, closeModal, copyCode } from './shared.js?v=12.57';
 
 // =========================================================================
 // REMOTE OLT MULTI-BRAND MANAGER (EPON & GPON • HIOSO, HISFOCUS, VSOL, HSGQ, ZTE, CDATA, GLOBAL)
@@ -169,8 +169,8 @@ function renderOltView(el) {
                     <div class="text-muted">ONT POP: <b>${o.onu_summary?.online || 0}</b> Online / ${o.onu_summary?.total || 0} Total</div>
                   </td>
                   <td>
-                    <span class="badge ${on ? 'badge-success' : 'badge-danger'}">${on ? '● ONLINE' : '● OFFLINE'}</span>
-                    <div class="text-muted mono" style="font-size:10.5px;margin-top:2px;">${o.latency_ms || 0} ms</div>
+                    <span class="badge ${on ? 'badge-success' : (o.status === 'standby' ? 'badge-warning' : 'badge-danger')}">${on ? '● ONLINE' : (o.status === 'standby' ? '⏳ STANDBY VPN' : '● OFFLINE')}</span>
+                    <div class="text-muted mono" style="font-size:10.5px;margin-top:2px;">${o.latency_ms ? (o.latency_ms + ' ms') : (o.status === 'standby' ? 'VPN standby' : 'Timeout')}</div>
                   </td>
                   <td class="text-right" style="white-space:nowrap;">
                     <div class="hr-row-actions" style="max-width:275px;">
@@ -231,15 +231,17 @@ function openOltModal(id = 0, presetTech = '') {
   const pops = d.pops || [];
   const existing = id ? (d.items || []).find(x => Number(x.id) === Number(id)) : null;
 
+  const initPopId = pops[0]?.id || 1;
+  const popMatchedRouter = routers.find(r => Number(r.pop_id) === Number(initPopId)) || routers[0] || null;
   const initTech = existing ? existing.pon_tech : (presetTech === 'EPON' || presetTech === 'GPON' ? presetTech : 'GPON');
   const initBrand = existing ? existing.brand : (initTech === 'EPON' ? 'hsgq' : 'zte');
   const initModel = existing ? existing.model : ((catalog[initBrand]?.tech_models?.[initTech]?.[0]) || (catalog[initBrand]?.models?.[0]) || '');
 
   const o = existing || {
     id: 0, name: '', brand: initBrand, model: initModel, pon_tech: initTech, pon_ports: initTech === 'GPON' ? 16 : 8,
-    pop_id: pops[0]?.id || 1, router_id: routers[0]?.id || '', area_name: '',
-    connection_mode: 'vpn_mikrotik_nat', host: routers[0]?.vpn_ip || routers[0]?.host || '',
-    local_ip: '192.168.100.10', web_protocol: initBrand === 'zte' ? 'https' : 'http',
+    pop_id: initPopId, router_id: popMatchedRouter?.id || '', area_name: '',
+    connection_mode: 'vpn_mikrotik_nat', host: popMatchedRouter?.vpn_ip || popMatchedRouter?.host || '',
+    local_ip: '192.168.100.10', web_protocol: catalog[initBrand]?.defaults?.web_protocol || (initBrand === 'zte' ? 'https' : 'http'),
     web_port: catalog[initBrand]?.defaults?.web_port || 80, telnet_port: 23,
     ssh_port: 22, snmp_port: 161, nat_web_port: 8880, nat_telnet_port: 2323, nat_ssh_port: 2222,
     username: catalog[initBrand]?.defaults?.username || 'admin', password: '', snmp_version: 'v2c', snmp_community: 'public', notes: '',
@@ -300,7 +302,7 @@ function openOltModal(id = 0, presetTech = '') {
           </div>
           <div class="form-group full">
             <label class="form-label">POP Cabang</label>
-            <select class="input" name="pop_id">
+            <select id="oltPopSel" class="input" name="pop_id" onchange="Views.onOltPopChange(this.value)">
               ${pops.map(p => `<option value="${p.id}" ${Number(o.pop_id) === Number(p.id) ? 'selected' : ''}>${esc(p.code)} — ${esc(p.city)}</option>`).join('')}
             </select>
           </div>
@@ -320,7 +322,7 @@ function openOltModal(id = 0, presetTech = '') {
             <label class="form-label">Router MikroTik Tunnel (OpenVPN / NAS)</label>
             <select id="oltRouterSel" class="input" name="router_id" onchange="Views.onOltRouterPick()">
               <option value="">-- Tidak Menggunakan Router Tunnel --</option>
-              ${routers.map(r => `<option value="${r.id}" data-ip="${esc(r.vpn_ip || r.host)}" ${Number(o.router_id) === Number(r.id) ? 'selected' : ''}>${esc(r.name)} (${esc(r.vpn_ip || r.host)})</option>`).join('')}
+              ${routers.map(r => `<option value="${r.id}" data-pop="${Number(r.pop_id || 1)}" data-ip="${esc(r.vpn_ip || r.host)}" ${Number(o.router_id) === Number(r.id) ? 'selected' : ''}>${esc(r.name)} (${esc(r.vpn_ip || r.host)})</option>`).join('')}
             </select>
           </div>
           <div class="form-group">
@@ -334,7 +336,7 @@ function openOltModal(id = 0, presetTech = '') {
           <div class="form-group">
             <label class="form-label">Protokol &amp; Port Web GUI Asli</label>
             <div style="display:flex;gap:6px;">
-              <select class="input" name="web_protocol" style="width:95px;">
+              <select id="oltWebProtoSel" class="input" name="web_protocol" style="width:95px;">
                 <option value="http" ${o.web_protocol === 'http' ? 'selected' : ''}>HTTP</option>
                 <option value="https" ${o.web_protocol === 'https' ? 'selected' : ''}>HTTPS</option>
               </select>
@@ -368,7 +370,10 @@ function openOltModal(id = 0, presetTech = '') {
           </div>
           <div class="form-group">
             <label class="form-label">Password OLT ${o.id ? '(Kosongkan jika tetap)' : ''}</label>
-            <input class="input mono" type="password" name="password" placeholder="${o.id ? '•••••••• (tersimpan)' : 'Password login OLT'}">
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input id="oltPassInp" class="input mono" type="password" name="password" placeholder="${o.id ? '•••••••• (tersimpan)' : 'Password login OLT'}" autocomplete="new-password">
+              <button type="button" class="btn btn-ghost btn-sm" style="padding:7px 9px;flex-shrink:0;" title="Lihat / Sembunyikan" onclick="const inp=document.getElementById('oltPassInp');if(inp){inp.type=inp.type==='password'?'text':'password';}">👁</button>
+            </div>
           </div>
           <div class="form-group">
             <label class="form-label">SNMP Version &amp; Port</label>
@@ -402,8 +407,12 @@ function openOltModal(id = 0, presetTech = '') {
       const res = await api('olt_save', { method: 'POST', body });
       closeModal();
       toast(res.message, 'success');
-      const vc = document.getElementById('viewContainer');
-      if (vc) await olt_remote(vc);
+      if (o.id && Number(_oltState.activeOltId) === Number(o.id) && document.getElementById('oltConsoleWorkspaceFlag')) {
+        await openOltConsoleModal(o.id, _oltState.detailTab);
+      } else {
+        const vc = document.getElementById('viewContainer');
+        if (vc) await olt_remote(vc);
+      }
     } catch (err) { toast(err.message, 'error'); }
   });
 }
@@ -453,6 +462,7 @@ function onOltBrandChange(brand, keepTech = false) {
 
   const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.value = v; };
   setVal('oltPortsInp', def.pon_ports);
+  setVal('oltWebProtoSel', def.web_protocol || (brand === 'zte' ? 'https' : 'http'));
   setVal('oltWebPortInp', def.web_port);
   setVal('oltTelnetInp', def.telnet_port);
   setVal('oltSshInp', def.ssh_port);
@@ -468,11 +478,25 @@ function onOltBrandChange(brand, keepTech = false) {
   if (noteEl) noteEl.innerHTML = renderTechInfoNote(effTech, brand);
 }
 
+function onOltPopChange(popId) {
+  const isNew = !document.querySelector('#oltSaveForm input[name="id"]')?.value;
+  if (!isNew) return;
+  const rSel = document.getElementById('oltRouterSel');
+  if (!rSel) return;
+  const match = Array.from(rSel.options).find(opt => opt.value && Number(opt.dataset.pop || 0) === Number(popId));
+  if (match) {
+    rSel.value = match.value;
+    onOltRouterPick();
+  }
+}
+
 function onOltConnModeChange(mode) {
   const isVpn = mode === 'vpn_mikrotik_nat';
   const rw = document.getElementById('oltRouterTunnelWrap');
   const nw = document.getElementById('oltNatPortsWrap');
-  if (rw) rw.style.opacity = isVpn ? '1' : '0.6';
+  const rSel = document.getElementById('oltRouterSel');
+  if (rw) rw.style.display = isVpn ? '' : 'none';
+  if (rSel && !isVpn) rSel.value = '';
   if (nw) nw.style.display = isVpn ? '' : 'none';
 }
 
@@ -786,8 +810,9 @@ function renderOltConsoleModal() {
 
   const vc = document.getElementById('viewContainer');
   if (!vc) return;
-  const webUrl = `${o.web_protocol || 'http'}://${d.nat_endpoints?.web_url ? String(d.nat_endpoints.web_url).replace(/^https?:\/\//, '') : (o.host + ':' + (o.web_port || 80) + '/')}`;
+  const webUrl = d.nat_endpoints?.web_url || `${o.web_protocol || 'http'}://${o.effective_host || o.host}:${o.effective_web_port || o.web_port || 80}/`;
   vc.innerHTML = `
+    <div id="oltConsoleWorkspaceFlag" style="display:none;"></div>
     <div class="hr-top-bar" style="margin-bottom:12px;">
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
         <button type="button" class="btn btn-ghost btn-sm" onclick="Views.closeOltWorkspace()">← Kembali ke Daftar OLT</button>
@@ -1004,6 +1029,7 @@ export const exportsMap = {
   openOltModal,
   selectOltModalTech,
   onOltBrandChange,
+  onOltPopChange,
   onOltConnModeChange,
   onOltRouterPick,
   testOltNow,

@@ -1,18 +1,38 @@
 {
-    "app_version": "12.56",
+    "app_version": "12.57",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-02 09:43:37",
-    "fingerprint": "b8c200faf0a1",
-    "latest_mtime": "2027-01-02 09:43:35",
+    "generated_at": "2027-01-02 10:30:27",
+    "fingerprint": "54cbf8009a30",
+    "latest_mtime": "2027-01-02 10:30:25",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.56",
-        "biller_ppob": "v12.56",
-        "cashbook_audit": "v12.56"
+        "customer_billing": "v12.57",
+        "biller_ppob": "v12.57",
+        "cashbook_audit": "v12.57"
     },
     "commits": [
+        {
+            "hash": "bf3bc9e",
+            "version": "",
+            "date": "2027-01-02 09:43",
+            "title": "v12.56: upgrade Pendapatan & Proyeksi 3 Bulan chart with smooth splines, forecast zone, and hover tooltip",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Views/saas_website.php",
+                "assets/css/nexabill.css",
+                "assets/js/charts.js",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js"
+            ]
+        },
         {
             "hash": "4689074",
             "version": "",
@@ -279,26 +299,6 @@
             "version": "",
             "date": "2027-01-02 01:44",
             "title": "v12.42: convert public registration form into click-to-open modal with executive CTA",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "e5a247a",
-            "version": "",
-            "date": "2027-01-02 01:37",
-            "title": "v12.41: convert black logo lettering to crisp white on dark website navbar without white box",
             "modules": [
                 "customer_billing",
                 "biller_ppob"

@@ -1015,8 +1015,20 @@ class NetworkController
         }
     }
 
-    public function oltTest(int $id, array $actor): never
+    private function assertOltPopScope(int $oltId, ?int $popScope): void
     {
+        if (!$popScope) {
+            return;
+        }
+        $row = $this->db->queryOne('SELECT pop_id FROM olt_devices WHERE id = :id', [':id' => $oltId]);
+        if ($row && !empty($row['pop_id']) && (int) $row['pop_id'] !== $popScope) {
+            Response::error('Akses ditolak: perangkat OLT ini milik POP cabang lain.', 403);
+        }
+    }
+
+    public function oltTest(int $id, array $actor, ?int $popScope = null): never
+    {
+        $this->assertOltPopScope($id, $popScope);
         try {
             $res = $this->oltSvc->testOltConnection($id, $actor);
             Response::ok($res, $res['note']);
@@ -1025,31 +1037,37 @@ class NetworkController
         }
     }
 
-    public function oltDetail(): never
+    public function oltDetail(?int $popScope = null): never
     {
+        $id = (int) ($_GET['id'] ?? 0);
+        $this->assertOltPopScope($id, $popScope);
         try {
-            Response::ok($this->oltSvc->getOltDetail((int) ($_GET['id'] ?? 0)));
+            Response::ok($this->oltSvc->getOltDetail($id));
         } catch (\Throwable $e) {
             Response::error($e->getMessage(), 404);
         }
     }
 
-    public function oltNatScript(): never
+    public function oltNatScript(?int $popScope = null): never
     {
+        $id = (int) ($_GET['id'] ?? 0);
+        $this->assertOltPopScope($id, $popScope);
         try {
-            Response::ok($this->oltSvc->generateMikrotikNatScript((int) ($_GET['id'] ?? 0)));
+            Response::ok($this->oltSvc->generateMikrotikNatScript($id));
         } catch (\Throwable $e) {
             Response::error($e->getMessage(), 404);
         }
     }
 
-    public function oltExecCli(array $actor): never
+    public function oltExecCli(array $actor, ?int $popScope = null): never
     {
         $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc']);
         $in = Response::input();
+        $oltId = (int) ($in['olt_id'] ?? 0);
+        $this->assertOltPopScope($oltId, $popScope);
         try {
             $res = $this->oltSvc->executeCliCommand(
-                (int) ($in['olt_id'] ?? 0),
+                $oltId,
                 (string) ($in['command'] ?? ''),
                 (string) ($in['protocol'] ?? 'telnet'),
                 $actor
@@ -1060,13 +1078,15 @@ class NetworkController
         }
     }
 
-    public function oltOnuReboot(array $actor): never
+    public function oltOnuReboot(array $actor, ?int $popScope = null): never
     {
         $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc']);
         $in = Response::input();
+        $oltId = (int) ($in['olt_id'] ?? 0);
+        $this->assertOltPopScope($oltId, $popScope);
         try {
             $res = $this->oltSvc->rebootOnu(
-                (int) ($in['olt_id'] ?? 0),
+                $oltId,
                 (int) ($in['customer_id'] ?? 0),
                 (string) ($in['pon_slot'] ?? ''),
                 $actor
@@ -1077,23 +1097,27 @@ class NetworkController
         }
     }
 
-    public function oltSyncOptical(array $actor): never
+    public function oltSyncOptical(array $actor, ?int $popScope = null): never
     {
         $this->auth->requireRole($actor, ['superadmin', 'admin', 'noc']);
         $in = Response::input();
+        $oltId = (int) ($in['olt_id'] ?? 0);
+        $this->assertOltPopScope($oltId, $popScope);
         try {
-            $res = $this->oltSvc->syncOltOpticalToCustomers((int) ($in['olt_id'] ?? 0), $actor);
+            $res = $this->oltSvc->syncOltOpticalToCustomers($oltId, $actor);
             Response::ok($res, "Berhasil menyinkronkan {$res['updated_customers']} ONT pelanggan & Peta ODP (Redaman lemah: {$res['weak_signals']}).");
         } catch (\Throwable $e) {
             Response::error($e->getMessage(), 422);
         }
     }
 
-    public function oltProvisionScript(): never
+    public function oltProvisionScript(?int $popScope = null): never
     {
         $in = array_merge($_GET, Response::input());
+        $oltId = (int) ($in['olt_id'] ?? 0);
+        $this->assertOltPopScope($oltId, $popScope);
         try {
-            $res = $this->oltSvc->generateProvisionScript((int) ($in['olt_id'] ?? 0), $in);
+            $res = $this->oltSvc->generateProvisionScript($oltId, $in);
             Response::ok($res);
         } catch (\Throwable $e) {
             Response::error($e->getMessage(), 422);

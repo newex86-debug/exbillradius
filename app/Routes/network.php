@@ -38,14 +38,14 @@ return static function (Router $router): void {
     $router->authRoute('olt_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->oltsOverview($popScope));
     $router->authRoute('olt_save', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->oltSave($actor, $popScope));
     $router->authRoute('olt_delete', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->oltDelete(Router::idParam(), $actor, $popScope));
-    $router->authRoute('olt_test', fn (Container $c, array $actor) => $c->get('netCtrl')->oltTest(Router::idParam(), $actor));
-    $router->authRoute('olt_detail', fn (Container $c) => $c->get('netCtrl')->oltDetail());
-    $router->authRoute('olt_nat_script', fn (Container $c) => $c->get('netCtrl')->oltNatScript());
-    $router->authRoute('olt_exec_cli', fn (Container $c, array $actor) => $c->get('netCtrl')->oltExecCli($actor));
-    $router->authRoute('olt_onu_reboot', fn (Container $c, array $actor) => $c->get('netCtrl')->oltOnuReboot($actor));
+    $router->authRoute('olt_test', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->oltTest(Router::idParam(), $actor, $popScope));
+    $router->authRoute('olt_detail', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->oltDetail($popScope));
+    $router->authRoute('olt_nat_script', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->oltNatScript($popScope));
+    $router->authRoute('olt_exec_cli', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->oltExecCli($actor, $popScope));
+    $router->authRoute('olt_onu_reboot', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->oltOnuReboot($actor, $popScope));
     $router->authRoute('olt_onu_update_customer', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->oltOnuUpdateCustomer($actor, $popScope));
-    $router->authRoute('olt_sync_optical', fn (Container $c, array $actor) => $c->get('netCtrl')->oltSyncOptical($actor));
-    $router->authRoute('olt_provision_script', fn (Container $c) => $c->get('netCtrl')->oltProvisionScript());
+    $router->authRoute('olt_sync_optical', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->oltSyncOptical($actor, $popScope));
+    $router->authRoute('olt_provision_script', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->oltProvisionScript($popScope));
 
     // FTTH ODP Map, Radar Tikor & Tickets
     $router->authRoute('odps', fn (Container $c, array $actor, ?int $popScope) => $c->get('netCtrl')->listOdps($popScope));
