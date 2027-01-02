@@ -211,7 +211,7 @@ class RouterManagementService
         }
 
         $saved = $this->db->queryOne('SELECT * FROM routers WHERE id = :id', [':id' => $id]);
-        $nasId = $this->radius->syncNasFromRouter($saved, !empty($in['nas_secret']) ? trim((string) $in['nas_secret']) : null, (int) ($in['coa_port'] ?? 3799));
+        $nasId = $this->radius->syncNasFromRouter($saved, !empty($in['nas_secret']) ? trim((string) $in['nas_secret']) : null, isset($in['coa_port']) ? (int) $in['coa_port'] : null);
         return ['id' => $id, 'nas_id' => $nasId, 'router' => $saved];
     }
 

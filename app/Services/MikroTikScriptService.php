@@ -16,7 +16,7 @@ final class MikroTikScriptService
 {
     public const DEFAULT_KEY = 'auto';
 
-    /** @var array<string, array{major:int,group:string,label:string,short:string,regex:string,wireguard:bool,sstp_modern:bool,sstp_cert_addr:bool,ovpn_modern:bool,l2tp:bool,note:string}> */
+    /** @var array<string, array{major:int,group:string,label:string,short:string,regex:string,wireguard:bool,note:string}> */
     public const VERSION_META = [
         'auto' => [
             'major' => 0,
@@ -25,24 +25,16 @@ final class MikroTikScriptService
             'short' => 'Auto v6/v7',
             'regex' => '',
             'wireguard' => true,
-            'sstp_modern' => true,
-            'sstp_cert_addr' => true,
-            'ovpn_modern' => true,
-            'l2tp' => true,
-            'note' => 'Cerdas mendeteksi versi RouterOS langsung di router (/system resource get version) saat script di-paste: cocok untuk semua ROS v6.x maupun v7.0–7.25+.',
+            'note' => 'Mendeteksi RouterOS 6.40+ atau 7.x langsung saat script dijalankan.',
         ],
         'v7_16_plus' => [
             'major' => 7,
             'group' => 'Seri RouterOS v7',
             'label' => 'RouterOS v7.15+ – v7.25+ (Message-Authenticator + Syntax Baru)',
             'short' => 'ROS 7.15+',
-            'regex' => '^7[.](1[5-9]|[2-9][0-9])([^0-9]|$)',
+            'regex' => '^7[.](1[5-9]|[2-9][0-9]|[1-9][0-9][0-9]+)([^0-9]|$)',
             'wireguard' => true,
-            'sstp_modern' => true,
-            'sstp_cert_addr' => true,
-            'ovpn_modern' => true,
-            'l2tp' => true,
-            'note' => 'Optimal untuk RouterOS 7.15+ s/d 7.25+ dengan WireGuard, OpenVPN TCP SHA256/AES, & Message-Authenticator.',
+            'note' => 'Mendukung WireGuard dan verifikasi RADIUS Message-Authenticator pada RouterOS 7.15+.',
         ],
         'v7_13_14' => [
             'major' => 7,
@@ -51,10 +43,6 @@ final class MikroTikScriptService
             'short' => 'ROS 7.13–14',
             'regex' => '^7[.]1[34]([^0-9]|$)',
             'wireguard' => true,
-            'sstp_modern' => true,
-            'sstp_cert_addr' => true,
-            'ovpn_modern' => true,
-            'l2tp' => true,
             'note' => 'Cocok untuk RouterOS 7.13 – 7.14.x dengan dukungan WireGuard, SSTP & OpenVPN v7.',
         ],
         'v7_7_12' => [
@@ -64,36 +52,24 @@ final class MikroTikScriptService
             'short' => 'ROS 7.7–12',
             'regex' => '^7[.]([7-9]|1[0-2])([^0-9]|$)',
             'wireguard' => true,
-            'sstp_modern' => true,
-            'sstp_cert_addr' => true,
-            'ovpn_modern' => true,
-            'l2tp' => true,
             'note' => 'Cocok untuk RouterOS 7.7 s/d 7.12.x termasuk fallback SSTP/OpenVPN.',
         ],
         'v7_1_6' => [
             'major' => 7,
             'group' => 'Seri RouterOS v7',
-            'label' => 'RouterOS v7.1 – v7.6.x (v7 Awal)',
-            'short' => 'ROS 7.1–7.6',
+            'label' => 'RouterOS v7.0 – v7.6.x (v7 Awal)',
+            'short' => 'ROS 7.0–7.6',
             'regex' => '^7[.][0-6]([^0-9]|$)',
             'wireguard' => true,
-            'sstp_modern' => true,
-            'sstp_cert_addr' => true,
-            'ovpn_modern' => false,
-            'l2tp' => true,
-            'note' => 'Mendukung RouterOS 7.0 – 7.6.x awal: WireGuard aktif, OpenVPN memakai cipher kompatibel SHA1/AES128-CBC.',
+            'note' => 'Mendukung WireGuard, SSTP, dan OpenVPN TCP pada RouterOS 7.0 – 7.6.x.',
         ],
         'v6_49_18_plus' => [
             'major' => 6,
             'group' => 'Seri RouterOS v6',
             'label' => 'RouterOS v6.49.18+ (v6 Terakhir)',
             'short' => 'ROS 6.49.18+',
-            'regex' => '^6[.]49[.](1[89]|[2-9][0-9])([^0-9]|$)',
+            'regex' => '^6[.](49[.](1[89]|[2-9][0-9]|[1-9][0-9][0-9]+)|[5-9][0-9])([^0-9]|$)',
             'wireguard' => false,
-            'sstp_modern' => false,
-            'sstp_cert_addr' => true,
-            'ovpn_modern' => false,
-            'l2tp' => true,
             'note' => 'RouterOS v6 terbaru. Untuk VPN gunakan OpenVPN, SSTP, atau L2TP (tanpa WireGuard).',
         ],
         'v6_49_x' => [
@@ -101,12 +77,8 @@ final class MikroTikScriptService
             'group' => 'Seri RouterOS v6',
             'label' => 'RouterOS v6.49 – v6.49.17 (Long-Term)',
             'short' => 'ROS 6.49.x',
-            'regex' => '^6[.]49([.]([0-9]|1[0-7]))?([^0-9]|$)',
+            'regex' => '^6[.]49([.]([0-9]|1[0-7])([^0-9]|$)|([^0-9.]|$))',
             'wireguard' => false,
-            'sstp_modern' => false,
-            'sstp_cert_addr' => true,
-            'ovpn_modern' => false,
-            'l2tp' => true,
             'note' => 'Cocok untuk RB750Gr3/CCR1009/RB1100 pada cabang Long-Term 6.49.x.',
         ],
         'v6_45_48' => [
@@ -116,10 +88,6 @@ final class MikroTikScriptService
             'short' => 'ROS 6.45–48',
             'regex' => '^6[.]4[5-8]([^0-9]|$)',
             'wireguard' => false,
-            'sstp_modern' => false,
-            'sstp_cert_addr' => true,
-            'ovpn_modern' => false,
-            'l2tp' => true,
             'note' => 'Cocok untuk router lapangan populer seperti 6.45.9, 6.47.10, dan 6.48.6.',
         ],
         'v6_40_44' => [
@@ -129,10 +97,6 @@ final class MikroTikScriptService
             'short' => 'ROS 6.40–44',
             'regex' => '^6[.]4[0-4]([^0-9]|$)',
             'wireguard' => false,
-            'sstp_modern' => false,
-            'sstp_cert_addr' => false,
-            'ovpn_modern' => false,
-            'l2tp' => true,
             'note' => 'Kompatibel RouterOS 6.40 – 6.44.x dengan parameter OpenVPN/SSTP legacy.',
         ],
     ];
@@ -199,7 +163,7 @@ final class MikroTikScriptService
 
     public static function detectFromVersionString(string $raw): string
     {
-        if (!preg_match('/(?:RouterOS\s+)?(6|7)\.(\d+)(?:\.(\d+))?/i', $raw, $m)) {
+        if (!preg_match('/\b([67])\.(\d+)(?:\.(\d+))?/', $raw, $m)) {
             return '';
         }
         $maj = (int) $m[1];
@@ -212,9 +176,9 @@ final class MikroTikScriptService
             if ($min >= 7) return 'v7_7_12';
             return 'v7_1_6';
         }
-        if ($min >= 49) return ($patch >= 18) ? 'v6_49_18_plus' : 'v6_49_x';
+        if ($min >= 49) return ($min > 49 || $patch >= 18) ? 'v6_49_18_plus' : 'v6_49_x';
         if ($min >= 45) return 'v6_45_48';
-        return 'v6_40_44';
+        return $min >= 40 ? 'v6_40_44' : '';
     }
 
     public static function versionCatalog(): array
@@ -263,7 +227,7 @@ final class MikroTikScriptService
         $rawWan = (string) ($opts['wan_mode'] ?? ($router['wan_mode'] ?? 'single'));
         $wanMode = isset(self::MULTI_WAN_MODES[$rawWan]) ? $rawWan : 'single';
         $rawSnip = (string) ($opts['snippet_mode'] ?? 'full');
-        $snippet = in_array($rawSnip, ['full', 'isolir', 'snmp', 'nat_ont', 'vpn_failover', 'multi_wan', 'force'], true) ? $rawSnip : 'full';
+        $snippet = in_array($rawSnip, ['full', 'radius', 'isolir', 'snmp', 'nat_ont', 'vpn_failover', 'multi_wan', 'force'], true) ? $rawSnip : 'full';
         $force = !empty($opts['force']) || $snippet === 'force';
         $snmpEnabled = !array_key_exists('snmp_enabled', $opts) || !empty($opts['snmp_enabled']);
         $snmpIface = $this->sanitizeToken((string) ($opts['snmp_interface'] ?? ''));
@@ -302,9 +266,8 @@ final class MikroTikScriptService
                 ? $vpsOverride
                 : (trim((string) ($config['public_ip'] ?? $config['active_server_ip'] ?? '157.66.140.29')) ?: '157.66.140.29');
         }
-        $source = $vpn
-            ? (string) ($router['vpn_ip'] ?? $router['nasname'] ?? $router['host'] ?? '')
-            : (string) ($router['public_ip'] ?? $router['nasname'] ?? $router['host'] ?? '');
+        $source = trim((string) ($router['nasname'] ?? ''))
+            ?: (trim((string) ($router[$vpn ? 'vpn_ip' : 'public_ip'] ?? '')) ?: trim((string) ($router['host'] ?? '')));
         $id = (int) ($router['id'] ?? 0);
         $name = preg_replace('/[\r\n\x00-\x1f]/', ' ', (string) ($router['name'] ?? ($router['shortname'] ?? 'EXRADIUS-ROUTER')));
         $slug = strtolower(preg_replace('/[^a-zA-Z0-9]+/', '-', $name) ?: 'router');
@@ -314,7 +277,7 @@ final class MikroTikScriptService
         $apiPort = (int) ($router['api_port'] ?? 8728) ?: 8728;
         $authPort = (int) ($config['auth_port'] ?? 1812);
         $acctPort = (int) ($config['acct_port'] ?? 1813);
-        $coaPort = (int) ($config['coa_port'] ?? ($router['coa_port'] ?? 3799)) ?: 3799;
+        $coaPort = (int) ($router['coa_port'] ?? 0) ?: ((int) ($config['coa_port'] ?? 3799) ?: 3799);
 
         $isolirPool = trim((string) ($config['isolir_pool'] ?? 'POOL-ISOLIR')) ?: 'POOL-ISOLIR';
         $isolirRate = trim((string) ($config['isolir_rate'] ?? '128k/128k')) ?: '128k/128k';
@@ -342,13 +305,6 @@ final class MikroTikScriptService
             'filename' => $filename,
             'import_cmd' => "/import file-name={$filename}",
         ];
-
-        if ($vpn && $protocol === 'wireguard' && !$meta['wireguard']) {
-            return $basePayload + [
-                'script' => "# Tidak tersedia: WireGuard memerlukan RouterOS v7+.\n# Pilih seri RouterOS v7 atau gunakan SSTP/OpenVPN/L2TP.",
-                'notice' => "WireGuard hanya tersedia di RouterOS v7+. Untuk {$meta['short']}, pilih SSTP, OpenVPN, atau L2TP.",
-            ];
-        }
 
         if ($snippet === 'nat_ont') {
             $script = $this->renderStandaloneHeader($name, $label, 'REMOTE ONT SAFE NAT')
@@ -386,26 +342,55 @@ final class MikroTikScriptService
             return $basePayload + ['script' => $script, 'notice' => 'Script tunnel VPN & Scheduler Watchdog Failover siap dijalankan secara independen.'];
         }
 
-        // ==================== FULL ENTERPRISE ENTERPRISE SCRIPT ====================
-        $units = [];
-        $units[] = '### PREFLIGHT SYSTEM, ONT GUARD & SNMPv3 ###';
-        $units[] = ':local exVersion [/system resource get version];';
-        $units[] = ':local exIsV7 ($exVersion ~ "^7[.]");';
-        if ($meta['regex'] !== '') {
-            $units[] = ':if (!($exVersion ~ ' . $this->literal($meta['regex']) . ')) do={ :put ("PERINGATAN: Script dibuat untuk ' . str_replace('"', '', $meta['short']) . ', router terdeteksi " . $exVersion) };';
-        }
-        foreach ($this->buildSnmpPreflightUnits($snmpIface, $snmpEnabled, $major) as $su) {
-            $units[] = $su;
-        }
-        foreach ($this->buildOntPreflightUnits() as $ou) {
-            $units[] = $ou;
+        if ($vpn) {
+            $vpnCredentialsPending = $protocol !== 'wireguard' && (
+                trim((string) ($router['vpn_account'] ?? $router['vpn_username'] ?? '')) === ''
+                || trim((string) ($router['vpn_password'] ?? '')) === ''
+            );
+            $vpnError = match (true) {
+                $protocol === 'wireguard' && !$meta['wireguard'] => 'WireGuard memerlukan RouterOS v7. Untuk RouterOS v6, pilih SSTP atau OpenVPN.',
+                !filter_var($source, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) || $source === '0.0.0.0' => 'IP NAS untuk tunnel belum valid. Simpan kembali router untuk menyiapkan alamat VPN.',
+                $protocol === 'wireguard' && trim((string) ($config['wireguard_public_key'] ?? '')) === '' => 'Public key WireGuard server belum diatur di Pengaturan Server EXRadius.',
+                $vpnCredentialsPending => 'Akun VPN belum siap. Script akan dimuat ulang saat server menyiapkannya.',
+                default => null,
+            };
+            if ($vpnError !== null) {
+                return $basePayload + [
+                    'script' => ':error ' . $this->literal($vpnError) . ";\n",
+                    'notice' => $vpnError,
+                    'vpn_credentials_pending' => $vpnCredentialsPending,
+                ];
+            }
         }
 
+        $units = [
+            ':local exVersion [/system resource get version];',
+            ':local exIsV7 ($exVersion ~ "^7[.]");',
+        ];
+        $versionPattern = $meta['regex'] ?: '^([7][.]|6[.]([4-9][0-9])([^0-9]|$))';
+        $units[] = ':if (!($exVersion ~ ' . $this->literal($versionPattern) . ')) do={ :error ('
+            . $this->literal('Pilih preset ' . $meta['short'] . ' yang sesuai di EXRadius. Versi router: ') . ' . $exVersion) };';
+        if ($vpn && $protocol === 'wireguard' && $major === 0) {
+            $units[] = ':if (!$exIsV7) do={ :error "WireGuard memerlukan RouterOS v7. Gunakan SSTP atau OpenVPN di RouterOS v6." };';
+        }
         $units[] = ':local exServer ' . $this->literal($server) . ';';
         $units[] = ':local exRemoteHost ' . $this->literal($remoteEndpointHost) . ';';
         $units[] = ':local exNas ' . $this->literal($source ?: '0.0.0.0') . ';';
         $units[] = ':local exSecret ' . $this->literal($secret) . ';';
         $units[] = ':local exTag ' . $this->literal($tag) . ';';
+        $tunnelUnits = $vpn ? $this->buildVpnAndSchedulerUnits($router, $config, $protocol, $server, $remoteEndpointHost, $source, $id, $major) : [];
+        $radiusUnits = $this->buildRadiusUnits($authPort, $acctPort, $coaPort, $force, $vpn, $major);
+
+        if ($snippet === 'radius') {
+            $script = $this->renderStandaloneHeader($name, $label, 'VPN & RADIUS') . "{\n"
+                . $this->indentUnits(array_merge($units, $tunnelUnits, $radiusUnits)) . "}\n";
+            return $basePayload + [
+                'script' => $script,
+                'notice' => 'Memasang koneksi RADIUS dan tunnel VPN router. Uji login PPPoE atau Hotspot, lalu periksa /radius monitor di terminal.',
+            ];
+        }
+
+        $units = array_merge($units, $this->buildOntPreflightUnits());
         $units[] = '/system identity set name=' . $this->literal($name) . ';';
         $units[] = '/ip dns set allow-remote-requests=yes;';
 
@@ -421,30 +406,10 @@ final class MikroTikScriptService
         $units[] = ':if ([:len [/user find where name=' . $this->literal($apiUser) . ']] = 0) do={ /user add name=' . $this->literal($apiUser) . ' password=' . $this->literal($apiPass) . ' group="EXRADIUS-API" address=' . $apiAllowList . ' comment="EXRadius Core API (DONT CHANGE)" } else={ /user set [find where name=' . $this->literal($apiUser) . '] password=' . $this->literal($apiPass) . ' group="EXRADIUS-API" address=' . $apiAllowList . ' comment="EXRadius Core API (DONT CHANGE)" };';
         $units[] = '/ip service set api disabled=no port=' . $apiPort . ';';
 
-        // 2. RADIUS & CoA
-        $units[] = '### 2. EXRADIUS CLIENT, COA INCOMING (' . $coaPort . ') & AAA ###';
-        $units[] = '/ppp aaa set use-radius=yes accounting=yes interim-update=1m;';
-        $units[] = '/radius incoming set accept=yes port=' . $coaPort . ';';
-        $units[] = ':if ([:len [/ip firewall filter find where comment="EXRADIUS COA"]] = 0) do={ /ip firewall filter add chain=input protocol=udp dst-port=' . $coaPort . ' src-address-list="EXRADIUS-TRUSTED" action=accept comment="EXRADIUS COA" } else={ /ip firewall filter set [find where comment="EXRADIUS COA"] protocol=udp dst-port=' . $coaPort . ' src-address-list="EXRADIUS-TRUSTED" action=accept disabled=no };';
-        $units[] = $this->moveRuleToTopExpr('/ip firewall filter', 'EXRADIUS COA');
-        $timeoutVal = ($major === 7) ? '3s' : '3000ms';
-        $srcAttr = ($source !== '' && filter_var($source, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) ? ' src-address=$exNas' : '';
-        $radParams = "service=ppp,hotspot address=\$exServer secret=\$exSecret authentication-port={$authPort} accounting-port={$acctPort} timeout={$timeoutVal} disabled=no comment=\$exTag{$srcAttr}";
-
-        if ($force) {
-            $units[] = '/radius remove [find where comment~$exTag or comment~"EXRADIUS" or address=$exServer];';
-            $units[] = '/radius add ' . $radParams . ';';
-        } else {
-            $units[] = ':local exExisting [/radius find where comment=$exTag];';
-            $units[] = ':if ([:len $exExisting] > 1) do={ /radius remove $exExisting; :set exExisting [/radius find where comment=$exTag] };';
-            $units[] = ':if ([:len $exExisting] = 0) do={ /radius add ' . $radParams . ' } else={ /radius set [:pick $exExisting 0] ' . $radParams . ' };';
+        if ($wanMode !== 'single') {
+            $units = array_merge($units, $this->buildMultiWanUnits($wanMode, $remoteEndpointHost, $server, $gw1, $gw2, $gw3, $major, $authPort, $acctPort, $coaPort));
         }
-        if ($key === 'v7_16_plus') {
-            $units[] = ':do { [[:parse "/radius set [find where comment=\\"' . $this->escapeInner($tag) . '\\"] require-message-authenticator=no"]] } on-error={};';
-        } elseif ($major === 0) {
-            $units[] = ':if ($exIsV7) do={ :do { [[:parse "/radius set [find where comment=\\"' . $this->escapeInner($tag) . '\\"] require-message-authenticator=no"]] } on-error={}; };';
-        }
-        $units[] = ':do { :local exRadTop [:pick [/radius find] 0]; :if ([:len $exRadTop] > 0) do={ /radius move [find where comment=$exTag] destination=$exRadTop } } on-error={};';
+        $units = array_merge($units, $tunnelUnits, $radiusUnits);
 
         // 3 & 4 & 5. IP Pool, Hotspot Profile & User Profiles, PPP Profiles (+ ISOLIR-EXPIRED)
         foreach ($this->buildPoolAndProfilesUnits($isolirPool, $isolirRate, $packages) as $pu) {
@@ -461,29 +426,16 @@ final class MikroTikScriptService
             $units[] = $onu;
         }
 
-        // Optional Multi-WAN Pinning / Bypass PCC / Recursive Watchdog
-        if ($wanMode !== 'single') {
-            $units[] = '### MULTI-WAN (2+ ISP) SMART PINNING & FAILOVER ###';
-            foreach ($this->buildMultiWanUnits($wanMode, $remoteEndpointHost, $server, $gw1, $gw2, $gw3, $major, $authPort, $acctPort, $coaPort) as $mwUnit) {
-                $units[] = $mwUnit;
-            }
-        }
-
-        // 8. Real VPN Tunnel Client + 9. Static Route & Scheduler Failover Watchdog
-        if ($vpn) {
-            foreach ($this->buildVpnAndSchedulerUnits($router, $config, $protocol, $server, $remoteEndpointHost, $source, $id, $meta) as $vu) {
-                $units[] = $vu;
-            }
-        }
-
         // 10. SNMPv3 NOC Read-Only Collector Hardening
         if ($snmpEnabled) {
-            foreach ($this->buildSnmpV3Units($collectorIps, $snmpPass) as $su) {
-                $units[] = $su;
-            }
+            $units[] = ':do { ' . implode("\n", array_merge(
+                $this->buildSnmpPreflightUnits($snmpIface, true, $major),
+                $this->buildSnmpV3Units($collectorIps, $snmpPass)
+            )) . ' } on-error={ :put "SNMP dilewati. Periksa konfigurasi SNMP secara terpisah." };';
         }
 
-        $units[] = ':if ($exOntReady) do={ :put ("=== SELESAI: EXRADIUS TERPASANG PADA ROUTER ' . str_replace('"', '', $name) . ' ==="); :if ([:len [/radius find where comment=$exTag]] > 0) do={ :put "Silakan klik Cek Koneksi pada aplikasi EXRadius." } } else={ :put "=== SELESAI DENGAN PERINGATAN ONT: Periksa rule EXRadius ONT di Winbox ===" };';
+        $units[] = ':if ($exOntReady) do={ :put ' . $this->literal('=== KONFIGURASI EXRADIUS SELESAI PADA ROUTER ' . $name . ' ===')
+            . '; :put "Klik Cek Koneksi EXRadius untuk menguji akses API." } else={ :put "Konfigurasi selesai dengan peringatan ONT. Periksa rule NAT di Winbox." };';
 
         $intro = "# EXRADIUS ENTERPRISE — {$label}\n"
             . "# Router: {$name} (" . ($vpn ? strtoupper($protocol) . " VPN: {$source}" : "NAS IP: {$source}") . ") | WAN Mode: " . self::MULTI_WAN_MODES[$wanMode]['short'] . "\n"
@@ -501,6 +453,42 @@ final class MikroTikScriptService
             'script' => $script,
             'notice' => implode(' ', $notices),
         ];
+    }
+
+    private function buildRadiusUnits(int $authPort, int $acctPort, int $coaPort, bool $force, bool $vpn, int $major): array
+    {
+        $src = $vpn ? '$exNas' : '0.0.0.0';
+        $params = 'service=ppp,hotspot address=$exServer secret=$exSecret comment=$exTag disabled=no timeout=3s'
+            . " authentication-port={$authPort} accounting-port={$acctPort} src-address={$src}";
+        $coaRule = 'chain=input protocol=udp dst-port=' . $coaPort . ' src-address=($exServer . "/32") src-address-list="" action=accept';
+        $units = ['### EXRADIUS CLIENT, COA & AAA ###'];
+        if ($force) {
+            $units[] = '/radius remove [find where comment=$exTag];';
+        }
+        $units[] = ':local exExisting [/radius find where comment=$exTag];';
+        $units[] = ':if ([:len $exExisting] > 1) do={ /radius remove $exExisting; :set exExisting [/radius find where comment=$exTag] };';
+        $units[] = ':if ([:len $exExisting] = 0) do={ /radius add ' . $params . ' } else={ /radius set $exExisting ' . $params . ' };';
+        if ($major !== 6) {
+            $units[] = ':if ($exVersion ~ ' . $this->literal(self::VERSION_META['v7_16_plus']['regex']) . ') do={ :do { '
+                . '[[:parse ("/radius set [find where comment=\"" . $exTag . "\"] require-message-auth=yes-for-request-resp")]]'
+                . ' } on-error={ :put "Periksa opsi require-message-auth pada entri RADIUS EXRadius." } };';
+        }
+        $units[] = ':do { :local exRadTop [:pick [/radius find] 0]; :local exRadId [:pick [/radius find where comment=$exTag] 0]; :if ($exRadTop != $exRadId) do={ /radius move $exRadId destination=$exRadTop } } on-error={};';
+        $units[] = ':if ([:len [/ip firewall filter find where comment="EXRADIUS COA"]] = 0) do={ /ip firewall filter add '
+            . $coaRule . ' comment="EXRADIUS COA" } else={ /ip firewall filter set [find where comment="EXRADIUS COA"] '
+            . $coaRule . ' disabled=no };';
+        $units[] = $this->moveRuleToTopExpr('/ip firewall filter', 'EXRADIUS COA');
+        $units[] = '/radius incoming set accept=yes port=' . $coaPort . ';';
+        $units[] = '/ppp aaa set use-radius=yes accounting=yes interim-update=1m;';
+        $units[] = ':do { [[:parse "/ip hotspot profile set [find] use-radius=yes radius-accounting=yes radius-interim-update=5m"]] } on-error={ :put "Pengaturan Hotspot dilewati. Periksa paket atau profil Hotspot jika digunakan." };';
+        if ($vpn) {
+            $units[] = ':if ([/interface get [find where name=$exTunnel] running] = false) do={ :put "VPN masih menyambung. Cek status interface dan log PPP sebelum menguji RADIUS." } else={ '
+                . ':local exHasNas false; :foreach exAddr in=[/ip address find where interface=$exTunnel] do={ :local exCidr [:tostr [/ip address get $exAddr address]]; '
+                . ':if ([:pick $exCidr 0 [:find $exCidr "/"]] = $exNas) do={ :set exHasNas true } }; '
+                . ':if (!$exHasNas) do={ :put ("IP yang diterima VPN berbeda dari IP NAS EXRadius: " . $exNas) } };';
+        }
+        $units[] = ':put "Uji login PPPoE atau Hotspot, lalu cek /radius monitor pada entri EXRadius.";';
+        return $units;
     }
 
     /**
@@ -572,7 +560,7 @@ final class MikroTikScriptService
 
         $units[] = '### 4. HOTSPOT PROFILE & USER PROFILE ###';
         $units[] = ':do {';
-        $units[] = '  [[:parse "/ip hotspot profile set login-by=http-chap,http-pap,cookie,mac-cookie http-cookie-lifetime=4w2d use-radius=yes radius-accounting=yes radius-interim-update=5m [find];"]];';
+        $units[] = '  [[:parse "/ip hotspot profile set [find] login-by=http-chap,http-pap,cookie,mac-cookie http-cookie-lifetime=4w2d"]];';
         $eIsoRate = $this->escapeInner($isolirRate);
         foreach ([
             ['EXRADIUS', 'mac-cookie-timeout=1w status-autorefresh=1m keepalive-timeout=2m shared-users=1'],
@@ -732,17 +720,14 @@ final class MikroTikScriptService
         ];
     }
 
-    private function buildVpnAndSchedulerUnits(array $router, array $config, string $protocol, string $server, string $remoteEndpointHost, string $source, int $id, array $meta = []): array
+    private function buildVpnAndSchedulerUnits(array $router, array $config, string $protocol, string $server, string $remoteEndpointHost, string $source, int $id, int $major): array
     {
         $units = [];
-        $major = (int) ($meta['major'] ?? 0);
-        $ovpnModern = array_key_exists('ovpn_modern', $meta) ? (bool) $meta['ovpn_modern'] : true;
-        $sstpCertAddr = array_key_exists('sstp_cert_addr', $meta) ? (bool) $meta['sstp_cert_addr'] : true;
 
         $vpnUser = trim((string) ($router['vpn_account'] ?? ($router['vpn_username'] ?? '')));
         $vpnPass = trim((string) ($router['vpn_password'] ?? ''));
-        if ($vpnUser === '') $vpnUser = 'exr-pending-' . ($id ?: 'router');
-        if ($vpnPass === '') $vpnPass = '<TUNGGU-SYNC-VPN-10DTK-LALU-REFRESH>';
+        $pppOptions = 'profile=EXRADIUSVPN user=' . $this->literal($vpnUser)
+            . ' password=' . $this->literal($vpnPass) . ' add-default-route=no disabled=no';
 
         $sstpPort = (int) ($config['sstp_port'] ?? 4443);
         $ovpnPort = (int) ($config['openvpn_port'] ?? 1194);
@@ -751,32 +736,44 @@ final class MikroTikScriptService
         $tunnelName = 'exradius-' . $protocol;
 
         $units[] = '### 8. TUNNEL VPN REAL KE SERVER EXRADIUS (' . strtoupper($protocol) . ') ###';
-        $units[] = ':if ([:len [/ppp profile find name="EXRADIUSVPN"]] = 0) do={ /ppp profile add name="EXRADIUSVPN" change-tcp-mss=yes only-one=default use-encryption=no comment="DEFAULT BY EXRADIUS (DONT CHANGE)" } else={ /ppp profile set [find name="EXRADIUSVPN"] change-tcp-mss=yes only-one=default use-encryption=no };';
+        if ($protocol !== 'wireguard') {
+            $units[] = ':if ([:len [/ppp profile find name="EXRADIUSVPN"]] = 0) do={ /ppp profile add name="EXRADIUSVPN" change-tcp-mss=yes only-one=default use-encryption=no comment="DEFAULT BY EXRADIUS (DONT CHANGE)" } else={ /ppp profile set [find name="EXRADIUSVPN"] change-tcp-mss=yes only-one=default use-encryption=no };';
+        }
         $units[] = ':local exTunnel ' . $this->literal($tunnelName) . ';';
 
         if ($protocol === 'openvpn') {
-            $eUser = $this->escapeInner($vpnUser);
-            $ePass = $this->escapeInner($vpnPass);
-            $eSrc = $this->escapeInner($source);
+            // SoftEther's OpenVPN profile uses TCP with AES-128-CBC and SHA1.
+            $path = '/interface ovpn-client';
+            $options = $pppOptions . ' connect-to=' . $this->literal($remoteEndpointHost)
+                . ' port=' . $ovpnPort . ' mode=ip auth=sha1';
+            $v6 = $this->upsertPppClient($path, $tunnelName, $options . ' cipher=aes128', $source);
+            $v7 = $this->upsertPppClient($path, $tunnelName, $options . ' cipher=aes128-cbc', $source);
+            $v7 .= ' :do { [[:parse ' . $this->literal($path . ' set [find where name=' . $this->literal($tunnelName) . '] protocol=tcp') . ']] } on-error={};';
             if ($major === 6) {
-                $units[] = ':if ([:len [/interface ovpn-client find where name=$exTunnel]] = 0) do={ /interface ovpn-client add name=$exTunnel profile=EXRADIUSVPN connect-to=$exRemoteHost port=' . $ovpnPort . ' user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . ' mode=ip auth=sha1 cipher=aes256 certificate=none add-default-route=no disabled=no comment=' . $this->literal("EXRadius VPN {$source}") . ' } else={ /interface ovpn-client set [find where name=$exTunnel] connect-to=$exRemoteHost port=' . $ovpnPort . ' user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . ' auth=sha1 cipher=aes256 add-default-route=no profile=EXRADIUSVPN disabled=no };';
+                $units[] = $v6;
             } elseif ($major === 7) {
-                $authAlgo = $ovpnModern ? 'sha256' : 'sha1';
-                $cipherAlgo = $ovpnModern ? 'aes256-cbc' : 'aes128-cbc';
-                $units[] = ':if ([:len [/interface ovpn-client find where name=$exTunnel]] = 0) do={ /interface ovpn-client add name=$exTunnel profile=EXRADIUSVPN connect-to=$exRemoteHost port=' . $ovpnPort . ' user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . " mode=ip auth={$authAlgo} cipher={$cipherAlgo} certificate=none add-default-route=no disabled=no comment=" . $this->literal("EXRadius VPN {$source}") . ' } else={ /interface ovpn-client set [find where name=$exTunnel] connect-to=$exRemoteHost port=' . $ovpnPort . ' user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . " auth={$authAlgo} cipher={$cipherAlgo} add-default-route=no profile=EXRADIUSVPN disabled=no };";
+                $units[] = $v7;
             } else {
-                $units[] = ':local exIsV7Modern ($exVersion ~ ' . $this->literal('^7[.]([7-9]|[1-9][0-9])([^0-9]|$)') . ');';
-                $units[] = ':local exVpnAuthV7 "sha1"; :local exVpnCipherV7 "aes128-cbc"; :if ($exIsV7Modern) do={ :set exVpnAuthV7 "sha256"; :set exVpnCipherV7 "aes256-cbc" };';
-                $units[] = ':local exVpnAddV7 ("/interface ovpn-client add name=\\"" . $exTunnel . "\\" profile=EXRADIUSVPN connect-to=\\"" . $exRemoteHost . "\\" port=' . $ovpnPort . ' user=\\"' . $eUser . '\\" password=\\"' . $ePass . '\\" mode=ip auth=" . $exVpnAuthV7 . " cipher=" . $exVpnCipherV7 . " certificate=none add-default-route=no disabled=no comment=\\"EXRadius VPN ' . $eSrc . '\\"");';
-                $units[] = ':local exVpnSetV7 ("/interface ovpn-client set [find where name=\\"" . $exTunnel . "\\"] connect-to=\\"" . $exRemoteHost . "\\" port=' . $ovpnPort . ' user=\\"' . $eUser . '\\" password=\\"' . $ePass . '\\" auth=" . $exVpnAuthV7 . " cipher=" . $exVpnCipherV7 . " add-default-route=no profile=EXRADIUSVPN disabled=no");';
-                $units[] = ':if ([:len [/interface ovpn-client find where name=$exTunnel]] = 0) do={ :if ($exIsV7) do={ [[:parse $exVpnAddV7]] } else={ [[:parse ("/interface ovpn-client add name=\\"" . $exTunnel . "\\" profile=EXRADIUSVPN connect-to=\\"" . $exRemoteHost . "\\" port=' . $ovpnPort . ' user=\\"' . $eUser . '\\" password=\\"' . $ePass . '\\" mode=ip auth=sha1 cipher=aes256 certificate=none add-default-route=no disabled=no comment=\\"EXRadius VPN ' . $eSrc . '\\"")]] } } else={ :if ($exIsV7) do={ [[:parse $exVpnSetV7]] } else={ [[:parse ("/interface ovpn-client set [find where name=\\"" . $exTunnel . "\\"] connect-to=\\"" . $exRemoteHost . "\\" port=' . $ovpnPort . ' user=\\"' . $eUser . '\\" password=\\"' . $ePass . '\\" auth=sha1 cipher=aes256 add-default-route=no profile=EXRADIUSVPN disabled=no")]] } };';
+                $units[] = ':if ($exIsV7) do={ [[:parse ' . $this->literal($v7)
+                    . ']] } else={ [[:parse ' . $this->literal($v6) . ']] };';
             }
         } elseif ($protocol === 'sstp') {
-            $certAddrOpt = ($major !== 0 && $sstpCertAddr) ? ' verify-server-address-from-certificate=no' : '';
-            $units[] = ':if ([:len [/interface sstp-client find where name=$exTunnel]] = 0) do={ /interface sstp-client add name=$exTunnel profile=EXRADIUSVPN connect-to=$exRemoteHost port=' . $sstpPort . ' user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . ' authentication=mschap2 verify-server-certificate=no' . $certAddrOpt . ' add-default-route=no disabled=no comment=' . $this->literal("EXRadius SSTP {$source}") . ' } else={ /interface sstp-client set [find where name=$exTunnel] connect-to=$exRemoteHost port=' . $sstpPort . ' user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . ' authentication=mschap2 verify-server-certificate=no' . $certAddrOpt . ' add-default-route=no profile=EXRADIUSVPN disabled=no };';
-            if ($major === 0) {
-                $units[] = ':do { [[:parse ("/interface sstp-client set [find where name=\\"" . $exTunnel . "\\"] verify-server-address-from-certificate=no")]] } on-error={};';
-            }
+            $path = '/interface sstp-client';
+            $options = $pppOptions . ' authentication=mschap2 verify-server-certificate=no';
+            $v6 = $this->upsertPppClient($path, $tunnelName, $options
+                . ' connect-to=' . $this->literal($remoteEndpointHost . ':' . $sstpPort), $source);
+            $v7 = $this->upsertPppClient($path, $tunnelName, $options
+                . ' connect-to=' . $this->literal($remoteEndpointHost) . ' port=' . $sstpPort, $source);
+            // Older RouterOS accepts host:port. Newer releases can expose port as a separate argument.
+            $combined = '[[:parse ' . $this->literal($v6) . ']]';
+            $split = '[[:parse ' . $this->literal($v7) . ']]';
+            $legacyFirst = ':do { ' . $combined . ' } on-error={ ' . $split . ' };';
+            $modernFirst = ':do { ' . $split . ' } on-error={ ' . $combined . ' };';
+            $units[] = match ($major) {
+                6 => $legacyFirst,
+                7 => $modernFirst,
+                default => ':if ($exIsV7) do={ ' . $modernFirst . ' } else={ ' . $legacyFirst . ' };',
+            };
         } elseif ($protocol === 'l2tp') {
             $l2tpPsk = trim((string) ($config['l2tp_ipsec_psk'] ?? ''));
             $ipsecArgs = $l2tpPsk !== ''
@@ -846,6 +843,15 @@ final class MikroTikScriptService
             $units[] = '/system scheduler add interval=20s name=' . $schedName . ' start-time=startup policy=read,write,test on-event="' . str_replace(["\r", "\n", '"'], ['\r', '\n', '\"'], str_replace(["\r\n"], ["\n"], $onEv)) . '";';
         }
         return $units;
+    }
+
+    private function upsertPppClient(string $path, string $name, string $options, string $source): string
+    {
+        $target = $this->literal($name);
+        return ':local exClient [' . $path . ' find where name=' . $target . ']; '
+            . ':if ([:len $exClient] = 0) do={ ' . $path . ' add name=' . $target . ' ' . $options
+            . ' comment=' . $this->literal('EXRadius VPN ' . $source)
+            . ' } else={ ' . $path . ' set $exClient ' . $options . ' };';
     }
 
     private function buildSnmpV3Units(array $collectorIps, string $snmpPass): array
@@ -986,8 +992,14 @@ final class MikroTikScriptService
         if ($wanMode === 'recursive_watchdog') {
             $probe1 = '1.1.1.1';
             $probe2 = '8.8.8.8';
-            $probeScope = ($major === 6) ? 'scope=10' : 'scope=10 target-scope=10';
-            $recTargetScope = ($major === 6) ? 'target-scope=10' : 'target-scope=11';
+            $probeScope = 'scope=10 target-scope=10';
+            $recTargetScope = 'target-scope=10';
+            if ($major === 0) {
+                $units[] = ':local exRecursiveScope 10; :if ($exIsV7) do={ :set exRecursiveScope 11 };';
+                $recTargetScope = 'target-scope=$exRecursiveScope';
+            } elseif ($major === 7) {
+                $recTargetScope = 'target-scope=11';
+            }
             $units[] = ':if ([:len [/ip route find where comment="EXRADIUS-REC-PROBE1"]] = 0) do={ /ip route add dst-address=' . $probe1 . '/32 gateway=' . $this->literal($gw1) . ' ' . $probeScope . ' comment="EXRADIUS-REC-PROBE1" } else={ /ip route set [find where comment="EXRADIUS-REC-PROBE1"] gateway=' . $this->literal($gw1) . ' ' . $probeScope . ' disabled=no };';
             $units[] = ':if ([:len [/ip route find where comment="EXRADIUS-REC-PROBE2"]] = 0) do={ /ip route add dst-address=' . $probe2 . '/32 gateway=' . $this->literal($gw2) . ' ' . $probeScope . ' comment="EXRADIUS-REC-PROBE2" } else={ /ip route set [find where comment="EXRADIUS-REC-PROBE2"] gateway=' . $this->literal($gw2) . ' ' . $probeScope . ' disabled=no };';
             $units[] = ':if ([:len [/ip route find where comment="EXRADIUS-REC-ISP1"]] = 0) do={ /ip route add dst-address=' . $this->literal($hosts[0] . '/32') . ' gateway=' . $probe1 . ' distance=1 ' . $recTargetScope . ' check-gateway=ping comment="EXRADIUS-REC-ISP1" } else={ /ip route set [find where comment="EXRADIUS-REC-ISP1"] dst-address=' . $this->literal($hosts[0] . '/32') . ' gateway=' . $probe1 . ' distance=1 ' . $recTargetScope . ' check-gateway=ping disabled=no };';

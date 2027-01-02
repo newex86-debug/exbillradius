@@ -371,6 +371,7 @@ async function radius(el, opts = {}) {
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
             ${[
               ['full', 'Full Script'],
+              ['radius', 'VPN & RADIUS'],
               ['isolir', 'Profil & Isolir'],
               ['snmp', 'SNMPv3 NOC'],
               ['nat_ont', 'NAT Remote ONT Saja'],
@@ -427,7 +428,7 @@ async function radius(el, opts = {}) {
     const tb = document.getElementById('nasListTbody');
     if (tb) tb.innerHTML = renderNasRows();
   });
-  scheduleVpnCredentialSyncIfPending(curScriptText);
+  scheduleVpnCredentialSyncIfPending(_scriptOut);
 }
 
 async function onScriptControlChange(nasChanged = false) {
@@ -486,13 +487,12 @@ async function applyRosPreset(rosKey) {
 
 let _vpnCredPollTimer = null;
 
-function scheduleVpnCredentialSyncIfPending(scriptText) {
+function scheduleVpnCredentialSyncIfPending(scriptResult) {
   if (_vpnCredPollTimer) {
     clearTimeout(_vpnCredPollTimer);
     _vpnCredPollTimer = null;
   }
-  const s = String(scriptText || '');
-  if (!s.includes('<TUNGGU-SYNC-VPN-10DTK-LALU-REFRESH>') && !s.includes('Menunggu sinkronisasi kunci router server')) {
+  if (!scriptResult?.vpn_credentials_pending && !scriptResult?.script?.includes('Menunggu sinkronisasi kunci router server')) {
     return;
   }
   _vpnCredPollTimer = setTimeout(() => {
@@ -527,7 +527,7 @@ async function refreshGeneratedScript() {
     if (dl) {
       dl.href = `api.php?action=radius_script_download&nas_id=${encodeURIComponent(_scriptCfg.nas_id)}&ros_version=${encodeURIComponent(_scriptCfg.ros_version)}&wan_mode=${encodeURIComponent(_scriptCfg.wan_mode)}&wan_gw_1=${encodeURIComponent(_scriptCfg.wan_gw_1)}&wan_gw_2=${encodeURIComponent(_scriptCfg.wan_gw_2)}&wan_gw_3=${encodeURIComponent(_scriptCfg.wan_gw_3)}&vps_ip=${encodeURIComponent(_scriptCfg.vps_ip)}&snmp_enabled=${encodeURIComponent(_scriptCfg.snmp_enabled)}&snmp_interface=${encodeURIComponent(_scriptCfg.snmp_interface)}&snippet_mode=${encodeURIComponent(_scriptCfg.snippet_mode)}`;
     }
-    scheduleVpnCredentialSyncIfPending(res.data?.script || '');
+    scheduleVpnCredentialSyncIfPending(res.data);
   } catch (err) { toast(err.message, 'error'); }
 }
 

@@ -240,7 +240,7 @@ class RadiusService
         return $this->getServerConfig();
     }
 
-    public function syncNasFromRouter(array $router, ?string $secret = null, int $coaPort = 3799): int
+    public function syncNasFromRouter(array $router, ?string $secret = null, ?int $coaPort = null): int
     {
         $connType = in_array((string) ($router['connection_type'] ?? 'public_ip'), ['public_ip', 'vpn'], true)
             ? (string) $router['connection_type']
@@ -257,8 +257,8 @@ class RadiusService
         $effectiveNasIp = ($connType === 'vpn' && $vpnIp !== '') ? $vpnIp : (($publicIp !== '') ? $publicIp : $rawHost);
 
         $existing = !empty($router['id'])
-            ? $this->db->queryOne('SELECT id, secret FROM nas WHERE router_id = :rid OR nasname = :host LIMIT 1', [':rid' => $router['id'], ':host' => $effectiveNasIp])
-            : $this->db->queryOne('SELECT id, secret FROM nas WHERE nasname = :host LIMIT 1', [':host' => $effectiveNasIp]);
+            ? $this->db->queryOne('SELECT id, secret, coa_port FROM nas WHERE router_id = :rid OR nasname = :host LIMIT 1', [':rid' => $router['id'], ':host' => $effectiveNasIp])
+            : $this->db->queryOne('SELECT id, secret, coa_port FROM nas WHERE nasname = :host LIMIT 1', [':host' => $effectiveNasIp]);
 
         $cfg = $this->getServerConfig();
         $existingSecret = trim((string) ($existing['secret'] ?? ''));
@@ -271,7 +271,7 @@ class RadiusService
             'secret' => $genSecret,
             'server' => 'default',
             'description' => (string) ($router['location'] ?? 'RADIUS Client'),
-            'coa_port' => $coaPort > 0 ? $coaPort : $cfg['coa_port'],
+            'coa_port' => $coaPort > 0 ? $coaPort : ((int) ($existing['coa_port'] ?? 0) ?: $cfg['coa_port']),
             'router_id' => !empty($router['id']) ? (int) $router['id'] : null,
             'pop_id' => !empty($router['pop_id']) ? (int) $router['pop_id'] : null,
             'connection_type' => $connType,
@@ -637,34 +637,13 @@ class RadiusService
             throw new \RuntimeException('Secret RADIUS kurang dari 24 karakter (klik Regenerate): ' . implode(', ', $shortSecrets));
         }
 
-        // Probe real FreeRADIUS daemon auth socket if local UDP/1812 is bound
-        $daemonNote = 'EXRadius SQL aktif';
-        if (function_exists('socket_create')) {
-            $s = @socket_create(AF_INET, SOCK_DGRAM, SOL_UDP);
-            if ($s) {
-                @socket_set_option($s, SOL_SOCKET, SO_RCVTIMEO, ['sec' => 0, 'usec' => 350000]);
-                // Status-Server (code 12) check to local FreeRADIUS loopback
-                $ra = random_bytes(16);
-                $pkt = chr(12) . chr(1) . pack('n', 20) . $ra;
-                @socket_sendto($s, $pkt, strlen($pkt), 0, '127.0.0.1', 1812);
-                $buf = '';
-                $f = '';
-                $fp = 0;
-                $rx = @socket_recvfrom($s, $buf, 256, 0, $f, $fp);
-                @socket_close($s);
-                if (is_int($rx) && $rx >= 20) {
-                    $daemonNote = 'Daemon FreeRADIUS UDP 1812 merespons langsung';
-                }
-            }
-        }
-
         $now = date('Y-m-d H:i:s');
         $this->markPendingReload(false);
         $this->setSetting('exradius_last_applied_at', $now, 'radius');
         return [
             'applied_nas' => $validCnt,
             'applied_at' => $now,
-            'message' => "Konfigurasi {$validCnt} klien NAS valid (live mode, {$daemonNote}).",
+            'message' => "{$validCnt} klien NAS valid di database. Uji login PPPoE atau Hotspot dari router untuk memeriksa respons FreeRADIUS.",
         ];
     }
 
