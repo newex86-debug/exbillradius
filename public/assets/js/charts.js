@@ -28,13 +28,33 @@ window.NexaCharts = (() => {
   }
 
   /**
-   * Revenue vs Expense + Optional AI Forecast Chart
+   * Executive Revenue, Expense & 3-Month AI Forecast Chart (HiDPI + Interactive Hover Crosshair)
    */
-  function renderRevenueChart(canvas, history = [], projections = [], heightPx = 265) {
-    if (!canvas || !history.length) return;
-    const { ctx, width, height } = setupCanvas(canvas, heightPx);
-    const light = isLight();
+  function drawSmoothCurve(ctx, pts) {
+    if (!pts.length) return;
+    ctx.moveTo(pts[0].x, pts[0].y);
+    if (pts.length === 1) return;
+    if (pts.length === 2) {
+      ctx.lineTo(pts[1].x, pts[1].y);
+      return;
+    }
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[Math.min(pts.length - 1, i + 2)];
+      const cp1x = p1.x + (p2.x - p0.x) / 6;
+      const cp1y = p1.y + (p2.y - p0.y) / 6;
+      const cp2x = p2.x - (p3.x - p1.x) / 6;
+      const cp2y = p2.y - (p3.y - p1.y) / 6;
+      ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
+    }
+  }
 
+  function renderRevenueChart(canvas, history = [], projections = [], heightPx = 256) {
+    if (!canvas || !history.length) return;
+
+    const fullFmtRp = (v) => 'Rp ' + Math.round(Number(v || 0)).toLocaleString('id-ID');
     const labels = [...history.map(h => h.label), ...projections.map(p => p.label + ' *')];
     const revVals = [...history.map(h => Number(h.revenue || 0)), ...projections.map(() => null)];
     const expVals = [...history.map(h => Number(h.expense || 0)), ...projections.map(() => null)];
@@ -43,114 +63,329 @@ window.NexaCharts = (() => {
       ...projections.map(p => Number(p.predicted_revenue || 0))
     ];
 
-    const allNums = [...revVals, ...expVals, ...projVals].filter(v => v !== null);
-    const maxVal = Math.max(1000000, ...allNums) * 1.15;
+    const stateRef = canvas._revChartState || { hoverIdx: -1 };
+    stateRef.history = history;
+    stateRef.projections = projections;
+    stateRef.heightPx = heightPx;
+    canvas._revChartState = stateRef;
 
-    const pad = { top: 24, right: 20, bottom: 34, left: 56 };
-    const cw = width - pad.left - pad.right;
-    const ch = height - pad.top - pad.bottom;
+    const paint = (hoverIdx = -1) => {
+      const { ctx, width, height } = setupCanvas(canvas, heightPx);
+      const allNums = [...revVals, ...expVals, ...projVals].filter(v => v !== null);
+      const maxVal = Math.max(1000000, ...allNums) * 1.18;
 
-    ctx.clearRect(0, 0, width, height);
+      const pad = { top: 30, right: 20, bottom: 38, left: 58 };
+      const cw = Math.max(160, width - pad.left - pad.right);
+      const ch = Math.max(100, height - pad.top - pad.bottom);
+      const n = labels.length;
+      const slotW = cw / Math.max(1, n);
+      const xAt = (i) => pad.left + slotW * i + slotW / 2;
+      const yAt = (v) => pad.top + ch - Math.max(0, Math.min(1, v / maxVal)) * ch;
 
-    // Gridlines
-    const steps = 4;
-    ctx.font = '11px "Plus Jakarta Sans", "Inter", sans-serif';
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    for (let i = 0; i <= steps; i++) {
-      const y = pad.top + (ch / steps) * i;
-      const val = maxVal - (maxVal / steps) * i;
-      ctx.strokeStyle = 'rgba(15,23,42,0.06)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(pad.left, y);
-      ctx.lineTo(width - pad.right, y);
-      ctx.stroke();
+      stateRef.pad = pad;
+      stateRef.cw = cw;
+      stateRef.slotW = slotW;
+      stateRef.n = n;
 
-      ctx.fillStyle = '#64748b';
-      ctx.fillText(fmtShortRp(val), pad.left - 8, y);
-    }
+      ctx.clearRect(0, 0, width, height);
 
-    const n = labels.length;
-    const xAt = (i) => pad.left + (n > 1 ? (cw / (n - 1)) * i : cw / 2);
-    const yAt = (v) => pad.top + ch - (v / maxVal) * ch;
-
-    // Expense Bars
-    const barW = Math.min(22, cw / (n * 2.6));
-    expVals.forEach((v, i) => {
-      if (v === null) return;
-      const x = xAt(i) - barW / 2;
-      const y = yAt(v);
-      const bh = pad.top + ch - y;
-      ctx.fillStyle = 'rgba(159, 41, 66, 0.16)';
-      ctx.beginPath();
-      ctx.roundRect(x, y, barW, bh, [4, 4, 0, 0]);
-      ctx.fill();
-    });
-
-    const lineColor = '#1e293b';
-    // Revenue Area Gradient
-    const revPoints = revVals.map((v, i) => v !== null ? { x: xAt(i), y: yAt(v), v } : null).filter(Boolean);
-    if (revPoints.length > 1) {
-      const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + ch);
-      grad.addColorStop(0, 'rgba(30, 41, 59, 0.15)');
-      grad.addColorStop(1, 'rgba(30, 41, 59, 0.0)');
-
-      ctx.beginPath();
-      ctx.moveTo(revPoints[0].x, pad.top + ch);
-      revPoints.forEach(pt => ctx.lineTo(pt.x, pt.y));
-      ctx.lineTo(revPoints[revPoints.length - 1].x, pad.top + ch);
-      ctx.closePath();
-      ctx.fillStyle = grad;
-      ctx.fill();
-
-      ctx.beginPath();
-      revPoints.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
-      ctx.strokeStyle = lineColor;
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
-
-      revPoints.forEach(pt => {
+      // Forecast shaded backdrop zone
+      if (projections.length > 0 && history.length < n) {
+        const zoneX = pad.left + slotW * history.length;
+        const zoneW = (pad.left + cw) - zoneX;
+        const fGrad = ctx.createLinearGradient(zoneX, pad.top, zoneX, pad.top + ch);
+        fGrad.addColorStop(0, 'rgba(249, 115, 22, 0.08)');
+        fGrad.addColorStop(1, 'rgba(249, 115, 22, 0.015)');
+        ctx.save();
+        ctx.fillStyle = fGrad;
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 3.6, 0, Math.PI * 2);
-        ctx.fillStyle = lineColor;
+        if (ctx.roundRect) ctx.roundRect(zoneX, pad.top, zoneW, ch, [10, 10, 0, 0]);
+        else ctx.rect(zoneX, pad.top, zoneW, ch);
         ctx.fill();
-        ctx.strokeStyle = light ? '#ffffff' : '#0b1120';
-        ctx.lineWidth = 1.8;
+
+        // Divider hairline at forecast boundary
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = 'rgba(249, 115, 22, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(zoneX, pad.top + 4);
+        ctx.lineTo(zoneX, pad.top + ch);
         ctx.stroke();
-      });
-    }
+        ctx.restore();
 
-    // Forecast Dashed Line
-    const projPoints = projVals.map((v, i) => v !== null ? { x: xAt(i), y: yAt(v), v } : null).filter(Boolean);
-    if (projPoints.length > 1) {
-      ctx.save();
-      ctx.setLineDash([6, 5]);
-      ctx.beginPath();
-      projPoints.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
-      ctx.strokeStyle = '#8a5a14';
-      ctx.lineWidth = 2.2;
-      ctx.stroke();
-      ctx.restore();
-
-      projPoints.slice(1).forEach(pt => {
+        // Subtle zone pill
+        ctx.save();
+        ctx.font = '700 9.5px "JetBrains Mono", "Inter", sans-serif';
+        const pillText = 'PROYEKSI';
+        const pillW = ctx.measureText(pillText).width + 14;
+        const pillX = Math.max(zoneX + 6, zoneX + zoneW - pillW - 8);
+        ctx.fillStyle = 'rgba(249, 115, 22, 0.14)';
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 4.2, 0, Math.PI * 2);
-        ctx.fillStyle = '#8a5a14';
+        if (ctx.roundRect) ctx.roundRect(pillX, pad.top + 6, pillW, 18, 9);
+        else ctx.rect(pillX, pad.top + 6, pillW, 18);
         ctx.fill();
+        ctx.fillStyle = '#ea580c';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pillText, pillX + pillW / 2, pad.top + 15);
+        ctx.restore();
+      }
+
+      // Horizontal Gridlines & Y Labels
+      const steps = 4;
+      ctx.font = '500 10.5px "JetBrains Mono", "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i <= steps; i++) {
+        const y = pad.top + (ch / steps) * i;
+        const val = maxVal - (maxVal / steps) * i;
+        ctx.strokeStyle = i === steps ? 'rgba(15, 23, 42, 0.12)' : 'rgba(15, 23, 42, 0.055)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(pad.left + cw, y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        ctx.fillText(i === steps ? '0' : fmtShortRp(val), pad.left - 10, y);
+      }
+
+      // Active Hover Column Highlight
+      if (hoverIdx >= 0 && hoverIdx < n) {
+        const hx = xAt(hoverIdx);
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.035)';
+        ctx.fillRect(pad.left + slotW * hoverIdx, pad.top, slotW, ch);
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(hx, pad.top);
+        ctx.lineTo(hx, pad.top + ch);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Expense Gradient Bars (Beban Ops)
+      const barW = Math.min(20, Math.max(8, slotW * 0.34));
+      expVals.forEach((v, i) => {
+        if (v === null || v <= 0) return;
+        const x = xAt(i) - barW / 2;
+        const y = yAt(v);
+        const bh = Math.max(2, pad.top + ch - y);
+        const bGrad = ctx.createLinearGradient(0, y, 0, pad.top + ch);
+        bGrad.addColorStop(0, hoverIdx === i ? 'rgba(225, 29, 72, 0.62)' : 'rgba(225, 29, 72, 0.40)');
+        bGrad.addColorStop(1, 'rgba(225, 29, 72, 0.08)');
+        ctx.fillStyle = bGrad;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x, y, barW, bh, [5, 5, 0, 0]);
+        else ctx.rect(x, y, barW, bh);
+        ctx.fill();
+
+        // Crisp top bar cap
+        ctx.fillStyle = hoverIdx === i ? '#be123c' : 'rgba(225, 29, 72, 0.72)';
+        ctx.fillRect(x + 1, y, barW - 2, 2);
+      });
+
+      // Revenue Smooth Area & Line (Omzet Lunas)
+      const revPoints = revVals.map((v, i) => v !== null ? { i, x: xAt(i), y: yAt(v), v } : null).filter(Boolean);
+      if (revPoints.length > 0) {
+        if (revPoints.length > 1) {
+          const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + ch);
+          grad.addColorStop(0, 'rgba(15, 23, 42, 0.16)');
+          grad.addColorStop(0.75, 'rgba(15, 23, 42, 0.03)');
+          grad.addColorStop(1, 'rgba(15, 23, 42, 0.00)');
+
+          ctx.beginPath();
+          drawSmoothCurve(ctx, revPoints);
+          ctx.lineTo(revPoints[revPoints.length - 1].x, pad.top + ch);
+          ctx.lineTo(revPoints[0].x, pad.top + ch);
+          ctx.closePath();
+          ctx.fillStyle = grad;
+          ctx.fill();
+
+          ctx.beginPath();
+          drawSmoothCurve(ctx, revPoints);
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2.6;
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+
+        revPoints.forEach((pt, idx) => {
+          const isHov = hoverIdx === pt.i;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, isHov ? 5.8 : 4.0, 0, Math.PI * 2);
+          ctx.fillStyle = isHov ? '#f97316' : '#0f172a';
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // Highlight value pill on peak historical month (only when not hovering)
+          if (hoverIdx < 0 && idx === 0 || (hoverIdx < 0 && pt.v === Math.max(...revPoints.map(r => r.v)) && idx !== revPoints.length - 1)) {
+            if (pt.v === Math.max(...revPoints.map(r => r.v)) && pt.v > 0) {
+              ctx.save();
+              ctx.font = '700 10px "JetBrains Mono", sans-serif';
+              const lbl = fmtShortRp(pt.v);
+              const lw = ctx.measureText(lbl).width + 10;
+              ctx.fillStyle = '#0f172a';
+              ctx.beginPath();
+              if (ctx.roundRect) ctx.roundRect(pt.x - lw / 2, pt.y - 22, lw, 16, 6);
+              else ctx.rect(pt.x - lw / 2, pt.y - 22, lw, 16);
+              ctx.fill();
+              ctx.fillStyle = '#ffffff';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(lbl, pt.x, pt.y - 14);
+              ctx.restore();
+            }
+          }
+        });
+      }
+
+      // Forecast Smooth Curve & Glowing Nodes (Proyeksi)
+      const projPoints = projVals.map((v, i) => v !== null ? { i, x: xAt(i), y: yAt(v), v } : null).filter(Boolean);
+      if (projPoints.length > 1) {
+        const pGrad = ctx.createLinearGradient(0, pad.top, 0, pad.top + ch);
+        pGrad.addColorStop(0, 'rgba(249, 115, 22, 0.16)');
+        pGrad.addColorStop(1, 'rgba(249, 115, 22, 0.00)');
+
+        ctx.beginPath();
+        drawSmoothCurve(ctx, projPoints);
+        ctx.lineTo(projPoints[projPoints.length - 1].x, pad.top + ch);
+        ctx.lineTo(projPoints[0].x, pad.top + ch);
+        ctx.closePath();
+        ctx.fillStyle = pGrad;
+        ctx.fill();
+
+        ctx.save();
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        drawSmoothCurve(ctx, projPoints);
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.restore();
+
+        // Anchor ring at current month billed/target
+        const anchor = projPoints[0];
+        ctx.beginPath();
+        ctx.arc(anchor.x, anchor.y, 4.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        projPoints.slice(1).forEach((pt) => {
+          const isHov = hoverIdx === pt.i;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, isHov ? 6.2 : 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#f97316';
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          if (hoverIdx < 0) {
+            ctx.save();
+            ctx.font = '700 10px "JetBrains Mono", sans-serif';
+            ctx.fillStyle = '#c2410c';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText(fmtShortRp(pt.v), pt.x, pt.y - 7);
+            ctx.restore();
+          }
+        });
+      }
+
+      // X-axis labels cleanly fitted inside each column slot (zero clipping!)
+      const compactLbl = slotW < 64;
+      ctx.font = compactLbl ? '600 10px "Plus Jakarta Sans", "Inter", sans-serif' : '600 11px "Plus Jakarta Sans", "Inter", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      labels.forEach((lbl, i) => {
+        const isForecast = i >= history.length;
+        const txt = compactLbl ? String(lbl).replace(/\s+20(\d{2})/, " '$1").replace(/\s+\*/, '*') : String(lbl);
+        ctx.fillStyle = hoverIdx === i ? '#0f172a' : (isForecast ? '#c2410c' : '#64748b');
+        ctx.fillText(txt, xAt(i), pad.top + ch + 11);
+      });
+
+      // Update floating HTML tooltip
+      const parent = canvas.parentElement;
+      if (parent) {
+        let tip = parent.querySelector('.chart-hover-tip');
+        if (hoverIdx >= 0 && hoverIdx < n) {
+          if (!tip) {
+            tip = document.createElement('div');
+            tip.className = 'chart-hover-tip';
+            parent.appendChild(tip);
+          }
+          const isForecast = hoverIdx >= history.length;
+          const hItem = !isForecast ? history[hoverIdx] : null;
+          const pItem = isForecast ? projections[hoverIdx - history.length] : null;
+          let rowsHtml = '';
+          if (hItem) {
+            const rev = Number(hItem.revenue || 0);
+            const exp = Number(hItem.expense || 0);
+            const net = rev - exp;
+            rowsHtml = `
+              <div style="display:flex;justify-content:space-between;gap:14px;"><span><i style="color:#94a3b8;">●</i> Omzet Lunas</span><b class="mono">${fullFmtRp(rev)}</b></div>
+              <div style="display:flex;justify-content:space-between;gap:14px;"><span><i style="color:#fb7185;">●</i> Beban Ops</span><b class="mono" style="color:#fda4af;">${fullFmtRp(exp)}</b></div>
+              <div style="display:flex;justify-content:space-between;gap:14px;padding-top:4px;margin-top:4px;border-top:1px solid rgba(255,255,255,0.12);"><span>Net Profit</span><b class="mono" style="color:#34d399;">${fullFmtRp(net)}</b></div>
+            `;
+          } else if (pItem) {
+            rowsHtml = `
+              <div style="display:flex;justify-content:space-between;gap:14px;"><span><i style="color:#fb923c;">●</i> Estimasi Omzet</span><b class="mono" style="color:#fdba74;">${fullFmtRp(pItem.predicted_revenue || 0)}</b></div>
+            `;
+          }
+          tip.innerHTML = `<div style="font-weight:700;margin-bottom:5px;font-size:11.5px;color:#fff;">${labels[hoverIdx]}${isForecast ? ' (Proyeksi)' : ''}</div>${rowsHtml}`;
+          tip.style.display = 'block';
+          const hx = xAt(hoverIdx);
+          const placeLeft = hx > width * 0.62;
+          tip.style.left = placeLeft ? 'auto' : (Math.min(width - 190, hx + 14) + 'px');
+          tip.style.right = placeLeft ? (Math.max(10, width - hx + 14) + 'px') : 'auto';
+          tip.style.top = '12px';
+        } else if (tip) {
+          tip.style.display = 'none';
+        }
+      }
+    };
+
+    paint(-1);
+
+    if (!canvas._revListenersBound) {
+      canvas._revListenersBound = true;
+      canvas.style.cursor = 'crosshair';
+      canvas.addEventListener('mousemove', (e) => {
+        const s = canvas._revChartState;
+        if (!s || !s.slotW) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const idx = Math.floor((x - s.pad.left) / s.slotW);
+        const clamped = (idx >= 0 && idx < s.n) ? idx : -1;
+        if (s.hoverIdx !== clamped) {
+          s.hoverIdx = clamped;
+          s.paintFn(clamped);
+        }
+      });
+      canvas.addEventListener('mouseleave', () => {
+        const s = canvas._revChartState;
+        if (s && s.hoverIdx !== -1) {
+          s.hoverIdx = -1;
+          s.paintFn(-1);
+        }
+      });
+      window.addEventListener('resize', () => {
+        if (document.body.contains(canvas) && canvas._revChartState?.paintFn) {
+          canvas._revChartState.paintFn(canvas._revChartState.hoverIdx ?? -1);
+        }
       });
     }
-
-    // X-axis labels (auto-compact on narrow widths so adjacent months never overlap)
-    const compactLbl = (cw / Math.max(1, n)) < 58;
-    ctx.font = compactLbl ? '10px "Plus Jakarta Sans", "Inter", sans-serif' : '11px "Plus Jakarta Sans", "Inter", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    ctx.fillStyle = light ? '#64748b' : '#94a3b8';
-    labels.forEach((lbl, i) => {
-      const txt = compactLbl ? String(lbl).replace(/\s+20\d{2}/, '').replace(/\s+\*/, '*') : String(lbl);
-      ctx.fillText(txt, xAt(i), pad.top + ch + 10);
-    });
+    stateRef.paintFn = paint;
   }
 
   /**

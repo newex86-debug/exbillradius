@@ -266,12 +266,64 @@ table.data-table tbody tr:hover {
   position: relative;
   overflow: hidden;
 }
+.exec-legend-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.exec-chart-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.exec-sum-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  font-size: 12px;
+}
+.exec-sum-lbl {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.chart-hover-tip {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+  min-width: 185px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.94);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(249, 115, 22, 0.35);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.25);
+  color: #e2e8f0;
+  font-size: 11px;
+  z-index: 10;
+}
+@media (max-width: 680px) {
+  .exec-chart-summary { grid-template-columns: 1fr; }
+}
 .dash-card-accent::before {
   content: '';
   position: absolute;
   top: 0; left: 0; right: 0;
   height: 2px;
-  background: linear-gradient(90deg, #0f172a 0%, #475569 65%, #94a3b8 100%);
+  background: linear-gradient(90deg, #0f172a 0%, #f97316 100%);
 }
 
 /* ================= CRM MINIMAL ELEGANT METRIC TILES ================= */

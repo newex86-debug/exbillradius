@@ -1,17 +1,39 @@
 {
-    "app_version": "12.55",
+    "app_version": "12.56",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-02 09:35:01",
-    "fingerprint": "c9371abe34ca",
-    "latest_mtime": "2027-01-02 09:34:58",
+    "generated_at": "2027-01-02 09:43:37",
+    "fingerprint": "b8c200faf0a1",
+    "latest_mtime": "2027-01-02 09:43:35",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.55",
-        "biller_ppob": "v12.55"
+        "customer_billing": "v12.56",
+        "biller_ppob": "v12.56",
+        "cashbook_audit": "v12.56"
     },
     "commits": [
+        {
+            "hash": "4689074",
+            "version": "",
+            "date": "2027-01-02 09:37",
+            "title": "v12.55: audit and harden multi-provider Payment Gateway engine, webhook security, and UI",
+            "modules": [
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Controllers/PaymentGatewayController.php",
+                "app/Routes/billing.php",
+                "app/Services/PaymentGatewayService.php",
+                "app/Services/SaasService.php",
+                "app/Views/saas_website.php",
+                "assets/js/app.js",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js"
+            ]
+        },
         {
             "hash": "157dae3",
             "version": "",
@@ -277,26 +299,6 @@
             "version": "",
             "date": "2027-01-02 01:37",
             "title": "v12.41: convert black logo lettering to crisp white on dark website navbar without white box",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "30c350e",
-            "version": "",
-            "date": "2027-01-02 01:27",
-            "title": "v12.40: executive website visual redesign with bespoke SVG icons and dark spotlight Pro tier",
             "modules": [
                 "customer_billing",
                 "biller_ppob"

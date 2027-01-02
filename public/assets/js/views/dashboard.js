@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=12.39';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=12.56';
 
 let _dashTxTab = 'all';
 
@@ -32,6 +32,11 @@ async function dashboard(el) {
   const pkgDist = d.package_distribution || [];
   const healthPct = Math.round(Math.max(0, Math.min(100, Number(k.health_index || 0))));
   const collectPct = Math.round(Math.max(0, Math.min(100, Number(k.collection_rate || 0))));
+  const revHist = d.revenue_chart || [];
+  const projRevNext = Number(d.ai_highlights?.summary?.projected_next_month_revenue || d.forecast_chart?.[0]?.predicted_revenue || 0);
+  const realizedHist = revHist.filter(h => Number(h.revenue || 0) > 0);
+  const avgOmzet = realizedHist.length ? realizedHist.reduce((s, h) => s + Number(h.revenue || 0), 0) / realizedHist.length : 0;
+  const avgBeban = realizedHist.length ? realizedHist.reduce((s, h) => s + Number(h.expense || 0), 0) / realizedHist.length : 0;
 
   el.innerHTML = `
     <div style="display:flex;flex-direction:column;gap:16px;">
@@ -109,18 +114,36 @@ async function dashboard(el) {
       <!-- ROW 2: REVENUE ANALYTICS + PACKAGE DISTRIBUTION -->
       <div class="grid-12" style="margin-bottom:0;">
         <div class="card dash-card-accent">
-          <div class="card-header" style="margin-bottom:10px;flex-wrap:wrap;">
+          <div class="card-header" style="margin-bottom:12px;flex-wrap:wrap;gap:10px;">
             <div>
-              <h3 class="card-title">Pendapatan &amp; Proyeksi 3 Bulan</h3>
-              <div class="card-subtitle">Realisasi omzet lunas, beban operasional &bull; Proyeksi bulan depan <span class="badge mono" style="background:var(--accent-soft);color:var(--accent-hover);font-size:11px;padding:2px 8px;">${fmtRp(d.ai_highlights?.summary?.projected_next_month_revenue || 0)}</span></div>
+              <h3 class="card-title" style="display:flex;align-items:center;gap:8px;">
+                <span>Pendapatan &amp; Proyeksi 3 Bulan</span>
+              </h3>
+              <div class="card-subtitle">Realisasi omzet lunas, beban operasional &bull; Arahkan kursor ke grafik untuk detail bulanan</div>
             </div>
-            <div class="exec-legend">
-              <span class="exec-legend-item"><i class="exec-dot" style="background:#1e293b;"></i>Omzet Lunas</span>
-              <span class="exec-legend-item"><i class="exec-dot" style="background:#9f2942;"></i>Beban Ops</span>
-              <span class="exec-legend-item"><i class="exec-dot" style="background:#8a5a14;"></i>Proyeksi</span>
+            <div class="exec-legend" style="gap:8px;">
+              <span class="exec-legend-pill"><i class="exec-dot" style="background:#0f172a;"></i>Omzet Lunas</span>
+              <span class="exec-legend-pill"><i class="exec-dot" style="background:#e11d48;"></i>Beban Ops</span>
+              <span class="exec-legend-pill" style="border-color:rgba(249,115,22,0.35);background:rgba(249,115,22,0.08);color:#c2410c;"><i class="exec-dot" style="background:#f97316;"></i>Proyeksi</span>
             </div>
           </div>
-          <canvas id="dashRevenueCanvas"></canvas>
+          <div class="exec-chart-summary">
+            <div class="exec-sum-pill">
+              <span class="exec-sum-lbl">Rata-rata Omzet</span>
+              <b class="mono">${fmtRp(avgOmzet)}</b>
+            </div>
+            <div class="exec-sum-pill">
+              <span class="exec-sum-lbl">Rata-rata Beban</span>
+              <b class="mono" style="color:var(--rose);">${fmtRp(avgBeban)}</b>
+            </div>
+            <div class="exec-sum-pill" style="border-color:rgba(249,115,22,0.32);background:rgba(249,115,22,0.06);">
+              <span class="exec-sum-lbl" style="color:#c2410c;">Proyeksi Bln Depan</span>
+              <b class="mono" style="color:#ea580c;">${fmtRp(projRevNext)}</b>
+            </div>
+          </div>
+          <div style="position:relative;margin-top:8px;">
+            <canvas id="dashRevenueCanvas"></canvas>
+          </div>
         </div>
 
         <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
@@ -238,7 +261,7 @@ async function dashboard(el) {
   `;
 
   requestAnimationFrame(() => {
-    NexaCharts.renderRevenueChart(document.getElementById('dashRevenueCanvas'), d.revenue_chart, d.forecast_chart, 240);
+    NexaCharts.renderRevenueChart(document.getElementById('dashRevenueCanvas'), d.revenue_chart, d.forecast_chart, 252);
     NexaCharts.renderDonutChart(document.getElementById('dashDonutCanvas'), pkgDist, 215);
     NexaCharts.renderLiveTrafficChart(document.getElementById('liveTrafficCanvas'), state.rxSeries, state.txSeries, 155);
   });
