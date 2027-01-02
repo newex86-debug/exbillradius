@@ -1,17 +1,36 @@
 {
-    "app_version": "12.62",
+    "app_version": "12.63",
     "schema_version": "2027_01_02_009_real_profiles_no_sim",
-    "generated_at": "2027-01-02 18:45:33",
-    "fingerprint": "154eba963f51",
-    "latest_mtime": "2027-01-02 18:45:31",
+    "generated_at": "2027-01-02 18:49:52",
+    "fingerprint": "a01ebe1b43b0",
+    "latest_mtime": "2027-01-02 18:49:50",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.62",
-        "biller_ppob": "v12.62"
+        "customer_billing": "v12.63",
+        "biller_ppob": "v12.63"
     },
     "commits": [
+        {
+            "hash": "22bacdc",
+            "version": "",
+            "date": "2027-01-02 18:45",
+            "title": "v12.62: Real Internet & Hotspot Profile sync (FreeRADIUS SQL + RouterOS API) and removal of synthetic customer telemetry",
+            "modules": [
+                "customer_billing"
+            ],
+            "changed_files": [
+                "app/Controllers/CustomerController.php",
+                "app/Controllers/NetworkController.php",
+                "app/Core/Schema.php",
+                "app/Routes/crm.php",
+                "app/Routes/operations.php",
+                "app/Services/BillingService.php",
+                "app/Services/BookingService.php",
+                "app/Services/CustomerMonitorService.php"
+            ]
+        },
         {
             "hash": "2581c1c",
             "version": "",
@@ -277,26 +296,6 @@
             "version": "",
             "date": "2027-01-02 02:16",
             "title": "v12.48: update hero H1 to Platform Cloud Billing ISP EXRadius Terintegrasi",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "394b3d2",
-            "version": "",
-            "date": "2027-01-02 02:09",
-            "title": "v12.47: remove redundant shared feature bullet list from all plan cards",
             "modules": [
                 "customer_billing",
                 "biller_ppob"

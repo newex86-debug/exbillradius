@@ -1,4 +1,4 @@
-import { api, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=12.62';
+import { api, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=12.63';
 
 // =========================================================================
 // EXRADIUS & MIKROTIK MANAGEMENT SUITE (NAS, SCRIPT, ROUTERS, ONLINE, LOGS)
@@ -97,10 +97,8 @@ async function radius(el, opts = {}) {
     if (activeNas.wan_gw_2) _scriptCfg.wan_gw_2 = activeNas.wan_gw_2;
     _scriptCfg.wan_gw_3 = activeNas.wan_gw_3 || '';
   }
-  if (!_scriptCfg.vps_ip) {
-    _scriptCfg.vps_ip = (activeNas && activeNas.connection_type === 'vpn')
-      ? (cfg.vpn_ips?.[activeNas.vpn_type || 'openvpn'] || cfg.vpn_ip || cfg.public_ip || '')
-      : (cfg.public_ip || '');
+  if (!_scriptCfg.vps_ip || /^(10\.218\.|10\.9\.|10\.88\.)/.test(String(_scriptCfg.vps_ip))) {
+    _scriptCfg.vps_ip = cfg.public_ip || '157.66.140.29';
   }
 
   _scriptOut = d.sample_script || null;
@@ -148,7 +146,7 @@ async function radius(el, opts = {}) {
           <td>
             <span class="exr-secret-pill">
               <span id="nasSecretTxt_${n.id}">${revealed ? esc(n.secret || '') : '••••••••'}</span>
-              <button type="button" class="btn btn-ghost btn-xs" style="padding:1px 5px;" onclick="Views.toggleNasSecret(${n.id})" title="Lihat / Sembunyikan Secret">${revealed ? '🙈' : '👁'}</button>
+              <button type="button" id="nasSecretBtn_${n.id}" class="btn btn-ghost btn-xs" style="padding:1px 5px;" onclick="Views.toggleNasSecret(${n.id})" title="Lihat / Sembunyikan Secret">${revealed ? '🙈' : '👁'}</button>
             </span>
           </td>
           <td>
@@ -260,7 +258,7 @@ async function radius(el, opts = {}) {
         </div>
       </div>
 
-      <div class="form-grid" style="grid-template-columns:repeat(auto-fit, minmax(230px, 1fr));gap:12px;margin-bottom:12px;">
+      <div class="form-grid" style="grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:12px;margin-bottom:12px;">
         <div class="form-group" style="margin-bottom:0;">
           <label class="form-label">VERSI ROUTEROS</label>
           <select class="input" id="scrRosVerSel" onchange="Views.onScriptControlChange()">
@@ -281,13 +279,17 @@ async function radius(el, opts = {}) {
         </div>
       </div>
 
-      <div class="form-grid" style="grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:12px;margin-bottom:12px;align-items:center;">
-        <label style="display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg-elevated);cursor:pointer;font-size:12px;font-weight:600;color:var(--text-primary);">
-          <input type="checkbox" id="scrSnmpChk" ${Number(_scriptCfg.snmp_enabled) ? 'checked' : ''} onchange="Views.onScriptControlChange()">
-          <span>Hardening SNMPv3 NOC (UDP 161)</span>
-        </label>
+      <div class="form-grid" style="grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:12px;margin-bottom:12px;align-items:end;">
         <div class="form-group" style="margin-bottom:0;">
-          <input class="input mono" id="scrSnmpIfInp" value="${esc(_scriptCfg.snmp_interface)}" placeholder="Interface Uplink Opsional (mis: ether1 / sfp1) untuk cek preflight SNMP" onchange="Views.onScriptControlChange()">
+          <label class="form-label">KEAMANAN MONITORING (SNMPv3)</label>
+          <label style="display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg-elevated);cursor:pointer;font-size:12px;font-weight:600;color:var(--text-primary);margin:0;">
+            <input type="checkbox" id="scrSnmpChk" ${Number(_scriptCfg.snmp_enabled) ? 'checked' : ''} onchange="Views.onScriptControlChange()">
+            <span>Hardening SNMPv3 NOC (UDP 161 Read-Only)</span>
+          </label>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">INTERFACE UPLINK OPSIONAL (CEK PREFLIGHT SNMP)</label>
+          <input class="input mono" id="scrSnmpIfInp" value="${esc(_scriptCfg.snmp_interface)}" placeholder="Kosongkan jika bebas, atau isi ether1 / sfp1" onchange="Views.onScriptControlChange()">
         </div>
       </div>
 
@@ -331,7 +333,7 @@ async function radius(el, opts = {}) {
               ['multi_wan', 'Multi-WAN Route Saja'],
               ['force', 'Force Script'],
             ].map(([sm, lbl]) => `
-              <button type="button" class="btn ${_scriptCfg.snippet_mode === sm ? 'btn-primary' : 'btn-ghost'} btn-sm" style="padding:4px 9px;font-size:11px;${_scriptCfg.snippet_mode === sm ? '' : 'color:#cbd5e1;border-color:rgba(148,163,184,0.28);'}" onclick="Views.setScriptSnippet('${sm}')">${lbl}</button>
+              <button type="button" data-snippet-btn="${sm}" class="btn ${_scriptCfg.snippet_mode === sm ? 'btn-primary' : 'btn-ghost'} btn-sm" style="padding:4px 9px;font-size:11px;${_scriptCfg.snippet_mode === sm ? '' : 'color:#cbd5e1;border-color:rgba(148,163,184,0.28);'}" onclick="Views.setScriptSnippet('${sm}')">${lbl}</button>
             `).join('')}
             <button type="button" class="btn btn-emerald btn-sm" style="padding:4px 11px;font-size:11.5px;" onclick="Views.copyActiveRadiusScript()">📋 Salin Script Terminal</button>
           </div>
@@ -390,13 +392,13 @@ async function onScriptControlChange(nasChanged = false) {
   if (nasChanged) {
     const chosen = _nasCache.find(n => Number(n.id) === Number(_scriptCfg.nas_id));
     if (chosen) {
-      if (rosEl && chosen.ros_version) rosEl.value = chosen.ros_version;
-      if (wanEl && chosen.wan_mode) wanEl.value = chosen.wan_mode;
+      if (rosEl) rosEl.value = chosen.ros_version || 'auto';
+      if (wanEl) wanEl.value = chosen.wan_mode || 'single';
       const g1 = document.getElementById('scrGw1Inp');
       const g2 = document.getElementById('scrGw2Inp');
       const g3 = document.getElementById('scrGw3Inp');
-      if (g1 && chosen.wan_gw_1) g1.value = chosen.wan_gw_1;
-      if (g2 && chosen.wan_gw_2) g2.value = chosen.wan_gw_2;
+      if (g1) g1.value = chosen.wan_gw_1 || '192.168.1.1';
+      if (g2) g2.value = chosen.wan_gw_2 || '192.168.2.1';
       if (g3) g3.value = chosen.wan_gw_3 || '';
     }
   }
@@ -418,8 +420,12 @@ async function onScriptControlChange(nasChanged = false) {
 
 async function setScriptSnippet(mode) {
   _scriptCfg.snippet_mode = mode || 'full';
-  const vc = document.getElementById('viewContainer');
-  if (vc) await radius(vc);
+  document.querySelectorAll('[data-snippet-btn]').forEach(btn => {
+    const isAct = btn.getAttribute('data-snippet-btn') === _scriptCfg.snippet_mode;
+    btn.className = `btn ${isAct ? 'btn-primary' : 'btn-ghost'} btn-sm`;
+    btn.style.cssText = `padding:4px 9px;font-size:11px;${isAct ? '' : 'color:#cbd5e1;border-color:rgba(148,163,184,0.28);'}`;
+  });
+  await refreshGeneratedScript();
 }
 
 async function refreshGeneratedScript() {
@@ -456,11 +462,12 @@ function toggleNasSecret(id) {
   const nid = Number(id);
   if (_revealedSecrets.has(nid)) _revealedSecrets.delete(nid);
   else _revealedSecrets.add(nid);
+  const shown = _revealedSecrets.has(nid);
   const n = _nasCache.find(x => Number(x.id) === nid);
   const el = document.getElementById(`nasSecretTxt_${nid}`);
-  if (el && n) el.textContent = _revealedSecrets.has(nid) ? (n.secret || '') : '••••••••';
-  const vc = document.getElementById('viewContainer');
-  if (vc && window.App?.state?.route === 'radius') radius(vc);
+  if (el && n) el.textContent = shown ? (n.secret || '') : '••••••••';
+  const btn = document.getElementById(`nasSecretBtn_${nid}`);
+  if (btn) btn.textContent = shown ? '🙈' : '👁';
 }
 
 async function syncAllRadius() {

@@ -256,7 +256,8 @@ final class MikroTikScriptService
         $publicIp = trim((string) ($config['public_ip'] ?? '157.66.140.29'));
         $vpnHost = trim((string) ($config['vpn_host'] ?? $publicIp)) ?: $publicIp;
         $vpsOverride = trim((string) ($opts['vps_ip'] ?? ''));
-        $remoteEndpointHost = $vpsOverride !== '' ? $vpsOverride : $vpnHost;
+        $isPrivateOverride = $vpsOverride !== '' && preg_match('/^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|127\.)/', $vpsOverride) === 1;
+        $remoteEndpointHost = ($vpsOverride !== '' && (!$vpn || !$isPrivateOverride)) ? $vpsOverride : $vpnHost;
         if ($vpn) {
             $defaultVpnGw = $protocol === 'wireguard' ? '10.218.40.1' : '10.218.42.1';
             $server = trim((string) ($config['vpn_ips'][$protocol] ?? $config['vpn_ip'] ?? $defaultVpnGw));
@@ -288,6 +289,7 @@ final class MikroTikScriptService
         $snmpPass = trim((string) ($config['snmp_pass'] ?? substr(hash('sha256', 'snmp|' . $secret), 0, 16)));
         $collectorIps = $this->collectServerIps($config, $server, $publicIp, $vpn);
 
+        $filename = "exradius-{$slug}-" . ($snippet !== 'full' ? $snippet : ($wanMode !== 'single' ? $wanMode : 'script')) . '.rsc';
         $basePayload = [
             'key' => $key,
             'group' => $meta['group'],
@@ -298,8 +300,8 @@ final class MikroTikScriptService
             'wan_mode' => $wanMode,
             'wan_mode_label' => self::MULTI_WAN_MODES[$wanMode]['label'],
             'snippet_mode' => $snippet,
-            'filename' => "exradius-{$slug}-" . ($snippet !== 'full' ? $snippet : ($wanMode !== 'single' ? $wanMode : 'script')) . '.rsc',
-            'import_cmd' => "/import file-name=exradius-{$slug}.rsc",
+            'filename' => $filename,
+            'import_cmd' => "/import file-name={$filename}",
         ];
 
         if ($vpn && $protocol === 'wireguard' && !$meta['wireguard']) {
@@ -384,7 +386,8 @@ final class MikroTikScriptService
         $units[] = '### 2. EXRADIUS CLIENT, COA INCOMING (' . $coaPort . ') & AAA ###';
         $units[] = '/ppp aaa set use-radius=yes accounting=yes interim-update=1m;';
         $units[] = '/radius incoming set accept=yes port=' . $coaPort . ';';
-        $units[] = ':if ([:len [/ip firewall filter find where comment="EXRADIUS COA"]] = 0) do={ /ip firewall filter add chain=input protocol=udp dst-port=' . $coaPort . ' src-address-list="EXRADIUS-TRUSTED" action=accept place-before=0 comment="EXRADIUS COA" } else={ /ip firewall filter set [find where comment="EXRADIUS COA"] protocol=udp dst-port=' . $coaPort . ' src-address-list="EXRADIUS-TRUSTED" action=accept disabled=no };';
+        $units[] = ':if ([:len [/ip firewall filter find where comment="EXRADIUS COA"]] = 0) do={ /ip firewall filter add chain=input protocol=udp dst-port=' . $coaPort . ' src-address-list="EXRADIUS-TRUSTED" action=accept comment="EXRADIUS COA" } else={ /ip firewall filter set [find where comment="EXRADIUS COA"] protocol=udp dst-port=' . $coaPort . ' src-address-list="EXRADIUS-TRUSTED" action=accept disabled=no };';
+        $units[] = ':do { /ip firewall filter move [find comment="EXRADIUS COA"] 0 } on-error={};';
         $timeoutVal = ($major === 7) ? '3s' : (($major === 6) ? '3000ms' : '3s');
         $srcAttr = ($source !== '' && filter_var($source, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) ? ' src-address=$exNas' : '';
         $radParams = "service=ppp,hotspot address=\$exServer secret=\$exSecret authentication-port={$authPort} accounting-port={$acctPort} timeout={$timeoutVal} disabled=no comment=\$exTag{$srcAttr}";
@@ -395,6 +398,9 @@ final class MikroTikScriptService
         } else {
             $units[] = ':local exExisting [/radius find where comment=$exTag];';
             $units[] = ':if ([:len $exExisting] = 0) do={ /radius add ' . $radParams . ' } else={ /radius set $exExisting ' . $radParams . ' };';
+        }
+        if ($major === 0 || $key === 'v7_16_plus') {
+            $units[] = ':do { [[:parse "/radius set [find where comment=\"" . $exTag . "\"] require-message-authenticator=no"]] } on-error={};';
         }
         $units[] = ':do { /radius move [find where comment=$exTag] 0 } on-error={};';
 
@@ -610,7 +616,7 @@ final class MikroTikScriptService
 
         if ($protocol === 'openvpn') {
             $units[] = ':local exVpnCmdV7 ("/interface ovpn-client add name=\\"" . $exTunnel . "\\" profile=EXRADIUSVPN connect-to=\\"" . $exRemoteHost . "\\" port=' . $ovpnPort . ' user=\\"' . $vpnUser . '\\" password=\\"' . $vpnPass . '\\" mode=ip auth=sha256 cipher=aes256-cbc certificate=none add-default-route=no disabled=no comment=\\"EXRadius VPN ' . $source . '\\"");';
-            $units[] = ':if ([:len [/interface ovpn-client find where name=$exTunnel]] = 0) do={ :if ($exIsV7) do={ :execute $exVpnCmdV7 } else={ /interface ovpn-client add name=$exTunnel profile=EXRADIUSVPN connect-to=$exRemoteHost port=' . $ovpnPort . ' user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . ' mode=ip auth=sha1 cipher=aes256 certificate=none add-default-route=no disabled=no comment=' . $this->literal("EXRadius VPN {$source}") . ' } } else={ /interface ovpn-client set [find where name=$exTunnel] connect-to=$exRemoteHost port=' . $ovpnPort . ' user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . ' profile=EXRADIUSVPN disabled=no };';
+            $units[] = ':if ([:len [/interface ovpn-client find where name=$exTunnel]] = 0) do={ :if ($exIsV7) do={ [[:parse $exVpnCmdV7]] } else={ /interface ovpn-client add name=$exTunnel profile=EXRADIUSVPN connect-to=$exRemoteHost port=' . $ovpnPort . ' user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . ' mode=ip auth=sha1 cipher=aes256 certificate=none add-default-route=no disabled=no comment=' . $this->literal("EXRadius VPN {$source}") . ' } } else={ /interface ovpn-client set [find where name=$exTunnel] connect-to=$exRemoteHost port=' . $ovpnPort . ' user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . ' profile=EXRADIUSVPN disabled=no };';
         } elseif ($protocol === 'sstp') {
             $sstpTarget = $sstpPort !== 443 ? ($remoteEndpointHost . ':' . $sstpPort) : $remoteEndpointHost;
             $units[] = ':local exSstpConnect ' . $this->literal($sstpTarget) . ';';
@@ -665,9 +671,9 @@ final class MikroTikScriptService
         foreach ($collectorIps as $ip) {
             $units[] = '/ip firewall address-list add list="EXRADIUS-SNMP-COLLECTORS" address=' . $ip . '/32 comment="EXRADIUS SNMPv3";';
         }
-        $units[] = ':if ([:len [/ip firewall filter find comment="EXRADIUS SNMP BLOCK"]] = 0) do={ /ip firewall filter add chain=input action=drop protocol=udp dst-port=161 src-address-list="!EXRADIUS-SNMP-COLLECTORS" comment="EXRADIUS SNMP BLOCK" } else={ /ip firewall filter set [find comment="EXRADIUS SNMP BLOCK"] chain=input action=drop protocol=udp dst-port=161 src-address-list="!EXRADIUS-SNMP-COLLECTORS" disabled=no }; /ip firewall filter move [find comment="EXRADIUS SNMP BLOCK"] 0;';
-        $units[] = ':if ([:len [/ip firewall filter find comment="EXRADIUS SNMP ALLOW"]] = 0) do={ /ip firewall filter add chain=input action=accept protocol=udp dst-port=161 src-address-list="EXRADIUS-SNMP-COLLECTORS" comment="EXRADIUS SNMP ALLOW" } else={ /ip firewall filter set [find comment="EXRADIUS SNMP ALLOW"] chain=input action=accept protocol=udp dst-port=161 src-address-list="EXRADIUS-SNMP-COLLECTORS" disabled=no }; /ip firewall filter move [find comment="EXRADIUS SNMP ALLOW"] 0;';
-        $units[] = ':if ($exSnmpV6) do={ [[:parse ":if ([:len [/ipv6 firewall filter find comment=\\"EXRADIUS SNMP BLOCK IPv6\\"]] = 0) do={ /ipv6 firewall filter add chain=input action=drop protocol=udp dst-port=161 comment=\\"EXRADIUS SNMP BLOCK IPv6\\" } else={ /ipv6 firewall filter set [find comment=\\"EXRADIUS SNMP BLOCK IPv6\\"] chain=input action=drop protocol=udp dst-port=161 disabled=no }; /ipv6 firewall filter move [find comment=\\"EXRADIUS SNMP BLOCK IPv6\\"] 0;"]] };';
+        $units[] = ':if ([:len [/ip firewall filter find comment="EXRADIUS SNMP BLOCK"]] = 0) do={ /ip firewall filter add chain=input action=drop protocol=udp dst-port=161 src-address-list="!EXRADIUS-SNMP-COLLECTORS" comment="EXRADIUS SNMP BLOCK" } else={ /ip firewall filter set [find comment="EXRADIUS SNMP BLOCK"] chain=input action=drop protocol=udp dst-port=161 src-address-list="!EXRADIUS-SNMP-COLLECTORS" disabled=no }; :do { /ip firewall filter move [find comment="EXRADIUS SNMP BLOCK"] 0 } on-error={};';
+        $units[] = ':if ([:len [/ip firewall filter find comment="EXRADIUS SNMP ALLOW"]] = 0) do={ /ip firewall filter add chain=input action=accept protocol=udp dst-port=161 src-address-list="EXRADIUS-SNMP-COLLECTORS" comment="EXRADIUS SNMP ALLOW" } else={ /ip firewall filter set [find comment="EXRADIUS SNMP ALLOW"] chain=input action=accept protocol=udp dst-port=161 src-address-list="EXRADIUS-SNMP-COLLECTORS" disabled=no }; :do { /ip firewall filter move [find comment="EXRADIUS SNMP ALLOW"] 0 } on-error={};';
+        $units[] = ':if ($exSnmpV6) do={ [[:parse ":if ([:len [/ipv6 firewall filter find comment=\\"EXRADIUS SNMP BLOCK IPv6\\"]] = 0) do={ /ipv6 firewall filter add chain=input action=drop protocol=udp dst-port=161 comment=\\"EXRADIUS SNMP BLOCK IPv6\\" } else={ /ipv6 firewall filter set [find comment=\\"EXRADIUS SNMP BLOCK IPv6\\"] chain=input action=drop protocol=udp dst-port=161 disabled=no }; :do { /ipv6 firewall filter move [find comment=\\"EXRADIUS SNMP BLOCK IPv6\\"] 0 } on-error={};"]] };';
         $units[] = ':local exSnmpCmdV3 ("name=\\"exradius-noc\\" addresses=\\"' . $cidrs . '\\" security=private read-access=yes write-access=no authentication-protocol=SHA1 authentication-password=\\"' . $snmpPass . '\\" encryption-protocol=AES encryption-password=\\"' . $snmpPass . '\\" comment=\\"EXRADIUS SNMPv3\\" disabled=no");';
         $units[] = ':if ([:len [/snmp community find name="exradius-noc"]] = 0) do={ [[:parse ("/snmp community add " . $exSnmpCmdV3)]] } else={ [[:parse ("/snmp community set [find name=\\"exradius-noc\\"] " . $exSnmpCmdV3)]] };';
         $units[] = '/snmp set enabled=yes;';
@@ -770,11 +776,11 @@ final class MikroTikScriptService
         foreach (array_slice($hosts, 1) as $extraIp) {
             $units[] = ':if ([:len [/ip firewall address-list find where list="EXRADIUS-SERVERS" and address=' . $this->literal($extraIp) . ']] = 0) do={ /ip firewall address-list add list="EXRADIUS-SERVERS" address=' . $this->literal($extraIp) . ' comment="EXRadius Server" };';
         }
-        $units[] = ':if ([:len [/ip firewall mangle find where comment="EXRADIUS BYPASS LB OUT"]] = 0) do={ /ip firewall mangle add chain=output dst-address-list="EXRADIUS-SERVERS" action=accept place-before=0 comment="EXRADIUS BYPASS LB OUT" };';
-        $units[] = ':if ([:len [/ip firewall mangle find where comment="EXRADIUS BYPASS LB PRE"]] = 0) do={ /ip firewall mangle add chain=prerouting dst-address-list="EXRADIUS-SERVERS" action=accept place-before=0 comment="EXRADIUS BYPASS LB PRE" };';
+        $units[] = ':if ([:len [/ip firewall mangle find where comment="EXRADIUS BYPASS LB OUT"]] = 0) do={ /ip firewall mangle add chain=output dst-address-list="EXRADIUS-SERVERS" action=accept comment="EXRADIUS BYPASS LB OUT" }; :do { /ip firewall mangle move [find comment="EXRADIUS BYPASS LB OUT"] 0 } on-error={};';
+        $units[] = ':if ([:len [/ip firewall mangle find where comment="EXRADIUS BYPASS LB PRE"]] = 0) do={ /ip firewall mangle add chain=prerouting dst-address-list="EXRADIUS-SERVERS" action=accept comment="EXRADIUS BYPASS LB PRE" }; :do { /ip firewall mangle move [find comment="EXRADIUS BYPASS LB PRE"] 0 } on-error={};';
 
         if ($wanMode === 'load_balance_bypass') {
-            $units[] = ':if ([:len [/ip firewall mangle find where comment="EXRADIUS BYPASS UDP AAA"]] = 0) do={ /ip firewall mangle add chain=output protocol=udp dst-port=' . "{$authPort},{$acctPort},{$coaPort},1194,4443,51820" . ' action=accept place-before=0 comment="EXRADIUS BYPASS UDP AAA" };';
+            $units[] = ':if ([:len [/ip firewall mangle find where comment="EXRADIUS BYPASS UDP AAA"]] = 0) do={ /ip firewall mangle add chain=output protocol=udp dst-port=' . "{$authPort},{$acctPort},{$coaPort},1194,4443,51820" . ' action=accept comment="EXRADIUS BYPASS UDP AAA" }; :do { /ip firewall mangle move [find comment="EXRADIUS BYPASS UDP AAA"] 0 } on-error={};';
         }
 
         if ($wanMode === 'failover_pin' || $wanMode === 'load_balance_bypass') {
