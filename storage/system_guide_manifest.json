@@ -1,18 +1,38 @@
 {
-    "app_version": "12.66",
+    "app_version": "12.67",
     "schema_version": "2027_01_02_009_real_profiles_no_sim",
-    "generated_at": "2027-01-02 19:20:29",
-    "fingerprint": "42fd7c86e243",
-    "latest_mtime": "2027-01-02 19:20:27",
+    "generated_at": "2027-01-02 19:41:38",
+    "fingerprint": "2ae4b95b4769",
+    "latest_mtime": "2027-01-02 19:41:36",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "system_core": "v12.66",
-        "biller_ppob": "v12.66",
-        "customer_billing": "v12.66"
+        "customer_billing": "v12.67",
+        "biller_ppob": "v12.67",
+        "system_core": "v12.67"
     },
     "commits": [
+        {
+            "hash": "1e337a1",
+            "version": "",
+            "date": "2027-01-02 19:20",
+            "title": "v12.66: harden ROS v6.45 SNMPv3 guard and IPv4 VPN/Multi-WAN endpoint resolution",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Services/MikroTikScriptService.php",
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js"
+            ]
+        },
         {
             "hash": "5893640",
             "version": "",
@@ -282,26 +302,6 @@
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "efd592b",
-            "version": "",
-            "date": "2027-01-02 03:08",
-            "title": "v12.52: replace hero team graphic with orange-outlined hardware cutout",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/img/exradius-hero-team.png",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js"
             ]
         }
     ]
