@@ -136,6 +136,8 @@ class RadiusController
             'wan_gw_3' => $in['wan_gw_3'] ?? ($_GET['wan_gw_3'] ?? ($row['wan_gw_3'] ?? '')),
             'vps_ip' => $in['vps_ip'] ?? ($_GET['vps_ip'] ?? ''),
             'snippet_mode' => $in['snippet_mode'] ?? ($_GET['snippet_mode'] ?? 'full'),
+            'snmp_enabled' => !isset($in['snmp_enabled']) ? (!isset($_GET['snmp_enabled']) || !empty($_GET['snmp_enabled'])) : !empty($in['snmp_enabled']),
+            'snmp_interface' => trim((string) ($in['snmp_interface'] ?? ($_GET['snmp_interface'] ?? ''))),
             'force' => !empty($in['force']) || !empty($_GET['force']),
         ];
         Response::ok($this->radius->buildScriptForNas($row, $opts));
@@ -156,6 +158,8 @@ class RadiusController
             'wan_gw_3' => $_GET['wan_gw_3'] ?? ($row['wan_gw_3'] ?? ''),
             'vps_ip' => $_GET['vps_ip'] ?? '',
             'snippet_mode' => $_GET['snippet_mode'] ?? 'full',
+            'snmp_enabled' => !isset($_GET['snmp_enabled']) || !empty($_GET['snmp_enabled']),
+            'snmp_interface' => trim((string) ($_GET['snmp_interface'] ?? '')),
             'force' => !empty($_GET['force']),
         ];
         $res = $this->radius->buildScriptForNas($row, $opts);

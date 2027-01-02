@@ -1,18 +1,36 @@
 {
-    "app_version": "12.60",
+    "app_version": "12.61",
     "schema_version": "2027_01_02_008_real_connections_only",
-    "generated_at": "2027-01-02 17:50:11",
-    "fingerprint": "63781936d14b",
-    "latest_mtime": "2027-01-02 17:50:09",
+    "generated_at": "2027-01-02 18:26:14",
+    "fingerprint": "21494c13e89f",
+    "latest_mtime": "2027-01-02 18:26:12",
     "service_count": 25,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.60",
-        "cashbook_audit": "v12.60",
-        "biller_ppob": "v12.60"
+        "customer_billing": "v12.61",
+        "cashbook_audit": "v12.61"
     },
     "commits": [
+        {
+            "hash": "6108c5b",
+            "version": "",
+            "date": "2027-01-02 17:50",
+            "title": "v12.60 Replace all simulated/emulated connections with real RouterOS API, EXRadius VPN, SNMP/Telnet/SSH OLT, WA & PG live verification",
+            "modules": [
+                "customer_billing"
+            ],
+            "changed_files": [
+                "app/Controllers/CustomerController.php",
+                "app/Controllers/OperationsController.php",
+                "app/Controllers/PaymentGatewayController.php",
+                "app/Core/Schema.php",
+                "app/Routes/billing.php",
+                "app/Services/CustomerMonitorService.php",
+                "app/Services/MikroTikScriptService.php",
+                "app/Services/NotificationService.php"
+            ]
+        },
         {
             "hash": "302737a",
             "version": "",
@@ -292,26 +310,6 @@
                 "assets/js/views/bookings.js",
                 "assets/js/views/customer_billing.js",
                 "assets/js/views/customer_monitor.js"
-            ]
-        },
-        {
-            "hash": "d150d03",
-            "version": "",
-            "date": "2027-01-02 01:58",
-            "title": "v12.45: remove Masuk Workspace ISP button and wsFinderModal from landing navbar",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
             ]
         }
     ]

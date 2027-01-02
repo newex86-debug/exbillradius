@@ -1,4 +1,4 @@
-import { api, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=12.60';
+import { api, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=12.61';
 
 // =========================================================================
 // EXRADIUS & MIKROTIK MANAGEMENT SUITE (NAS, SCRIPT, ROUTERS, ONLINE, LOGS)
@@ -14,6 +14,8 @@ let _scriptCfg = {
   wan_gw_2: '192.168.2.1',
   wan_gw_3: '',
   vps_ip: '',
+  snmp_enabled: 1,
+  snmp_interface: '',
   snippet_mode: 'full',
 };
 let _scriptOut = null;
@@ -169,7 +171,7 @@ async function radius(el, opts = {}) {
   const showWanInputs = _scriptCfg.wan_mode !== 'single';
   const curScriptText = (_scriptOut && _scriptOut.script) ? _scriptOut.script : '# Pilih router untuk memuat script EXRadius RouterOS.';
   const curImportCmd = (_scriptOut && _scriptOut.import_cmd) ? _scriptOut.import_cmd : '/import file-name=exradius-script.rsc';
-  const curDownloadUrl = `api.php?action=radius_script_download&nas_id=${encodeURIComponent(_scriptCfg.nas_id)}&ros_version=${encodeURIComponent(_scriptCfg.ros_version)}&wan_mode=${encodeURIComponent(_scriptCfg.wan_mode)}&wan_gw_1=${encodeURIComponent(_scriptCfg.wan_gw_1)}&wan_gw_2=${encodeURIComponent(_scriptCfg.wan_gw_2)}&wan_gw_3=${encodeURIComponent(_scriptCfg.wan_gw_3)}&vps_ip=${encodeURIComponent(_scriptCfg.vps_ip)}&snippet_mode=${encodeURIComponent(_scriptCfg.snippet_mode)}`;
+  const curDownloadUrl = `api.php?action=radius_script_download&nas_id=${encodeURIComponent(_scriptCfg.nas_id)}&ros_version=${encodeURIComponent(_scriptCfg.ros_version)}&wan_mode=${encodeURIComponent(_scriptCfg.wan_mode)}&wan_gw_1=${encodeURIComponent(_scriptCfg.wan_gw_1)}&wan_gw_2=${encodeURIComponent(_scriptCfg.wan_gw_2)}&wan_gw_3=${encodeURIComponent(_scriptCfg.wan_gw_3)}&vps_ip=${encodeURIComponent(_scriptCfg.vps_ip)}&snmp_enabled=${encodeURIComponent(_scriptCfg.snmp_enabled)}&snmp_interface=${encodeURIComponent(_scriptCfg.snmp_interface)}&snippet_mode=${encodeURIComponent(_scriptCfg.snippet_mode)}`;
 
   el.innerHTML = `
     <div class="${cfg.pending_reload ? 'exr-banner-pending' : 'exr-banner-synced'}">
@@ -279,6 +281,16 @@ async function radius(el, opts = {}) {
         </div>
       </div>
 
+      <div class="form-grid" style="grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:12px;margin-bottom:12px;align-items:center;">
+        <label style="display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg-elevated);cursor:pointer;font-size:12px;font-weight:600;color:var(--text-primary);">
+          <input type="checkbox" id="scrSnmpChk" ${Number(_scriptCfg.snmp_enabled) ? 'checked' : ''} onchange="Views.onScriptControlChange()">
+          <span>Hardening SNMPv3 NOC (UDP 161)</span>
+        </label>
+        <div class="form-group" style="margin-bottom:0;">
+          <input class="input mono" id="scrSnmpIfInp" value="${esc(_scriptCfg.snmp_interface)}" placeholder="Interface Uplink Opsional (mis: ether1 / sfp1) untuk cek preflight SNMP" onchange="Views.onScriptControlChange()">
+        </div>
+      </div>
+
       <div class="exr-wan-box" id="scrMultiWanBox" style="display:${showWanInputs ? 'block' : 'none'};">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
           <div style="font-size:12px;font-weight:800;color:#3730a3;">🌐 Konfigurasi Fleksibel 2+ ISP (Gateway &amp; Failover Pinning EXRadius)</div>
@@ -312,6 +324,8 @@ async function radius(el, opts = {}) {
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
             ${[
               ['full', 'Full Script'],
+              ['isolir', 'Profil & Isolir'],
+              ['snmp', 'SNMPv3 NOC'],
               ['nat_ont', 'NAT Remote ONT Saja'],
               ['vpn_failover', 'Failover VPN Saja'],
               ['multi_wan', 'Multi-WAN Route Saja'],
@@ -392,6 +406,9 @@ async function onScriptControlChange(nasChanged = false) {
   _scriptCfg.wan_gw_2 = document.getElementById('scrGw2Inp')?.value || '192.168.2.1';
   _scriptCfg.wan_gw_3 = document.getElementById('scrGw3Inp')?.value || '';
   _scriptCfg.vps_ip = document.getElementById('scrVpsIpInp')?.value || '';
+  const snmpChk = document.getElementById('scrSnmpChk');
+  _scriptCfg.snmp_enabled = snmpChk ? (snmpChk.checked ? 1 : 0) : 1;
+  _scriptCfg.snmp_interface = (document.getElementById('scrSnmpIfInp')?.value || '').trim();
 
   const mwBox = document.getElementById('scrMultiWanBox');
   if (mwBox) mwBox.style.display = _scriptCfg.wan_mode !== 'single' ? 'block' : 'none';
@@ -417,7 +434,7 @@ async function refreshGeneratedScript() {
     if (cmd) cmd.textContent = res.data.import_cmd || '/import file-name=exradius-script.rsc';
     const dl = document.getElementById('exrDownloadRscLink');
     if (dl) {
-      dl.href = `api.php?action=radius_script_download&nas_id=${encodeURIComponent(_scriptCfg.nas_id)}&ros_version=${encodeURIComponent(_scriptCfg.ros_version)}&wan_mode=${encodeURIComponent(_scriptCfg.wan_mode)}&wan_gw_1=${encodeURIComponent(_scriptCfg.wan_gw_1)}&wan_gw_2=${encodeURIComponent(_scriptCfg.wan_gw_2)}&wan_gw_3=${encodeURIComponent(_scriptCfg.wan_gw_3)}&vps_ip=${encodeURIComponent(_scriptCfg.vps_ip)}&snippet_mode=${encodeURIComponent(_scriptCfg.snippet_mode)}`;
+      dl.href = `api.php?action=radius_script_download&nas_id=${encodeURIComponent(_scriptCfg.nas_id)}&ros_version=${encodeURIComponent(_scriptCfg.ros_version)}&wan_mode=${encodeURIComponent(_scriptCfg.wan_mode)}&wan_gw_1=${encodeURIComponent(_scriptCfg.wan_gw_1)}&wan_gw_2=${encodeURIComponent(_scriptCfg.wan_gw_2)}&wan_gw_3=${encodeURIComponent(_scriptCfg.wan_gw_3)}&vps_ip=${encodeURIComponent(_scriptCfg.vps_ip)}&snmp_enabled=${encodeURIComponent(_scriptCfg.snmp_enabled)}&snmp_interface=${encodeURIComponent(_scriptCfg.snmp_interface)}&snippet_mode=${encodeURIComponent(_scriptCfg.snippet_mode)}`;
     }
   } catch (err) { toast(err.message, 'error'); }
 }

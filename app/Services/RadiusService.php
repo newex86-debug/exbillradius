@@ -365,6 +365,12 @@ class RadiusService
         $vpnAccount = trim((string) ($cred['account'] ?? ($nasOrRouter['vpn_account'] ?? '')));
         $vpnPass = trim((string) ($cred['password'] ?? ''));
 
+        $cfg['isolir_rate'] = $this->getSetting('radius_isolir_rate', '128k/128k');
+        $cfg['isolir_pool'] = $this->getSetting('radius_isolir_pool', 'POOL-ISOLIR');
+        $baseUrl = function_exists('app_base_url') ? rtrim((string) app_base_url(), '/') : ('https://' . ($cfg['vpn_host'] ?: 'ex-radius.com'));
+        $cfg['isolir_url'] = $baseUrl . '/portal.php?isolir=1';
+        $cfg['snmp_pass'] = substr(hash('sha256', 'snmp|' . $secret . '|' . ($routerId ?: '0')), 0, 16);
+
         $scriptSvc = new MikroTikScriptService();
         $merged = array_merge($nasOrRouter, [
             'id' => $routerId ?: (int) ($nasOrRouter['id'] ?? 0),
