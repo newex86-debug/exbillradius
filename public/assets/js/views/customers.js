@@ -636,6 +636,10 @@ async function openCustomerModal(existing = null, opts = {}) {
   const initDueDay = Number(c.billing_day || gr.cycle_due_day || 12);
   const initDueDaysAfter = Number(c.due_days_after || gr.cycle_due_days_after || 7);
   const initIsolirTime = c.isolir_time || gr.cycle_isolir_time || '23:59';
+  const todayWib = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date());
+  const initActivationDate = String(c.join_date || '').slice(0, 10);
   const initSnOn = (c.ont_serial_enabled ?? 1) != 0;
   const initMacOn = (c.mac_address_enabled ?? 1) != 0;
   const initBonusOn = Number(c.bonus_hotspot_enabled || 0) === 1;
@@ -691,6 +695,11 @@ async function openCustomerModal(existing = null, opts = {}) {
             <label class="form-label">NIK / KTP <span class="text-muted" style="font-weight:500;">Opsional</span></label>
             <input class="input mono" name="identity_no" maxlength="32" value="${esc(c.identity_no || '')}" placeholder="16 digit NIK">
           </div>
+          ${c.id ? `
+          <div class="form-group">
+            <label class="form-label" for="custActivationDate">Tanggal Aktivasi</label>
+            <input class="input mono" type="date" id="custActivationDate" name="join_date" value="${esc(initActivationDate)}" max="${todayWib}" ${initActivationDate ? 'required' : ''}>
+          </div>` : ''}
         </div>
       </div>
 
@@ -1623,6 +1632,7 @@ async function openCustomerModal(existing = null, opts = {}) {
     const btn = document.getElementById('btnSaveCust');
     const fd = new FormData(e.target);
     const body = Object.fromEntries(fd.entries());
+    if (body.join_date === '' && !initActivationDate) delete body.join_date;
     body.is_free = fd.has('is_free') ? 1 : 0;
     body.auto_create_psb_invoice = (!body.is_free && fd.has('auto_create_psb_invoice')) ? 1 : 0;
     body.bonus_hotspot_enabled = (elCustBonusChk && elCustBonusChk.checked) ? 1 : 0;

@@ -683,6 +683,24 @@ class CustomerController
         };
 
         if ($id) {
+            $activationAudit = '';
+            if (array_key_exists('join_date', $in)) {
+                $activationDate = is_string($in['join_date']) ? trim($in['join_date']) : '';
+                $previousDate = (string) ($existing['join_date'] ?? '');
+                if ($activationDate !== $previousDate) {
+                    if ($popScope && (int) ($existing['pop_id'] ?? 0) !== $popScope) {
+                        Response::error('Pelanggan berada di luar POP yang dapat Anda kelola.', 403);
+                    }
+                    $parsed = preg_match('/^[1-9]\d{3}-\d{2}-\d{2}$/D', $activationDate)
+                        ? \DateTimeImmutable::createFromFormat('!Y-m-d', $activationDate)
+                        : false;
+                    if (!$parsed || $parsed->format('Y-m-d') !== $activationDate || $activationDate > date('Y-m-d')) {
+                        Response::error('Tanggal aktivasi harus valid dan tidak boleh melewati hari ini.', 422);
+                    }
+                    $data['join_date'] = $activationDate;
+                    $activationAudit = ' • Tanggal aktivasi ' . ($previousDate ?: '-') . " → {$activationDate}";
+                }
+            }
             $oldOdpId = !empty($existing['odp_id']) ? (int) $existing['odp_id'] : null;
             $this->db->update('customers', $data, 'id = :id', [':id' => $id]);
             if ($oldOdpId !== $odpId) {
@@ -698,7 +716,7 @@ class CustomerController
             } catch (\Throwable $e) {
                 // Keep saved customer even if CoA router unreachable
             }
-            $this->auth->audit((int) $actor['id'], $actor['full_name'], 'CUSTOMER_UPDATE', "Update pelanggan {$fullName} [Mode: {$modeLabel}] ({$reqUsername})", 'customer', $id);
+            $this->auth->audit((int) $actor['id'], $actor['full_name'], 'CUSTOMER_UPDATE', "Update pelanggan {$fullName} [Mode: {$modeLabel}] ({$reqUsername}){$activationAudit}", 'customer', $id);
             Response::ok(['id' => $id, 'service_type' => $serviceType, 'username' => $reqUsername], "Data pelanggan [{$modeLabel}] berhasil diperbarui.");
         }
 

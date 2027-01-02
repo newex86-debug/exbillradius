@@ -125,7 +125,7 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
                 import(/* @vite-ignore */ assets + '/app.js?v=12.71'),
             ]);
             if (runtime.signal.aborted) return;
-            await import(/* @vite-ignore */ assets + '/views.js?v=12.71.2');
+            await import(/* @vite-ignore */ assets + '/views.js?v=12.71.3');
 
             if (!runtime.signal.aborted) {
                 await window.App.boot(runtime.signal, initialAuth);
