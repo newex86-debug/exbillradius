@@ -787,7 +787,7 @@ function openPackageModal(existing = null, isDuplicate = false) {
           <div id="pkgLivePreviewCard" class="pkg-preview-card" style="border-top-color:${esc(initAccent)};"></div>
           <label class="pkg-info-box" style="margin-top:2px;cursor:pointer;display:flex;align-items:flex-start;gap:8px;">
             <input type="checkbox" id="pkgSyncRoutersChk" checked style="margin-top:2px;accent-color:var(--emerald);">
-            <span id="pkgRadiusSummaryText" style="font-size:11px;">Sinkronisasi real ke <b>FreeRADIUS SQL</b> (<code>radgroupcheck</code>/<code>radgroupreply</code>) &amp; push profil ke <b>Router MikroTik API</b> saat disimpan.</span>
+            <span id="pkgRadiusSummaryText" style="font-size:11px;">Sinkronkan profil ke router MikroTik yang menggunakan paket ini saat disimpan.</span>
           </label>
         </div>
       </div>

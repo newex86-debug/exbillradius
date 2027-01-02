@@ -109,7 +109,7 @@ class RadiusController
             );
         } elseif ($routerId > 0) {
             $row = $this->db->queryOne(
-                'SELECT r.*, n.id AS nas_id, n.nasname, n.shortname, n.secret, n.coa_port FROM routers r LEFT JOIN nas n ON n.router_id = r.id WHERE r.id = :id',
+                'SELECT r.*, r.id AS router_id, n.id AS nas_id, n.nasname, n.shortname, n.secret, n.coa_port FROM routers r LEFT JOIN nas n ON n.router_id = r.id WHERE r.id = :id',
                 [':id' => $routerId]
             );
         }

@@ -283,6 +283,9 @@ final class MikroTikScriptService
         $isolirRate = trim((string) ($config['isolir_rate'] ?? '128k/128k')) ?: '128k/128k';
         $isolirUrl = trim((string) ($config['isolir_url'] ?? 'https://ex-radius.com/portal.php?isolir=1'));
         $packages = is_array($config['packages'] ?? null) ? $config['packages'] : [];
+        $packageNotice = $packages === []
+            ? 'Router ini belum memiliki paket aktif yang terhubung. Script membuat profil standar dan profil isolir.'
+            : 'Script menyertakan profil paket aktif yang terhubung ke router ini.';
         $snmpPass = trim((string) ($config['snmp_pass'] ?? substr(hash('sha256', 'snmp|' . $secret), 0, 16)));
         $collectorIps = $this->collectServerIps($config, $server, $publicIp, $vpn);
 
@@ -318,7 +321,7 @@ final class MikroTikScriptService
                     $this->buildPoolAndProfilesUnits($isolirPool, $isolirRate, $packages),
                     $this->buildIsolirUnits($collectorIps, $vpnHost, $isolirUrl, $publicIp)
                 )) . "}\n";
-            return $basePayload + ['script' => $script, 'notice' => 'Snippet IP Pool (EXRADIUSPOOL + POOL-ISOLIR), Profil PPPoE & Hotspot (termasuk paket aktif), serta Firewall Filter + NAT Isolir 8097 siap dijalankan.'];
+            return $basePayload + ['script' => $script, 'notice' => $packageNotice];
         }
 
         if ($snippet === 'snmp') {
@@ -442,7 +445,7 @@ final class MikroTikScriptService
             . "# Simpan backup router; copy-paste seluruh script ini ke New Terminal Winbox satu kali atau /import file-name={$basePayload['filename']}\n";
         $script = $intro . "{\n" . $this->indentUnits($units) . "}\n";
 
-        $notices = [$meta['note']];
+        $notices = [$meta['note'], $packageNotice];
         if ($wanMode !== 'single') {
             $notices[] = self::MULTI_WAN_MODES[$wanMode]['desc'];
         }

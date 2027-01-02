@@ -4,7 +4,7 @@
  */
 import { copyCode, updateBookingBadge, toggleFinFilterPanel } from './views/shared.js?v=12.71';
 
-const VERSION = '12.71.1';
+const VERSION = '12.71.2';
 const VIEWS_BASE = new URL('./views/', import.meta.url).href;
 const METHOD_TO_MODULE = {
     "dashboard": "dashboard.js",

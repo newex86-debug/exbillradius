@@ -374,7 +374,7 @@ class RadiusService
             }
         }
         $secret = trim((string) ($nasOrRouter['secret'] ?? '')) ?: $cfg['default_secret'];
-        $routerId = (int) ($nasOrRouter['router_id'] ?? ($nasOrRouter['linked_router_id'] ?? ($nasOrRouter['id'] ?? 0)));
+        $routerId = (int) ($nasOrRouter['router_id'] ?? $nasOrRouter['linked_router_id'] ?? 0);
         $cred = $this->readManagedVpnCredential($routerId);
         $vpnAccount = trim((string) ($cred['account'] ?? ($nasOrRouter['vpn_account'] ?? '')));
         $vpnPass = trim((string) ($cred['password'] ?? ''));
@@ -386,10 +386,9 @@ class RadiusService
         $baseUrl = function_exists('app_base_url') ? rtrim((string) app_base_url(), '/') : ('https://' . ($cfg['vpn_host'] ?: 'ex-radius.com'));
         $cfg['isolir_url'] = $baseUrl . '/portal.php?isolir=1';
         $cfg['snmp_pass'] = substr(hash('sha256', 'snmp|' . $secret . '|' . ($routerId ?: '0')), 0, 16);
-        try {
-            $cfg['packages'] = $this->db->query('SELECT * FROM packages WHERE is_active = 1 ORDER BY category ASC, id ASC');
-        } catch (\Throwable) {
-            $cfg['packages'] = [];
+        $cfg['packages'] = [];
+        if ($routerId > 0 && !in_array($opts['snippet_mode'] ?? 'full', ['radius', 'snmp', 'nat_ont', 'vpn_failover', 'multi_wan'], true)) {
+            $cfg['packages'] = (new ProfileSyncService($this->db))->getActivePackagesForRouter($routerId);
         }
 
         $scriptSvc = new MikroTikScriptService();

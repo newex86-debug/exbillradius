@@ -13,11 +13,34 @@ use App\Core\Database;
  */
 class ProfileSyncService
 {
+    private const ROUTER_PACKAGE_ASSIGNMENTS = <<<'SQL'
+        SELECT c.router_id, c.package_id FROM customers c
+        WHERE c.router_id > 0 AND COALESCE(c.status, 'active') != 'terminated'
+        UNION ALL
+        SELECT c.router_id, c.bonus_hotspot_package_id FROM customers c
+        JOIN packages p ON p.id = c.bonus_hotspot_package_id AND p.category = 'hotspot'
+        WHERE c.router_id > 0 AND c.bonus_hotspot_enabled = 1 AND COALESCE(c.status, 'active') != 'terminated'
+        UNION ALL
+        SELECT v.router_id, v.package_id FROM vouchers v
+        JOIN packages p ON p.id = v.package_id AND p.category = 'hotspot'
+        WHERE v.router_id > 0 AND v.status IN ('unused', 'active')
+        SQL;
+
     private Database $db;
 
     public function __construct(Database $db)
     {
         $this->db = $db;
+    }
+
+    public function getActivePackagesForRouter(int $routerId): array
+    {
+        return $this->db->query(
+            'SELECT p.* FROM packages p WHERE p.is_active = 1 AND p.id IN (
+                SELECT a.package_id FROM (' . self::ROUTER_PACKAGE_ASSIGNMENTS . ') a WHERE a.router_id = :rid
+            ) ORDER BY p.category ASC, p.id ASC',
+            [':rid' => $routerId]
+        );
     }
 
     public static function resolveGroupName(array $pkg): string
@@ -245,6 +268,9 @@ class ProfileSyncService
         if ($onlyRouterId && $onlyRouterId > 0) {
             $where[] = 'id = :rid';
             $params[':rid'] = $onlyRouterId;
+        } else {
+            $where[] = 'id IN (SELECT a.router_id FROM (' . self::ROUTER_PACKAGE_ASSIGNMENTS . ') a WHERE a.package_id = :pkg)';
+            $params[':pkg'] = (int) ($pkg['id'] ?? 0);
         }
         $routers = $this->db->query('SELECT * FROM routers WHERE ' . implode(' AND ', $where) . ' ORDER BY id ASC', $params);
 
