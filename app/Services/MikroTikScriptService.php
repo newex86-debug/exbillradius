@@ -844,7 +844,7 @@ final class MikroTikScriptService
     ): array {
         $units = [];
         $gws = array_values(array_filter([$gw1, $gw2, $gw3], static fn (string $g): bool => $g !== ''));
-        $hosts = array_unique(array_filter([$remoteHost, $exServer], static fn (string $h): bool => filter_var($h, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false));
+        $hosts = array_values(array_unique(array_filter([$remoteHost, $exServer], static fn (string $h): bool => filter_var($h, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false)));
         if (empty($hosts)) {
             $hosts = [$exServer];
         }
