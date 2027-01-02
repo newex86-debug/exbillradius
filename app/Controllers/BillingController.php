@@ -928,6 +928,15 @@ class BillingController
                 $params[':uoc_ms'] = date('Y-m-01');
             }
 
+            if (!$this->auth->canViewMoney()) {
+                $rows = $this->db->query(
+                    "SELECT c.customer_code, c.full_name, c.phone, c.area, c.service_type, p.name AS pkg, c.pppoe_username, c.rx_power_dbm, c.status, c.join_date
+                     FROM customers c LEFT JOIN packages p ON p.id = c.package_id
+                     WHERE " . implode(' AND ', $where) . " ORDER BY c.id ASC",
+                    $params
+                );
+                Response::csv('exradius_pelanggan_' . date('Ymd') . '.csv', ['Kode', 'Nama', 'Telepon', 'Area', 'Mode', 'Paket', 'PPPoE/User', 'Rx dBm', 'Status', 'Tgl Gabung'], $rows);
+            }
             $rows = $this->db->query(
                 "SELECT c.customer_code, c.full_name, c.phone, c.area, c.service_type, p.name AS pkg, p.price, c.pppoe_username, c.rx_power_dbm, c.status, c.join_date
                  FROM customers c LEFT JOIN packages p ON p.id = c.package_id
@@ -938,6 +947,9 @@ class BillingController
         }
 
         if ($type === 'invoices') {
+            if (!$this->auth->canViewMoney()) {
+                Response::error('Akses ditolak: Role Anda tidak memiliki izin melihat nominal uang (Rp).', 403);
+            }
             $tab = trim((string) ($_GET['tab'] ?? 'all'));
             $period = trim((string) ($_GET['period'] ?? ''));
             $area = trim((string) ($_GET['area'] ?? ''));
@@ -1016,6 +1028,10 @@ class BillingController
             };
             $suffix = $area !== '' && $area !== 'all' ? '_' . preg_replace('/[^a-zA-Z0-9]+/', '_', strtolower($area)) : '';
             Response::csv($baseName . $suffix . '_' . date('Ymd') . '.csv', ['No Invoice', 'Kode', 'Pelanggan', 'WhatsApp', 'Area', 'Periode', 'Tgl Terbit', 'Jatuh Tempo', 'Subtotal', 'PPN', 'Denda', 'Total', 'Terbayar', 'Sisa', 'Status', 'Metode', 'Tgl Bayar', 'Telat (Hari)'], $rows);
+        }
+
+        if (!$this->auth->canViewMoney()) {
+            Response::error('Akses ditolak: Role Anda tidak memiliki izin melihat nominal uang (Rp).', 403);
         }
 
         $rows = $this->db->query(

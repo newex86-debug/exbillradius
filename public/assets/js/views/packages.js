@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=12.39';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, canViewMoney, state, copyCode } from './shared.js?v=12.59';
 
 // =========================================================================
 // 4. PAKET INTERNET & LAYANAN (MODERN ISP PACKAGE CONFIGURATION ENGINE)
@@ -260,18 +260,20 @@ function renderPackagesView(el) {
                   <div class="text-muted" style="font-size:11px;margin-top:4px;">Maks. ${Number(p.shared_users || 1)} Perangkat</div>
                 </td>
                 <td>
-                  <div style="display:flex;align-items:baseline;gap:5px;flex-wrap:wrap;">
-                    <b class="mono" style="font-size:13px;color:${esc(accent)};">${fmtRp(p.price)}</b>
-                    <span class="text-muted" style="font-size:11px;">/ ${esc(valLabel)}</span>
-                  </div>
-                  <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">
-                    <span class="badge ${Number(p.ppn_included) ? 'badge-success' : 'badge-muted'}" style="font-size:9.5px;padding:1px 6px;">${Number(p.ppn_included) ? 'Inc. PPN' : '+PPN 11%'}</span>
-                    ${hasFees ? `
-                      ${Number(p.reseller_margin || 0) > 0 ? `<span class="badge badge-purple mono" style="font-size:9.5px;padding:1px 5px;" title="Margin Reseller">Rsl: ${fmtRp(p.reseller_margin)}</span>` : ''}
-                      ${Number(p.biller_fee || 0) > 0 ? `<span class="badge badge-info mono" style="font-size:9.5px;padding:1px 5px;" title="Fee Biller">Blr: ${fmtRp(p.biller_fee)}</span>` : ''}
-                      ${Number(p.mitra_sales_fee || 0) > 0 ? `<span class="badge badge-success mono" style="font-size:9.5px;padding:1px 5px;" title="Komisi Mitra">Mtr: ${fmtRp(p.mitra_sales_fee)}</span>` : ''}
-                    ` : ''}
-                  </div>
+                  ${canViewMoney() ? `
+                    <div style="display:flex;align-items:baseline;gap:5px;flex-wrap:wrap;">
+                      <b class="mono" style="font-size:13px;color:${esc(accent)};">${fmtRp(p.price)}</b>
+                      <span class="text-muted" style="font-size:11px;">/ ${esc(valLabel)}</span>
+                    </div>
+                    <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">
+                      <span class="badge ${Number(p.ppn_included) ? 'badge-success' : 'badge-muted'}" style="font-size:9.5px;padding:1px 6px;">${Number(p.ppn_included) ? 'Inc. PPN' : '+PPN 11%'}</span>
+                      ${hasFees ? `
+                        ${Number(p.reseller_margin || 0) > 0 ? `<span class="badge badge-purple mono" style="font-size:9.5px;padding:1px 5px;" title="Margin Reseller">Rsl: ${fmtRp(p.reseller_margin)}</span>` : ''}
+                        ${Number(p.biller_fee || 0) > 0 ? `<span class="badge badge-info mono" style="font-size:9.5px;padding:1px 5px;" title="Fee Biller">Blr: ${fmtRp(p.biller_fee)}</span>` : ''}
+                        ${Number(p.mitra_sales_fee || 0) > 0 ? `<span class="badge badge-success mono" style="font-size:9.5px;padding:1px 5px;" title="Komisi Mitra">Mtr: ${fmtRp(p.mitra_sales_fee)}</span>` : ''}
+                      ` : ''}
+                    </div>
+                  ` : `<span class="badge badge-muted mono" style="font-size:10px;">/ ${esc(valLabel)} • 🔒 Terbatas</span>`}
                 </td>
                 <td>
                   <div style="font-weight:700;font-size:12px;">⚡ ${esc(speedText)}</div>
@@ -283,7 +285,7 @@ function renderPackagesView(el) {
                 <td>
                   <div class="mono" style="font-size:11.5px;font-weight:700;">${esc(profLbl)}</div>
                   <div class="text-muted" style="font-size:11px;margin-top:3px;">
-                    ${!isHs
+                    ${!isHs && canViewMoney()
                       ? `<span style="font-weight:600;color:${Number(p.free_installation) || Number(p.installation_fee || 0) <= 0 ? 'var(--emerald)' : 'var(--gold)'};">${Number(p.free_installation) || Number(p.installation_fee || 0) <= 0 ? 'Free PSB' : 'PSB ' + fmtRp(p.installation_fee)}</span> &bull; `
                       : ''}
                     ${fupGb > 0 ? `FUP ${fupGb}GB` : 'Unlimited'}${p.address_list ? ` &bull; <span class="mono">${esc(p.address_list)}</span>` : ''}

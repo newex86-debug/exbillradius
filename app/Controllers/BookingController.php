@@ -98,6 +98,16 @@ class BookingController
     }
 
     // ================= AUTHENTICATED STAFF ENDPOINTS =================
+    private function redactBookingMoneyFields(array $row): array
+    {
+        foreach (['package_price', 'installation_fee', 'booking_fee', 'tech_install_fee', 'monthly_discount', 'psb_fee', 'psb_fee_input', 'suggested_psb_fee', 'suggested_installation_fee', 'installation_fee_input', 'booking_fee_input', 'suggested_booking_fee', 'tech_install_fee_input', 'suggested_tech_install_fee', 'employee_fee_instant_total', 'employee_fee_payroll_total', 'employee_fee_total', 'package_subtotal', 'psb_fee_on_invoice', 'tax_amount', 'total_before_unique', 'total_amount', 'next_routine_amount_est'] as $k) {
+            if (array_key_exists($k, $row)) {
+                $row[$k] = null;
+            }
+        }
+        return $row;
+    }
+
     public function listBookings(?int $popScope = null): never
     {
         $filters = [
@@ -107,13 +117,26 @@ class BookingController
             'service_type' => $_GET['service_type'] ?? '',
             'q' => $_GET['q'] ?? '',
         ];
-        Response::ok($this->svc->listBookings($filters, $popScope));
+        $res = $this->svc->listBookings($filters, $popScope);
+        if (!$this->auth->canViewMoney() && !empty($res['items']) && is_array($res['items'])) {
+            $res['items'] = array_map(fn ($r) => is_array($r) ? $this->redactBookingMoneyFields($r) : $r, $res['items']);
+        }
+        Response::ok($res);
     }
 
     public function detail(int $id): never
     {
         try {
-            Response::ok($this->svc->getBookingDetail($id));
+            $res = $this->svc->getBookingDetail($id);
+            if (!$this->auth->canViewMoney()) {
+                if (!empty($res['booking']) && is_array($res['booking'])) {
+                    $res['booking'] = $this->redactBookingMoneyFields($res['booking']);
+                }
+                if (!empty($res['billing_preview']) && is_array($res['billing_preview'])) {
+                    $res['billing_preview'] = $this->redactBookingMoneyFields($res['billing_preview']);
+                }
+            }
+            Response::ok($res);
         } catch (\RuntimeException $e) {
             Response::error($e->getMessage(), 404);
         }
@@ -244,7 +267,11 @@ class BookingController
         }
 
         try {
-            Response::ok($this->svc->previewActivationBilling($id, $date, $mode ?: null, $feeOverrides));
+            $preview = $this->svc->previewActivationBilling($id, $date, $mode ?: null, $feeOverrides);
+            if (!$this->auth->canViewMoney()) {
+                $preview = $this->redactBookingMoneyFields($preview);
+            }
+            Response::ok($preview);
         } catch (\InvalidArgumentException $e) {
             Response::error($e->getMessage(), 400);
         } catch (\RuntimeException $e) {

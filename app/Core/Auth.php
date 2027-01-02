@@ -5,6 +5,7 @@ class Auth
 {
     private Database $db;
     private ?array $roleMatrixCache = null;
+    private ?array $currentActor = null;
 
     public const MODULE_CATALOG = [
         'dashboard' => 'Dashboard / Command Center',
@@ -17,6 +18,7 @@ class Auth
         'master'    => 'POP / Cabang & Master Data',
         'settings'  => 'Pengaturan, Staff, Role & Audit',
         'saas'      => 'Sewa SaaS / Langganan Cloud',
+        'money'     => 'Tampil Nominal Uang (Rp)',
     ];
 
     public const DEFAULT_ROLES = [
@@ -25,56 +27,63 @@ class Auth
             'desc'    => 'Akses penuh seluruh modul pusat, semua cabang POP, manajemen role & platform SaaS.',
             'badge'   => 'danger',
             'locked'  => true,
-            'modules' => ['dashboard', 'crm', 'billing', 'finance', 'hr', 'hotspot', 'network', 'master', 'settings', 'saas'],
+            'modules' => ['dashboard', 'crm', 'billing', 'finance', 'hr', 'hotspot', 'network', 'master', 'settings', 'saas', 'money'],
         ],
         'admin' => [
             'label'   => 'Admin Billing',
             'desc'    => 'Operasional menyeluruh pelanggan, tagihan, voucher, jaringan, SDM, cabang & pengaturan non-superadmin.',
             'badge'   => 'info',
             'locked'  => false,
-            'modules' => ['dashboard', 'crm', 'billing', 'finance', 'hr', 'hotspot', 'network', 'master', 'settings', 'saas'],
+            'modules' => ['dashboard', 'crm', 'billing', 'finance', 'hr', 'hotspot', 'network', 'master', 'settings', 'saas', 'money'],
         ],
         'noc' => [
             'label'   => 'NOC Engineer',
             'desc'    => 'Kelola Router MikroTik, EXRadius, Remote OLT, ODP & Peta FTTH, Monitor Pelanggan & Tiket SLA.',
             'badge'   => 'purple',
             'locked'  => false,
-            'modules' => ['dashboard', 'crm', 'network', 'master'],
+            'modules' => ['dashboard', 'crm', 'network', 'master', 'money'],
         ],
         'finance' => [
             'label'   => 'Finance / Kasir',
             'desc'    => 'Kelola Tagihan, Validasi Setoran, Buku Kas, Payment Gateway, Pajak, Payroll & Keuangan Mitra.',
             'badge'   => 'success',
             'locked'  => false,
-            'modules' => ['dashboard', 'billing', 'finance', 'hr', 'hotspot'],
+            'modules' => ['dashboard', 'billing', 'finance', 'hr', 'hotspot', 'money'],
         ],
         'collector' => [
             'label'   => 'Collector / Penagih',
             'desc'    => 'Terima setoran pelanggan & kasbon reseller di lapangan serta cek lokasi & status tunggakan.',
             'badge'   => 'warning',
             'locked'  => false,
-            'modules' => ['dashboard', 'crm', 'billing', 'hotspot', 'network'],
+            'modules' => ['dashboard', 'crm', 'billing', 'hotspot', 'network', 'money'],
         ],
         'sales' => [
             'label'   => 'Sales / Marketing',
             'desc'    => 'Input prospek & booking PSB pelanggan baru, pantau pemasangan, serta kelola POS voucher & mitra.',
             'badge'   => 'info',
             'locked'  => false,
-            'modules' => ['dashboard', 'crm', 'hotspot'],
+            'modules' => ['dashboard', 'crm', 'hotspot', 'money'],
         ],
         'technician' => [
             'label'   => 'Teknisi Lapangan',
             'desc'    => 'Tangani survey/instalasi PSB, tiket gangguan SLA, ODP/Radar Tikor & diagnosa redaman OLT.',
             'badge'   => 'warning',
             'locked'  => false,
-            'modules' => ['dashboard', 'crm', 'network'],
+            'modules' => ['dashboard', 'crm', 'network', 'money'],
         ],
         'cs' => [
             'label'   => 'Customer Service',
             'desc'    => 'Layani pendaftaran pelanggan, antrean booking PSB, tiket gangguan, cek tagihan & POS voucher.',
             'badge'   => 'info',
             'locked'  => false,
-            'modules' => ['dashboard', 'crm', 'billing', 'hotspot'],
+            'modules' => ['dashboard', 'crm', 'billing', 'hotspot', 'money'],
+        ],
+        'koordinator' => [
+            'label'   => 'Koordinator Wilayah',
+            'desc'    => 'Koordinator area/POP untuk pantau pelanggan, status tagihan, PSB, tiket SLA & jaringan (nominal uang disembunyikan secara default).',
+            'badge'   => 'purple',
+            'locked'  => false,
+            'modules' => ['dashboard', 'crm', 'network', 'master'],
         ],
     ];
 
@@ -123,6 +132,7 @@ class Auth
         }
 
         $validMods = array_keys(self::MODULE_CATALOG);
+        $hasCapsV2 = !empty($overrides['_caps_v2']);
         $matrix = [];
         foreach (self::DEFAULT_ROLES as $roleKey => $meta) {
             $mods = $meta['modules'];
@@ -130,6 +140,9 @@ class Auth
                 $filtered = array_values(array_unique(array_intersect(array_map('strval', $overrides[$roleKey]), $validMods)));
                 if (!in_array('dashboard', $filtered, true)) {
                     array_unshift($filtered, 'dashboard');
+                }
+                if (!$hasCapsV2 && $roleKey !== 'koordinator' && in_array('money', $meta['modules'], true) && !in_array('money', $filtered, true)) {
+                    $filtered[] = 'money';
                 }
                 $mods = $filtered;
             }
@@ -166,6 +179,7 @@ class Auth
                 $clean[$roleKey] = $mods;
             }
         }
+        $clean['_caps_v2'] = true;
         $json = json_encode($clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $ex = $this->db->queryOne("SELECT setting_key FROM settings WHERE setting_key = 'rbac_role_permissions'");
         if ($ex) {
@@ -196,12 +210,27 @@ class Auth
         return ['dashboard'];
     }
 
+    public function canViewMoney(?array $user = null): bool
+    {
+        $target = $user ?? $this->currentActor ?? $this->user();
+        if (!$target) {
+            return false;
+        }
+        $role = strtolower(trim((string) ($target['role'] ?? '')));
+        if ($role === 'superadmin') {
+            return true;
+        }
+        $perms = $target['permissions'] ?? $this->resolveUserPermissions($target);
+        return in_array('money', $perms, true);
+    }
+
     private function decorateUser(array $user): array
     {
         $role = strtolower(trim((string) ($user['role'] ?? '')));
         $matrix = $this->getRoleMatrix();
         $user['permissions'] = $this->resolveUserPermissions($user);
         $user['role_label'] = $matrix[$role]['label'] ?? ucfirst($role ?: 'Staff');
+        $user['can_view_money'] = $this->canViewMoney($user);
         return $user;
     }
 
@@ -269,7 +298,8 @@ class Auth
 
         $this->audit((int) $user['id'], $user['full_name'], 'AUTH_LOGIN', 'Login berhasil ke VizBill Console');
         unset($user['password_hash']);
-        return $this->decorateUser($user);
+        $this->currentActor = $this->decorateUser($user);
+        return $this->currentActor;
     }
 
     public function logout(): void
@@ -299,7 +329,8 @@ class Auth
              WHERE u.id = :id AND u.is_active = 1',
             [':id' => (int) $_SESSION['user_id']]
         );
-        return $user ? $this->decorateUser($user) : null;
+        $this->currentActor = $user ? $this->decorateUser($user) : null;
+        return $this->currentActor;
     }
 
     /**

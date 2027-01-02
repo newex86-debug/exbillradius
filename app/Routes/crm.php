@@ -11,7 +11,7 @@ return static function (Router $router): void {
     $router->authRoute('pop_delete', fn (Container $c, array $actor) => $c->get('popCtrl')->deletePop(Router::idParam(), $actor));
 
     // Dashboard
-    $router->authRoute('dashboard', fn (Container $c, array $actor, ?int $popScope) => $c->get('dashCtrl')->overview($popScope));
+    $router->authRoute('dashboard', fn (Container $c, array $actor, ?int $popScope) => $c->get('dashCtrl')->overview($popScope, $c->get('auth')->canViewMoney($actor)));
     $router->authRoute('nav_badges', fn (Container $c, array $actor, ?int $popScope) => $c->get('dashCtrl')->navBadges($popScope));
 
     // Customers & Packages

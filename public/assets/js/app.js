@@ -422,7 +422,18 @@ window.App = (() => {
     }
   }
 
+  function canViewMoney() {
+    const u = state.user;
+    if (!u) return false;
+    if (String(u.role || '').toLowerCase() === 'superadmin') return true;
+    if (typeof u.can_view_money === 'boolean') return u.can_view_money;
+    const perms = Array.isArray(u.permissions) ? u.permissions : [];
+    return perms.includes('money');
+  }
+
   function fmtRp(val) {
+    if (!canViewMoney()) return '••••';
+    if (val === null || val === undefined || val === '') return 'Rp 0';
     const n = Math.round(Number(val || 0));
     return 'Rp ' + n.toLocaleString('id-ID');
   }
@@ -1616,6 +1627,7 @@ window.App = (() => {
     saveThemeAsCompanyDefault,
     navigate,
     canAccessRoute,
+    canViewMoney,
     applyRoleSidebarAccess,
     refreshRolePermissions,
     renderTenantBillingAlert,

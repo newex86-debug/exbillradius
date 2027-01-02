@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=12.39';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=12.59';
 
 // =========================================================================
 // 12. PENGATURAN LOGO APLIKASI & INVOICE, SISTEM, ROLE & AUDIT LOG
@@ -1086,7 +1086,12 @@ async function settings(el) {
             <thead>
               <tr>
                 <th>Role Akses</th>
-                ${modEntries.map(([mk, ml]) => `<th class="text-center" style="font-size:10.5px;min-width:86px;" title="${esc(ml)}">${esc(mk.toUpperCase())}<div class="text-muted" style="font-weight:500;font-size:9.5px;line-height:1.2;">${esc(ml.split('/')[0].split(',')[0].trim())}</div></th>`).join('')}
+                ${modEntries.map(([mk, ml]) => {
+                  const isMoneyCap = mk === 'money';
+                  const thTitle = isMoneyCap ? 'Kontrol tampilkan/sembunyikan nominal uang (Rp) di semua modul' : ml;
+                  const sub = isMoneyCap ? 'Nominal Rp' : ml.split('/')[0].split(',')[0].trim();
+                  return `<th class="text-center" style="font-size:10.5px;min-width:86px;${isMoneyCap ? 'background:rgba(245,158,11,0.08);color:#b45309;' : ''}" title="${esc(thTitle)}">${isMoneyCap ? '💰 UANG (RP)' : esc(mk.toUpperCase())}<div class="text-muted" style="font-weight:500;font-size:9.5px;line-height:1.2;">${esc(sub)}</div></th>`;
+                }).join('')}
               </tr>
             </thead>
             <tbody>
@@ -1255,11 +1260,11 @@ function openUserModal() {
   const rolesMatrix = _settingsMeta.roles_matrix || {};
   const roleKeys = Object.keys(rolesMatrix).length
     ? Object.keys(rolesMatrix).filter(r => r !== 'superadmin' || canSuper)
-    : ['admin', 'noc', 'finance', 'collector', 'sales', 'technician', 'cs'].concat(canSuper ? ['superadmin'] : []);
+    : ['admin', 'noc', 'finance', 'collector', 'sales', 'technician', 'cs', 'koordinator'].concat(canSuper ? ['superadmin'] : []);
   const roleFallbackLabels = {
     admin: 'Admin Billing', noc: 'NOC Engineer', finance: 'Finance / Kasir',
     collector: 'Collector / Penagih', sales: 'Sales / Marketing',
-    technician: 'Teknisi Lapangan', cs: 'Customer Service', superadmin: 'Superadmin',
+    technician: 'Teknisi Lapangan', cs: 'Customer Service', koordinator: 'Koordinator Wilayah', superadmin: 'Superadmin',
   };
   const roleOptionsHtml = roleKeys.map(r => `<option value="${esc(r)}">${esc(rolesMatrix[r]?.label || roleFallbackLabels[r] || r.toUpperCase())}</option>`).join('');
 
@@ -1382,7 +1387,7 @@ function openUserRoleModal(id) {
   const rolesMatrix = _settingsMeta.roles_matrix || {};
   const roleOptions = Object.keys(rolesMatrix).length
     ? Object.keys(rolesMatrix).filter(r => r !== 'superadmin' || canSuper).map(r => `<option value="${esc(r)}" ${u.role === r ? 'selected' : ''}>${esc(rolesMatrix[r].label || r)}</option>`).join('')
-    : ['admin', 'noc', 'finance', 'collector', 'sales', 'technician', 'cs'].concat(canSuper ? ['superadmin'] : []).map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r.toUpperCase()}</option>`).join('');
+    : ['admin', 'noc', 'finance', 'collector', 'sales', 'technician', 'cs', 'koordinator'].concat(canSuper ? ['superadmin'] : []).map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r.toUpperCase()}</option>`).join('');
 
   openModal(`Ubah Role & POP — @${esc(u.username)}`, `
     <form id="userRoleEditForm">

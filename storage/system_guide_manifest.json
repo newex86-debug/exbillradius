@@ -1,18 +1,38 @@
 {
-    "app_version": "12.58",
+    "app_version": "12.59",
     "schema_version": "2027_01_02_007_customer_activation_ppn",
-    "generated_at": "2027-01-02 12:06:28",
-    "fingerprint": "cda323810c62",
-    "latest_mtime": "2027-01-02 12:06:25",
+    "generated_at": "2027-01-02 16:56:05",
+    "fingerprint": "46f9d8dbddee",
+    "latest_mtime": "2027-01-02 16:56:03",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.58",
-        "biller_ppob": "v12.58",
-        "cashbook_audit": "v12.58"
+        "customer_billing": "v12.59",
+        "cashbook_audit": "v12.59",
+        "biller_ppob": "v12.59"
     },
     "commits": [
+        {
+            "hash": "1f1bce2",
+            "version": "",
+            "date": "2027-01-02 12:08",
+            "title": "v12.58 Flexible PPN toggle and rate selector in Aktivasi Layanan with monthly billing & tax sync",
+            "modules": [
+                "customer_billing",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Controllers/BookingController.php",
+                "app/Core/Schema.php",
+                "app/Services/BillingService.php",
+                "app/Services/BookingService.php",
+                "app/Services/SmartBillingCycleService.php",
+                "app/Services/TaxComplianceService.php",
+                "app/Views/saas_website.php",
+                "assets/js/views.js"
+            ]
+        },
         {
             "hash": "bfda083",
             "version": "",
@@ -280,26 +300,6 @@
             "version": "",
             "date": "2027-01-02 01:50",
             "title": "v12.44: upgrade registration modal to executive split-pane Carbon & Orange design",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "2e1fb17",
-            "version": "",
-            "date": "2027-01-02 01:47",
-            "title": "v12.43: reduce navbar EXRadius logo height to 26px",
             "modules": [
                 "customer_billing",
                 "biller_ppob"

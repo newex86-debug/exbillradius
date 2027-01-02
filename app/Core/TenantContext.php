@@ -14,7 +14,7 @@ class TenantContext
     private static ?array $resolved = null;
     private static ?Database $landlordDb = null;
     private static bool $previewMode = false;
-    private const LANDLORD_SCHEMA_VERSION = '2027_01_01_006_saas_four_specs';
+    private const LANDLORD_SCHEMA_VERSION = '2027_01_02_007_saas_registrations_ensure';
     /** @var array<string, bool> */
     private static array $landlordReady = [];
 
@@ -494,11 +494,13 @@ HTML;
         try {
             $vRow = $db->queryOne("SELECT setting_value FROM saas_settings WHERE setting_key = 'landlord_schema_version'");
             if ($vRow && ($vRow['setting_value'] ?? '') === self::LANDLORD_SCHEMA_VERSION) {
+                $db->queryOne('SELECT 1 FROM saas_registrations LIMIT 1');
+                $db->queryOne('SELECT 1 FROM saas_finance_entries LIMIT 1');
                 self::$landlordReady[$ck] = true;
                 return;
             }
         } catch (\Throwable $e) {
-            // Fresh landlord DB
+            // Fresh or partially migrated landlord DB — run full idempotent schema sync below
         }
 
         $isMysql = $db->driver() === 'mysql';

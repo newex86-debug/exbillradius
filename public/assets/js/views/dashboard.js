@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=12.56';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, canViewMoney, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=12.59';
 
 let _dashTxTab = 'all';
 
@@ -9,6 +9,7 @@ async function dashboard(el) {
   const res = await api('dashboard');
   const d = res.data;
   const k = d.kpis;
+  const showMoney = canViewMoney() && d.can_view_money !== false;
 
   // Update sidebar pills
   const bCust = document.getElementById('badgeCustTotal');
@@ -37,6 +38,145 @@ async function dashboard(el) {
   const realizedHist = revHist.filter(h => Number(h.revenue || 0) > 0);
   const avgOmzet = realizedHist.length ? realizedHist.reduce((s, h) => s + Number(h.revenue || 0), 0) / realizedHist.length : 0;
   const avgBeban = realizedHist.length ? realizedHist.reduce((s, h) => s + Number(h.expense || 0), 0) / realizedHist.length : 0;
+
+  if (!showMoney) {
+    el.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div class="crm-tiles-grid" style="margin-bottom:0;">
+          <button type="button" class="crm-tile crm-tile-emerald dash-kpi-tile" onclick="App.navigate('customer_monitor')">
+            <div class="crm-tile-top">
+              <div class="crm-tile-left">
+                <div class="crm-tile-icon">${EXEC_ICONS.users}</div>
+                <span class="crm-tile-title">Pelanggan Aktif</span>
+              </div>
+              <span class="crm-tile-pill mono">${k.sessions_online} Online</span>
+            </div>
+            <div class="crm-tile-val-row">
+              <div class="crm-tile-num">${k.customers_active}<span class="crm-tile-unit">/ ${k.customers_total}</span></div>
+            </div>
+            <div class="crm-tile-track" style="height:4px;">
+              <div class="crm-tile-fill" style="width:${Math.round(Math.min(100, (Number(k.customers_active || 0) / Math.max(1, Number(k.customers_total || 1))) * 100))}%;"></div>
+            </div>
+            <div class="crm-tile-meta"><span style="color:var(--emerald);font-weight:700;">● ${k.sessions_online} Sesi RADIUS</span> &bull; <span style="color:${Number(k.customers_isolated) > 0 ? 'var(--rose)' : 'var(--text-muted)'};font-weight:700;">${k.customers_isolated} Isolir</span></div>
+          </button>
+
+          <button type="button" class="crm-tile crm-tile-rose dash-kpi-tile" onclick="App.navigate('customers')">
+            <div class="crm-tile-top">
+              <div class="crm-tile-left">
+                <div class="crm-tile-icon">${EXEC_ICONS.clock}</div>
+                <span class="crm-tile-title">Status Tunggakan</span>
+              </div>
+              <span class="crm-tile-pill mono">${esc(d.period)}</span>
+            </div>
+            <div class="crm-tile-val-row">
+              <div class="crm-tile-num" style="color:${Number(k.overdue_count) > 0 ? 'var(--rose)' : 'var(--text-primary)'};">${k.overdue_count}<span class="crm-tile-unit">Jatuh Tempo</span></div>
+            </div>
+            <div class="crm-tile-track" style="height:4px;">
+              <div class="crm-tile-fill" style="width:${Math.round(Math.min(100, (Number(k.overdue_count || 0) / Math.max(1, Number(k.customers_total || 1))) * 100))}%;"></div>
+            </div>
+            <div class="crm-tile-meta">Bln lalu: <b>${k.overdue_prev_count || 0}</b> akun &bull; Bln ini: <b>${k.overdue_current_count || 0}</b> akun</div>
+          </button>
+
+          <button type="button" class="crm-tile dash-kpi-tile" style="--tile-accent:#0284c7;--tile-soft:rgba(2,132,199,0.08);" onclick="App.navigate('bookings_ready')">
+            <div class="crm-tile-top">
+              <div class="crm-tile-left">
+                <div class="crm-tile-icon">${EXEC_ICONS.pulse}</div>
+                <span class="crm-tile-title">Antrean PSB Terbuka</span>
+              </div>
+              <span class="crm-tile-pill mono">Pipeline</span>
+            </div>
+            <div class="crm-tile-val-row">
+              <div class="crm-tile-num">${k.open_bookings || 0}<span class="crm-tile-unit">Order</span></div>
+            </div>
+            <div class="crm-tile-track" style="height:4px;">
+              <div class="crm-tile-fill" style="width:${Math.min(100, Number(k.open_bookings || 0) * 10)}%;background:#0284c7;"></div>
+            </div>
+            <div class="crm-tile-meta">Siap aktivasi: <b>${k.booking_stats?.installed_pending_activation || 0}</b> &bull; Terpasang: <b>${k.booking_stats?.activated || 0}</b></div>
+          </button>
+
+          <button type="button" class="crm-tile dash-kpi-tile" style="--tile-accent:#0f172a;--tile-soft:rgba(15,23,42,0.08);" onclick="App.navigate('tickets')">
+            <div class="crm-tile-top">
+              <div class="crm-tile-left">
+                <div class="crm-tile-icon">${EXEC_ICONS.shield}</div>
+                <span class="crm-tile-title">Kesehatan &amp; Tiket SLA</span>
+              </div>
+              <span class="crm-tile-pill mono" style="background:var(--emerald-soft);color:var(--emerald);">Skor ${healthPct}%</span>
+            </div>
+            <div class="crm-tile-val-row">
+              <div class="crm-tile-num">${k.open_tickets}<span class="crm-tile-unit">Tiket Open</span></div>
+            </div>
+            <div class="crm-tile-track" style="height:4px;">
+              <div class="crm-tile-fill" style="width:${healthPct}%;background:linear-gradient(90deg,#1e293b,#16654e);"></div>
+            </div>
+            <div class="crm-tile-meta">Cuti: <b>${k.customers_suspended || 0}</b> &bull; Gratis: <b>${k.customers_free || 0}</b></div>
+          </button>
+        </div>
+
+        <div class="grid-12" style="margin-bottom:0;align-items:start;">
+          <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
+            <div class="card-header" style="margin-bottom:6px;">
+              <div>
+                <h3 class="card-title">Distribusi Paket</h3>
+                <div class="card-subtitle">Sebaran pelanggan per paket layanan</div>
+              </div>
+              <span class="badge badge-info mono">${pkgDist.length} Paket</span>
+            </div>
+            <div style="flex:1;display:flex;align-items:center;">
+              <canvas id="dashDonutCanvas"></canvas>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border);font-size:12px;">
+              <span class="text-muted">Total <b style="color:var(--text-primary);">${k.customers_total}</b> pelanggan terdaftar</span>
+              <span class="badge badge-muted">🔒 Nominal Disembunyikan</span>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:16px;">
+            <div class="card dash-card-accent">
+              <div class="card-header" style="margin-bottom:10px;">
+                <div>
+                  <h3 class="card-title">Kontrol Cepat Operasional</h3>
+                  <div class="card-subtitle">Antrean kerja wilayah &amp; tindakan harian</div>
+                </div>
+              </div>
+              <div class="exec-action-list" style="margin-bottom:12px;">
+                <button type="button" class="exec-action-row" onclick="App.navigate('bookings_ready')">
+                  <span style="display:inline-flex;align-items:center;gap:8px;"><span>⚡</span><span>Antrean Siap Aktivasi PSB</span></span>
+                  <span class="badge badge-info mono">${k.open_bookings || 0}</span>
+                </button>
+                <button type="button" class="exec-action-row" onclick="App.navigate('customers')">
+                  <span style="display:inline-flex;align-items:center;gap:8px;"><span>📅</span><span>Menunggak dari Bulan Lalu</span></span>
+                  <span class="badge ${Number(k.overdue_prev_count) > 0 ? 'badge-danger' : 'badge-muted'} mono">${k.overdue_prev_count || 0} Akun</span>
+                </button>
+                <button type="button" class="exec-action-row" onclick="App.navigate('customers')">
+                  <span style="display:inline-flex;align-items:center;gap:8px;"><span>⏳</span><span>Lewat Jatuh Tempo Bulan Ini</span></span>
+                  <span class="badge ${Number(k.overdue_current_count) > 0 ? 'badge-warning' : 'badge-muted'} mono">${k.overdue_current_count || 0} Akun</span>
+                </button>
+                <button type="button" class="exec-action-row" onclick="App.navigate('tickets')">
+                  <span style="display:inline-flex;align-items:center;gap:8px;"><span>🛠</span><span>Tiket Gangguan SLA</span></span>
+                  <span class="badge ${Number(k.open_tickets) > 0 ? 'badge-warning' : 'badge-muted'} mono">${k.open_tickets}</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header" style="margin-bottom:6px;">
+                <div>
+                  <h3 class="card-title">Traffic Layanan Aktif</h3>
+                  <div class="card-subtitle">Estimasi throughput pelanggan online</div>
+                </div>
+              </div>
+              <canvas id="liveTrafficCanvas"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    requestAnimationFrame(() => {
+      NexaCharts.renderDonutChart(document.getElementById('dashDonutCanvas'), pkgDist, 215);
+      NexaCharts.renderLiveTrafficChart(document.getElementById('liveTrafficCanvas'), state.rxSeries, state.txSeries, 155);
+    });
+    return;
+  }
 
   el.innerHTML = `
     <div style="display:flex;flex-direction:column;gap:16px;">

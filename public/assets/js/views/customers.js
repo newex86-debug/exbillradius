@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=12.39';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, canViewMoney, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=12.59';
 
 // =========================================================================
 // 3. MANAJEMEN PELANGGAN & CRM
@@ -36,6 +36,7 @@ function buildCrmExecutiveTiles(mc = {}, freeSummary = {}, activeKey = 'all') {
   const bonusHs = Number(mc.bonus_hs_cnt || 0);
   const unpaidCust = Number(mc.unpaid_cust_cnt || 0);
   const mrr = Number(mc.mrr_active || 0);
+  const showMoney = canViewMoney();
   const pct = (n, d = denom) => Math.max(0, Math.min(100, Math.round((Number(n) / Math.max(1, Number(d))) * 100)));
 
   const tiles = [
@@ -43,7 +44,7 @@ function buildCrmExecutiveTiles(mc = {}, freeSummary = {}, activeKey = 'all') {
       key: 'all', cls: 'crm-tile-indigo', icon: EXEC_ICONS.users,
       title: 'Total Pelanggan', count: all, unit: 'Pelanggan', pct: pct(active),
       pill: `${pct(active)}% aktif`,
-      meta: `${active} aktif • MRR ${fmtRp(mrr)}`,
+      meta: showMoney ? `${active} aktif • MRR ${fmtRp(mrr)}` : `${active} pelanggan aktif`,
       onclick: "Views.applyCrmTileFilter('all')",
     },
     {
@@ -92,7 +93,7 @@ function buildCrmExecutiveTiles(mc = {}, freeSummary = {}, activeKey = 'all') {
       key: 'free', cls: 'crm-tile-slate', icon: EXEC_ICONS.gift,
       title: 'Pelanggan Gratis', count: freeCnt, unit: 'Gratis', pct: pct(freeCnt),
       pill: 'Bebas Isolir',
-      meta: `Subsidi ${fmtRp(freeSummary.monthly_subsidy_value || 0)}/bln`,
+      meta: showMoney ? `Subsidi ${fmtRp(freeSummary.monthly_subsidy_value || 0)}/bln` : `${freeCnt} akun bebas tagihan`,
       onclick: "Views.applyCrmTileFilter('free')",
     },
   ];
@@ -314,13 +315,28 @@ async function customers(el, filters = null) {
                     ${serviceModeBadge(st)}
                     <span style="font-weight:600;">${esc(c.package_name || '-')}</span>
                   </div>
-                  <div class="text-muted mono" style="font-size:11.5px;margin-top:3px;">${esc(c.pppoe_username || '-')} (${Number(c.is_free) === 1 ? 'Rp 0 / Gratis' : fmtRp(c.package_price) + '/bln'})</div>
+                  <div class="text-muted mono" style="font-size:11.5px;margin-top:3px;">${esc(c.pppoe_username || '-')}${canViewMoney() ? ` (${Number(c.is_free) === 1 ? 'Rp 0 / Gratis' : fmtRp(c.package_price) + '/bln'})` : (Number(c.is_free) === 1 ? ' (Gratis)' : '')}</div>
                 </td>
                 <td>${netCell}</td>
-                <td class="mono" style="white-space:nowrap;font-weight:700;color:${Number(c.is_free) === 1 ? 'var(--emerald)' : (Number(c.unpaid_balance) > 0 ? 'var(--rose)' : 'var(--emerald)')};">
-                  <div>${Number(c.is_free) === 1 ? '🎁 Bebas Invoice' : (Number(c.unpaid_balance) > 0 ? fmtRp(c.unpaid_balance) : 'Lunas')}</div>
-                  ${Number(c.is_free) !== 1 && Number(c.overdue_prev_balance || 0) > 0 ? `<div style="font-size:10px;color:#b91c1c;margin-top:2px;">📅 Bln Lalu: ${fmtRp(c.overdue_prev_balance)}</div>` : ''}
-                  ${Number(c.is_free) !== 1 && Number(c.overdue_curr_balance || 0) > 0 ? `<div style="font-size:10px;color:#b45309;margin-top:1px;">⏱ JT Bln Ini: ${fmtRp(c.overdue_curr_balance)}</div>` : ''}
+                <td class="mono" style="white-space:nowrap;font-weight:700;color:${Number(c.is_free) === 1 ? 'var(--emerald)' : ((c.has_unpaid !== undefined ? Boolean(c.has_unpaid) : Number(c.unpaid_balance || 0) > 0) ? 'var(--rose)' : 'var(--emerald)')};">
+                  ${(() => {
+                    if (Number(c.is_free) === 1) return '<div>🎁 Bebas Invoice</div>';
+                    const hasUnpaid = c.has_unpaid !== undefined ? Boolean(c.has_unpaid) : Number(c.unpaid_balance || 0) > 0;
+                    const hasPrev = c.has_overdue_prev !== undefined ? Boolean(c.has_overdue_prev) : Number(c.overdue_prev_balance || 0) > 0;
+                    const hasCurr = c.has_overdue_curr !== undefined ? Boolean(c.has_overdue_curr) : Number(c.overdue_curr_balance || 0) > 0;
+                    if (!canViewMoney()) {
+                      return `
+                        <div>${hasUnpaid ? '⏳ Belum Lunas' : '✓ Lunas'}</div>
+                        ${hasPrev ? '<div style="font-size:10px;color:#b91c1c;margin-top:2px;">📅 Menunggak Bln Lalu</div>' : ''}
+                        ${hasCurr ? '<div style="font-size:10px;color:#b45309;margin-top:1px;">⏱ Lewat JT Bln Ini</div>' : ''}
+                      `;
+                    }
+                    return `
+                      <div>${hasUnpaid ? fmtRp(c.unpaid_balance) : 'Lunas'}</div>
+                      ${hasPrev ? `<div style="font-size:10px;color:#b91c1c;margin-top:2px;">📅 Bln Lalu: ${fmtRp(c.overdue_prev_balance)}</div>` : ''}
+                      ${hasCurr ? `<div style="font-size:10px;color:#b45309;margin-top:1px;">⏱ JT Bln Ini: ${fmtRp(c.overdue_curr_balance)}</div>` : ''}
+                    `;
+                  })()}
                 </td>
                 <td>
                   ${statusBadge(c.status)}
@@ -415,7 +431,7 @@ async function openCustomerDrawer(id) {
         <div style="font-weight:800;color:var(--emerald);">🎁 PELANGGAN GRATIS — Bebas Invoice &amp; Bebas Auto-Isolir</div>
         <div style="margin-top:3px;">Kategori: <b>${esc(c.free_category || 'Gratis')}</b>${c.free_reason ? ` • Alasan: <b>${esc(c.free_reason)}</b>` : ''}</div>
         <div class="text-muted" style="font-size:11.5px;margin-top:2px;">
-          Masa Berlaku: ${c.free_until ? `<b>Berbatas s/d ${esc(c.free_until)}</b>` : '<b>∞ Gratis Permanen</b>'} • Nilai Paket Disubsidi: <b class="mono">${fmtRp(c.package_price)}/bln</b>
+          Masa Berlaku: ${c.free_until ? `<b>Berbatas s/d ${esc(c.free_until)}</b>` : '<b>∞ Gratis Permanen</b>'}${canViewMoney() ? ` • Nilai Paket Disubsidi: <b class="mono">${fmtRp(c.package_price)}/bln</b>` : ''}
         </div>
       </div>
     ` : '';
@@ -465,7 +481,7 @@ async function openCustomerDrawer(id) {
         <div style="font-weight:700;margin-bottom:8px;font-size:13px;">Data Teknis &amp; Provisioning (${isHs ? 'Hotspot Member' : (st === 'dedicated' ? 'Dedicated / Static IP' : 'FTTH PPPoE')})</div>
         <div class="form-grid" style="gap:8px;font-size:12.5px;">
           <div><span class="text-muted">Paket:</span> <b>${esc(c.package_name)}</b></div>
-          <div><span class="text-muted">Tarif:</span> <b class="mono">${fmtRp(c.package_price)}</b></div>
+          <div><span class="text-muted">Tarif:</span> <b class="mono">${canViewMoney() ? fmtRp(c.package_price) : 'Terbatas (Role)'}</b></div>
           <div><span class="text-muted">${isHs ? 'Hotspot User' : 'PPPoE / Auth User'}:</span> <code class="mono">${esc(c.pppoe_username)}</code></div>
           <div><span class="text-muted">${isHs ? 'Hotspot Pass' : 'Password'}:</span> <code class="mono">${esc(c.pppoe_password)}</code></div>
           <div><span class="text-muted">Router POP:</span> ${esc(c.router_name || '-')}</div>
@@ -477,18 +493,20 @@ async function openCustomerDrawer(id) {
           <div style="grid-column:1/-1;"><span class="text-muted">Model Invoice:</span> <span class="badge badge-info">${esc(c.billing_cycle_type === 'anniversary' ? 'Anniversary' : (c.billing_cycle_type === 'inherit' || !c.billing_cycle_type ? 'Ikut Default Sistem' : c.billing_cycle_type))}</span> ${c.billing_cycle_type !== 'anniversary' && c.invoice_issue_day ? `<span class="badge badge-muted">Terbit Tgl ${c.invoice_issue_day}</span>` : ''} <span class="badge badge-muted">${esc(c.payment_mode === 'postpaid' ? 'Pasca Bayar' : (c.payment_mode === 'prepaid' ? 'Prabayar' : 'Default Bayar'))}</span> ${c.due_mode === 'relative_days' ? `<span class="badge badge-warning">JT H+${c.due_days_after || 7}</span>` : (c.due_mode === 'fixed_day' ? `<span class="badge badge-warning">JT Tgl ${c.billing_day || 12}</span>` : '')} ${c.default_payment_method && c.default_payment_method !== 'inherit' ? `<span class="badge badge-muted">💳 ${esc(formatPayMethodLabel(c.default_payment_method))}</span>` : ''}</div>
           <div style="grid-column:1/-1;"><span class="text-muted">Biaya Pasang Baru (PSB):</span> ${(() => {
             const fee = Number(c.installation_fee || 0);
-            if (c.installation_fee_mode === 'free_promo' || fee <= 0) {
-              return '<span class="badge badge-success">🎉 Gratis Biaya Pasang Baru (Rp 0)</span>';
+            const hasPsb = c.installation_fee_mode !== 'free_promo' && (fee > 0 || invoices.some(x => x.has_installation_fee || Number(x.installation_fee || 0) > 0));
+            if (c.installation_fee_mode === 'free_promo' || (!hasPsb && fee <= 0)) {
+              return `<span class="badge badge-success">🎉 Gratis Biaya Pasang Baru${canViewMoney() ? ' (Rp 0)' : ''}</span>`;
             }
-            const psbPaidInv = invoices.find(x => Number(x.installation_fee || 0) > 0 && x.status === 'paid');
-            const psbOpenInv = invoices.find(x => Number(x.installation_fee || 0) > 0 && !['paid', 'cancelled', 'void', 'written_off'].includes(x.status));
+            const psbPaidInv = invoices.find(x => (x.has_installation_fee || Number(x.installation_fee || 0) > 0) && x.status === 'paid');
+            const psbOpenInv = invoices.find(x => (x.has_installation_fee || Number(x.installation_fee || 0) > 0) && !['paid', 'cancelled', 'void', 'written_off'].includes(x.status));
+            const feeTxt = canViewMoney() ? `<b class="mono">${fmtRp(fee)}</b> ` : '';
             if (Number(c.installation_paid) === 1 || psbPaidInv) {
-              return `<b class="mono">${fmtRp(fee)}</b> <span class="badge badge-success">✓ Lunas${psbPaidInv ? ` (${esc(psbPaidInv.invoice_no)})` : ''}</span>`;
+              return `${feeTxt}<span class="badge badge-success">✓ Lunas${psbPaidInv ? ` (${esc(psbPaidInv.invoice_no)})` : ''}</span>`;
             }
             if (psbOpenInv) {
-              return `<b class="mono">${fmtRp(fee)}</b> <span class="badge badge-info">🕒 Bayar Setelah Aktivasi (${esc(psbOpenInv.invoice_no)})</span>`;
+              return `${feeTxt}<span class="badge badge-info">🕒 Bayar Setelah Aktivasi (${esc(psbOpenInv.invoice_no)})</span>`;
             }
-            return `<b class="mono">${fmtRp(fee)}</b> <span class="badge badge-warning">🗓 Masuk Siklus Tagihan Berikutnya</span>`;
+            return `${feeTxt}<span class="badge badge-warning">🗓 Masuk Siklus Tagihan Berikutnya</span>`;
           })()}</div>
           ${Number(c.bonus_hotspot_enabled || 0) === 1 && c.bonus_hotspot_username ? `
             <div style="grid-column:1/-1;margin-top:4px;padding:8px 10px;border-radius:9px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -508,15 +526,15 @@ async function openCustomerDrawer(id) {
       <div style="font-weight:700;margin-bottom:8px;">Riwayat Tagihan (${invoices.length})</div>
       <div class="table-wrap" style="margin-bottom:16px;">
         <table class="data-table">
-          <thead><tr><th>Invoice</th><th>Total</th><th>Status</th><th>Aksi</th></tr></thead>
+          <thead><tr><th>Invoice</th>${canViewMoney() ? '<th>Total</th>' : ''}<th>Status</th><th>Aksi</th></tr></thead>
           <tbody>
             ${invoices.map(i => `
               <tr>
                 <td><div class="mono" style="font-size:11.5px;">${esc(i.invoice_no)}</div><div class="text-muted" style="font-size:11px;">${esc(i.billing_period)} • JT ${esc(i.due_date)}</div></td>
-                <td class="mono" style="font-weight:700;">${fmtRp(i.total_amount)}</td>
+                ${canViewMoney() ? `<td class="mono" style="font-weight:700;">${fmtRp(i.total_amount)}</td>` : ''}
                 <td>${statusBadge(i.status)}</td>
                 <td>
-                  ${!['paid', 'written_off', 'cancelled', 'void'].includes(i.status)
+                  ${!['paid', 'written_off', 'cancelled', 'void'].includes(i.status) && canViewMoney()
                     ? `${Number(i.claimable_remaining ?? (Number(i.total_amount || 0) - Number(i.paid_amount || 0) - Number(i.pending_amount || 0))) > 0.01
                         ? `<button class="btn ${Number(i.customer_pending_collector_cnt || 0) > 0 || Number(i.pending_amount || 0) > 0 ? 'btn-ghost' : 'btn-emerald'} btn-sm" onclick="Views.openPayModal(${i.id}, '${escJs(i.invoice_no)}', '${escJs(c.full_name)}', ${i.total_amount}, ${i.paid_amount || 0}, ${Number(i.pending_amount || 0)}, {custPendCnt:${Number(i.customer_pending_collector_cnt || 0)},custPendAmt:${Number(i.customer_pending_collector_amount || 0)}})">${Number(i.customer_pending_collector_cnt || 0) > 0 || Number(i.pending_amount || 0) > 0 ? '⏳ Antrean' : 'Bayar'}</button>`
                         : `<button class="btn btn-ghost btn-sm" style="color:var(--amber);" onclick="App.closeDrawer();App.navigate('customer_settlements')">⏳ Validasi</button>`}`
@@ -1241,7 +1259,7 @@ async function openCustomerModal(existing = null, opts = {}) {
       ? filtered.map(p => {
           const psbAmt = Number(p.free_installation) ? 0 : Number(p.installation_fee || 0);
           const per = fmtPkgPeriod(p);
-          return `<option value="${p.id}" data-price="${p.price}" data-speed="${p.speed_down_mbps || 0}" data-period="${esc(per)}" data-psb="${psbAmt}" data-profile="${esc(p.mikrotik_profile || '')}" data-ppn="${Number(p.ppn_included || 0)}" ${Number(p.id) === chosenId ? 'selected' : ''}>${esc(p.name)} — ${fmtRp(p.price)}/${esc(per)} (${p.speed_down_mbps || 0}M)</option>`;
+          return `<option value="${p.id}" data-price="${p.price || 0}" data-speed="${p.speed_down_mbps || 0}" data-period="${esc(per)}" data-psb="${psbAmt}" data-profile="${esc(p.mikrotik_profile || '')}" data-ppn="${Number(p.ppn_included || 0)}" ${Number(p.id) === chosenId ? 'selected' : ''}>${esc(p.name)}${canViewMoney() ? ` — ${fmtRp(p.price)}/${esc(per)}` : ''} (${p.speed_down_mbps || 0}M)</option>`;
         }).join('')
       : '<option value="">-- Belum ada paket aktif --</option>';
   }
@@ -1309,7 +1327,9 @@ async function openCustomerModal(existing = null, opts = {}) {
 
     const pkgSumEl = document.getElementById('custPkgSummary');
     if (pkgSumEl) {
-      pkgSumEl.textContent = (opt && opt.value) ? `${pkgSpeed} Mbps • ${fmtRp(pkgPrice)}/${pkgPeriod}` : 'Belum ada paket';
+      pkgSumEl.textContent = (opt && opt.value)
+        ? (canViewMoney() ? `${pkgSpeed} Mbps • ${fmtRp(pkgPrice)}/${pkgPeriod}` : `${pkgSpeed} Mbps • ${pkgPeriod}`)
+        : 'Belum ada paket';
     }
 
     if (elPsbMode.value === 'free_promo') {
@@ -1367,8 +1387,10 @@ async function openCustomerModal(existing = null, opts = {}) {
         </div>
         <div class="mono" style="font-size:12px;">
           ${isFreeNow
-            ? `<span class="badge badge-success">🎁 GRATIS (Rp 0 • Bebas Invoice &amp; Isolir)</span>`
-            : `Estimasi Awal: <b style="color:var(--emerald);">${fmtRp(totalFirst)}</b> <span class="text-muted">(${ppnInc ? 'Inc. PPN' : '+PPN 11%'}${psb > 0 ? ', inc. PSB' : ', Gratis PSB'})</span>`
+            ? `<span class="badge badge-success">🎁 GRATIS${canViewMoney() ? ' (Rp 0 • Bebas Invoice &amp; Isolir)' : ' (Bebas Invoice &amp; Isolir)'}</span>`
+            : (canViewMoney()
+                ? `Estimasi Awal: <b style="color:var(--emerald);">${fmtRp(totalFirst)}</b> <span class="text-muted">(${ppnInc ? 'Inc. PPN' : '+PPN 11%'}${psb > 0 ? ', inc. PSB' : ', Gratis PSB'})</span>`
+                : `<span class="badge badge-info">Tagihan mengikuti kebijakan akun</span>`)
           }
         </div>
       </div>
@@ -2009,7 +2031,7 @@ async function renderFreeCustomersInsideCrm(el, filters = null) {
             <tr>
               <th>Pelanggan &amp; Akun</th>
               <th>Kategori &amp; Alasan Gratis</th>
-              <th>Paket &amp; Nilai Subsidi</th>
+              <th>Paket &amp; Jaringan</th>
               <th>Masa Berlaku</th>
               <th>Status</th>
               <th class="text-right">Aksi</th>
@@ -2030,7 +2052,7 @@ async function renderFreeCustomersInsideCrm(el, filters = null) {
                   </td>
                   <td>
                     <div style="font-weight:600;">${esc(c.package_name || '-')}</div>
-                    <div class="mono text-muted" style="font-size:11px;">Subsidi: ${fmtRp(c.package_price)}/bln • ${esc(c.odp_code || c.router_name || '-')}</div>
+                    <div class="mono text-muted" style="font-size:11px;">${canViewMoney() ? `Subsidi: ${fmtRp(c.package_price)}/bln • ` : ''}${esc(c.odp_code || c.router_name || '-')}</div>
                   </td>
                   <td>
                     ${c.free_until

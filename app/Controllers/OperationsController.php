@@ -1669,6 +1669,7 @@ class OperationsController
                 'sales' => ['Sales / Marketing', 'Sales & Marketing'],
                 'cs' => ['Customer Service', 'Layanan Pelanggan'],
                 'technician' => ['Teknisi Lapangan', 'Teknisi Lapangan'],
+                'koordinator' => ['Koordinator Wilayah', 'Operasional & Wilayah'],
                 default => ['Teknisi Lapangan', 'Teknisi Lapangan'],
             };
             $position = trim((string) ($in['position'] ?? '')) ?: $roleMeta[0];

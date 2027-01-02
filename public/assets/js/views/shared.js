@@ -20,6 +20,7 @@ export const closeModal = (...args) => appBridge().closeModal(...args);
 export const openDrawer = (...args) => appBridge().openDrawer(...args);
 export const closeDrawer = (...args) => appBridge().closeDrawer(...args);
 export const navigate = (...args) => appBridge().navigate(...args);
+export const canViewMoney = (...args) => (typeof appBridge().canViewMoney === 'function' ? appBridge().canViewMoney(...args) : true);
 
 export const state = new Proxy({}, {
   get: (_, prop) => {

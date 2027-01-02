@@ -13,7 +13,7 @@ class DashboardController
         $this->db = $db;
     }
 
-    public function overview(?int $popId = null): never
+    public function overview(?int $popId = null, bool $canViewMoney = true): never
     {
         $period = date('Y-m');
         $cWhere = $popId ? ' WHERE pop_id = :pid' : '';
@@ -139,18 +139,19 @@ class DashboardController
         $collected = (float) ($invPeriod['collected'] ?? 0);
         $collectionRate = $billed > 0 ? round(($collected / $billed) * 100, 1) : 100.0;
 
-        Response::ok([
+        $payload = [
+            'can_view_money' => $canViewMoney,
             'period' => $period,
             'db_driver' => $this->db->driver(),
             'kpis' => [
-                'mrr' => round((float) ($mrrRow['mrr'] ?? 0)),
-                'arr' => round((float) ($mrrRow['mrr'] ?? 0) * 12),
-                'collected_month' => round($collected),
-                'billed_month' => round($billed),
-                'outstanding_month' => round((float) ($invPeriod['outstanding'] ?? 0)),
-                'collection_rate' => $collectionRate,
-                'expense_month' => round($expMonth),
-                'net_profit_month' => round($collected - $expMonth),
+                'mrr' => $canViewMoney ? round((float) ($mrrRow['mrr'] ?? 0)) : null,
+                'arr' => $canViewMoney ? round((float) ($mrrRow['mrr'] ?? 0) * 12) : null,
+                'collected_month' => $canViewMoney ? round($collected) : null,
+                'billed_month' => $canViewMoney ? round($billed) : null,
+                'outstanding_month' => $canViewMoney ? round((float) ($invPeriod['outstanding'] ?? 0)) : null,
+                'collection_rate' => $canViewMoney ? $collectionRate : null,
+                'expense_month' => $canViewMoney ? round($expMonth) : null,
+                'net_profit_month' => $canViewMoney ? round($collected - $expMonth) : null,
                 'customers_total' => (int) ($custStats['total'] ?? 0),
                 'customers_active' => (int) ($custStats['active_cnt'] ?? 0),
                 'customers_isolated' => (int) ($custStats['isolated_cnt'] ?? 0),
@@ -158,25 +159,35 @@ class DashboardController
                 'customers_free' => (int) ($custStats['free_cnt'] ?? 0),
                 'sessions_online' => (int) ($custStats['online_cnt'] ?? 0),
                 'overdue_count'          => (int) ($totalOverdueAll['cnt'] ?? 0),
-                'overdue_amount'         => round((float) ($totalOverdueAll['amt'] ?? 0)),
+                'overdue_amount'         => $canViewMoney ? round((float) ($totalOverdueAll['amt'] ?? 0)) : null,
                 'overdue_prev_count'     => (int) ($totalOverdueAll['prev_cnt'] ?? 0),
-                'overdue_prev_amount'    => round((float) ($totalOverdueAll['prev_amt'] ?? 0)),
+                'overdue_prev_amount'    => $canViewMoney ? round((float) ($totalOverdueAll['prev_amt'] ?? 0)) : null,
                 'overdue_current_count'  => (int) ($totalOverdueAll['curr_cnt'] ?? 0),
-                'overdue_current_amount' => round((float) ($totalOverdueAll['curr_amt'] ?? 0)),
+                'overdue_current_amount' => $canViewMoney ? round((float) ($totalOverdueAll['curr_amt'] ?? 0)) : null,
                 'open_tickets' => $openTickets,
                 'open_bookings' => $openBookings,
                 'booking_stats' => $bookingStats,
                 'health_index' => $aiData['summary']['health_index'],
             ],
-            'revenue_chart' => $aiData['forecast']['history'],
-            'forecast_chart' => $aiData['forecast']['projections'],
-            'package_distribution' => $packageDist,
-            'recent_payments' => $recentPayments,
+            'revenue_chart' => $canViewMoney ? $aiData['forecast']['history'] : [],
+            'forecast_chart' => $canViewMoney ? $aiData['forecast']['projections'] : [],
+            'package_distribution' => $canViewMoney
+                ? $packageDist
+                : array_map(static fn ($row) => array_merge($row, ['mrr_contribution' => null]), $packageDist),
+            'recent_payments' => $canViewMoney ? $recentPayments : [],
             'telemetry' => $telemetry,
             'ai_highlights' => [
-                'summary' => $aiData['summary'],
+                'summary' => $canViewMoney
+                    ? $aiData['summary']
+                    : array_merge($aiData['summary'], [
+                        'projected_next_month_revenue' => null,
+                        'projected_3m_revenue' => null,
+                        'avg_monthly_revenue' => null,
+                    ]),
             ],
-        ]);
+        ];
+
+        Response::ok($payload);
     }
 
     public function navBadges(?int $popId = null): never

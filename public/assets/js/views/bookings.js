@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=12.58';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, canViewMoney, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=12.59';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
@@ -742,14 +742,14 @@ async function openBookingDrawer(id) {
         <div class="text-secondary" style="font-size:12.5px;line-height:1.6;">
           <div>📱 WhatsApp: <b class="mono">${esc(b.phone)}</b> &nbsp;•&nbsp; POP: <b>${esc(b.pop_name || '-')}</b></div>
           <div>📍 Alamat: ${esc(b.address || '-')} (${esc(b.area || '-')})</div>
-          <div>⚡ Paket: <b>${esc(b.package_name)}</b> (${b.speed_down_mbps}/${b.speed_up_mbps} Mbps) • Biaya PSB: <b>${Number(b.installation_fee) > 0 ? fmtRp(b.installation_fee) : 'Gratis'}</b></div>
+          <div>⚡ Paket: <b>${esc(b.package_name)}</b> (${b.speed_down_mbps}/${b.speed_up_mbps} Mbps)${canViewMoney() ? ` • Biaya PSB: <b>${Number(b.installation_fee) > 0 ? fmtRp(b.installation_fee) : 'Gratis'}</b>` : ''}</div>
           <div>👷 Teknisi: <b>${esc(b.technician_name || 'Belum Ditugaskan')}</b>${Array.isArray(b.technician_ids) && b.technician_ids.length > 1 ? ` <span class="badge badge-info" style="font-size:9.5px;padding:1px 6px;">Tim ${b.technician_ids.length} Orang</span>` : ''} • Jadwal: <b class="mono">${esc(b.scheduled_date || b.preferred_date || '-')} (${esc(PSB_SLOTS[b.scheduled_slot || b.preferred_slot] || '-')})</b></div>
           <div>🔌 ODP: <b class="mono">${b.odp_code ? `${esc(b.odp_code)} Port #${b.odp_port || '-'}` : 'Belum Ditetapkan'}</b> &nbsp;•&nbsp; Redaman: ${b.installed_at && (b.odp_code || Number(b.rx_power_dbm || 0) < 0) ? opticalBadge(b.rx_power_dbm) : '<span class="text-muted">Belum diukur</span>'}</div>
           ${(b.ont_name || b.ont_serial) ? `<div>📡 Perangkat ONT/AP: <b>${esc(b.ont_name || '-')}</b> ${b.ont_serial ? `(<code class="mono">${esc(b.ont_serial)}</code>)` : ''}</div>` : ''}
           <div>🔑 Kredensial Akses: ${b.pppoe_username ? `<code class="mono">${esc(b.pppoe_username)}</code> / <code class="mono">${esc(b.pppoe_password || '-')}</code>` : '<span class="text-muted">Akan dibuat &amp; diprovisioning saat Aktivasi</span>'}</div>
           ${Number(b.bonus_hotspot_enabled || 0) === 1 && b.bonus_hotspot_username ? `<div>🎁 Bonus 1 User Hotspot: <code class="mono">${esc(b.bonus_hotspot_username)}</code> / <code class="mono">${esc(b.bonus_hotspot_password || '-')}</code> <span class="badge badge-info" style="font-size:9.5px;padding:1px 6px;">Isolir Ikut Paket Utama</span></div>` : ''}
           ${b.customer_code ? `<div style="margin-top:6px;color:var(--emerald);font-weight:700;">✓ Pelanggan Terbentuk: ${esc(b.customer_code)} ${b.first_invoice_no ? `• Invoice Awal: ${esc(b.first_invoice_no)} (${esc(b.first_invoice_status)})` : ''}</div>` : ''}
-          ${b.status === 'activated' && (Number(b.booking_fee || 0) > 0 || Number(b.tech_install_fee || 0) > 0) ? `
+          ${canViewMoney() && b.status === 'activated' && (Number(b.booking_fee || 0) > 0 || Number(b.tech_install_fee || 0) > 0) ? `
             <div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);font-size:12px;">
               💼 <b>Fee Karyawan:</b>
               ${Number(b.booking_fee || 0) > 0 ? `<span style="margin-right:10px;">Fee Booking ${fmtRp(b.booking_fee)} (${esc(b.booking_fee_employee_name || '-')} • <b>${b.booking_fee_payout_mode === 'instant' ? `💸 Cair Aktif ${esc(b.booking_fee_expense_no || '')}` : '🗓 Gabung Gaji'}</b>)</span>` : ''}
@@ -759,7 +759,7 @@ async function openBookingDrawer(id) {
         </div>
       </div>
 
-      ${b.status !== 'activated' && b.status !== 'cancelled' && bp && !bp.is_free ? `
+      ${canViewMoney() && b.status !== 'activated' && b.status !== 'cancelled' && bp && !bp.is_free ? `
         <div class="card" style="margin-bottom:14px;padding:12px 14px;border-color:rgba(0,212,255,0.28);">
           <div style="font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;margin-bottom:6px;">Estimasi Tagihan Pelanggan Awal (${esc(bp.prorata_note || 'Pro-Rata')})</div>
           <div style="display:flex;justify-content:space-between;font-size:12.5px;"><span>Paket (${esc(bp.prorata_mode)})</span><b class="mono">${fmtRp(bp.package_subtotal)}</b></div>
@@ -1154,7 +1154,7 @@ async function openBookingModal() {
     sel.innerHTML = list.length
       ? list.map((p, idx) => {
           const per = fmtPkgPeriod(p);
-          return `<option value="${p.id}" data-cat="${esc(p.category)}" data-price="${p.price}" data-speed="${p.speed_down_mbps || 0}" data-period="${esc(per)}" data-psb="${p.installation_fee || 0}" data-free="${p.free_installation || 0}" ${idx === 0 ? 'selected' : ''}>${esc(p.name)} — ${fmtRp(p.price)}/${esc(per)} (${p.speed_down_mbps}M)</option>`;
+          return `<option value="${p.id}" data-cat="${esc(p.category)}" data-price="${p.price || 0}" data-speed="${p.speed_down_mbps || 0}" data-period="${esc(per)}" data-psb="${p.installation_fee || 0}" data-free="${p.free_installation || 0}" ${idx === 0 ? 'selected' : ''}>${esc(p.name)}${canViewMoney() ? ` — ${fmtRp(p.price)}/${esc(per)}` : ''} (${p.speed_down_mbps}M)</option>`;
         }).join('')
       : '<option value="">-- Belum ada paket aktif --</option>';
 

@@ -125,6 +125,22 @@ class CustomerController
                 ORDER BY c.id DESC";
 
         $rows = $this->db->query($sql, $params);
+        $canMoney = $this->auth->canViewMoney();
+        foreach ($rows as &$cr) {
+            $cr['has_unpaid'] = (float) ($cr['unpaid_balance'] ?? 0) > 0;
+            $cr['has_overdue_prev'] = (float) ($cr['overdue_prev_balance'] ?? 0) > 0;
+            $cr['has_overdue_curr'] = (float) ($cr['overdue_curr_balance'] ?? 0) > 0;
+            if (!$canMoney) {
+                $cr['package_price'] = null;
+                $cr['unpaid_balance'] = null;
+                $cr['overdue_prev_balance'] = null;
+                $cr['overdue_curr_balance'] = null;
+                $cr['installation_fee'] = null;
+                $cr['booking_fee'] = null;
+                $cr['monthly_discount'] = null;
+            }
+        }
+        unset($cr);
         $areas = array_column($this->db->query(
             "SELECT DISTINCT area FROM customers WHERE area IS NOT NULL AND area != ''" . ($popId ? ' AND pop_id = :pid' : '') . " ORDER BY area",
             $popId ? [':pid' => $popId] : []
@@ -165,15 +181,16 @@ class CustomerController
         );
 
         Response::ok([
+            'can_view_money' => $canMoney,
             'items' => $rows,
             'areas' => $areas,
-            'mode_counts' => $modeCounts,
+            'mode_counts' => $canMoney ? $modeCounts : array_merge($modeCounts ?: [], ['mrr_active' => null]),
             'free_summary' => [
                 'total_free' => (int) ($freeSummary['total_free'] ?? 0),
                 'online_free' => (int) ($freeSummary['online_free'] ?? 0),
                 'permanent_free' => (int) ($freeSummary['permanent_free'] ?? 0),
                 'temporary_free' => (int) ($freeSummary['temporary_free'] ?? 0),
-                'monthly_subsidy_value' => round((float) ($freeSummary['monthly_subsidy_value'] ?? 0)),
+                'monthly_subsidy_value' => $canMoney ? round((float) ($freeSummary['monthly_subsidy_value'] ?? 0)) : null,
             ],
             'total' => count($rows),
         ]);
@@ -207,14 +224,42 @@ class CustomerController
              ORDER BY i.billing_period DESC, i.id DESC LIMIT 12",
             [':id' => $id]
         );
+        $canMoney = $this->auth->canViewMoney();
+        if (!$canMoney) {
+            $customer['package_price'] = null;
+            $customer['installation_fee'] = null;
+            $customer['booking_fee'] = null;
+            $customer['monthly_discount'] = null;
+        }
         foreach ($invoices as &$ir) {
             $iRem = max(0.0, round((float) $ir['total_amount'] - (float) ($ir['paid_amount'] ?? 0), 2));
             $iPend = round((float) ($ir['pending_amount'] ?? 0), 2);
-            $ir['remaining_amount'] = $iRem;
-            $ir['pending_amount'] = $iPend;
-            $ir['claimable_remaining'] = max(0.0, round($iRem - $iPend, 2));
-            $ir['customer_pending_collector_cnt'] = (int) ($ir['customer_pending_collector_cnt'] ?? 0);
-            $ir['customer_pending_collector_amount'] = round((float) ($ir['customer_pending_collector_amount'] ?? 0), 2);
+            $iClaim = max(0.0, round($iRem - $iPend, 2));
+            $ir['has_installation_fee'] = (float) ($ir['installation_fee'] ?? 0) > 0;
+            $ir['has_claimable'] = $iClaim > 0.01;
+            $ir['has_pending'] = $iPend > 0.01;
+            if ($canMoney) {
+                $ir['remaining_amount'] = $iRem;
+                $ir['pending_amount'] = $iPend;
+                $ir['claimable_remaining'] = $iClaim;
+                $ir['customer_pending_collector_cnt'] = (int) ($ir['customer_pending_collector_cnt'] ?? 0);
+                $ir['customer_pending_collector_amount'] = round((float) ($ir['customer_pending_collector_amount'] ?? 0), 2);
+            } else {
+                $ir['subtotal'] = null;
+                $ir['tax_amount'] = null;
+                $ir['discount_amount'] = null;
+                $ir['late_fee'] = null;
+                $ir['unique_code'] = null;
+                $ir['installation_fee'] = null;
+                $ir['booking_fee'] = null;
+                $ir['total_amount'] = null;
+                $ir['paid_amount'] = null;
+                $ir['remaining_amount'] = null;
+                $ir['pending_amount'] = null;
+                $ir['claimable_remaining'] = null;
+                $ir['customer_pending_collector_cnt'] = (int) ($ir['customer_pending_collector_cnt'] ?? 0);
+                $ir['customer_pending_collector_amount'] = null;
+            }
         }
         unset($ir);
         $tickets = $this->db->query(
@@ -938,16 +983,21 @@ class CustomerController
                     (SELECT COUNT(*) FROM customers c WHERE c.package_id = p.id AND c.status = 'active') AS active_subscriber_count
              FROM packages p ORDER BY p.is_active DESC, p.category ASC, p.price ASC"
         );
+        $canMoney = $this->auth->canViewMoney();
         foreach ($rows as &$r) {
             $r['subscriber_count'] = (int) ($r['subscriber_count'] ?? 0);
             $r['active_subscriber_count'] = (int) ($r['active_subscriber_count'] ?? 0);
-            $r['monthly_revenue_est'] = ($r['category'] ?? 'pppoe') === 'hotspot'
-                ? 0
-                : round((float) $r['price'] * $r['active_subscriber_count']);
-            $r['reseller_margin'] = round((float) ($r['reseller_margin'] ?? 0), 2);
-            $r['biller_fee'] = round((float) ($r['biller_fee'] ?? 0), 2);
-            $r['mitra_sales_fee'] = round((float) ($r['mitra_sales_fee'] ?? 0), 2);
-            $r['reseller_modal'] = max(0, round((float) $r['price'] - $r['reseller_margin'], 2));
+            $r['monthly_revenue_est'] = $canMoney
+                ? (($r['category'] ?? 'pppoe') === 'hotspot' ? 0 : round((float) $r['price'] * $r['active_subscriber_count']))
+                : null;
+            $r['reseller_margin'] = $canMoney ? round((float) ($r['reseller_margin'] ?? 0), 2) : null;
+            $r['biller_fee'] = $canMoney ? round((float) ($r['biller_fee'] ?? 0), 2) : null;
+            $r['mitra_sales_fee'] = $canMoney ? round((float) ($r['mitra_sales_fee'] ?? 0), 2) : null;
+            $r['reseller_modal'] = $canMoney ? max(0, round((float) $r['price'] - $r['reseller_margin'], 2)) : null;
+            if (!$canMoney) {
+                $r['price'] = null;
+                $r['installation_fee'] = null;
+            }
             $pkgCat = (string) ($r['category'] ?? 'pppoe');
             $rawAt = strtolower(trim((string) ($r['access_type'] ?? '')));
             if ($pkgCat === 'dedicated' && $rawAt !== 'static_ip') {
