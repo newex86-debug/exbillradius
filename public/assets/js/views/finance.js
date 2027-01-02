@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=12.39';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=12.55';
 
 // =========================================================================
 // 10. KEUANGAN, KAS & LAPORAN P&L
@@ -154,10 +154,31 @@ async function quickSendWa(customerId, name, phone, defaultMsg) {
 // =========================================================================
 // 14. PAYMENT GATEWAY HUB (TRIPAY / MIDTRANS / XENDIT / DUITKU)
 // =========================================================================
-let _pgTab = 'transactions';
+let _pgTab = (() => {
+  try { return sessionStorage.getItem('vizbill_pg_tab') || 'transactions'; } catch (_) { return 'transactions'; }
+})();
+if (!['transactions', 'channels', 'providers', 'webhooks'].includes(_pgTab)) _pgTab = 'transactions';
+
+function pgIsPlaceholderCred(val) {
+  const v = String(val || '').trim().toLowerCase();
+  if (!v) return true;
+  return v.startsWith('dev-nxb') || v.startsWith('dev-exr') || v.startsWith('nxb-private-secret')
+    || v.includes('nexabill') || v.includes('demo-key');
+}
+
+function pgSecretInput(name, value = '') {
+  const id = 'pgInp_' + name;
+  return `<div style="display:flex;gap:6px;align-items:center;">
+    <input id="${id}" type="password" class="input mono" name="${name}" value="${esc(value)}" autocomplete="off">
+    <button type="button" class="btn btn-ghost btn-sm" style="padding:7px 9px;flex-shrink:0;" title="Lihat / Sembunyikan" onclick="const inp=document.getElementById('${id}');if(inp){inp.type=inp.type==='password'?'text':'password';}">👁</button>
+  </div>`;
+}
 
 async function gateway(el, tab = null) {
-  if (tab) _pgTab = tab;
+  if (tab) {
+    _pgTab = tab;
+    try { sessionStorage.setItem('vizbill_pg_tab', tab); } catch (_) {}
+  }
   const res = await api('pg_overview');
   const d = res.data;
   const st = d.stats;
@@ -236,6 +257,7 @@ async function gateway(el, tab = null) {
                   <select id="ch_bearer_${ch.id}" class="input" style="width:130px;padding:6px 8px;">
                     <option value="customer" ${ch.fee_bearer === 'customer' ? 'selected' : ''}>Pelanggan</option>
                     <option value="merchant" ${ch.fee_bearer === 'merchant' ? 'selected' : ''}>ISP (Gratis)</option>
+                    <option value="inherit" ${ch.fee_bearer === 'inherit' ? 'selected' : ''}>Ikuti Default</option>
                   </select>
                 </td>
                 <td>
@@ -252,15 +274,21 @@ async function gateway(el, tab = null) {
       </div>
     `;
   } else if (_pgTab === 'providers') {
+    const activeProv = String(cfg.pg_active_provider || 'tripay').toLowerCase();
+    const provCardStyle = (p) => activeProv === p
+      ? 'padding:14px 16px;border-radius:12px;border:1.5px solid var(--accent);background:var(--bg-elevated);margin-bottom:14px;'
+      : 'padding:14px 16px;border-radius:12px;border:1px solid var(--border);background:var(--bg-card);margin-bottom:14px;opacity:0.92;';
+    const provBadge = (p) => `<span id="pgProvBadge_${p}" class="badge badge-success" style="font-size:10px;${activeProv === p ? '' : 'display:none;'}">✓ AKTIF DIGUNAKAN</span>`;
     tabBody = `
       <form id="pgConfigForm">
+        <div id="pgProdWarningBanner" style="display:none;margin-bottom:14px;padding:11px 14px;border-radius:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.45);color:var(--text-primary);font-size:12.5px;"></div>
         <div class="grid-2">
           <div>
             <h4 style="margin:0 0 12px;">Pengaturan Utama Gateway</h4>
-            <div class="form-grid">
+            <div class="form-grid" style="margin-bottom:14px;">
               <div class="form-group">
                 <label class="form-label">Provider Aktif</label>
-                <select class="input" name="pg_active_provider">
+                <select class="input" name="pg_active_provider" id="pgActiveProviderSel">
                   <option value="tripay" ${cfg.pg_active_provider === 'tripay' ? 'selected' : ''}>Tripay (QRIS, VA, Retail)</option>
                   <option value="midtrans" ${cfg.pg_active_provider === 'midtrans' ? 'selected' : ''}>Midtrans (Snap / Core API)</option>
                   <option value="xendit" ${cfg.pg_active_provider === 'xendit' ? 'selected' : ''}>Xendit (VA &amp; E-Wallet)</option>
@@ -269,12 +297,12 @@ async function gateway(el, tab = null) {
               </div>
               <div class="form-group">
                 <label class="form-label">Mode Operasi</label>
-                <select class="input" name="pg_mode">
+                <select class="input" name="pg_mode" id="pgModeSel">
                   <option value="sandbox" ${cfg.pg_mode === 'sandbox' ? 'selected' : ''}>Sandbox / Simulator (Uji Coba)</option>
                   <option value="production" ${cfg.pg_mode === 'production' ? 'selected' : ''}>Production Live API</option>
                 </select>
               </div>
-              <div class="form-group"><label class="form-label">Masa Berlaku Link (Jam)</label><input class="input" type="number" name="pg_expiry_hours" value="${esc(cfg.pg_expiry_hours)}"></div>
+              <div class="form-group"><label class="form-label">Masa Berlaku Link (Jam)</label><input class="input" type="number" min="1" max="720" name="pg_expiry_hours" value="${esc(cfg.pg_expiry_hours)}"></div>
               <div class="form-group"><label class="form-label">Default Penanggung Fee</label>
                 <select class="input" name="pg_fee_bearer">
                   <option value="customer" ${cfg.pg_fee_bearer === 'customer' ? 'selected' : ''}>Pelanggan</option>
@@ -283,37 +311,53 @@ async function gateway(el, tab = null) {
               </div>
             </div>
 
-            <h4 style="margin:14px 0 10px;">Kredensial Tripay</h4>
-            <div class="form-grid">
-              <div class="form-group"><label class="form-label">Merchant Code</label><input class="input mono" name="pg_tripay_merchant_code" value="${esc(cfg.pg_tripay_merchant_code)}"></div>
-              <div class="form-group"><label class="form-label">API Key</label><input class="input mono" name="pg_tripay_api_key" value="${esc(cfg.pg_tripay_api_key)}"></div>
-              <div class="form-group full"><label class="form-label">Private Key (HMAC-SHA256)</label><input class="input mono" name="pg_tripay_private_key" value="${esc(cfg.pg_tripay_private_key)}"></div>
+            <div id="pgProvBox_tripay" style="${provCardStyle('tripay')}">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <h4 style="margin:0;">Kredensial Tripay</h4>${provBadge('tripay')}
+              </div>
+              <div class="form-grid">
+                <div class="form-group"><label class="form-label">Merchant Code</label><input class="input mono" name="pg_tripay_merchant_code" value="${esc(cfg.pg_tripay_merchant_code)}"></div>
+                <div class="form-group"><label class="form-label">API Key</label>${pgSecretInput('pg_tripay_api_key', cfg.pg_tripay_api_key)}</div>
+                <div class="form-group full"><label class="form-label">Private Key (HMAC-SHA256)</label>${pgSecretInput('pg_tripay_private_key', cfg.pg_tripay_private_key)}</div>
+              </div>
             </div>
 
-            <h4 style="margin:14px 0 10px;">Kredensial Midtrans</h4>
-            <div class="form-grid">
-              <div class="form-group"><label class="form-label">Merchant ID</label><input class="input mono" name="pg_midtrans_merchant_id" value="${esc(cfg.pg_midtrans_merchant_id)}"></div>
-              <div class="form-group"><label class="form-label">Client Key</label><input class="input mono" name="pg_midtrans_client_key" value="${esc(cfg.pg_midtrans_client_key)}"></div>
-              <div class="form-group full"><label class="form-label">Server Key (SHA-512 Webhook)</label><input class="input mono" name="pg_midtrans_server_key" value="${esc(cfg.pg_midtrans_server_key)}"></div>
+            <div id="pgProvBox_midtrans" style="${provCardStyle('midtrans')}">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <h4 style="margin:0;">Kredensial Midtrans</h4>${provBadge('midtrans')}
+              </div>
+              <div class="form-grid">
+                <div class="form-group"><label class="form-label">Merchant ID</label><input class="input mono" name="pg_midtrans_merchant_id" value="${esc(cfg.pg_midtrans_merchant_id)}"></div>
+                <div class="form-group"><label class="form-label">Client Key</label><input class="input mono" name="pg_midtrans_client_key" value="${esc(cfg.pg_midtrans_client_key)}"></div>
+                <div class="form-group full"><label class="form-label">Server Key (SHA-512 Webhook)</label>${pgSecretInput('pg_midtrans_server_key', cfg.pg_midtrans_server_key)}</div>
+              </div>
             </div>
           </div>
 
           <div>
-            <h4 style="margin:0 0 10px;">Kredensial Xendit</h4>
-            <div class="form-group"><label class="form-label">Secret API Key</label><input class="input mono" name="pg_xendit_secret_key" value="${esc(cfg.pg_xendit_secret_key)}"></div>
-            <div class="form-group"><label class="form-label">Webhook Verification Token (X-CALLBACK-TOKEN)</label><input class="input mono" name="pg_xendit_callback_token" value="${esc(cfg.pg_xendit_callback_token)}"></div>
-
-            <h4 style="margin:14px 0 10px;">Kredensial Duitku</h4>
-            <div class="form-grid">
-              <div class="form-group"><label class="form-label">Merchant Code</label><input class="input mono" name="pg_duitku_merchant_code" value="${esc(cfg.pg_duitku_merchant_code)}"></div>
-              <div class="form-group"><label class="form-label">API Key</label><input class="input mono" name="pg_duitku_api_key" value="${esc(cfg.pg_duitku_api_key)}"></div>
+            <div id="pgProvBox_xendit" style="${provCardStyle('xendit')}">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <h4 style="margin:0;">Kredensial Xendit</h4>${provBadge('xendit')}
+              </div>
+              <div class="form-group"><label class="form-label">Secret API Key</label>${pgSecretInput('pg_xendit_secret_key', cfg.pg_xendit_secret_key)}</div>
+              <div class="form-group"><label class="form-label">Webhook Verification Token (X-CALLBACK-TOKEN)</label>${pgSecretInput('pg_xendit_callback_token', cfg.pg_xendit_callback_token)}</div>
             </div>
 
-            <div class="card" style="margin-top:16px;padding:14px 16px;background:var(--bg-elevated);">
+            <div id="pgProvBox_duitku" style="${provCardStyle('duitku')}">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <h4 style="margin:0;">Kredensial Duitku</h4>${provBadge('duitku')}
+              </div>
+              <div class="form-grid">
+                <div class="form-group"><label class="form-label">Merchant Code</label><input class="input mono" name="pg_duitku_merchant_code" value="${esc(cfg.pg_duitku_merchant_code)}"></div>
+                <div class="form-group"><label class="form-label">API Key</label>${pgSecretInput('pg_duitku_api_key', cfg.pg_duitku_api_key)}</div>
+              </div>
+            </div>
+
+            <div class="card" style="padding:14px 16px;background:var(--bg-elevated);">
               <div style="font-weight:700;margin-bottom:8px;">URL Callback / Webhook (Tempel di Dashboard Provider)</div>
               ${Object.entries(d.webhook_urls).map(([prov, url]) => `
                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-                  <span class="badge badge-info" style="min-width:82px;justify-content:center;">${prov.toUpperCase()}</span>
+                  <span class="badge ${activeProv === prov ? 'badge-success' : 'badge-info'}" style="min-width:82px;justify-content:center;">${prov.toUpperCase()}</span>
                   <input id="wh_${prov}" class="input mono" style="padding:6px 9px;font-size:11.5px;" value="${esc(url)}" readonly>
                   <button type="button" class="btn btn-ghost btn-sm" onclick="Views.copyCode('wh_${prov}')">Salin</button>
                 </div>
@@ -321,8 +365,10 @@ async function gateway(el, tab = null) {
             </div>
           </div>
         </div>
-        <div style="margin-top:14px;">
+        <div id="pgDiagResult" style="margin-top:12px;"></div>
+        <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
           <button type="submit" class="btn btn-primary">Simpan Konfigurasi Payment Gateway</button>
+          <button type="button" class="btn btn-ghost" id="btnTestPgConfig">🔌 Uji Kelengkapan &amp; Webhook</button>
         </div>
       </form>
     `;
@@ -400,11 +446,61 @@ async function gateway(el, tab = null) {
 
   const cfgForm = document.getElementById('pgConfigForm');
   if (cfgForm) {
+    const syncPgProviderHighlight = () => {
+      const selP = document.getElementById('pgActiveProviderSel')?.value || 'tripay';
+      const selM = document.getElementById('pgModeSel')?.value || 'sandbox';
+      ['tripay', 'midtrans', 'xendit', 'duitku'].forEach((p) => {
+        const box = document.getElementById('pgProvBox_' + p);
+        const bdg = document.getElementById('pgProvBadge_' + p);
+        if (box) {
+          box.style.border = selP === p ? '1.5px solid var(--accent)' : '1px solid var(--border)';
+          box.style.background = selP === p ? 'var(--bg-elevated)' : 'var(--bg-card)';
+          box.style.opacity = selP === p ? '1' : '0.92';
+        }
+        if (bdg) bdg.style.display = selP === p ? '' : 'none';
+      });
+      const warn = document.getElementById('pgProdWarningBanner');
+      if (warn) {
+        const formVals = Object.fromEntries(new FormData(cfgForm).entries());
+        const keyMap = {
+          tripay: [formVals.pg_tripay_api_key, formVals.pg_tripay_private_key],
+          midtrans: [formVals.pg_midtrans_client_key, formVals.pg_midtrans_server_key],
+          xendit: [formVals.pg_xendit_secret_key, formVals.pg_xendit_callback_token],
+          duitku: [formVals.pg_duitku_api_key],
+        };
+        const hasDemo = (keyMap[selP] || []).some(pgIsPlaceholderCred);
+        if (selM === 'production' && hasDemo) {
+          warn.style.display = 'block';
+          warn.innerHTML = `⚠️ <b>Mode Production Live API Aktif (${esc(selP.toUpperCase())}):</b> Kredensial provider yang dipilih masih kosong atau berisi kunci demo bawaan. Ganti dengan API Key &amp; Secret Key asli sebelum menerbitkan tagihan live.`;
+        } else {
+          warn.style.display = 'none';
+        }
+      }
+    };
+    syncPgProviderHighlight();
+    document.getElementById('pgActiveProviderSel')?.addEventListener('change', syncPgProviderHighlight);
+    document.getElementById('pgModeSel')?.addEventListener('change', syncPgProviderHighlight);
+    cfgForm.addEventListener('input', syncPgProviderHighlight);
+
+    document.getElementById('btnTestPgConfig')?.addEventListener('click', async () => {
+      const resBox = document.getElementById('pgDiagResult');
+      try {
+        const r = await api('pg_test_config', { method: 'POST', body: Object.fromEntries(new FormData(cfgForm).entries()) });
+        const diag = r.data || {};
+        if (resBox) {
+          resBox.innerHTML = `<div style="padding:10px 14px;border-radius:10px;border:1px solid ${diag.ok ? 'rgba(16,185,129,0.4)' : 'rgba(245,158,11,0.5)'};background:${diag.ok ? 'var(--emerald-soft)' : 'rgba(245,158,11,0.1)'};font-size:12.5px;">
+            <b>${diag.ok ? '✓' : '⚠️'} ${esc(diag.provider || '')} (${esc(diag.mode || '')}):</b> ${esc(diag.message || r.message)}
+          </div>`;
+        }
+        toast(r.message, diag.ok ? 'success' : 'warning');
+      } catch (err) { toast(err.message, 'error'); }
+    });
+
     cfgForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
         const r = await api('pg_config_save', { method: 'POST', body: Object.fromEntries(new FormData(e.target).entries()) });
-        toast(r.message, 'success');
+        toast(r.message, r.data?.ok === false ? 'warning' : 'success');
         navigate('gateway');
       } catch (err) { toast(err.message, 'error'); }
     });
@@ -413,6 +509,7 @@ async function gateway(el, tab = null) {
 
 function switchPgTab(tab) {
   _pgTab = tab;
+  try { sessionStorage.setItem('vizbill_pg_tab', tab); } catch (_) {}
   navigate('gateway');
 }
 

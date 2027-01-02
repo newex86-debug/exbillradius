@@ -2484,6 +2484,12 @@ FR;
         foreach ($headers as $k => $v) {
             $normHeaders[strtolower((string) $k)] = (string) $v;
         }
+        if (empty($normHeaders['x-callback-signature']) && !empty($_SERVER['HTTP_X_CALLBACK_SIGNATURE'])) {
+            $normHeaders['x-callback-signature'] = (string) $_SERVER['HTTP_X_CALLBACK_SIGNATURE'];
+        }
+        if (empty($normHeaders['x-callback-token']) && !empty($_SERVER['HTTP_X_CALLBACK_TOKEN'])) {
+            $normHeaders['x-callback-token'] = (string) $_SERVER['HTTP_X_CALLBACK_TOKEN'];
+        }
 
         if (($pg['pg_mode'] ?? 'sandbox') === 'production') {
             $priv = (string) ($pg['pg_private_key'] ?? '');

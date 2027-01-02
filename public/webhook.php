@@ -1,11 +1,11 @@
 <?php
 /**
- * VizBill — Live Payment Gateway Webhook Receiver
+ * EXRadius — Live Payment Gateway Webhook Receiver
  * Endpoints:
- *   POST /billing/webhook.php?provider=tripay
- *   POST /billing/webhook.php?provider=midtrans
- *   POST /billing/webhook.php?provider=xendit
- *   POST /billing/webhook.php?provider=duitku
+ *   POST /webhook.php?provider=tripay
+ *   POST /webhook.php?provider=midtrans
+ *   POST /webhook.php?provider=xendit
+ *   POST /webhook.php?provider=duitku
  */
 require_once file_exists(__DIR__ . '/app/Core/Bootstrap.php')
     ? __DIR__ . '/app/Core/Bootstrap.php'
@@ -28,14 +28,20 @@ try {
     $pg = new PaymentGatewayService($db, $billing, $auth, $resellerSvc);
 
     $provider = strtolower(trim((string) ($_GET['provider'] ?? 'tripay')));
-    $raw = file_get_contents('php://input');
-    $payload = json_decode((string) $raw, true);
+    $raw = (string) file_get_contents('php://input');
+    $payload = json_decode($raw, true);
     if (!is_array($payload)) {
         $payload = $_POST;
     }
 
-    $headers = function_exists('getallheaders') ? getallheaders() : [];
-    $result = $pg->processWebhook($provider, $payload, $headers, false);
+    $headers = function_exists('getallheaders') ? (getallheaders() ?: []) : [];
+    foreach (['HTTP_X_CALLBACK_SIGNATURE' => 'X-Callback-Signature', 'HTTP_X_CALLBACK_TOKEN' => 'X-Callback-Token'] as $srvKey => $hdrName) {
+        if (!empty($_SERVER[$srvKey])) {
+            $headers[$hdrName] = (string) $_SERVER[$srvKey];
+        }
+    }
+
+    $result = $pg->processWebhook($provider, $payload, $headers, false, $raw);
 
     Response::json([
         'success' => $result['ok'],

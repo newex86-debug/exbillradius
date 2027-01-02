@@ -88,12 +88,12 @@ $rp = fn($v) => 'Rp ' . number_format((float) $v, 0, ',', '.');
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Pembayaran Instan — <?= $h($st['isp_name'] ?? 'VizBill') ?></title>
+  <title>Pembayaran Instan — <?= $h($st['isp_name'] ?? 'EXRadius') ?></title>
   <?php if (!empty($brand['effective_favicon'])): ?><link rel="icon" href="<?= $h($brand['effective_favicon']) ?>"><?php endif; ?>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/nexabill.css?v=11.46">
+  <link rel="stylesheet" href="assets/css/nexabill.css?v=12.55">
   <script>(function(){document.documentElement.setAttribute('data-theme','light');try{localStorage.setItem('nexabill_theme','light');}catch(_){}})();</script>
   <style>
     .pay-wrap { max-width: 620px; margin: 28px auto 60px; padding: 0 16px; position: relative; z-index: 1; }
@@ -217,10 +217,12 @@ $rp = fn($v) => 'Rp ' . number_format((float) $v, 0, ',', '.');
           </div>
 
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;">
-            <button class="btn btn-emerald" style="flex:1;padding:12px;" onclick="simPay('<?= $h($tx['reference']) ?>')">
-              ⚡ Simulasikan Pembayaran Lunas (Webhook Callback)
-            </button>
-            <button class="btn btn-ghost" onclick="location.reload()">⟳ Cek Status</button>
+            <?php if (strtolower(trim((string) ($st['pg_mode'] ?? 'sandbox'))) === 'sandbox'): ?>
+              <button class="btn btn-emerald" style="flex:1;padding:12px;" onclick="simPay('<?= $h($tx['reference']) ?>')">
+                ⚡ Simulasikan Pembayaran Lunas (Sandbox)
+              </button>
+            <?php endif; ?>
+            <button class="btn btn-ghost" style="<?= strtolower(trim((string) ($st['pg_mode'] ?? 'sandbox'))) === 'sandbox' ? '' : 'flex:1;padding:12px;' ?>" onclick="location.reload()">⟳ Cek Status Pembayaran</button>
           </div>
         <?php endif; ?>
       </div>

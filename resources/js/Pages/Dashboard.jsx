@@ -121,11 +121,11 @@ export default function Dashboard({ basePath, title, faviconUrl, authBrand, side
 
         async function startDashboard() {
             await Promise.all([
-                import(/* @vite-ignore */ assets + '/charts.js?v=12.54'),
-                import(/* @vite-ignore */ assets + '/app.js?v=12.54'),
+                import(/* @vite-ignore */ assets + '/charts.js?v=12.55'),
+                import(/* @vite-ignore */ assets + '/app.js?v=12.55'),
             ]);
             if (runtime.signal.aborted) return;
-            await import(/* @vite-ignore */ assets + '/views.js?v=12.54');
+            await import(/* @vite-ignore */ assets + '/views.js?v=12.55');
 
             if (!runtime.signal.aborted) {
                 await window.App.boot(runtime.signal, initialAuth);

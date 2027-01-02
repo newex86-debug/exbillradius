@@ -96,11 +96,11 @@ class PaymentGatewayController
             Response::error('ID Channel tidak valid.');
         }
 
-        $rawBearer = (string) ($in['fee_bearer'] ?? 'customer');
+        $rawBearer = strtolower(trim((string) ($in['fee_bearer'] ?? 'customer')));
         $data = [
             'fee_flat' => max(0, (float) ($in['fee_flat'] ?? 0)),
             'fee_percent' => max(0, (float) ($in['fee_percent'] ?? 0)),
-            'fee_bearer' => in_array($rawBearer, ['customer', 'merchant'], true) ? $rawBearer : 'customer',
+            'fee_bearer' => in_array($rawBearer, ['customer', 'merchant', 'inherit'], true) ? $rawBearer : 'customer',
             'is_active' => !empty($in['is_active']) ? 1 : 0,
         ];
         $this->db->update('payment_gateway_channels', $data, 'id = :id', [':id' => $id]);
@@ -118,20 +118,65 @@ class PaymentGatewayController
             'pg_xendit_secret_key', 'pg_xendit_callback_token',
             'pg_duitku_merchant_code', 'pg_duitku_api_key',
         ];
+        $prevBearerRow = $this->db->queryOne("SELECT setting_value FROM settings WHERE setting_key = 'pg_fee_bearer' LIMIT 1");
+        $prevBearer = strtolower(trim((string) ($prevBearerRow['setting_value'] ?? 'customer')));
+
+        if (isset($in['pg_active_provider'])) {
+            $p = strtolower(trim((string) $in['pg_active_provider']));
+            if (!in_array($p, ['tripay', 'midtrans', 'xendit', 'duitku'], true)) {
+                Response::error('Provider Payment Gateway tidak valid.');
+            }
+            $in['pg_active_provider'] = $p;
+        }
+        if (isset($in['pg_mode'])) {
+            $m = strtolower(trim((string) $in['pg_mode']));
+            if (!in_array($m, ['sandbox', 'production'], true)) {
+                Response::error('Mode operasi Payment Gateway tidak valid.');
+            }
+            $in['pg_mode'] = $m;
+        }
+        if (isset($in['pg_expiry_hours'])) {
+            $in['pg_expiry_hours'] = (string) max(1, min(720, (int) $in['pg_expiry_hours']));
+        }
+        if (isset($in['pg_fee_bearer'])) {
+            $fb = strtolower(trim((string) $in['pg_fee_bearer']));
+            $in['pg_fee_bearer'] = in_array($fb, ['customer', 'merchant'], true) ? $fb : 'customer';
+        }
+
         $now = date('Y-m-d H:i:s');
         foreach ($allowed as $k) {
             if (!array_key_exists($k, $in)) {
                 continue;
             }
+            $val = trim((string) $in[$k]);
             $ex = $this->db->queryOne('SELECT setting_key FROM settings WHERE setting_key = :k', [':k' => $k]);
             if ($ex) {
-                $this->db->update('settings', ['setting_value' => (string) $in[$k], 'updated_at' => $now], 'setting_key = :k', [':k' => $k]);
+                $this->db->update('settings', ['setting_value' => $val, 'updated_at' => $now], 'setting_key = :k', [':k' => $k]);
             } else {
-                $this->db->insert('settings', ['setting_key' => $k, 'setting_value' => (string) $in[$k], 'setting_group' => 'gateway', 'updated_at' => $now]);
+                $this->db->insert('settings', ['setting_key' => $k, 'setting_value' => $val, 'setting_group' => 'gateway', 'updated_at' => $now]);
             }
         }
+
+        $newBearer = strtolower(trim((string) ($in['pg_fee_bearer'] ?? $prevBearer)));
+        if ($newBearer !== $prevBearer && in_array($newBearer, ['customer', 'merchant'], true)) {
+            $this->db->execute(
+                "UPDATE payment_gateway_channels SET fee_bearer = :nb WHERE fee_bearer = :ob OR fee_bearer = 'inherit'",
+                [':nb' => $newBearer, ':ob' => $prevBearer]
+            );
+        }
+
+        $diag = $this->pg->testGatewayConfig();
         $this->auth->audit((int) $actor['id'], $actor['full_name'], 'PG_CONFIG_SAVE', 'Update kredensial & provider Payment Gateway (' . ($in['pg_active_provider'] ?? '') . ')');
-        Response::ok(null, 'Pengaturan Payment Gateway berhasil disimpan.');
+        Response::ok($diag, $diag['ok']
+            ? 'Pengaturan Payment Gateway berhasil disimpan.'
+            : ('Pengaturan disimpan dengan catatan: ' . $diag['message']));
+    }
+
+    public function testConfig(): never
+    {
+        $in = Response::input();
+        $diag = $this->pg->testGatewayConfig(is_array($in) ? $in : []);
+        Response::ok($diag, $diag['message']);
     }
 
     // --- PUBLIC CHECKOUT & PORTAL ENDPOINTS ---
@@ -167,6 +212,10 @@ class PaymentGatewayController
 
     public function publicSimulatePay(): never
     {
+        $st = $this->pg->getSettings();
+        if (strtolower(trim((string) ($st['pg_mode'] ?? 'sandbox'))) !== 'sandbox') {
+            Response::error('Simulasi pembayaran lunas hanya tersedia pada mode Sandbox / Uji Coba.', 403);
+        }
         $in = Response::input();
         $ref = trim((string) ($in['reference'] ?? ''));
         $tx = $this->pg->getTransactionByReference($ref);

@@ -3,9 +3,10 @@ namespace App\Services;
 
 use App\Core\Auth;
 use App\Core\Database;
+use App\Core\TenantContext;
 
 /**
- * NexaBill Multi-Provider Indonesian Payment Gateway Engine
+ * EXRadius Multi-Provider Indonesian Payment Gateway Engine
  * Supports: Tripay, Midtrans, Xendit, Duitku
  * - Real HTTP API calls in Production mode + Authentic Sandbox/Simulator mode
  * - Cryptographic Webhook Signature Verification (HMAC-SHA256, SHA-512, X-Callback-Token, MD5)
@@ -47,12 +48,16 @@ class PaymentGatewayService
         return $this->db->query($sql);
     }
 
-    public function calculateFee(array $channel, float $amount): array
+    public function calculateFee(array $channel, float $amount, ?string $defaultBearer = null): array
     {
         $flat = (float) ($channel['fee_flat'] ?? 0);
         $pct = (float) ($channel['fee_percent'] ?? 0);
         $fee = round($flat + ($amount * ($pct / 100)));
-        $bearer = $channel['fee_bearer'] ?? 'customer';
+        $chBearer = strtolower(trim((string) ($channel['fee_bearer'] ?? 'inherit')));
+        $def = in_array(strtolower((string) $defaultBearer), ['customer', 'merchant'], true) ? strtolower((string) $defaultBearer) : 'customer';
+        $bearer = ($chBearer === '' || $chBearer === 'inherit')
+            ? $def
+            : (in_array($chBearer, ['customer', 'merchant'], true) ? $chBearer : $def);
         $totalPay = $bearer === 'customer' ? ($amount + $fee) : $amount;
 
         return [
@@ -60,6 +65,20 @@ class PaymentGatewayService
             'fee_bearer' => $bearer,
             'total_pay' => $totalPay,
         ];
+    }
+
+    private static function isPlaceholderCredential(string $val): bool
+    {
+        $v = trim($val);
+        if ($v === '') {
+            return true;
+        }
+        $lower = strtolower($v);
+        return str_starts_with($lower, 'dev-nxb')
+            || str_starts_with($lower, 'dev-exr')
+            || str_starts_with($lower, 'nxb-private-secret')
+            || str_contains($lower, 'nexabill')
+            || str_contains($lower, 'demo-key');
     }
 
     public function createTransaction(int $invoiceId, string $channelCode, ?string $providerOverride = null): array
@@ -96,7 +115,7 @@ class PaymentGatewayService
         if ($amount <= 0) {
             throw new \RuntimeException('Sisa tagihan invoice ini sudah Rp 0 (Lunas).');
         }
-        $feeCalc = $this->calculateFee($channel, $amount);
+        $feeCalc = $this->calculateFee($channel, $amount, $st['pg_fee_bearer'] ?? 'customer');
         $fee = $feeCalc['fee_amount'];
         $totalPay = $feeCalc['total_pay'];
 
@@ -107,19 +126,20 @@ class PaymentGatewayService
 
         $payCode = $this->generatePayCode($channel['code'], (int) $inv['customer_id']);
         $qrString = $channel['code'] === 'QRIS'
-            ? $this->generateQrisPayload($reference, $totalPay, $st['isp_name'] ?? 'NEXANET FIBER')
+            ? $this->generateQrisPayload($reference, $totalPay, $st['isp_name'] ?? 'EXRADIUS ISP')
             : null;
         $checkoutUrl = "pay.php?ref={$reference}";
 
-        // Attempt live provider API call when mode === 'production' and real credentials exist
-        if ($mode === 'production' && function_exists('curl_init')) {
-            $live = $this->callLiveProviderApi($provider, $st, $inv, $channel, $merchantRef, $totalPay, $expiredTs);
-            if ($live['ok']) {
-                $reference = $live['reference'] ?: $reference;
-                $payCode = $live['pay_code'] ?: $payCode;
-                $qrString = $live['qr_string'] ?: $qrString;
-                $checkoutUrl = $live['checkout_url'] ?: "pay.php?ref={$reference}";
+        // Attempt live provider API call when mode === 'production'
+        if ($mode === 'production') {
+            $live = $this->callLiveProviderApi($provider, $st, $inv, $channel, $merchantRef, $totalPay, $expiredTs, $expiryHours, $reference);
+            if (!$live['ok']) {
+                throw new \RuntimeException((string) ($live['error'] ?? ('Gagal membuat transaksi pada API Production ' . strtoupper($provider))));
             }
+            $reference = $live['reference'] ?: $reference;
+            $payCode = $live['pay_code'] ?: $payCode;
+            $qrString = $live['qr_string'] ?: $qrString;
+            $checkoutUrl = $live['checkout_url'] ?: "pay.php?ref={$reference}";
         }
 
         $txId = $this->db->insert('payment_gateway_transactions', [
@@ -183,7 +203,7 @@ class PaymentGatewayService
         $mode = strtolower($st['pg_mode'] ?? 'sandbox');
         $expiryHours = max(1, (int) ($st['pg_expiry_hours'] ?? 24));
 
-        $feeCalc = $this->calculateFee($channel, $amount);
+        $feeCalc = $this->calculateFee($channel, $amount, $st['pg_fee_bearer'] ?? 'customer');
         $fee = $feeCalc['fee_amount'];
         $totalPay = $feeCalc['total_pay'];
 
@@ -196,24 +216,25 @@ class PaymentGatewayService
 
         $payCode = $this->generatePayCode($channel['code'], $resellerId + 9000);
         $qrString = $channel['code'] === 'QRIS'
-            ? $this->generateQrisPayload($reference, $totalPay, $st['isp_name'] ?? 'VIZBILL')
+            ? $this->generateQrisPayload($reference, $totalPay, $st['isp_name'] ?? 'EXRADIUS')
             : null;
         $checkoutUrl = "pay.php?ref={$reference}";
 
-        if ($mode === 'production' && function_exists('curl_init')) {
+        if ($mode === 'production') {
             $pseudoInv = [
                 'full_name' => $agent['name'] . ' (' . $agent['owner_name'] . ')',
-                'email' => $agent['email'] ?: 'mitra@vizbill.id',
+                'email' => $agent['email'] ?: 'mitra@ex-radius.com',
                 'phone' => $agent['phone'],
                 'package_name' => "Top-up Saldo Deposit ({$agent['code']})",
             ];
-            $live = $this->callLiveProviderApi($provider, $st, $pseudoInv, $channel, $merchantRef, $totalPay, $expiredTs);
-            if ($live['ok']) {
-                $reference = $live['reference'] ?: $reference;
-                $payCode = $live['pay_code'] ?: $payCode;
-                $qrString = $live['qr_string'] ?: $qrString;
-                $checkoutUrl = $live['checkout_url'] ?: "pay.php?ref={$reference}";
+            $live = $this->callLiveProviderApi($provider, $st, $pseudoInv, $channel, $merchantRef, $totalPay, $expiredTs, $expiryHours, $reference);
+            if (!$live['ok']) {
+                throw new \RuntimeException((string) ($live['error'] ?? ('Gagal membuat transaksi top-up pada API Production ' . strtoupper($provider))));
             }
+            $reference = $live['reference'] ?: $reference;
+            $payCode = $live['pay_code'] ?: $payCode;
+            $qrString = $live['qr_string'] ?: $qrString;
+            $checkoutUrl = $live['checkout_url'] ?: "pay.php?ref={$reference}";
         }
 
         $now = date('Y-m-d H:i:s');
@@ -289,69 +310,100 @@ class PaymentGatewayService
     /**
      * Process incoming webhook callback from Tripay / Midtrans / Xendit / Duitku OR Admin/Portal Sandbox Simulation
      */
-    public function processWebhook(string $provider, array $payload, array $headers = [], bool $isSimulation = false): array
+    public function processWebhook(string $provider, array $payload, array $headers = [], bool $isSimulation = false, ?string $rawBody = null): array
     {
         $provider = strtolower(trim($provider ?: 'tripay'));
         $st = $this->getSettings();
-        $rawBody = json_encode($payload, JSON_UNESCAPED_UNICODE);
+        $rawLogBody = ($rawBody !== null && $rawBody !== '') ? $rawBody : (string) json_encode($payload, JSON_UNESCAPED_UNICODE);
 
-        // Extract reference & paid status per provider format
-        $reference = (string) ($payload['reference'] ?? $payload['order_id'] ?? $payload['external_id'] ?? $payload['merchantOrderId'] ?? '');
-        $statusRaw = strtoupper((string) ($payload['status'] ?? $payload['transaction_status'] ?? $payload['resultCode'] ?? 'PAID'));
+        // Extract reference & status per provider format (do NOT default missing status to PAID on live webhook!)
+        $reference = trim((string) ($payload['reference'] ?? $payload['order_id'] ?? $payload['external_id'] ?? $payload['merchantOrderId'] ?? $payload['id'] ?? ''));
+        $merchantRef = trim((string) ($payload['merchant_ref'] ?? $payload['order_id'] ?? $payload['external_id'] ?? $payload['merchantOrderId'] ?? ''));
+        $statusRaw = strtoupper(trim((string) ($payload['status'] ?? $payload['transaction_status'] ?? $payload['resultCode'] ?? ($isSimulation ? 'PAID' : ''))));
+        $fraudStatus = strtolower(trim((string) ($payload['fraud_status'] ?? '')));
 
         // Signature Verification
         $sigValid = true;
         if (!$isSimulation) {
-            $sigValid = $this->verifyProviderSignature($provider, $payload, $headers, $st);
+            $sigValid = $this->verifyProviderSignature($provider, $payload, $headers, $st, $rawLogBody);
         }
 
         if (!$sigValid) {
             $this->db->insert('payment_webhook_logs', [
                 'provider' => $provider,
-                'reference' => $reference,
+                'reference' => $reference ?: $merchantRef,
                 'event' => 'signature.INVALID',
                 'signature_valid' => 0,
                 'http_status' => 403,
-                'payload' => $rawBody,
+                'payload' => $rawLogBody,
                 'response' => json_encode(['success' => false, 'message' => 'Invalid Webhook Signature']),
                 'received_at' => date('Y-m-d H:i:s'),
             ]);
             return ['ok' => false, 'http_status' => 403, 'message' => 'Invalid Webhook Signature'];
         }
 
-        $tx = $this->db->queryOne(
-            'SELECT * FROM payment_gateway_transactions WHERE reference = :ref OR merchant_ref = :mref ORDER BY id DESC LIMIT 1',
-            [':ref' => $reference, ':mref' => $reference]
-        );
+        $tx = $reference !== ''
+            ? $this->db->queryOne('SELECT * FROM payment_gateway_transactions WHERE reference = :ref LIMIT 1', [':ref' => $reference])
+            : null;
+        if (!$tx && ($merchantRef !== '' || $reference !== '')) {
+            $lookupMref = $merchantRef !== '' ? $merchantRef : $reference;
+            $tx = $this->db->queryOne(
+                "SELECT * FROM payment_gateway_transactions WHERE merchant_ref = :mref ORDER BY CASE WHEN status = 'PENDING' THEN 0 ELSE 1 END, id DESC LIMIT 1",
+                [':mref' => $lookupMref]
+            );
+        }
         if (!$tx) {
             $this->db->insert('payment_webhook_logs', [
                 'provider' => $provider,
-                'reference' => $reference,
+                'reference' => $reference ?: $merchantRef,
                 'event' => 'transaction.NOT_FOUND',
                 'signature_valid' => 1,
                 'http_status' => 404,
-                'payload' => $rawBody,
+                'payload' => $rawLogBody,
                 'response' => json_encode(['success' => false, 'message' => 'Transaction not found']),
                 'received_at' => date('Y-m-d H:i:s'),
             ]);
             return ['ok' => false, 'http_status' => 404, 'message' => "Transaksi {$reference} tidak ditemukan."];
         }
 
-        $isPaid = in_array($statusRaw, ['PAID', 'SETTLEMENT', 'CAPTURE', 'COMPLETED', '00', 'SUCCESS'], true);
-        $isExpired = in_array($statusRaw, ['EXPIRED', 'EXPIRE', 'CANCEL', 'FAILED', 'DENY'], true);
+        $isPaid = in_array($statusRaw, ['PAID', 'SETTLEMENT', 'SETTLED', 'COMPLETED', 'SUCCEEDED', '00', 'SUCCESS'], true)
+            || ($statusRaw === 'CAPTURE' && ($fraudStatus === '' || $fraudStatus === 'accept'));
+        $isExpired = in_array($statusRaw, ['EXPIRED', 'EXPIRE', 'CANCEL', 'CANCELLED', 'FAILED', 'FAILURE', 'DENY', '01'], true)
+            || ($statusRaw === 'CAPTURE' && $fraudStatus === 'deny');
+
+        // Protect against callback underpayment spoofing when provider sends settled amount
+        if (!$isSimulation && $isPaid) {
+            $cbAmt = $payload['total_amount'] ?? $payload['gross_amount'] ?? $payload['paid_amount'] ?? $payload['amount'] ?? null;
+            if ($cbAmt !== null && is_numeric($cbAmt) && (float) $cbAmt > 0) {
+                $expectedMin = min((float) $tx['amount'], (float) $tx['total_pay']);
+                if ((float) $cbAmt + 1.0 < $expectedMin) {
+                    $this->db->insert('payment_webhook_logs', [
+                        'provider' => $provider,
+                        'reference' => $tx['reference'],
+                        'event' => 'amount.MISMATCH',
+                        'signature_valid' => 1,
+                        'http_status' => 422,
+                        'payload' => $rawLogBody,
+                        'response' => json_encode(['success' => false, 'message' => 'Callback amount less than expected']),
+                        'received_at' => date('Y-m-d H:i:s'),
+                    ]);
+                    return ['ok' => false, 'http_status' => 422, 'message' => 'Nominal pembayaran webhook lebih kecil dari nominal tagihan.'];
+                }
+            }
+        }
 
         $now = date('Y-m-d H:i:s');
         $settlementInfo = null;
         $isResellerTopup = (($tx['tx_purpose'] ?? 'invoice') === 'reseller_topup') || ((int) ($tx['reseller_id'] ?? 0) > 0 && (int) ($tx['invoice_id'] ?? 0) === 0);
 
         if ($isPaid && $tx['status'] === 'EXPIRED') {
-            return ['ok' => false, 'http_status' => 410, 'message' => "Transaksi {$reference} sudah kedaluwarsa (Expired). Buat link bayar baru."];
+            return ['ok' => false, 'http_status' => 410, 'message' => "Transaksi {$tx['reference']} sudah kedaluwarsa (Expired). Buat link bayar baru."];
         }
         if ($isPaid && $tx['status'] !== 'PAID') {
             $this->db->update('payment_gateway_transactions', [
                 'status' => 'PAID',
                 'paid_at' => $now,
-                'callback_payload' => $rawBody,
+                'callback_payload' => $rawLogBody,
             ], 'id = :id', [':id' => $tx['id']]);
 
             if ($isResellerTopup) {
@@ -389,7 +441,7 @@ class PaymentGatewayService
         } elseif ($isExpired && $tx['status'] === 'PENDING') {
             $this->db->update('payment_gateway_transactions', [
                 'status' => 'EXPIRED',
-                'callback_payload' => $rawBody,
+                'callback_payload' => $rawLogBody,
             ], 'id = :id', [':id' => $tx['id']]);
             if ($isResellerTopup && !empty($tx['topup_request_id'])) {
                 $this->db->update('reseller_topup_requests', [
@@ -415,7 +467,7 @@ class PaymentGatewayService
             'event' => ($isResellerTopup ? 'reseller_topup.' : 'payment_status.') . $respPayload['status'] . ($isSimulation ? ' (SIM)' : ''),
             'signature_valid' => 1,
             'http_status' => 200,
-            'payload' => $rawBody,
+            'payload' => $rawLogBody,
             'response' => json_encode($respPayload),
             'received_at' => $now,
         ]);
@@ -516,6 +568,11 @@ class PaymentGatewayService
         );
 
         $baseUrl = app_base_url();
+        $tenantQ = '';
+        $ctx = TenantContext::current();
+        if (empty($ctx['is_landlord']) && !empty($ctx['slug']) && !TenantContext::isSubdomainHost()) {
+            $tenantQ = '&tenant=' . rawurlencode((string) $ctx['slug']);
+        }
         $totalTx = (int) ($statsRow['total_tx'] ?? 0);
         $paidCnt = (int) ($statsRow['paid_cnt'] ?? 0);
 
@@ -548,10 +605,10 @@ class PaymentGatewayService
                 'pg_duitku_api_key' => $st['pg_duitku_api_key'] ?? '',
             ],
             'webhook_urls' => [
-                'tripay' => "{$baseUrl}/webhook.php?provider=tripay",
-                'midtrans' => "{$baseUrl}/webhook.php?provider=midtrans",
-                'xendit' => "{$baseUrl}/webhook.php?provider=xendit",
-                'duitku' => "{$baseUrl}/webhook.php?provider=duitku",
+                'tripay' => "{$baseUrl}/webhook.php?provider=tripay{$tenantQ}",
+                'midtrans' => "{$baseUrl}/webhook.php?provider=midtrans{$tenantQ}",
+                'xendit' => "{$baseUrl}/webhook.php?provider=xendit{$tenantQ}",
+                'duitku' => "{$baseUrl}/webhook.php?provider=duitku{$tenantQ}",
             ],
             'channels' => $channels,
             'transactions' => $transactions,
@@ -560,77 +617,308 @@ class PaymentGatewayService
         ];
     }
 
-    private function verifyProviderSignature(string $provider, array $payload, array $headers, array $st): bool
+    private function verifyProviderSignature(string $provider, array $payload, array $headers, array $st, string $rawBody = ''): bool
     {
         $h = array_change_key_case($headers, CASE_LOWER);
-        $raw = json_encode($payload, JSON_UNESCAPED_UNICODE);
+        if (empty($h['x-callback-signature']) && !empty($_SERVER['HTTP_X_CALLBACK_SIGNATURE'])) {
+            $h['x-callback-signature'] = (string) $_SERVER['HTTP_X_CALLBACK_SIGNATURE'];
+        }
+        if (empty($h['x-callback-token']) && !empty($_SERVER['HTTP_X_CALLBACK_TOKEN'])) {
+            $h['x-callback-token'] = (string) $_SERVER['HTTP_X_CALLBACK_TOKEN'];
+        }
 
         if ($provider === 'tripay') {
-            $sig = $h['x-callback-signature'] ?? '';
-            $expected = hash_hmac('sha256', $raw, (string) ($st['pg_tripay_private_key'] ?? ''));
+            $sig = strtolower(trim((string) ($h['x-callback-signature'] ?? '')));
+            $msg = $rawBody !== '' ? $rawBody : (string) json_encode($payload, JSON_UNESCAPED_UNICODE);
+            $expected = strtolower(hash_hmac('sha256', $msg, (string) ($st['pg_tripay_private_key'] ?? '')));
             return $sig !== '' && hash_equals($expected, $sig);
         }
         if ($provider === 'midtrans') {
-            $sig = (string) ($payload['signature_key'] ?? '');
-            $expected = hash('sha512', ($payload['order_id'] ?? '') . ($payload['status_code'] ?? '200') . ($payload['gross_amount'] ?? '') . ($st['pg_midtrans_server_key'] ?? ''));
+            $sig = strtolower(trim((string) ($payload['signature_key'] ?? '')));
+            $expected = strtolower(hash('sha512', ($payload['order_id'] ?? '') . ($payload['status_code'] ?? '') . ($payload['gross_amount'] ?? '') . ($st['pg_midtrans_server_key'] ?? '')));
             return $sig !== '' && hash_equals($expected, $sig);
         }
         if ($provider === 'xendit') {
-            $token = $h['x-callback-token'] ?? '';
-            return $token !== '' && hash_equals((string) ($st['pg_xendit_callback_token'] ?? ''), $token);
+            $token = trim((string) ($h['x-callback-token'] ?? ''));
+            $expected = trim((string) ($st['pg_xendit_callback_token'] ?? ''));
+            return $expected !== '' && $token !== '' && hash_equals($expected, $token);
         }
         if ($provider === 'duitku') {
-            $sig = (string) ($payload['signature'] ?? '');
-            $expected = md5(($st['pg_duitku_merchant_code'] ?? '') . ($payload['amount'] ?? '') . ($payload['merchantOrderId'] ?? '') . ($st['pg_duitku_api_key'] ?? ''));
+            $sig = strtolower(trim((string) ($payload['signature'] ?? '')));
+            $expected = strtolower(md5(($st['pg_duitku_merchant_code'] ?? '') . ($payload['amount'] ?? '') . ($payload['merchantOrderId'] ?? '') . ($st['pg_duitku_api_key'] ?? '')));
             return $sig !== '' && hash_equals($expected, $sig);
         }
         return false;
     }
 
-    private function callLiveProviderApi(string $provider, array $st, array $inv, array $channel, string $merchantRef, float $totalPay, int $expiredTs): array
+    public function testGatewayConfig(array $override = []): array
     {
+        $st = array_merge($this->getSettings(), $override);
+        $prov = strtolower(trim((string) ($st['pg_active_provider'] ?? 'tripay')));
+        $mode = strtolower(trim((string) ($st['pg_mode'] ?? 'sandbox')));
+        $issues = [];
+        $usingDemo = false;
+
+        if ($prov === 'tripay') {
+            $mc = trim((string) ($st['pg_tripay_merchant_code'] ?? ''));
+            $ak = trim((string) ($st['pg_tripay_api_key'] ?? ''));
+            $pk = trim((string) ($st['pg_tripay_private_key'] ?? ''));
+            if ($mc === '' || $ak === '' || $pk === '') $issues[] = 'Merchant Code, API Key, dan Private Key Tripay wajib diisi.';
+            if (self::isPlaceholderCredential($ak) || self::isPlaceholderCredential($pk)) $usingDemo = true;
+        } elseif ($prov === 'midtrans') {
+            $mi = trim((string) ($st['pg_midtrans_merchant_id'] ?? ''));
+            $ck = trim((string) ($st['pg_midtrans_client_key'] ?? ''));
+            $sk = trim((string) ($st['pg_midtrans_server_key'] ?? ''));
+            if ($mi === '' || $ck === '' || $sk === '') $issues[] = 'Merchant ID, Client Key, dan Server Key Midtrans wajib diisi.';
+            if (self::isPlaceholderCredential($ck) || self::isPlaceholderCredential($sk)) $usingDemo = true;
+        } elseif ($prov === 'xendit') {
+            $sk = trim((string) ($st['pg_xendit_secret_key'] ?? ''));
+            $ct = trim((string) ($st['pg_xendit_callback_token'] ?? ''));
+            if ($sk === '' || $ct === '') $issues[] = 'Secret API Key dan Webhook Verification Token Xendit wajib diisi.';
+            if (self::isPlaceholderCredential($sk) || self::isPlaceholderCredential($ct)) $usingDemo = true;
+        } elseif ($prov === 'duitku') {
+            $mc = trim((string) ($st['pg_duitku_merchant_code'] ?? ''));
+            $ak = trim((string) ($st['pg_duitku_api_key'] ?? ''));
+            if ($mc === '' || $ak === '') $issues[] = 'Merchant Code dan API Key Duitku wajib diisi.';
+            if (self::isPlaceholderCredential($ak)) $usingDemo = true;
+        } else {
+            $issues[] = "Provider '{$prov}' tidak dikenali.";
+        }
+
+        if ($mode === 'production' && $usingDemo) {
+            $issues[] = 'Mode Production aktif tetapi kredensial masih menggunakan nilai demo/bawaan.';
+        }
+
+        $activeChannels = count($this->listChannels(true));
+        if ($activeChannels === 0) {
+            $issues[] = 'Belum ada channel pembayaran aktif pada tab Channel & Biaya.';
+        }
+
+        $ok = empty($issues);
+        $baseUrl = app_base_url();
+        return [
+            'ok' => $ok,
+            'provider' => strtoupper($prov),
+            'mode' => strtoupper($mode),
+            'using_demo_keys' => $usingDemo,
+            'active_channels' => $activeChannels,
+            'webhook_url' => "{$baseUrl}/webhook.php?provider={$prov}",
+            'issues' => $issues,
+            'message' => $ok
+                ? "Konfigurasi " . strtoupper($prov) . " (" . strtoupper($mode) . ") VALID — {$activeChannels} channel aktif siap melayani pembayaran."
+                : implode(' ', $issues),
+        ];
+    }
+
+    private function callLiveProviderApi(string $provider, array $st, array $inv, array $channel, string $merchantRef, float $totalPay, int $expiredTs, int $expiryHours = 24, string $localRef = ''): array
+    {
+        if (!function_exists('curl_init')) {
+            return ['ok' => false, 'error' => 'Ekstensi PHP cURL belum aktif di server untuk memanggil API Production.'];
+        }
+        $baseUrl = app_base_url();
+        $returnUrl = "{$baseUrl}/pay.php?ref=" . rawurlencode($localRef ?: $merchantRef);
+        $chCode = strtoupper((string) ($channel['code'] ?? 'QRIS'));
+        $amtInt = (int) round($totalPay);
+
         try {
-            if ($provider === 'tripay' && !str_starts_with((string) ($st['pg_tripay_api_key'] ?? ''), 'DEV-NXB')) {
-                $mc = $st['pg_tripay_merchant_code'] ?? '';
-                $pk = $st['pg_tripay_private_key'] ?? '';
-                $sig = hash_hmac('sha256', $mc . $merchantRef . (int) $totalPay, $pk);
+            if ($provider === 'tripay') {
+                $mc = trim((string) ($st['pg_tripay_merchant_code'] ?? ''));
+                $ak = trim((string) ($st['pg_tripay_api_key'] ?? ''));
+                $pk = trim((string) ($st['pg_tripay_private_key'] ?? ''));
+                if (self::isPlaceholderCredential($ak) || self::isPlaceholderCredential($pk) || $mc === '') {
+                    return ['ok' => false, 'error' => 'Kredensial Tripay Production belum diisi (masih menggunakan key demo/kosong).'];
+                }
+                $sig = hash_hmac('sha256', $mc . $merchantRef . $amtInt, $pk);
                 $ch = curl_init('https://tripay.co.id/api/transaction/create');
                 curl_setopt_array($ch, [
                     CURLOPT_POST => true,
                     CURLOPT_RETURNTRANSFER => true,
-                    CURLOPT_TIMEOUT => 8,
-                    CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . ($st['pg_tripay_api_key'] ?? '')],
+                    CURLOPT_TIMEOUT => 12,
+                    CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $ak],
                     CURLOPT_POSTFIELDS => http_build_query([
-                        'method' => $channel['code'],
+                        'method' => $chCode,
                         'merchant_ref' => $merchantRef,
-                        'amount' => (int) $totalPay,
-                        'customer_name' => $inv['full_name'],
-                        'customer_email' => $inv['email'] ?: 'billing@nexanet.id',
-                        'customer_phone' => $inv['phone'],
+                        'amount' => $amtInt,
+                        'customer_name' => $inv['full_name'] ?: 'Pelanggan ISP',
+                        'customer_email' => $inv['email'] ?: 'billing@ex-radius.com',
+                        'customer_phone' => $inv['phone'] ?: '08123456789',
                         'order_items[0][name]' => $inv['package_name'] ?: 'Layanan Internet',
-                        'order_items[0][price]' => (int) $totalPay,
+                        'order_items[0][price]' => $amtInt,
                         'order_items[0][quantity]' => 1,
+                        'callback_url' => "{$baseUrl}/webhook.php?provider=tripay",
+                        'return_url' => $returnUrl,
                         'expired_time' => $expiredTs,
                         'signature' => $sig,
                     ]),
                 ]);
                 $res = curl_exec($ch);
+                $err = curl_error($ch);
                 curl_close($ch);
                 $j = json_decode((string) $res, true);
                 if (!empty($j['success']) && !empty($j['data'])) {
                     return [
                         'ok' => true,
-                        'reference' => $j['data']['reference'] ?? '',
-                        'pay_code' => $j['data']['pay_code'] ?? '',
+                        'reference' => (string) ($j['data']['reference'] ?? ''),
+                        'pay_code' => (string) ($j['data']['pay_code'] ?? ''),
                         'qr_string' => $j['data']['qr_string'] ?? null,
-                        'checkout_url' => $j['data']['checkout_url'] ?? '',
+                        'checkout_url' => (string) ($j['data']['checkout_url'] ?? ''),
                     ];
                 }
+                return ['ok' => false, 'error' => 'Tripay API: ' . ($j['message'] ?? ($err ?: 'Respons tidak valid.'))];
+            }
+
+            if ($provider === 'midtrans') {
+                $sk = trim((string) ($st['pg_midtrans_server_key'] ?? ''));
+                if (self::isPlaceholderCredential($sk)) {
+                    return ['ok' => false, 'error' => 'Server Key Midtrans Production belum diisi (masih menggunakan key demo/kosong).'];
+                }
+                $midMap = [
+                    'QRIS' => ['other_qris'], 'BCAVA' => ['bca_va'], 'MANDIRIVA' => ['echannel'],
+                    'BRIVA' => ['bri_va'], 'BNIVA' => ['bni_va'], 'PERMATAVA' => ['permata_va'],
+                    'DANA' => ['dana'], 'OVO' => ['gopay'], 'SHOPEEPAY' => ['shopeepay'],
+                    'ALFAMART' => ['alfamart'], 'INDOMARET' => ['indomaret'],
+                ];
+                $payload = [
+                    'transaction_details' => ['order_id' => $merchantRef, 'gross_amount' => $amtInt],
+                    'enabled_payments' => $midMap[$chCode] ?? ['other_qris', 'bca_va', 'bni_va', 'bri_va'],
+                    'customer_details' => [
+                        'first_name' => $inv['full_name'] ?: 'Pelanggan ISP',
+                        'email' => $inv['email'] ?: 'billing@ex-radius.com',
+                        'phone' => $inv['phone'] ?: '08123456789',
+                    ],
+                    'expiry' => ['start_time' => date('Y-m-d H:i:s O'), 'unit' => 'hours', 'duration' => max(1, $expiryHours)],
+                ];
+                $ch = curl_init('https://app.midtrans.com/snap/v1/transactions');
+                curl_setopt_array($ch, [
+                    CURLOPT_POST => true,
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_TIMEOUT => 12,
+                    CURLOPT_HTTPHEADER => [
+                        'Authorization: Basic ' . base64_encode($sk . ':'),
+                        'Content-Type: application/json',
+                        'Accept: application/json',
+                    ],
+                    CURLOPT_POSTFIELDS => json_encode($payload),
+                ]);
+                $res = curl_exec($ch);
+                $err = curl_error($ch);
+                curl_close($ch);
+                $j = json_decode((string) $res, true);
+                if (!empty($j['redirect_url']) || !empty($j['token'])) {
+                    return [
+                        'ok' => true,
+                        'reference' => (string) ($localRef ?: $merchantRef),
+                        'pay_code' => (string) ($j['token'] ?? $merchantRef),
+                        'qr_string' => null,
+                        'checkout_url' => (string) ($j['redirect_url'] ?? ''),
+                    ];
+                }
+                $errMsg = !empty($j['error_messages']) && is_array($j['error_messages']) ? implode('; ', $j['error_messages']) : ($err ?: 'Respons Snap gagal.');
+                return ['ok' => false, 'error' => 'Midtrans API: ' . $errMsg];
+            }
+
+            if ($provider === 'xendit') {
+                $sk = trim((string) ($st['pg_xendit_secret_key'] ?? ''));
+                if (self::isPlaceholderCredential($sk)) {
+                    return ['ok' => false, 'error' => 'Secret API Key Xendit Production belum diisi (masih menggunakan key demo/kosong).'];
+                }
+                $xMap = [
+                    'QRIS' => ['QRIS'], 'BCAVA' => ['BCA'], 'MANDIRIVA' => ['MANDIRI'],
+                    'BRIVA' => ['BRI'], 'BNIVA' => ['BNI'], 'PERMATAVA' => ['PERMATA'],
+                    'DANA' => ['DANA'], 'OVO' => ['OVO'], 'SHOPEEPAY' => ['SHOPEEPAY'],
+                    'ALFAMART' => ['ALFAMART'], 'INDOMARET' => ['INDOMARET'],
+                ];
+                $payload = [
+                    'external_id' => $merchantRef,
+                    'amount' => $amtInt,
+                    'payer_email' => $inv['email'] ?: 'billing@ex-radius.com',
+                    'description' => ($inv['package_name'] ?: 'Tagihan Internet') . " ({$merchantRef})",
+                    'invoice_duration' => max(3600, $expiryHours * 3600),
+                    'currency' => 'IDR',
+                    'payment_methods' => $xMap[$chCode] ?? ['QRIS', 'BCA', 'BRI', 'BNI', 'MANDIRI'],
+                    'success_redirect_url' => $returnUrl,
+                ];
+                $ch = curl_init('https://api.xendit.co/v2/invoices');
+                curl_setopt_array($ch, [
+                    CURLOPT_POST => true,
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_TIMEOUT => 12,
+                    CURLOPT_HTTPHEADER => [
+                        'Authorization: Basic ' . base64_encode($sk . ':'),
+                        'Content-Type: application/json',
+                    ],
+                    CURLOPT_POSTFIELDS => json_encode($payload),
+                ]);
+                $res = curl_exec($ch);
+                $err = curl_error($ch);
+                curl_close($ch);
+                $j = json_decode((string) $res, true);
+                if (!empty($j['id']) && !empty($j['invoice_url'])) {
+                    return [
+                        'ok' => true,
+                        'reference' => (string) $j['id'],
+                        'pay_code' => (string) ($j['id']),
+                        'qr_string' => null,
+                        'checkout_url' => (string) $j['invoice_url'],
+                    ];
+                }
+                return ['ok' => false, 'error' => 'Xendit API: ' . ($j['message'] ?? ($err ?: 'Respons invoice gagal.'))];
+            }
+
+            if ($provider === 'duitku') {
+                $mc = trim((string) ($st['pg_duitku_merchant_code'] ?? ''));
+                $ak = trim((string) ($st['pg_duitku_api_key'] ?? ''));
+                if (self::isPlaceholderCredential($ak) || $mc === '') {
+                    return ['ok' => false, 'error' => 'Merchant Code / API Key Duitku Production belum diisi (masih menggunakan key demo/kosong).'];
+                }
+                $dMap = [
+                    'QRIS' => 'SP', 'BCAVA' => 'BC', 'MANDIRIVA' => 'M2',
+                    'BRIVA' => 'BR', 'BNIVA' => 'I1', 'PERMATAVA' => 'BT',
+                    'DANA' => 'DA', 'OVO' => 'OV', 'SHOPEEPAY' => 'SA',
+                    'ALFAMART' => 'FT', 'INDOMARET' => 'IR',
+                ];
+                $sig = hash('sha256', $mc . $merchantRef . $amtInt . $ak);
+                $payload = [
+                    'merchantCode' => $mc,
+                    'paymentAmount' => $amtInt,
+                    'paymentMethod' => $dMap[$chCode] ?? 'SP',
+                    'merchantOrderId' => $merchantRef,
+                    'productDetails' => ($inv['package_name'] ?: 'Tagihan Internet') . " ({$merchantRef})",
+                    'customerVaName' => $inv['full_name'] ?: 'Pelanggan ISP',
+                    'email' => $inv['email'] ?: 'billing@ex-radius.com',
+                    'phoneNumber' => $inv['phone'] ?: '08123456789',
+                    'callbackUrl' => "{$baseUrl}/webhook.php?provider=duitku",
+                    'returnUrl' => $returnUrl,
+                    'signature' => $sig,
+                    'expiryPeriod' => max(60, $expiryHours * 60),
+                ];
+                $ch = curl_init('https://passport.duitku.com/webapi/api/merchant/v2/inquiry');
+                curl_setopt_array($ch, [
+                    CURLOPT_POST => true,
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_TIMEOUT => 12,
+                    CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+                    CURLOPT_POSTFIELDS => json_encode($payload),
+                ]);
+                $res = curl_exec($ch);
+                $err = curl_error($ch);
+                curl_close($ch);
+                $j = json_decode((string) $res, true);
+                if (!empty($j['statusCode']) && $j['statusCode'] === '00' && !empty($j['paymentUrl'])) {
+                    return [
+                        'ok' => true,
+                        'reference' => (string) ($j['reference'] ?? $merchantRef),
+                        'pay_code' => (string) ($j['vaNumber'] ?? $j['reference'] ?? ''),
+                        'qr_string' => $j['qrString'] ?? null,
+                        'checkout_url' => (string) $j['paymentUrl'],
+                    ];
+                }
+                return ['ok' => false, 'error' => 'Duitku API: ' . ($j['statusMessage'] ?? ($j['Message'] ?? ($err ?: 'Respons inquiry gagal.')))];
             }
         } catch (\Throwable $e) {
-            // Graceful fallback to internal checkout generator
+            return ['ok' => false, 'error' => $e->getMessage()];
         }
-        return ['ok' => false];
+        return ['ok' => false, 'error' => "Provider {$provider} belum didukung untuk panggilan API Production."];
     }
 
     private function generatePayCode(string $channelCode, int $customerId): string

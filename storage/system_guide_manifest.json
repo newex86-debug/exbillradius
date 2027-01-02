@@ -1,17 +1,37 @@
 {
-    "app_version": "12.54",
+    "app_version": "12.55",
     "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-02 09:24:42",
-    "fingerprint": "3fb570390cc0",
-    "latest_mtime": "2027-01-02 09:24:40",
+    "generated_at": "2027-01-02 09:35:01",
+    "fingerprint": "c9371abe34ca",
+    "latest_mtime": "2027-01-02 09:34:58",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.54",
-        "biller_ppob": "v12.54"
+        "customer_billing": "v12.55",
+        "biller_ppob": "v12.55"
     },
     "commits": [
+        {
+            "hash": "157dae3",
+            "version": "",
+            "date": "2027-01-02 09:25",
+            "title": "v12.54: refine entire landing website for cleaner editorial hierarchy and spacing",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js",
+                "assets/js/views/dashboard.js"
+            ]
+        },
         {
             "hash": "14ff20f",
             "version": "",
@@ -290,26 +310,6 @@
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "cb2f7d1",
-            "version": "",
-            "date": "2027-01-02 01:19",
-            "title": "v12.39: Option A - clean single registration form on web and auto-prefilled activation inside Admin Owner panel",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Services/SaasService.php",
-                "app/Views/saas_website.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js"
             ]
         }
     ]

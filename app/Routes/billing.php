@@ -41,6 +41,7 @@ return static function (Router $router): void {
     $router->authRoute('pg_simulate_paid', fn (Container $c, array $actor, ?int $popScope) => $c->get('pgCtrl')->simulateWebhookPaid($actor, $popScope));
     $router->authRoute('pg_channel_save', fn (Container $c, array $actor) => $c->get('pgCtrl')->saveChannel($actor));
     $router->authRoute('pg_config_save', fn (Container $c, array $actor) => $c->get('pgCtrl')->saveConfig($actor));
+    $router->authRoute('pg_test_config', fn (Container $c) => $c->get('pgCtrl')->testConfig());
 
     // Smart Billing Cycle Engine
     $router->authRoute('cycle_overview', fn (Container $c, array $actor, ?int $popScope) => $c->get('cycCtrl')->overview($popScope));

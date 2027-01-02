@@ -1423,6 +1423,7 @@ window.App = (() => {
       try { sessionStorage.removeItem(SIDEBAR_SCROLL_KEY); } catch (_) {}
       try { sessionStorage.removeItem('vizbill_hub_tabs'); } catch (_) {}
       try { sessionStorage.removeItem('vizbill_md_tab'); } catch (_) {}
+    try { sessionStorage.removeItem('vizbill_pg_tab'); } catch (_) {}
       if (res?.data?.cleared_preview || state.tenantInfo?.is_preview) {
         window.location.replace(new URL('?tenant=default', window.location.href).toString());
         return;
