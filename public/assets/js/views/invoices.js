@@ -2083,7 +2083,7 @@ async function billing_cycle(el, tab = null) {
               <span class="text-muted" style="font-size:12px;font-weight:700;">WIB</span>
             </div>
             <div class="text-secondary" style="font-size:11.5px;line-height:1.5;">
-              Jika tanggal isolir lebih kecil dari tanggal terbit, jadwal masuk bulan berikutnya. Tanggal 29–31 menyesuaikan hari terakhir pada bulan yang lebih pendek. Janji bayar aktif tetap dihormati.
+              Jika tanggal jatuh tempo lebih kecil dari tanggal terbit, tagihan jatuh tempo pada bulan berikutnya. Tanggal 29–31 menyesuaikan panjang bulan. Janji bayar aktif tetap berlaku.
             </div>
             <div id="cfgFixedPreview" style="margin-top:8px;padding:8px 11px;border-radius:8px;background:var(--bg-elevated);font-size:12px;"></div>
           </div>
@@ -2222,6 +2222,21 @@ async function billing_cycle(el, tab = null) {
   }
 
   const sec1Form = document.getElementById('cycleSection1Form');
+  const prToggle = document.getElementById('cfgProrataToggle');
+  const readCycleDefaults = () => ({
+    cycle_default_type: document.getElementById('cfgCycleType').value,
+    cycle_default_payment_mode: document.getElementById('cfgPayMode').value,
+    cycle_prorata_enabled: prToggle?.checked ? '1' : '0',
+    cycle_prorata_mode: document.getElementById('cfgProrataMode').value,
+  });
+  const initialDefaults = sec1Form ? readCycleDefaults() : {};
+  const saveCycleRules = (body) => {
+    // Each save refreshes the settings page. Include changes made to the billing defaults before that refresh.
+    const changedDefaults = sec1Form
+      ? Object.fromEntries(Object.entries(readCycleDefaults()).filter(([key, value]) => initialDefaults[key] !== value))
+      : {};
+    return api('cycle_rules_save', { method: 'POST', body: { ...changedDefaults, ...body } });
+  };
   if (sec1Form) {
     const bindRadioGroup = (containerId, hiddenId, onChange = null) => {
       const box = document.getElementById(containerId);
@@ -2255,7 +2270,6 @@ async function billing_cycle(el, tab = null) {
     bindRadioGroup('cfgProrataCards', 'cfgProrataMode');
     syncCycleRuleBadges();
 
-    const prToggle = document.getElementById('cfgProrataToggle');
     const syncProrataVis = () => {
       const on = !!(prToggle && prToggle.checked);
       const opts = document.getElementById('cfgProrataOptionsWrap');
@@ -2269,14 +2283,8 @@ async function billing_cycle(el, tab = null) {
       e.preventDefault();
       const btn = document.getElementById('btnSaveCycleSec1');
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Menyimpan...'; }
-      const body = {
-        cycle_default_type: document.getElementById('cfgCycleType').value,
-        cycle_default_payment_mode: document.getElementById('cfgPayMode').value,
-        cycle_prorata_enabled: prToggle && prToggle.checked ? '1' : '0',
-        cycle_prorata_mode: document.getElementById('cfgProrataMode').value,
-      };
       try {
-        const rSave = await api('cycle_rules_save', { method: 'POST', body });
+        const rSave = await saveCycleRules(readCycleDefaults());
         toast(rSave.message, 'success');
         navigate('billing_cycle');
       } catch (err) {
@@ -2305,9 +2313,10 @@ async function billing_cycle(el, tab = null) {
       if (fixPanel) fixPanel.style.display = mode === 'fixed_day' ? 'block' : 'none';
 
       const issueDay = Math.max(1, Math.min(28, Number(issueEl ? issueEl.value : 1)));
-      const now = new Date();
-      const ymY = now.getFullYear();
-      const ymM = now.getMonth() + 1;
+      const [ymY, ymM] = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit',
+      }).format(new Date()).split('-').map(Number);
+      const fmtD = dt => `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}/${dt.getFullYear()}`;
 
       const fixPrev = document.getElementById('cfgFixedPreview');
       if (fixPrev && dueFixEl) {
@@ -2317,10 +2326,11 @@ async function billing_cycle(el, tab = null) {
         const tY = rollNext && ymM === 12 ? ymY + 1 : ymY;
         const maxD = new Date(tY, tM, 0).getDate();
         const finalD = Math.min(maxD, dDay);
-        const febMax = new Date(tY, 2, 0).getDate();
-        const febD = Math.min(febMax, dDay);
+        const graceDays = Math.max(0, Math.min(30, Number(r.cycle_grace_days ?? 3)));
+        const dueDate = new Date(tY, tM - 1, finalD);
+        const isolirDate = new Date(tY, tM - 1, finalD + graceDays);
         const tmTxt = timeFixEl ? timeFixEl.value || '23:59' : '23:59';
-        fixPrev.innerHTML = `📅 Simulasi: Terbit tgl <b>${issueDay}</b> → Jatuh tempo &amp; isolir <b>${String(finalD).padStart(2, '0')}/${String(tM).padStart(2, '0')}/${tY}</b> pukul <b>${esc(tmTxt)} WIB</b>${rollNext ? ' <span class="badge badge-warning" style="font-size:10px;">Masuk Bulan Berikutnya</span>' : ''}${dDay > 28 ? ` • Bulan Feb: tgl <b>${febD}</b>` : ''}`;
+        fixPrev.innerHTML = `📅 Simulasi: Terbit tgl <b>${issueDay}</b> → Jatuh tempo <b>${fmtD(dueDate)}</b> → Isolir mulai <b>${fmtD(isolirDate)}</b> pukul <b>${esc(tmTxt)} WIB</b> (masa tenggang ${graceDays} hari).`;
       }
 
       const relPrev = document.getElementById('cfgRelativePreview');
@@ -2329,9 +2339,8 @@ async function billing_cycle(el, tab = null) {
         const gDays = Math.max(0, Math.min(30, Number(graceRelEl ? graceRelEl.value : 3)));
         const exDue = new Date(ymY, ymM - 1, issueDay + hDays);
         const exIso = new Date(ymY, ymM - 1, issueDay + hDays + gDays);
-        const fmtD = dt => `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}/${dt.getFullYear()}`;
         const tmTxt = timeRelEl ? timeRelEl.value || '23:59' : '23:59';
-        relPrev.innerHTML = `📅 Simulasi: Terbit tgl <b>${issueDay}</b> → Jatuh Tempo <b>${fmtD(exDue)}</b> (H+${hDays}) → Isolir otomatis <b>${fmtD(exIso)}</b> pukul <b>${esc(tmTxt)} WIB</b> (+Grace ${gDays}h).`;
+        relPrev.innerHTML = `📅 Simulasi: Terbit tgl <b>${issueDay}</b> → Jatuh tempo <b>${fmtD(exDue)}</b> (H+${hDays}) → Isolir mulai <b>${fmtD(exIso)}</b> pukul <b>${esc(tmTxt)} WIB</b> (masa tenggang ${gDays} hari).`;
       }
     };
 
@@ -2376,7 +2385,7 @@ async function billing_cycle(el, tab = null) {
         body.cycle_due_day = String(Math.max(1, Math.min(31, Number(dueFixEl ? dueFixEl.value : 12))));
       }
       try {
-        const rSave = await api('cycle_rules_save', { method: 'POST', body });
+        const rSave = await saveCycleRules(body);
         toast(rSave.message, 'success');
         navigate('billing_cycle');
       } catch (err) {
@@ -2395,7 +2404,7 @@ async function billing_cycle(el, tab = null) {
       ['cycle_auto_deposit_enabled', 'cycle_auto_reminder_enabled', 'cycle_auto_isolir_enabled', 'cycle_auto_suspend_enabled']
         .forEach(k => { body[k] = fd.has(k) ? '1' : '0'; });
       try {
-        const rSave = await api('cycle_rules_save', { method: 'POST', body });
+        const rSave = await saveCycleRules(body);
         toast(rSave.message, 'success');
         navigate('billing_cycle');
       } catch (err) { toast(err.message, 'error'); }
