@@ -319,6 +319,7 @@ final class MikroTikScriptService
         $isolirPool = trim((string) ($config['isolir_pool'] ?? 'POOL-ISOLIR')) ?: 'POOL-ISOLIR';
         $isolirRate = trim((string) ($config['isolir_rate'] ?? '128k/128k')) ?: '128k/128k';
         $isolirUrl = trim((string) ($config['isolir_url'] ?? 'https://ex-radius.com/portal.php?isolir=1'));
+        $packages = is_array($config['packages'] ?? null) ? $config['packages'] : [];
         $snmpPass = trim((string) ($config['snmp_pass'] ?? substr(hash('sha256', 'snmp|' . $secret), 0, 16)));
         $collectorIps = $this->collectServerIps($config, $server, $publicIp, $vpn);
 
@@ -356,12 +357,12 @@ final class MikroTikScriptService
         }
 
         if ($snippet === 'isolir') {
-            $script = $this->renderStandaloneHeader($name, $label, 'IP POOL, PROFIL PPP/HOTSPOT & ISOLIR WEB PROXY')
+            $script = $this->renderStandaloneHeader($name, $label, 'IP POOL, PROFIL PPPOE/HOTSPOT & FILTER + NAT ISOLIR')
                 . "{\n" . $this->indentUnits(array_merge(
-                    $this->buildPoolAndProfilesUnits($isolirPool, $isolirRate),
+                    $this->buildPoolAndProfilesUnits($isolirPool, $isolirRate, $packages),
                     $this->buildIsolirUnits($collectorIps, $vpnHost, $isolirUrl, $publicIp)
                 )) . "}\n";
-            return $basePayload + ['script' => $script, 'notice' => 'Snippet IP Pool (EXRADIUSPOOL + POOL-ISOLIR), Profil PPP/Hotspot & Redirect Isolir Web Proxy 8097 siap dijalankan.'];
+            return $basePayload + ['script' => $script, 'notice' => 'Snippet IP Pool (EXRADIUSPOOL + POOL-ISOLIR), Profil PPPoE & Hotspot (termasuk paket aktif), serta Firewall Filter + NAT Isolir 8097 siap dijalankan.'];
         }
 
         if ($snippet === 'snmp') {
@@ -446,7 +447,7 @@ final class MikroTikScriptService
         $units[] = ':do { :local exRadTop [:pick [/radius find] 0]; :if ([:len $exRadTop] > 0) do={ /radius move [find where comment=$exTag] destination=$exRadTop } } on-error={};';
 
         // 3 & 4 & 5. IP Pool, Hotspot Profile & User Profiles, PPP Profiles (+ ISOLIR-EXPIRED)
-        foreach ($this->buildPoolAndProfilesUnits($isolirPool, $isolirRate) as $pu) {
+        foreach ($this->buildPoolAndProfilesUnits($isolirPool, $isolirRate, $packages) as $pu) {
             $units[] = $pu;
         }
 
@@ -558,7 +559,7 @@ final class MikroTikScriptService
         ];
     }
 
-    private function buildPoolAndProfilesUnits(string $isolirPool, string $isolirRate): array
+    private function buildPoolAndProfilesUnits(string $isolirPool, string $isolirRate, array $packages = []): array
     {
         $isIpRange = preg_match('/\d+\.\d+\.\d+\.\d+/', $isolirPool) === 1;
         $isolirPoolName = $isIpRange ? 'POOL-ISOLIR' : ($isolirPool !== '' ? $isolirPool : 'POOL-ISOLIR');
@@ -572,12 +573,51 @@ final class MikroTikScriptService
         $units[] = '### 4. HOTSPOT PROFILE & USER PROFILE ###';
         $units[] = ':do {';
         $units[] = '  [[:parse "/ip hotspot profile set login-by=http-chap,http-pap,cookie,mac-cookie http-cookie-lifetime=4w2d use-radius=yes radius-accounting=yes radius-interim-update=5m [find];"]];';
+        $eIsoRate = $this->escapeInner($isolirRate);
         foreach ([
             ['EXRADIUS', 'mac-cookie-timeout=1w status-autorefresh=1m keepalive-timeout=2m shared-users=1'],
             ['EXRADIUS-Short', 'mac-cookie-timeout=1w status-autorefresh=1m keepalive-timeout=2m shared-users=1'],
             ['EXRADIUS-Long', 'mac-cookie-timeout=4w2d status-autorefresh=6d10m keepalive-timeout=6d shared-users=1'],
+            ['ISOLIR-EXPIRED', 'address-list=EXRADIUSISOLIR rate-limit=\\"' . $eIsoRate . '\\" status-autorefresh=1m keepalive-timeout=2m shared-users=1'],
         ] as [$hsName, $hsOpts]) {
             $units[] = '  [[:parse ":if ([:len [/ip hotspot user profile find name=\\"' . $hsName . '\\"]] = 0) do={ /ip hotspot user profile add name=' . $hsName . ' ' . $hsOpts . ' } else={ /ip hotspot user profile set [find name=\\"' . $hsName . '\\"] ' . $hsOpts . ' };"]];';
+        }
+        $seenHs = ['exradius' => true, 'exradius-short' => true, 'exradius-long' => true, 'isolir-expired' => true, 'default' => true];
+        $seenPpp = ['exradius' => true, 'exradius-short' => true, 'exradius-long' => true, 'isolir-expired' => true];
+        $pppPkgRows = [];
+        foreach ($packages as $pkg) {
+            if ((int) ($pkg['is_active'] ?? 1) !== 1) {
+                continue;
+            }
+            $grp = ProfileSyncService::resolveGroupName($pkg);
+            $cat = (string) ($pkg['category'] ?? 'pppoe');
+            $rate = BandwidthHelper::buildRateLimitString($pkg);
+            $shared = max(1, (int) ($pkg['shared_users'] ?? 1));
+            $addrList = !empty($pkg['use_address_list']) ? trim((string) ($pkg['address_list'] ?? '')) : '';
+            if ($cat === 'hotspot') {
+                $lk = strtolower($grp);
+                if (isset($seenHs[$lk])) {
+                    continue;
+                }
+                $seenHs[$lk] = true;
+                $sessSec = ProfileSyncService::resolveSessionTimeoutSeconds($pkg);
+                $sessMt = ProfileSyncService::formatMikrotikTimeout($sessSec, (string) ($pkg['session_duration'] ?? ''));
+                $eGrp = $this->escapeInner($grp);
+                $hsAttr = 'keepalive-timeout=2m status-autorefresh=1m shared-users=' . $shared . ' session-timeout=' . $sessMt;
+                if ($rate !== '') {
+                    $hsAttr .= ' rate-limit=\\"' . $this->escapeInner($rate) . '\\"';
+                }
+                if ($addrList !== '') {
+                    $hsAttr .= ' address-list=\\"' . $this->escapeInner($addrList) . '\\"';
+                }
+                $units[] = '  [[:parse ":if ([:len [/ip hotspot user profile find name=\\"' . $eGrp . '\\"]] = 0) do={ /ip hotspot user profile add name=\\"' . $eGrp . '\\" ' . $hsAttr . ' } else={ /ip hotspot user profile set [find name=\\"' . $eGrp . '\\"] ' . $hsAttr . ' };"]];';
+            } else {
+                $lk = strtolower($grp);
+                if (!isset($seenPpp[$lk])) {
+                    $seenPpp[$lk] = true;
+                    $pppPkgRows[] = [$pkg, $grp, $rate, $shared, $addrList];
+                }
+            }
         }
         $units[] = '  [[:parse ":do { /ip hotspot user profile set [find default=yes] keepalive-timeout=2m mac-cookie-timeout=1w shared-users=1 status-autorefresh=1m; } on-error={};"]];';
         $units[] = '} on-error={ :log warning "EXRADIUS: Konfigurasi Hotspot dilewati (paket hotspot tidak aktif)" };';
@@ -586,6 +626,23 @@ final class MikroTikScriptService
         foreach (['EXRADIUS', 'EXRADIUS-Short', 'EXRADIUS-Long'] as $pName) {
             $units[] = ":if ([:len [/ppp profile find name=\"{$pName}\"]] = 0) do={ /ppp profile add name=\"{$pName}\" insert-queue-before=first local-address=10.200.192.1 remote-address=\"EXRADIUSPOOL\" only-one=default } else={ /ppp profile set [/ppp profile find name=\"{$pName}\"] insert-queue-before=first local-address=10.200.192.1 remote-address=\"EXRADIUSPOOL\" only-one=default };";
         }
+        foreach ($pppPkgRows as [$pkg, $grp, $rate, $shared, $addrList]) {
+            $poolUse = trim((string) ($pkg['ip_pool'] ?? '')) ?: 'EXRADIUSPOOL';
+            $onlyOne = $shared <= 1 ? 'yes' : 'no';
+            $cmt = mb_substr('EXRadius: ' . (string) ($pkg['name'] ?? $grp), 0, 80);
+            $attr = 'insert-queue-before=first remote-address=' . $this->literal($poolUse) . ' only-one=' . $onlyOne . ' comment=' . $this->literal($cmt);
+            if ($poolUse === 'EXRADIUSPOOL') {
+                $attr .= ' local-address=10.200.192.1';
+            }
+            if ($rate !== '') {
+                $attr .= ' rate-limit=' . $this->literal($rate);
+            }
+            if ($addrList !== '') {
+                $attr .= ' address-list=' . $this->literal($addrList);
+            }
+            $litGrp = $this->literal($grp);
+            $units[] = ":if ([:len [/ppp profile find name={$litGrp}]] = 0) do={ /ppp profile add name={$litGrp} {$attr} } else={ /ppp profile set [find name={$litGrp}] {$attr} };";
+        }
         $units[] = ':if ([:len [/ppp profile find name="ISOLIR-EXPIRED"]] = 0) do={ /ppp profile add name="ISOLIR-EXPIRED" insert-queue-before=first local-address=10.201.0.1 remote-address=' . $this->literal($isolirPoolName) . ' address-list="EXRADIUSISOLIR" rate-limit=' . $this->literal($isolirRate) . ' only-one=default comment="Auto-Isolir EXRadius" } else={ /ppp profile set [/ppp profile find name="ISOLIR-EXPIRED"] insert-queue-before=first local-address=10.201.0.1 remote-address=' . $this->literal($isolirPoolName) . ' address-list="EXRADIUSISOLIR" rate-limit=' . $this->literal($isolirRate) . ' only-one=default comment="Auto-Isolir EXRadius" };';
         return $units;
     }
@@ -593,7 +650,7 @@ final class MikroTikScriptService
     private function buildIsolirUnits(array $collectorIps, string $vpnHost, string $isolirUrl, string $publicIp): array
     {
         $units = [];
-        $units[] = '### 6. SISTEM ISOLIR OTOMATIS (WEB PROXY REDIRECT 8097 + FIREWALL) ###';
+        $units[] = '### 6. SISTEM ISOLIR OTOMATIS (WEB PROXY REDIRECT 8097 + FIREWALL FILTER & NAT) ###';
         $units[] = '/ip firewall address-list remove [find list=EXRADIUSBYPASS];';
         $addedBypass = [];
         foreach ($collectorIps as $ip) {
@@ -613,12 +670,20 @@ final class MikroTikScriptService
         $units[] = '  /ip proxy access remove [find comment~"EXRADIUS"];';
         $units[] = '  /ip proxy access add action=deny redirect-to=' . $this->literal($isolirUrl) . ' comment="EXRADIUS ISOLIR PROXY REDIRECT" dst-address=!' . $publicIp . ' local-port=8097;';
         $units[] = '} on-error={ :log warning "EXRADIUS: Konfigurasi Web Proxy dilewati" };';
+        if ($isolirHost !== '') {
+            $eIsoHost = $this->escapeInner($isolirHost);
+            $ePubIp = $this->escapeInner($publicIp);
+            $units[] = ':do { [[:parse ":if ([:len [/ip hotspot walled-garden find where dst-host=\\"' . $eIsoHost . '\\"]] = 0) do={ /ip hotspot walled-garden add dst-host=\\"' . $eIsoHost . '\\" action=allow comment=\\"EXRADIUS ISOLIR PORTAL\\" }"]] } on-error={};';
+            $units[] = ':do { [[:parse ":if ([:len [/ip hotspot walled-garden ip find where dst-address=\\"' . $ePubIp . '\\"]] = 0) do={ /ip hotspot walled-garden ip add dst-address=\\"' . $ePubIp . '\\" action=accept comment=\\"EXRADIUS ISOLIR SERVER\\" }"]] } on-error={};';
+        }
         $units[] = '/ip firewall nat remove [find comment="EXRADIUSISOLIR"];';
         $units[] = '/ip firewall nat add action=redirect chain=dstnat comment="EXRADIUSISOLIR" dst-address-list=!EXRADIUSBYPASS dst-port=80 protocol=tcp src-address-list=EXRADIUSISOLIR to-ports=8097;';
         $units[] = $this->moveRuleToTopExpr('/ip firewall nat', 'EXRADIUSISOLIR');
         $units[] = '/ip firewall filter remove [find comment="EXRADIUSISOLIR"];';
         $units[] = '/ip firewall filter add action=drop chain=forward comment="EXRADIUSISOLIR" dst-address-list=!EXRADIUSBYPASS dst-port=!53,5353 protocol=udp src-address-list=EXRADIUSISOLIR;';
         $units[] = '/ip firewall filter add action=drop chain=forward comment="EXRADIUSISOLIR" dst-address-list=!EXRADIUSBYPASS protocol=tcp src-address-list=EXRADIUSISOLIR;';
+        $units[] = '/ip firewall filter add action=accept chain=forward comment="EXRADIUSISOLIR" dst-address-list=EXRADIUSBYPASS src-address-list=EXRADIUSISOLIR;';
+        $units[] = '/ip firewall filter add action=accept chain=input comment="EXRADIUSISOLIR" dst-port=8097 protocol=tcp src-address-list=EXRADIUSISOLIR;';
         $units[] = $this->moveRuleToTopExpr('/ip firewall filter', 'EXRADIUSISOLIR');
         return $units;
     }

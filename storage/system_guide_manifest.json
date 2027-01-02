@@ -1,18 +1,40 @@
 {
-    "app_version": "12.67",
+    "app_version": "12.68",
     "schema_version": "2027_01_02_009_real_profiles_no_sim",
-    "generated_at": "2027-01-02 19:41:38",
-    "fingerprint": "2ae4b95b4769",
-    "latest_mtime": "2027-01-02 19:41:36",
+    "generated_at": "2027-01-02 19:46:35",
+    "fingerprint": "1cd59a76f7f6",
+    "latest_mtime": "2027-01-02 19:46:32",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.67",
-        "biller_ppob": "v12.67",
-        "system_core": "v12.67"
+        "customer_billing": "v12.68",
+        "biller_ppob": "v12.68",
+        "cashbook_audit": "v12.68",
+        "system_core": "v12.68"
     },
     "commits": [
+        {
+            "hash": "6c4d04b",
+            "version": "",
+            "date": "2027-01-02 19:41",
+            "title": "v12.67: exhaustive audit & fix across all 9 RouterOS v6/v7 versions, protocols, and snippets",
+            "modules": [
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Services/MikroTikScriptService.php",
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js"
+            ]
+        },
         {
             "hash": "1e337a1",
             "version": "",
@@ -269,26 +291,6 @@
             "version": "",
             "date": "2027-01-02 09:25",
             "title": "v12.54: refine entire landing website for cleaner editorial hierarchy and spacing",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "14ff20f",
-            "version": "",
-            "date": "2027-01-02 09:20",
-            "title": "v12.53: upgrade 12-module showcase to architectural Carbon command deck",
             "modules": [
                 "customer_billing",
                 "biller_ppob"

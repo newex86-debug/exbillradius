@@ -375,6 +375,11 @@ class RadiusService
         $baseUrl = function_exists('app_base_url') ? rtrim((string) app_base_url(), '/') : ('https://' . ($cfg['vpn_host'] ?: 'ex-radius.com'));
         $cfg['isolir_url'] = $baseUrl . '/portal.php?isolir=1';
         $cfg['snmp_pass'] = substr(hash('sha256', 'snmp|' . $secret . '|' . ($routerId ?: '0')), 0, 16);
+        try {
+            $cfg['packages'] = $this->db->query('SELECT * FROM packages WHERE is_active = 1 ORDER BY category ASC, id ASC');
+        } catch (\Throwable) {
+            $cfg['packages'] = [];
+        }
 
         $scriptSvc = new MikroTikScriptService();
         $merged = array_merge($nasOrRouter, [
