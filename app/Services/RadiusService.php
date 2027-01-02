@@ -323,7 +323,12 @@ class RadiusService
             } else {
                 $offlineCnt++;
             }
-            $n['ros_label'] = MikroTikScriptService::labelFor($n['ros_version'] ?? 'auto');
+            $n['ros_version'] = MikroTikScriptService::normalizeVersionKey($n['ros_version'] ?? 'auto', 'auto');
+            $n['ros_label'] = MikroTikScriptService::labelFor($n['ros_version']);
+            $det = MikroTikScriptService::detectMetaFromNote((string) ($n['last_status_note'] ?? ''));
+            $n['detected_ros_raw'] = $det['raw'] ?? null;
+            $n['detected_ros_key'] = $det['key'] ?? null;
+            $n['detected_ros_short'] = $det['short'] ?? null;
             $n['effective_note'] = ($n['last_status_note'] ?? '') !== ''
                 ? $n['last_status_note']
                 : ($st === 'online' ? 'API terautentikasi; accounting mutakhir.' : 'Tunnel / router tidak merespons.');
@@ -710,6 +715,8 @@ class RadiusService
             'id' => $nasId,
             'status' => $status,
             'latency_ms' => $lat,
+            'detected_ros_raw' => is_array($telemetry) ? ($telemetry['version'] ?: null) : null,
+            'detected_ros_key' => (is_array($telemetry) && !empty($telemetry['version'])) ? (MikroTikScriptService::detectFromVersionString((string) $telemetry['version']) ?: null) : null,
             'telemetry' => $telemetry,
             'message' => "NAS {$nas['shortname']} ({$ip}): " . ($ok ? "Online — {$note}" : "Offline — {$note}"),
         ];

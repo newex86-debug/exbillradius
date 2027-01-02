@@ -104,7 +104,7 @@ class RadiusController
         $row = null;
         if ($nasId > 0) {
             $row = $this->db->queryOne(
-                'SELECT n.*, r.name AS router_name, r.host AS router_host, r.api_port, r.username AS api_username, r.password AS api_password, r.connection_type AS router_connection_type, r.vpn_type AS router_vpn_type, r.vpn_ip AS router_vpn_ip FROM nas n LEFT JOIN routers r ON r.id = n.router_id WHERE n.id = :id',
+                'SELECT n.*, r.name AS router_name, r.host AS router_host, r.api_port, r.username AS api_username, r.password AS api_password, r.connection_type AS router_connection_type, r.vpn_type AS router_vpn_type, r.vpn_ip AS router_vpn_ip, r.last_status_note FROM nas n LEFT JOIN routers r ON r.id = n.router_id WHERE n.id = :id',
                 [':id' => $nasId]
             );
         } elseif ($routerId > 0) {
@@ -114,18 +114,22 @@ class RadiusController
             );
         }
         if (!$row) {
-            $row = $this->db->queryOne('SELECT n.*, r.name AS router_name, r.host AS router_host, r.api_port, r.username AS api_username, r.password AS api_password, r.connection_type AS router_connection_type, r.vpn_type AS router_vpn_type, r.vpn_ip AS router_vpn_ip FROM nas n LEFT JOIN routers r ON r.id = n.router_id ORDER BY n.id ASC LIMIT 1') ?: [];
+            $row = $this->db->queryOne('SELECT n.*, r.name AS router_name, r.host AS router_host, r.api_port, r.username AS api_username, r.password AS api_password, r.connection_type AS router_connection_type, r.vpn_type AS router_vpn_type, r.vpn_ip AS router_vpn_ip, r.last_status_note FROM nas n LEFT JOIN routers r ON r.id = n.router_id ORDER BY n.id ASC LIMIT 1') ?: [];
         }
 
         // Persist user's Multi-WAN or ROS selection cleanly when explicitly saving script preferences
         if (!empty($in['persist']) && !empty($row['id']) && $nasId > 0) {
+            $normRos = \App\Services\MikroTikScriptService::normalizeVersionKey((string) ($in['ros_version'] ?? ($row['ros_version'] ?? 'auto')), 'auto');
             $this->db->update('nas', [
-                'ros_version' => (string) ($in['ros_version'] ?? ($row['ros_version'] ?? 'auto')),
+                'ros_version' => $normRos,
                 'wan_mode' => (string) ($in['wan_mode'] ?? ($row['wan_mode'] ?? 'single')),
                 'wan_gw_1' => trim((string) ($in['wan_gw_1'] ?? '')),
                 'wan_gw_2' => trim((string) ($in['wan_gw_2'] ?? '')),
                 'wan_gw_3' => trim((string) ($in['wan_gw_3'] ?? '')),
             ], 'id = :id', [':id' => $nasId]);
+            if (!empty($row['router_id'])) {
+                $this->db->update('routers', ['ros_version' => $normRos], 'id = :rid', [':rid' => (int) $row['router_id']]);
+            }
         }
 
         $opts = [
@@ -147,8 +151,8 @@ class RadiusController
     {
         $nasId = (int) ($_GET['nas_id'] ?? 0);
         $row = $nasId > 0
-            ? ($this->db->queryOne('SELECT n.*, r.name AS router_name, r.host AS router_host, r.api_port, r.username AS api_username, r.password AS api_password, r.connection_type AS router_connection_type, r.vpn_type AS router_vpn_type, r.vpn_ip AS router_vpn_ip FROM nas n LEFT JOIN routers r ON r.id = n.router_id WHERE n.id = :id', [':id' => $nasId]) ?: [])
-            : ($this->db->queryOne('SELECT n.*, r.name AS router_name, r.host AS router_host, r.api_port, r.username AS api_username, r.password AS api_password, r.connection_type AS router_connection_type, r.vpn_type AS router_vpn_type, r.vpn_ip AS router_vpn_ip FROM nas n LEFT JOIN routers r ON r.id = n.router_id ORDER BY n.id ASC LIMIT 1') ?: []);
+            ? ($this->db->queryOne('SELECT n.*, r.name AS router_name, r.host AS router_host, r.api_port, r.username AS api_username, r.password AS api_password, r.connection_type AS router_connection_type, r.vpn_type AS router_vpn_type, r.vpn_ip AS router_vpn_ip, r.last_status_note FROM nas n LEFT JOIN routers r ON r.id = n.router_id WHERE n.id = :id', [':id' => $nasId]) ?: [])
+            : ($this->db->queryOne('SELECT n.*, r.name AS router_name, r.host AS router_host, r.api_port, r.username AS api_username, r.password AS api_password, r.connection_type AS router_connection_type, r.vpn_type AS router_vpn_type, r.vpn_ip AS router_vpn_ip, r.last_status_note FROM nas n LEFT JOIN routers r ON r.id = n.router_id ORDER BY n.id ASC LIMIT 1') ?: []);
 
         $opts = [
             'ros_version' => $_GET['ros_version'] ?? ($row['ros_version'] ?? 'auto'),

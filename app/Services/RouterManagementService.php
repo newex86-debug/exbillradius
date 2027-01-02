@@ -51,7 +51,12 @@ class RouterManagementService
             $areaDisp = trim((string) ($r['area_name'] ?: $r['linked_area_name'] ?: $r['location'] ?: ''));
             $r['area_display'] = $areaDisp;
             if ($areaDisp !== '') $coveredAreas[strtolower($areaDisp)] = true;
-            $r['ros_label'] = MikroTikScriptService::labelFor($r['ros_version'] ?? 'auto');
+            $r['ros_version'] = MikroTikScriptService::normalizeVersionKey($r['ros_version'] ?? 'auto', 'auto');
+            $r['ros_label'] = MikroTikScriptService::labelFor($r['ros_version']);
+            $det = MikroTikScriptService::detectMetaFromNote((string) ($r['last_status_note'] ?? ''));
+            $r['detected_ros_raw'] = $det['raw'] ?? null;
+            $r['detected_ros_key'] = $det['key'] ?? null;
+            $r['detected_ros_short'] = $det['short'] ?? null;
             if (empty($r['last_status_note'])) {
                 $r['last_status_note'] = ($r['status'] ?? 'offline') === 'online'
                     ? 'RouterOS API terhubung.'

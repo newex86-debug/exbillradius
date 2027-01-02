@@ -1,18 +1,38 @@
 {
-    "app_version": "12.64",
+    "app_version": "12.65",
     "schema_version": "2027_01_02_009_real_profiles_no_sim",
-    "generated_at": "2027-01-02 18:55:44",
-    "fingerprint": "ec8dd5a0ba94",
-    "latest_mtime": "2027-01-02 18:55:43",
+    "generated_at": "2027-01-02 19:11:54",
+    "fingerprint": "856997996f13",
+    "latest_mtime": "2027-01-02 19:11:52",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.64",
-        "biller_ppob": "v12.64",
-        "cashbook_audit": "v12.64"
+        "customer_billing": "v12.65",
+        "biller_ppob": "v12.65",
+        "cashbook_audit": "v12.65"
     },
     "commits": [
+        {
+            "hash": "c90ca0e",
+            "version": "",
+            "date": "2027-01-02 18:55",
+            "title": "v12.64: final MikroTik RouterOS script hardening and snippet pill contrast fix",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Services/MikroTikScriptService.php",
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js"
+            ]
+        },
         {
             "hash": "9487f36",
             "version": "",
@@ -291,26 +311,6 @@
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "b469a0a",
-            "version": "",
-            "date": "2027-01-02 02:33",
-            "title": "v12.49: use transparent PNG hero team cutout with hardware",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/img/exradius-hero-billing.jpg",
-                "assets/img/exradius-hero-team.png",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js"
             ]
         }
     ]

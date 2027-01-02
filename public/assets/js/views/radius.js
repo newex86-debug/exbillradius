@@ -1,4 +1,4 @@
-import { api, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=12.64';
+import { api, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=12.65';
 
 // =========================================================================
 // EXRADIUS & MIKROTIK MANAGEMENT SUITE (NAS, SCRIPT, ROUTERS, ONLINE, LOGS)
@@ -19,6 +19,45 @@ let _scriptCfg = {
   snippet_mode: 'full',
 };
 let _scriptOut = null;
+let _lastLoadedNasId = 0;
+
+function renderRosOptionsHtml(catalog, selectedKey = 'auto') {
+  const cur = String(selectedKey || 'auto');
+  const groups = [];
+  const byGroup = new Map();
+  (catalog || []).forEach(v => {
+    const g = v.group || 'Pilihan Versi RouterOS';
+    if (!byGroup.has(g)) {
+      byGroup.set(g, []);
+      groups.push(g);
+    }
+    byGroup.get(g).push(v);
+  });
+  return groups.map(g => {
+    const opts = byGroup.get(g).map(v => `<option value="${esc(v.key)}" ${cur === v.key ? 'selected' : ''}>${esc(v.label)}</option>`).join('');
+    return `<optgroup label="${esc(g)}">${opts}</optgroup>`;
+  }).join('');
+}
+
+function renderRosDetectedHintHtml(scriptOut, activeNas, selectedKey, rosCatalog) {
+  const detRaw = scriptOut?.detected_ros_raw || activeNas?.detected_ros_raw || '';
+  const detKey = scriptOut?.detected_ros_key || activeNas?.detected_ros_key || '';
+  const detShort = scriptOut?.detected_ros_short || activeNas?.detected_ros_short || detKey;
+  const selMeta = (rosCatalog || []).find(v => v.key === selectedKey) || null;
+  if (detRaw && detKey) {
+    if (selectedKey === 'auto') {
+      return `<div style="margin-top:5px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11px;color:#059669;font-weight:600;"><span>✓ Router terdeteksi: ROS ${esc(detRaw)} (${esc(detShort)}) • Mode Auto siap</span><button type="button" class="btn btn-ghost btn-xs" style="padding:1px 7px;font-size:10.5px;" onclick="Views.applyRosPreset('${escJs(detKey)}')">Kunci ${esc(detShort)}</button></div>`;
+    }
+    if (selectedKey === detKey) {
+      return `<div style="margin-top:5px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11px;color:#059669;font-weight:600;"><span>✓ Cocok dengan Router: ROS ${esc(detRaw)}</span><button type="button" class="btn btn-ghost btn-xs" style="padding:1px 7px;font-size:10.5px;" onclick="Views.applyRosPreset('auto')">Mode Auto</button></div>`;
+    }
+    return `<div style="margin-top:5px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11px;color:#b45309;font-weight:600;"><span>⚠ Router terdeteksi ROS ${esc(detRaw)} (${esc(detShort)})</span><span style="display:flex;gap:4px;"><button type="button" class="btn btn-ghost btn-xs" style="padding:1px 7px;font-size:10.5px;border-color:rgba(217,119,6,0.4);color:#b45309;" onclick="Views.applyRosPreset('${escJs(detKey)}')">Sesuaikan</button><button type="button" class="btn btn-ghost btn-xs" style="padding:1px 7px;font-size:10.5px;" onclick="Views.applyRosPreset('auto')">Auto</button></span></div>`;
+  }
+  if (selectedKey === 'auto') {
+    return `<div style="margin-top:5px;font-size:11px;color:#059669;font-weight:600;">✓ Universal v6.40+ s/d v7.25+ — deteksi otomatis di router saat script di-paste.</div>`;
+  }
+  return `<div style="margin-top:5px;font-size:11px;color:var(--text-muted);">${esc(selMeta?.note || 'Preset versi RouterOS spesifik aktif.')}</div>`;
+}
 
 let _routerCache = [];
 let _routerAreasCache = [];
@@ -82,6 +121,7 @@ async function radius(el, opts = {}) {
   const st = d.stats || {};
   _nasCache = d.nas_list || [];
   const rosVersions = d.ros_versions || [];
+  _rosCatalogCache = rosVersions;
   const wanModes = d.multi_wan_modes || [];
 
   if (opts.nasId) {
@@ -90,13 +130,15 @@ async function radius(el, opts = {}) {
     _scriptCfg.nas_id = Number(_nasCache[0].id);
   }
   const activeNas = _nasCache.find(n => Number(n.id) === Number(_scriptCfg.nas_id)) || _nasCache[0] || null;
-  if (opts.nasId && activeNas) {
+  if (activeNas && (opts.nasId || Number(activeNas.id) !== Number(_lastLoadedNasId))) {
+    _scriptCfg.nas_id = Number(activeNas.id);
     _scriptCfg.ros_version = activeNas.ros_version || 'auto';
     _scriptCfg.wan_mode = activeNas.wan_mode || 'single';
-    if (activeNas.wan_gw_1) _scriptCfg.wan_gw_1 = activeNas.wan_gw_1;
-    if (activeNas.wan_gw_2) _scriptCfg.wan_gw_2 = activeNas.wan_gw_2;
+    _scriptCfg.wan_gw_1 = activeNas.wan_gw_1 || '192.168.1.1';
+    _scriptCfg.wan_gw_2 = activeNas.wan_gw_2 || '192.168.2.1';
     _scriptCfg.wan_gw_3 = activeNas.wan_gw_3 || '';
   }
+  _lastLoadedNasId = activeNas ? Number(activeNas.id) : 0;
   if (!_scriptCfg.vps_ip || /^(10\.218\.|10\.9\.|10\.88\.)/.test(String(_scriptCfg.vps_ip))) {
     _scriptCfg.vps_ip = cfg.public_ip || '157.66.140.29';
   }
@@ -262,8 +304,9 @@ async function radius(el, opts = {}) {
         <div class="form-group" style="margin-bottom:0;">
           <label class="form-label">VERSI ROUTEROS</label>
           <select class="input" id="scrRosVerSel" onchange="Views.onScriptControlChange()">
-            ${rosVersions.map(v => `<option value="${esc(v.key)}" ${_scriptCfg.ros_version === v.key ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}
+            ${renderRosOptionsHtml(rosVersions, _scriptCfg.ros_version)}
           </select>
+          <div id="scrRosDetectedHint">${renderRosDetectedHintHtml(_scriptOut, activeNas, _scriptCfg.ros_version, rosVersions)}</div>
         </div>
         <div class="form-group" style="margin-bottom:0;">
           <label class="form-label">NAMA ROUTER / NAS TUJUAN</label>
@@ -392,6 +435,7 @@ async function onScriptControlChange(nasChanged = false) {
   if (nasChanged) {
     const chosen = _nasCache.find(n => Number(n.id) === Number(_scriptCfg.nas_id));
     if (chosen) {
+      _lastLoadedNasId = Number(chosen.id);
       if (rosEl) rosEl.value = chosen.ros_version || 'auto';
       if (wanEl) wanEl.value = chosen.wan_mode || 'single';
       const g1 = document.getElementById('scrGw1Inp');
@@ -428,10 +472,29 @@ async function setScriptSnippet(mode) {
   await refreshGeneratedScript();
 }
 
+let _rosCatalogCache = [];
+
+async function applyRosPreset(rosKey) {
+  const rosEl = document.getElementById('scrRosVerSel');
+  if (rosEl) rosEl.value = rosKey || 'auto';
+  _scriptCfg.ros_version = rosKey || 'auto';
+  await refreshGeneratedScript();
+}
+
 async function refreshGeneratedScript() {
   try {
     const res = await api('radius_script_preview', { method: 'POST', body: { ..._scriptCfg, persist: 1 } });
     _scriptOut = res.data;
+    const chosen = _nasCache.find(n => Number(n.id) === Number(_scriptCfg.nas_id));
+    if (chosen) {
+      chosen.ros_version = _scriptCfg.ros_version;
+      chosen.wan_mode = _scriptCfg.wan_mode;
+      chosen.wan_gw_1 = _scriptCfg.wan_gw_1;
+      chosen.wan_gw_2 = _scriptCfg.wan_gw_2;
+      chosen.wan_gw_3 = _scriptCfg.wan_gw_3;
+    }
+    const hint = document.getElementById('scrRosDetectedHint');
+    if (hint) hint.innerHTML = renderRosDetectedHintHtml(_scriptOut, chosen || null, _scriptCfg.ros_version, _rosCatalogCache);
     const box = document.getElementById('exrScriptOutputBox');
     if (box) box.value = res.data.script || '';
     const note = document.getElementById('scrNoticeLine');
@@ -943,7 +1006,7 @@ function openRouterModal(ex = null) {
           <div class="form-group" style="margin-bottom:0;">
             <label class="form-label">VERSI ROUTEROS</label>
             <select class="input" name="ros_version">
-              ${_routerRosCatalog.map(v => `<option value="${esc(v.key)}" ${(ex?.ros_version || 'auto') === v.key ? 'selected' : ''}>${esc(v.short)}</option>`).join('')}
+              ${renderRosOptionsHtml(_routerRosCatalog, ex?.ros_version || 'auto')}
             </select>
           </div>
         </div>
@@ -1033,6 +1096,7 @@ async function openRouterScript(routerId) {
   const r = _routerCache.find(x => Number(x.id) === Number(routerId));
   if (r && r.nas_id) {
     _scriptCfg.nas_id = Number(r.nas_id);
+    _lastLoadedNasId = 0;
   }
   await navigate('radius');
 }
@@ -1547,6 +1611,7 @@ export const exportsMap = {
   stopRadiusTimers,
   radius,
   onScriptControlChange,
+  applyRosPreset,
   setScriptSnippet,
   refreshGeneratedScript,
   copyActiveRadiusScript,
