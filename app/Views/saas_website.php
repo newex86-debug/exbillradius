@@ -132,70 +132,63 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
     .trust-pill > div > span { font-size: 11.5px; color: #94a3b8; line-height: 1.45; display: block; }
 
     /* Main Content Flow */
-    .main-flow { padding: 52px 20px 72px; }
-    .sec-head { text-align: center; max-width: 660px; margin: 0 auto 30px; }
-    .sec-kicker { display: inline-block; padding: 3px 10px; border-radius: 99px; background: rgba(249, 115, 22, 0.09); border: 1px solid rgba(249, 115, 22, 0.20); font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-dark); margin-bottom: 10px; }
-    .sec-head h2 { margin: 0 0 8px; font-size: clamp(20px, 2.4vw, 27px); font-weight: 800; letter-spacing: -0.025em; color: var(--text); }
-    .sec-head p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+    .main-flow { padding: 64px 20px 88px; }
+    .main-flow > section { margin-bottom: 84px; }
+    .main-flow > section:last-child { margin-bottom: 0; }
+    .sec-head { text-align: center; max-width: 620px; margin: 0 auto 34px; }
+    .sec-kicker { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-dark); margin-bottom: 8px; }
+    .sec-head h2 { margin: 0 0 10px; font-size: clamp(22px, 2.5vw, 29px); font-weight: 800; letter-spacing: -0.025em; color: var(--text); line-height: 1.22; }
+    .sec-head p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.65; }
 
-    /* Executive Architectural 12-Module Showcase Deck */
-    .feat-deck { position: relative; overflow: hidden; border-radius: 24px; padding: 20px 22px 24px; margin-bottom: 64px; background: radial-gradient(circle at 14% 0%, rgba(249, 115, 22, 0.16), transparent 44%), radial-gradient(circle at 88% 100%, rgba(251, 146, 60, 0.12), transparent 42%), linear-gradient(155deg, #0b0d13 0%, #111521 56%, #161b29 100%); border: 1px solid rgba(249, 115, 22, 0.28); box-shadow: 0 26px 54px rgba(11, 13, 19, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
-    .feat-deck::before { content: ''; position: absolute; inset: 0; background-image: radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px); background-size: 22px 22px; pointer-events: none; opacity: 0.75; }
-    .feat-deck-bar { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-    .feat-deck-title { display: inline-flex; align-items: center; gap: 9px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: #cbd5e1; text-transform: uppercase; }
-    .feat-deck-chip { padding: 4px 11px; border-radius: 99px; background: rgba(249, 115, 22, 0.14); border: 1px solid rgba(249, 115, 22, 0.34); color: #fdba74; font-size: 11px; font-weight: 700; letter-spacing: 0.02em; }
+    /* Clean Architectural 12-Module Showcase Deck */
+    .feat-deck { position: relative; overflow: hidden; border-radius: 22px; padding: 26px; background: radial-gradient(circle at 15% 0%, rgba(249, 115, 22, 0.11), transparent 46%), linear-gradient(160deg, #0b0d13 0%, #111521 100%); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 22px 48px rgba(11, 13, 19, 0.12); }
     .feat-grid-12 { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
-    .feat-tile { position: relative; overflow: hidden; background: rgba(255, 255, 255, 0.032); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.085); border-radius: 16px; padding: 20px 10px 16px; min-height: 162px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; gap: 10px; transition: transform .18s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease; }
-    .feat-tile::after { content: ''; position: absolute; left: 18%; right: 18%; top: 0; height: 2px; border-radius: 0 0 99px 99px; background: linear-gradient(90deg, transparent, #f97316, transparent); opacity: 0; transition: opacity .18s ease, left .18s ease, right .18s ease; }
-    .feat-tile:hover { transform: translateY(-4px); background: rgba(249, 115, 22, 0.065); border-color: rgba(249, 115, 22, 0.65); box-shadow: 0 16px 30px rgba(0, 0, 0, 0.35), 0 0 24px rgba(249, 115, 22, 0.14); }
-    .feat-tile:hover::after { opacity: 1; left: 10%; right: 10%; }
-    .feat-tile-num { position: absolute; top: 9px; right: 11px; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; color: rgba(148, 163, 184, 0.45); transition: color .18s ease; }
-    .feat-tile:hover .feat-tile-num { color: #fb923c; }
-    .feat-tile-ico { display: flex; align-items: center; justify-content: center; width: 62px; height: 62px; border-radius: 16px; margin-top: 2px; background: radial-gradient(circle at 50% 35%, rgba(249, 115, 22, 0.20), rgba(249, 115, 22, 0.03) 74%); border: 1px solid rgba(249, 115, 22, 0.26); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09); transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease; }
-    .feat-tile:hover .feat-tile-ico { border-color: rgba(249, 115, 22, 0.62); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 8px 20px rgba(249, 115, 22, 0.22); transform: scale(1.04); }
-    .feat-tile-ico svg { width: 38px; height: 38px; display: block; }
-    .feat-tile h3 { margin: 0; font-size: 12.8px; font-weight: 700; line-height: 1.32; color: #f8fafc; letter-spacing: -0.01em; }
-    .feat-tile-sub { font-size: 10.6px; font-weight: 600; color: #94a3b8; line-height: 1.3; margin-top: auto; }
+    .feat-tile { position: relative; background: rgba(255, 255, 255, 0.028); border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 15px; padding: 22px 12px 18px; min-height: 132px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; transition: transform .18s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease; }
+    .feat-tile:hover { transform: translateY(-3px); background: rgba(249, 115, 22, 0.06); border-color: rgba(249, 115, 22, 0.50); box-shadow: 0 12px 24px rgba(0, 0, 0, 0.28); }
+    .feat-tile-ico { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; }
+    .feat-tile-ico svg { width: 42px; height: 42px; display: block; transition: transform .18s ease; }
+    .feat-tile:hover .feat-tile-ico svg { transform: scale(1.07); }
+    .feat-tile h3 { margin: 0; font-size: 12.8px; font-weight: 700; line-height: 1.38; color: #f1f5f9; letter-spacing: -0.01em; }
     @media (max-width: 1024px) { .feat-grid-12 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    @media (max-width: 560px) { .feat-deck { padding: 16px 14px 18px; } .feat-grid-12 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .feat-tile { min-height: 152px; } }
+    @media (max-width: 560px) { .feat-deck { padding: 16px; border-radius: 18px; } .feat-grid-12 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .feat-tile { min-height: 122px; padding: 18px 10px 14px; } }
 
     /* Billing Toggle */
-    .cycle-switch-wrap { display: flex; justify-content: center; margin-bottom: 26px; }
-    .cycle-switch { display: inline-flex; padding: 4px; background: #e8eaef; border: 1px solid #dde1e8; border-radius: 12px; gap: 4px; }
-    .cycle-btn { border: none; border-radius: 9px; padding: 8px 16px; font-size: 13px; font-weight: 700; cursor: pointer; background: transparent; color: #475569; font-family: inherit; transition: all .15s; }
-    .cycle-btn.active { background: #11141c; color: #fff; box-shadow: 0 4px 12px rgba(17, 20, 28, 0.16); }
+    .cycle-switch-wrap { display: flex; justify-content: center; margin-bottom: 28px; }
+    .cycle-switch { display: inline-flex; padding: 4px; background: #eaedf2; border-radius: 12px; gap: 4px; }
+    .cycle-btn { border: none; border-radius: 9px; padding: 8px 18px; font-size: 13px; font-weight: 700; cursor: pointer; background: transparent; color: #475569; font-family: inherit; transition: all .15s; }
+    .cycle-btn.active { background: #11141c; color: #fff; box-shadow: 0 3px 10px rgba(17, 20, 28, 0.14); }
     .save-tag { display: inline-block; margin-left: 5px; padding: 2px 7px; border-radius: 99px; background: rgba(249, 115, 22, 0.18); color: #fb923c; font-size: 10.5px; font-weight: 800; }
 
-    /* Plans Grid */
-    .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 18px; margin-bottom: 64px; }
-    .plan-card { position: relative; overflow: hidden; background: var(--card); border: 1.5px solid var(--border); border-radius: 18px; padding: 22px; display: flex; flex-direction: column; justify-content: space-between; transition: transform .16s, border-color .16s, box-shadow .16s; cursor: pointer; box-shadow: 0 6px 22px rgba(17, 20, 28, 0.04); }
-    .plan-card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, #11141c 0%, #f97316 100%); opacity: 0.72; }
-    .plan-card:hover { transform: translateY(-3px); border-color: rgba(249, 115, 22, 0.55); box-shadow: 0 16px 34px rgba(17, 20, 28, 0.09); }
-    .plan-card.selected { border-color: var(--accent); box-shadow: 0 16px 36px rgba(249, 115, 22, 0.18); transform: translateY(-3px); }
-    .plan-card.selected::before { opacity: 1; height: 4px; }
-    .plan-card.selected .select-plan-btn { background: linear-gradient(135deg, #f97316, #ea580c); border-color: #f97316; color: #fff; box-shadow: 0 8px 20px rgba(249, 115, 22, 0.28); }
-    .plan-quota-box { padding: 12px 14px; border-radius: 12px; background: #f8fafc; border: 1px solid #e5e7eb; margin-bottom: 18px; }
-    .price { font-size: 24px; font-weight: 800; color: var(--text); margin: 10px 0 4px; letter-spacing: -0.02em; }
+    /* Plans Grid (Clean Editorial Cards) */
+    .plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+    @media (max-width: 980px) { .plans { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .plans { grid-template-columns: 1fr; } }
+    .plan-card { position: relative; overflow: hidden; background: var(--card); border: 1px solid #e6e9ef; border-radius: 18px; padding: 26px 24px 24px; display: flex; flex-direction: column; justify-content: space-between; transition: transform .16s, border-color .16s, box-shadow .16s; cursor: pointer; box-shadow: 0 2px 12px rgba(17, 20, 28, 0.03); }
+    .plan-card:hover { transform: translateY(-2px); border-color: rgba(249, 115, 22, 0.45); box-shadow: 0 14px 30px rgba(17, 20, 28, 0.07); }
+    .plan-card.selected { border-color: var(--accent); box-shadow: 0 14px 32px rgba(249, 115, 22, 0.15); transform: translateY(-2px); }
+    .plan-card.selected .select-plan-btn { background: linear-gradient(135deg, #f97316, #ea580c); border-color: #f97316; color: #fff; box-shadow: 0 8px 20px rgba(249, 115, 22, 0.25); }
+    .plan-quota-box { padding-top: 15px; border-top: 1px solid #eef1f5; margin-bottom: 22px; }
+    .price { font-size: 25px; font-weight: 800; color: var(--text); margin: 12px 0 4px; letter-spacing: -0.02em; }
 
     /* Spotlight Executive Tier (PRO) */
-    .plan-card.is-popular { background: linear-gradient(168deg, #0e1118 0%, #171c29 100%); color: #f8fafc; border-color: rgba(249, 115, 22, 0.65); box-shadow: 0 20px 44px rgba(11, 13, 19, 0.22); }
-    .plan-card.is-popular::before { height: 4px; opacity: 1; background: linear-gradient(90deg, #f97316, #fb923c); }
+    .plan-card.is-popular { background: linear-gradient(168deg, #0d1017 0%, #161b28 100%); color: #f8fafc; border-color: rgba(249, 115, 22, 0.55); box-shadow: 0 18px 40px rgba(11, 13, 19, 0.18); }
+    .plan-card.is-popular::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, #f97316, #fb923c); }
     .plan-card.is-popular .price { color: #fff; }
     .plan-card.is-popular .plan-sub,
     .plan-card.is-popular .js-plan-unit { color: #94a3b8 !important; }
-    .plan-card.is-popular .plan-quota-box { background: rgba(255, 255, 255, 0.05); border-color: rgba(249, 115, 22, 0.28); }
-    .plan-card.is-popular .plan-quota-box div,
-    .plan-card.is-popular ul { color: #cbd5e1 !important; }
+    .plan-card.is-popular .plan-quota-box { border-top-color: rgba(255, 255, 255, 0.10); }
+    .plan-card.is-popular .plan-quota-box div { color: #cbd5e1 !important; }
     .plan-card.is-popular .plan-quota-online { color: #ffffff !important; }
 
     /* Steps */
-    .steps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 56px; }
-    .step-card { position: relative; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 22px; transition: border-color .16s, box-shadow .16s; box-shadow: 0 4px 16px rgba(17, 20, 28, 0.03); }
-    .step-card:hover { border-color: rgba(249, 115, 22, 0.45); box-shadow: 0 10px 26px rgba(17, 20, 28, 0.06); }
-    .step-num { display: inline-flex; width: 34px; height: 34px; border-radius: 10px; background: #11141c; color: #fb923c; border: 1.5px solid rgba(249, 115, 22, 0.7); box-shadow: 0 4px 12px rgba(249, 115, 22, 0.16); font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 12.5px; align-items: center; justify-content: center; margin-bottom: 12px; }
+    .steps-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    @media (max-width: 820px) { .steps-grid { grid-template-columns: 1fr; } }
+    .step-card { position: relative; background: var(--card); border: 1px solid #e6e9ef; border-radius: 16px; padding: 24px; transition: border-color .16s, box-shadow .16s; box-shadow: 0 2px 10px rgba(17, 20, 28, 0.025); }
+    .step-card:hover { border-color: rgba(249, 115, 22, 0.40); box-shadow: 0 10px 24px rgba(17, 20, 28, 0.05); }
+    .step-num { display: inline-flex; width: 32px; height: 32px; border-radius: 9px; background: #fff7ed; color: var(--accent-dark); border: 1px solid rgba(249, 115, 22, 0.28); font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 12px; align-items: center; justify-content: center; margin-bottom: 14px; }
 
     /* Executive CTA Card & Register Modal */
-    .cta-banner { background: linear-gradient(135deg, #0e1118 0%, #171c28 100%); color: #f8fafc; border: 1px solid rgba(249, 115, 22, 0.35); border-radius: 22px; padding: 34px 32px; max-width: 1040px; margin: 0 auto 60px; box-shadow: 0 20px 44px rgba(11, 13, 19, 0.16); }
+    .cta-banner { background: linear-gradient(135deg, #0c0f16 0%, #151a26 100%); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 22px; padding: 36px 34px; box-shadow: 0 20px 44px rgba(11, 13, 19, 0.14); }
     .cta-banner-row { display: flex; justify-content: space-between; align-items: center; gap: 22px; flex-wrap: wrap; }
     .cta-banner-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; flex-shrink: 0; }
     .form-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: nowrap; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #f1f5f9; }
@@ -310,7 +303,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         </div>
         <div class="hero-visual">
           <div class="hero-visual-stage">
-            <img src="assets/img/exradius-hero-team.png?v=12.53" alt="EXRadius — Platform Cloud Billing ISP EXRadius Terintegrasi" loading="eager">
+            <img src="assets/img/exradius-hero-team.png?v=12.54" alt="EXRadius — Platform Cloud Billing ISP EXRadius Terintegrasi" loading="eager">
           </div>
         </div>
       </div>
@@ -408,20 +401,11 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
       ];
       ?>
       <div class="feat-deck">
-        <div class="feat-deck-bar">
-          <div class="feat-deck-title">
-            <span class="live-dot"></span>
-            <span>EXRADIUS INTEGRATED CORE &bull; ALL-IN-ONE ARCHITECTURE</span>
-          </div>
-          <span class="feat-deck-chip">12 Modul Aktif • Siap Pakai</span>
-        </div>
         <div class="feat-grid-12">
-          <?php foreach ($featureTiles as $idx => $tile): ?>
+          <?php foreach ($featureTiles as $tile): ?>
             <article class="feat-tile">
-              <span class="feat-tile-num"><?= str_pad((string) ($idx + 1), 2, '0', STR_PAD_LEFT) ?></span>
               <div class="feat-tile-ico" aria-hidden="true"><?= $tile['svg'] ?></div>
               <h3><?= nl2br($h($tile['label']), false) ?></h3>
-              <span class="feat-tile-sub"><?= $h($tile['sub']) ?></span>
             </article>
           <?php endforeach; ?>
         </div>
@@ -524,8 +508,8 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
           <p style="margin:0;font-size:13.5px;color:#cbd5e1;line-height:1.6;">Klik tombol di samping untuk mengisi formulir pendaftaran akun EXRadius Cloud, atau pantau status pendaftaran yang sudah dikirim.</p>
         </div>
         <div class="cta-banner-actions">
-          <button type="button" class="btn btn-primary js-open-register-modal" id="btnOpenRegisterModal" style="padding:12px 22px;font-size:14px;">🚀 Daftar Sekarang</button>
-          <button type="button" class="btn btn-ghost" id="btnToggleLookupBox" style="padding:12px 18px;font-size:13.5px;">🔍 Cek Status</button>
+          <button type="button" class="btn btn-primary js-open-register-modal" id="btnOpenRegisterModal" style="padding:12px 22px;font-size:14px;">Daftar Sekarang →</button>
+          <button type="button" class="btn btn-ghost" id="btnToggleLookupBox" style="padding:12px 18px;font-size:13.5px;">Cek Status</button>
         </div>
       </div>
 
