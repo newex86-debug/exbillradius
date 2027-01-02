@@ -279,10 +279,18 @@ final class MikroTikScriptService
         $protocol = ($router['vpn_type'] ?? '') ?: 'sstp';
 
         $publicIp = trim((string) ($config['public_ip'] ?? '157.66.140.29'));
+        if (!filter_var($publicIp, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            $publicIp = '157.66.140.29';
+        }
         $vpnHost = trim((string) ($config['vpn_host'] ?? $publicIp)) ?: $publicIp;
+        if (!filter_var($vpnHost, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            $vpnHost = $publicIp;
+        }
         $vpsOverride = trim((string) ($opts['vps_ip'] ?? ''));
         $isPrivateOverride = $vpsOverride !== '' && preg_match('/^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|127\.)/', $vpsOverride) === 1;
-        $remoteEndpointHost = ($vpsOverride !== '' && (!$vpn || !$isPrivateOverride)) ? $vpsOverride : $vpnHost;
+        $remoteEndpointHost = ($vpsOverride !== '' && filter_var($vpsOverride, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && (!$vpn || !$isPrivateOverride))
+            ? $vpsOverride
+            : $vpnHost;
         if ($vpn) {
             $defaultVpnGw = $protocol === 'wireguard' ? '10.218.40.1' : '10.218.42.1';
             $server = trim((string) ($config['vpn_ips'][$protocol] ?? $config['vpn_ip'] ?? $defaultVpnGw));
@@ -752,8 +760,7 @@ final class MikroTikScriptService
         $units[] = ':if ($exSnmpV6) do={ [[:parse ":if ([:len [/ipv6 firewall filter find comment=\\"EXRADIUS SNMP BLOCK IPv6\\"]] = 0) do={ /ipv6 firewall filter add chain=input action=drop protocol=udp dst-port=161 comment=\\"EXRADIUS SNMP BLOCK IPv6\\" } else={ /ipv6 firewall filter set [find comment=\\"EXRADIUS SNMP BLOCK IPv6\\"] chain=input action=drop protocol=udp dst-port=161 disabled=no }; :do { :local exV6Top [:pick [/ipv6 firewall filter find where dynamic=no] 0]; :if ([:len \$exV6Top] > 0) do={ /ipv6 firewall filter move [find where comment=\\"EXRADIUS SNMP BLOCK IPv6\\"] destination=\$exV6Top } } on-error={};"]] };';
         $eSnmpPass = $this->escapeInner($snmpPass);
         $units[] = ':local exSnmpCmdV3 ("name=\\"exradius-noc\\" addresses=' . $cidrs . ' security=private read-access=yes write-access=no authentication-protocol=SHA1 authentication-password=\\"' . $eSnmpPass . '\\" encryption-protocol=AES encryption-password=\\"' . $eSnmpPass . '\\" comment=\\"EXRADIUS SNMPv3\\" disabled=no");';
-        $units[] = ':if ([:len [/snmp community find name="exradius-noc"]] = 0) do={ [[:parse ("/snmp community add " . $exSnmpCmdV3)]] } else={ [[:parse ("/snmp community set [find name=\\"exradius-noc\\"] " . $exSnmpCmdV3)]] };';
-        $units[] = '/snmp set enabled=yes;';
+        $units[] = ':do { :if ([:len [/snmp community find name="exradius-noc"]] = 0) do={ [[:parse ("/snmp community add " . $exSnmpCmdV3)]] } else={ [[:parse ("/snmp community set [find name=\\"exradius-noc\\"] " . $exSnmpCmdV3)]] }; /snmp set enabled=yes } on-error={ :put "CATATAN SNMP: SHA1/AES butuh ROS 6.46+ atau v7; SNMPv3 dilewati tanpa mengganggu script." };';
         return $units;
     }
 

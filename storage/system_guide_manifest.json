@@ -1,18 +1,49 @@
 {
-    "app_version": "12.65",
+    "app_version": "12.66",
     "schema_version": "2027_01_02_009_real_profiles_no_sim",
-    "generated_at": "2027-01-02 19:11:54",
-    "fingerprint": "856997996f13",
-    "latest_mtime": "2027-01-02 19:11:52",
+    "generated_at": "2027-01-02 19:20:29",
+    "fingerprint": "42fd7c86e243",
+    "latest_mtime": "2027-01-02 19:20:27",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.65",
-        "biller_ppob": "v12.65",
-        "cashbook_audit": "v12.65"
+        "system_core": "v12.66",
+        "biller_ppob": "v12.66",
+        "customer_billing": "v12.66"
     },
     "commits": [
+        {
+            "hash": "5893640",
+            "version": "",
+            "date": "2027-01-02 19:13",
+            "title": "v12.65: fix Multi-WAN hosts array re-index when vpn_host is domain name",
+            "modules": [
+                "system_core"
+            ],
+            "changed_files": [
+                "app/Services/MikroTikScriptService.php"
+            ]
+        },
+        {
+            "hash": "7f9e273",
+            "version": "",
+            "date": "2027-01-02 19:11",
+            "title": "v12.65: RouterOS version selector optgroup + API auto-detect sync & per-version CLI accuracy",
+            "modules": [
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Controllers/RadiusController.php",
+                "app/Services/MikroTikScriptService.php",
+                "app/Services/RadiusService.php",
+                "app/Services/RouterManagementService.php",
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js"
+            ]
+        },
         {
             "hash": "c90ca0e",
             "version": "",
@@ -271,46 +302,6 @@
                 "assets/js/views/customer_billing.js",
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js"
-            ]
-        },
-        {
-            "hash": "22089b6",
-            "version": "",
-            "date": "2027-01-02 02:47",
-            "title": "v12.51: replace 6 feature cards with 12-tile Carbon & Orange module showcase",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "5770701",
-            "version": "",
-            "date": "2027-01-02 02:39",
-            "title": "v12.50: fix trust-pill CSS specificity so trust icons stay centered and orange",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
             ]
         }
     ]
