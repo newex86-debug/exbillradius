@@ -1,4 +1,4 @@
-import { api, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=12.69';
+import { api, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=12.70';
 
 // =========================================================================
 // EXRADIUS & MIKROTIK MANAGEMENT SUITE (NAS, SCRIPT, ROUTERS, ONLINE, LOGS)
@@ -123,6 +123,7 @@ async function radius(el, opts = {}) {
   const rosVersions = d.ros_versions || [];
   _rosCatalogCache = rosVersions;
   const wanModes = d.multi_wan_modes || [];
+  const canManageVps = (d.is_landlord !== false) && (state?.tenantInfo?.is_landlord !== false);
 
   if (opts.nasId) {
     _scriptCfg.nas_id = Number(opts.nasId);
@@ -226,7 +227,7 @@ async function radius(el, opts = {}) {
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn btn-ghost btn-sm" onclick="Views.openRadiusServerModal()">⚙ Server VPS</button>
+        ${canManageVps ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.openRadiusServerModal()">⚙ Server VPS</button>` : ''}
         <button type="button" class="btn btn-emerald btn-sm" onclick="Views.syncAllRadius()">↻ Sync Semua Data ke RADIUS</button>
         <button type="button" class="btn btn-primary btn-sm" onclick="Views.applyNasRadius()">Validasi &amp; Terapkan NAS</button>
       </div>
@@ -686,7 +687,15 @@ function openNasModal(ex = null) {
 }
 
 async function openRadiusServerModal() {
+  if (state?.tenantInfo?.is_landlord === false) {
+    toast('Pengaturan Server VPS hanya tersedia untuk Admin Owner.', 'error');
+    return;
+  }
   const res = await api('radius_overview');
+  if (res.data?.is_landlord === false) {
+    toast('Pengaturan Server VPS hanya tersedia untuk Admin Owner.', 'error');
+    return;
+  }
   const cfg = res.data?.config || {};
   openModal('⚙ Pengaturan Server EXRadius & VPN Pool', `
     <form id="exrServerCfgForm">

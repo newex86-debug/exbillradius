@@ -345,7 +345,9 @@ class RadiusService
         ];
 
         $scriptSvc = new MikroTikScriptService();
+        $ctx = \App\Core\TenantContext::current();
         return [
+            'is_landlord' => !empty($ctx['is_landlord']),
             'config' => $cfg,
             'stats' => $stats,
             'nas_list' => $nasRows,

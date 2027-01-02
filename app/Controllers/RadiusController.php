@@ -188,6 +188,10 @@ class RadiusController
 
     public function saveConfig(array $actor): never
     {
+        $ctx = \App\Core\TenantContext::current();
+        if (empty($ctx['is_landlord'])) {
+            Response::error('Pengaturan Server VPS & VPN Pool hanya dapat diakses oleh Admin Owner.', 403);
+        }
         try {
             $cfg = $this->radius->saveServerConnectionConfig(Response::input());
             $this->auth->audit((int) $actor['id'], (string) $actor['full_name'], 'EXRADIUS_CONFIG_SAVE', 'Memperbarui konfigurasi server EXRadius & OpenVPN');

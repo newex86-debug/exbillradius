@@ -1,18 +1,38 @@
 {
-    "app_version": "12.69",
+    "app_version": "12.70",
     "schema_version": "2027_01_02_009_real_profiles_no_sim",
-    "generated_at": "2027-01-02 19:49:02",
-    "fingerprint": "c62dc9be4f1c",
-    "latest_mtime": "2027-01-02 19:48:59",
+    "generated_at": "2027-01-02 20:06:01",
+    "fingerprint": "286006a07d6b",
+    "latest_mtime": "2027-01-02 20:05:59",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.69",
-        "biller_ppob": "v12.69",
-        "cashbook_audit": "v12.69"
+        "customer_billing": "v12.70",
+        "biller_ppob": "v12.70",
+        "cashbook_audit": "v12.70"
     },
     "commits": [
+        {
+            "hash": "a119085",
+            "version": "",
+            "date": "2027-01-02 19:49",
+            "title": "v12.69: safe EXRADIUSPOOL fallback on dynamic PPPoE package profiles",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Services/MikroTikScriptService.php",
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js",
+                "assets/js/views/customers.js"
+            ]
+        },
         {
             "hash": "b7439c2",
             "version": "",
@@ -282,27 +302,6 @@
                 "assets/js/views/bookings.js",
                 "assets/js/views/customer_billing.js",
                 "assets/js/views/customer_monitor.js"
-            ]
-        },
-        {
-            "hash": "4689074",
-            "version": "",
-            "date": "2027-01-02 09:37",
-            "title": "v12.55: audit and harden multi-provider Payment Gateway engine, webhook security, and UI",
-            "modules": [
-                "customer_billing",
-                "biller_ppob",
-                "cashbook_audit"
-            ],
-            "changed_files": [
-                "app/Controllers/PaymentGatewayController.php",
-                "app/Routes/billing.php",
-                "app/Services/PaymentGatewayService.php",
-                "app/Services/SaasService.php",
-                "app/Views/saas_website.php",
-                "assets/js/app.js",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js"
             ]
         }
     ]
