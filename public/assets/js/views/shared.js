@@ -915,3 +915,46 @@ export function bindSettlementDiscountBox(uid, initialClaimable, hooks = {}) {
     },
   };
 }
+
+export function showProfileSyncResultModal(d, titlePrefix = 'Hasil Sync Real') {
+  if (!d || !d.mikrotik) return;
+  const rRows = d.mikrotik.router_results || [];
+  const rad = d.radius || {};
+  const attrRows = Object.entries(rad.radius_reply || {})
+    .map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td class="mono"><b>${esc(v)}</b></td></tr>`)
+    .join('');
+  const chkRows = Object.entries(rad.radius_check || {})
+    .map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td class="mono"><b>${esc(v)}</b></td></tr>`)
+    .join('');
+  openModal(`⚡ ${esc(titlePrefix)} — ${esc(d.package_name || d.mikrotik.profile)}`, `
+    <div style="margin-bottom:12px;">
+      <div style="font-size:12px;font-weight:800;margin-bottom:6px;">FreeRADIUS SQL Group: <code class="mono">${esc(rad.groupname || '-')}</code></div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Attribute EXRadius</th><th>Nilai Aktif (Real)</th></tr></thead>
+          <tbody>${attrRows}${chkRows}</tbody>
+        </table>
+      </div>
+    </div>
+    <div>
+      <div style="font-size:12px;font-weight:800;margin-bottom:6px;">Push Profil Router MikroTik API (${d.mikrotik.synced_count || 0}/${d.mikrotik.routers_total || 0} Berhasil)</div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Router</th><th>Status</th><th>Detail</th></tr></thead>
+          <tbody>
+            ${rRows.length ? rRows.map(rr => `
+              <tr>
+                <td><b>${esc(rr.router_name || '-')}</b><div class="text-muted mono" style="font-size:10.5px;">${esc(rr.host || '')}</div></td>
+                <td><span class="badge ${rr.status === 'synced' ? 'badge-success' : (rr.status === 'skipped' ? 'badge-muted' : 'badge-danger')}">${esc(String(rr.status || '').toUpperCase())}</span></td>
+                <td class="mono" style="font-size:11.5px;">${rr.status === 'synced' ? `${esc(rr.action)} (${esc(rr.type)}) • ${esc(rr.rate_limit || '')}${rr.session_timeout ? ' • timeout ' + esc(rr.session_timeout) : ''}` : esc(rr.message || '-')}</td>
+              </tr>
+            `).join('') : '<tr><td colspan="3" class="text-muted" style="text-align:center;">Belum ada router MikroTik aktif terdaftar.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;margin-top:14px;">
+      <button class="btn btn-primary btn-sm" onclick="App.closeModal()">Tutup</button>
+    </div>
+  `, 680);
+}

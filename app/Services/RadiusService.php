@@ -724,22 +724,12 @@ class RadiusService
             $nasCnt++;
         }
 
-        // Sync active packages -> radgroupreply
+        // Sync active packages -> radgroupreply & radgroupcheck via ProfileSyncService
+        $profSync = new ProfileSyncService($this->db);
         $pkgs = $this->db->query('SELECT * FROM packages WHERE is_active = 1');
         $grpCnt = 0;
         foreach ($pkgs as $p) {
-            $grp = trim((string) ($p['mikrotik_profile'] ?: $p['code']));
-            if ($grp === '') continue;
-            $rate = BandwidthHelper::buildRateLimitString($p);
-            $this->db->execute("DELETE FROM radgroupreply WHERE groupname = :g AND attribute = 'Mikrotik-Rate-Limit'", [':g' => $grp]);
-            if ($rate !== '') {
-                $this->db->insert('radgroupreply', [
-                    'groupname' => $grp,
-                    'attribute' => 'Mikrotik-Rate-Limit',
-                    'op' => ':=',
-                    'value' => $rate,
-                ]);
-            }
+            $profSync->syncPackageToRadius($p);
             $grpCnt++;
         }
 

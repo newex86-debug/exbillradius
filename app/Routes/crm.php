@@ -28,6 +28,7 @@ return static function (Router $router): void {
 
     $router->authRoute('packages', fn (Container $c) => $c->get('custCtrl')->listPackages());
     $router->authRoute('package_save', fn (Container $c, array $actor) => $c->get('custCtrl')->savePackage($actor));
+    $router->authRoute('package_sync_network', fn (Container $c, array $actor, ?int $popScope) => $c->get('custCtrl')->syncPackageNetwork($actor, $popScope));
     $router->authRoute('package_delete', fn (Container $c, array $actor) => $c->get('custCtrl')->deletePackage(Router::idParam(), $actor));
 
     // Customer Online / Offline Monitor (PPPoE & Hotspot/Member)

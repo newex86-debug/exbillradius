@@ -3,7 +3,7 @@ namespace App\Core;
 
 class Schema
 {
-    public const SCHEMA_VERSION = '2027_01_02_008_real_connections_only';
+    public const SCHEMA_VERSION = '2027_01_02_009_real_profiles_no_sim';
     /** @var array<string, bool> */
     private static array $initializedDbs = [];
 
@@ -188,14 +188,14 @@ class Schema
                 static_ip {$str(45)},
                 ont_serial {$str(80)},
                 mac_address {$str(40)},
-                rx_power_dbm {$dec} DEFAULT -19.80,
+                rx_power_dbm {$dec} DEFAULT NULL,
                 billing_day {$int} DEFAULT 5,
                 invoice_issue_day {$int} NULL,
                 monthly_discount {$dec} DEFAULT 0,
                 status {$str(30)} DEFAULT 'active',
-                is_online {$tiny} DEFAULT 1,
-                current_rx_mbps {$dec} DEFAULT 12.40,
-                current_tx_mbps {$dec} DEFAULT 3.20,
+                is_online {$tiny} DEFAULT 0,
+                current_rx_mbps {$dec} DEFAULT 0,
+                current_tx_mbps {$dec} DEFAULT 0,
                 join_date {$str(20)},
                 isolated_at {$dt},
                 notes {$txt},
@@ -919,7 +919,7 @@ class Schema
                 cable_used_meter {$int} DEFAULT 0,
                 ont_serial {$str(80)},
                 mac_address {$str(40)},
-                rx_power_dbm {$dec} DEFAULT -19.50,
+                rx_power_dbm {$dec} DEFAULT NULL,
                 static_ip {$str(45)},
                 pppoe_username {$str(80)},
                 pppoe_password {$str(80)},
@@ -1412,6 +1412,7 @@ class Schema
         self::ensureTopologyGeoSeeded($db);
         self::ensureStaffUserEmployeeLinks($db);
         self::ensureRealConnectionsMigrated($db);
+        self::ensureRealTelemetryAndProfilesMigrated($db);
         self::ensureMigrationsTracked($db);
 
         // Migrate default demo brand name -> VizBill if still on initial template value
@@ -1697,6 +1698,65 @@ class Schema
         }
     }
 
+    private static function ensureRealTelemetryAndProfilesMigrated(Database $db): void
+    {
+        $flag = $db->queryOne("SELECT setting_key FROM settings WHERE setting_key = 'vizbill_real_telemetry_profiles_v1'");
+        if ($flag) {
+            return;
+        }
+        $now = date('Y-m-d H:i:s');
+        try {
+            // 1. Clear fabricated is_online=1 / synthetic Mbps on customers without a genuine open FreeRADIUS accounting session
+            $db->execute(
+                "UPDATE customers
+                 SET is_online = 0, current_rx_mbps = 0, current_tx_mbps = 0
+                 WHERE is_online = 1
+                   AND NOT EXISTS (
+                       SELECT 1 FROM radacct ra
+                       WHERE LOWER(ra.username) = LOWER(customers.pppoe_username)
+                         AND ra.acctstoptime IS NULL
+                   )
+                   AND NOT EXISTS (
+                       SELECT 1 FROM radacct rb
+                       WHERE customers.bonus_hotspot_username != ''
+                         AND LOWER(rb.username) = LOWER(customers.bonus_hotspot_username)
+                         AND rb.acctstoptime IS NULL
+                   )"
+            );
+
+            // 2. Clear unmeasured legacy booking default (-19.50 / -19.80) when activated without OLT telemetry
+            $db->execute(
+                "UPDATE customers
+                 SET rx_power_dbm = NULL
+                 WHERE rx_power_dbm IN (-19.5, -19.50, -19.8, -19.80)
+                   AND notes LIKE 'Diaktivasi dari Booking%'"
+            );
+            $db->execute(
+                "UPDATE installation_bookings
+                 SET rx_power_dbm = NULL
+                 WHERE rx_power_dbm IN (-19.5, -19.50)
+                   AND status NOT IN ('installed', 'activated')"
+            );
+
+            // 3. Synchronize ALL Internet & Hotspot/Voucher packages into FreeRADIUS SQL (radgroupreply + radgroupcheck)
+            if (class_exists('\\App\\Services\\ProfileSyncService')) {
+                (new \App\Services\ProfileSyncService($db))->syncAllPackages(null, false);
+            }
+        } catch (\Throwable $e) {
+            // Safe skip if partial schema
+        }
+
+        $exFlag = $db->queryOne("SELECT setting_key FROM settings WHERE setting_key = 'vizbill_real_telemetry_profiles_v1'");
+        if (!$exFlag) {
+            $db->insert('settings', [
+                'setting_key'   => 'vizbill_real_telemetry_profiles_v1',
+                'setting_value' => '1',
+                'setting_group' => 'system',
+                'updated_at'    => $now,
+            ]);
+        }
+    }
+
     private static function ensureCleanThemeMigrated(Database $db): void
     {
         $flag = $db->queryOne("SELECT setting_key FROM settings WHERE setting_key = 'vizbill_single_clean_theme_v1'");
@@ -1736,6 +1796,7 @@ class Schema
             ['2026_12_25_004_reseller_billing', 'Penagihan Reseller bills & installment payments tables'],
             ['2026_12_25_005_clean_professional_theme', 'Clean Professional light corporate default theme migration'],
             ['2026_12_26_006_modern_teal_template', 'Modern Teal gradient-sidebar SaaS executive template migration'],
+            ['2027_01_02_002_real_telemetry_and_profiles', 'Real RADIUS/RouterOS package profile sync & removal of synthetic online/optical telemetry'],
         ];
         foreach ($milestones as [$ver, $desc]) {
             $exists = $db->queryOne('SELECT id FROM schema_migrations WHERE version = :v', [':v' => $ver]);

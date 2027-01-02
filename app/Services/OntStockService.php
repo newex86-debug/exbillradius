@@ -659,7 +659,7 @@ class OntStockService
             'new_ont_serial'  => $newSerial,
             'new_ont_name'    => $newName,
             'new_mac_address' => $newMac,
-            'rx_power_dbm'    => $newRx ?? (float) ($cust['rx_power_dbm'] ?? -19.8),
+            'rx_power_dbm'    => $newRx ?? ($cust['rx_power_dbm'] !== null ? (float) $cust['rx_power_dbm'] : null),
             'new_stock_id'    => $newStockId,
             'ticket_resolved' => $ticketResolved,
         ];

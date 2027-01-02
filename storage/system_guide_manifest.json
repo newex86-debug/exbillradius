@@ -1,17 +1,37 @@
 {
-    "app_version": "12.61",
-    "schema_version": "2027_01_02_008_real_connections_only",
-    "generated_at": "2027-01-02 18:26:14",
-    "fingerprint": "21494c13e89f",
-    "latest_mtime": "2027-01-02 18:26:12",
-    "service_count": 25,
+    "app_version": "12.62",
+    "schema_version": "2027_01_02_009_real_profiles_no_sim",
+    "generated_at": "2027-01-02 18:45:33",
+    "fingerprint": "154eba963f51",
+    "latest_mtime": "2027-01-02 18:45:31",
+    "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.61",
-        "cashbook_audit": "v12.61"
+        "customer_billing": "v12.62",
+        "biller_ppob": "v12.62"
     },
     "commits": [
+        {
+            "hash": "2581c1c",
+            "version": "",
+            "date": "2027-01-02 18:26",
+            "title": "v12.61: Enterprise MikroTik RouterOS script generator (preflight, pools, profiles, proxy isolir 8097, watchdog scheduler, SNMPv3)",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Controllers/RadiusController.php",
+                "app/Services/MikroTikScriptService.php",
+                "app/Services/RadiusService.php",
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js"
+            ]
+        },
         {
             "hash": "6108c5b",
             "version": "",
@@ -290,26 +310,6 @@
                 "assets/js/views/customer_monitor.js",
                 "assets/js/views/customers.js",
                 "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "8ef981c",
-            "version": "",
-            "date": "2027-01-02 02:05",
-            "title": "v12.46: replace hero team cartoon with isometric SaaS billing Carbon & Orange illustration",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/img/exradius-hero-billing.jpg",
-                "assets/img/exradius-hero-team.jpg",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js"
             ]
         }
     ]

@@ -20,12 +20,7 @@ class BrandingService
     public function __construct(Database $db)
     {
         $this->db = $db;
-        $this->uploadAbsDir = $this->publicFile($this->uploadRelDir);
-    }
-
-    private function publicFile(string $path): string
-    {
-        return dirname(__DIR__, 2) . '/public/' . $path;
+        $this->uploadAbsDir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'branding';
     }
 
     public const THEMES = ['light'];
@@ -77,7 +72,7 @@ class BrandingService
         foreach (self::SLOTS as $key) {
             $val = trim((string) ($map[$key] ?? ''));
             if ($val !== '' && str_starts_with($val, $this->uploadRelDir . '/')) {
-                $abs = $this->publicFile($val);
+                $abs = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $val);
                 if (!is_file($abs)) {
                     $map[$key] = '';
                 }
@@ -112,7 +107,7 @@ class BrandingService
         if ($val === '' || !str_starts_with($val, $this->uploadRelDir . '/')) {
             return 'balanced';
         }
-        $abs = $this->publicFile($val);
+        $abs = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $val);
         if (!is_file($abs)) {
             return 'balanced';
         }
@@ -198,7 +193,7 @@ class BrandingService
         if ($relPath === '' || !str_starts_with($relPath, $this->uploadRelDir . '/')) {
             return '';
         }
-        $abs = $this->publicFile($relPath);
+        $abs = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relPath);
         return is_file($abs) ? (string) filemtime($abs) : '';
     }
 
@@ -363,7 +358,7 @@ class BrandingService
         if ($appRel === '') {
             throw new \RuntimeException('Logo Aplikasi belum diunggah. Unggah Logo Aplikasi terlebih dahulu.');
         }
-        $srcAbs = $this->publicFile($appRel);
+        $srcAbs = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $appRel);
         if (!is_file($srcAbs)) {
             throw new \RuntimeException('File Logo Aplikasi tidak ditemukan di server.');
         }
@@ -496,7 +491,7 @@ class BrandingService
         if (!empty($others)) {
             return;
         }
-        $abs = $this->publicFile($oldRel);
+        $abs = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $oldRel);
         if (is_file($abs)) {
             @unlink($abs);
         }

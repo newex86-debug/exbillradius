@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, canViewMoney, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=12.61';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, canViewMoney, state, renderMicroCards, getInitials, EXEC_ICONS, mountOdpRadarWidget, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=12.62';
 
 // =========================================================================
 // 3. MANAJEMEN PELANGGAN & CRM
@@ -288,12 +288,12 @@ async function customers(el, filters = null) {
               } else if (st === 'dedicated') {
                 netCell = `
                   <div class="mono" style="font-size:11.5px;color:var(--gold);font-weight:700;">🌐 ${esc(c.static_ip || 'Dynamic Pool')}</div>
-                  <div class="text-muted mono" style="font-size:11px;margin-top:2px;">${esc(c.odp_code || c.router_name || '-')} ${c.rx_power_dbm ? '• ' + Number(c.rx_power_dbm).toFixed(1) + ' dBm' : ''}</div>
+                  <div class="text-muted mono" style="font-size:11px;margin-top:2px;">${esc(c.odp_code || c.router_name || '-')} ${c.rx_power_dbm !== null && c.rx_power_dbm !== undefined && Number(c.rx_power_dbm) !== 0 ? '• ' + Number(c.rx_power_dbm).toFixed(1) + ' dBm' : ''}</div>
                 `;
               } else {
                 netCell = `
                   <div class="mono" style="font-size:12px;">${esc(c.odp_code || '-')} #${c.odp_port || '-'}</div>
-                  <div style="margin-top:3px;">${opticalBadge(c.rx_power_dbm)}</div>
+                  <div style="margin-top:3px;">${c.rx_power_dbm !== null && c.rx_power_dbm !== undefined && Number(c.rx_power_dbm) !== 0 ? opticalBadge(c.rx_power_dbm) : '<span class="badge badge-muted mono" style="font-size:10px;">Belum diukur</span>'}</div>
                 `;
               }
               return `
@@ -345,7 +345,7 @@ async function customers(el, filters = null) {
                       ? `📅 Aktif: ${esc(c.resume_date)}`
                       : (c.status === 'terminated'
                           ? `Arsip ${esc(String(c.terminated_at || '').slice(0, 10))}`
-                          : (Number(c.is_online) ? '🟢 Online ' + c.current_rx_mbps + 'M' : '⚪ Offline'))}
+                          : (Number(c.is_online) ? '🟢 Online' + (Number(c.current_rx_mbps) > 0 ? ' ' + c.current_rx_mbps + 'M' : '') : '⚪ Offline'))}
                   </div>
                 </td>
                 <td class="text-right" style="white-space:nowrap;">
@@ -442,7 +442,7 @@ async function openCustomerDrawer(id) {
           <div class="mono text-secondary">${esc(c.customer_code)} • PIN Portal: <b>${esc(c.portal_pin)}</b></div>
           <div style="margin-top:5px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             ${serviceModeBadge(st)} ${statusBadge(c.status)} ${Number(c.is_free) === 1 ? '<span class="badge badge-success">🎁 GRATIS</span>' : ''} ${!isHs ? opticalBadge(c.rx_power_dbm) : ''}
-            <span class="badge badge-info">${Number(c.is_online) ? 'Online ' + c.current_rx_mbps + ' Mbps' : 'Offline'}</span>
+            <span class="badge ${Number(c.is_online) ? 'badge-success' : 'badge-muted'}">${Number(c.is_online) ? 'Online' + (Number(c.current_rx_mbps) > 0 ? ' ' + c.current_rx_mbps + ' Mbps' : '') : 'Offline'}</span>
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -779,9 +779,9 @@ async function openCustomerModal(existing = null, opts = {}) {
           <div id="custPortRxWrap" class="form-group">
             <label class="form-label" style="display:flex;justify-content:space-between;align-items:center;">
               <span>Redaman Optik RX (dBm)</span>
-              <span id="custRxBadge">${opticalBadge(c.rx_power_dbm ?? -19.2)}</span>
+              <span id="custRxBadge">${opticalBadge(c.rx_power_dbm)}</span>
             </label>
-            <input id="custRxInput" class="input mono" type="number" step="any" name="rx_power_dbm" placeholder="-19.2" value="${c.rx_power_dbm ?? -19.2}">
+            <input id="custRxInput" class="input mono" type="number" step="any" name="rx_power_dbm" placeholder="OPM dBm (mis: -19.2)" value="${c.rx_power_dbm !== null && c.rx_power_dbm !== undefined && Number(c.rx_power_dbm) !== 0 ? c.rx_power_dbm : ''}">
           </div>
           <div class="form-group full" id="custOdpRadarWrap"></div>
           <div class="form-group full" id="custOdpMatrixWrap"></div>
@@ -1455,7 +1455,7 @@ async function openCustomerModal(existing = null, opts = {}) {
     });
   }
   if (elRxInp && elRxBadge) {
-    elRxInp.addEventListener('input', () => { elRxBadge.innerHTML = opticalBadge(elRxInp.value || -19.2); });
+    elRxInp.addEventListener('input', () => { elRxBadge.innerHTML = opticalBadge(elRxInp.value); });
   }
   elPkg.addEventListener('change', () => {
     currentPkgId = Number(elPkg.value || 0);

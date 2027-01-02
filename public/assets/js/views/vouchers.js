@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=12.61';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, isFinFilterOpen, renderFinFilterToggle, renderFinKpis, showProfileSyncResultModal } from './shared.js?v=12.62';
 
 // =========================================================================
 // 8. HOTSPOT & VOUCHER GENERATOR (SMART MIKHMON-CLASS ENGINE)
@@ -492,7 +492,10 @@ async function vouchers(el, overrideFilter = null) {
       ${_voucherTab === 'profiles' ? `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
           <div class="text-secondary" style="font-size:12.5px;">Kelola profil tarif, durasi sesi MikroTik, limit rate, shared user, margin mitra, visibilitas Portal Beli, &amp; aturan Kasbon.</div>
-          <button class="btn btn-primary btn-sm" onclick="Views.openVoucherProfileModal()">+ Tambah Profil Voucher Baru</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-emerald btn-sm" onclick="Views.syncVoucherProfileNetwork(0)">⚡ Sync Semua Profil ke MikroTik</button>
+            <button class="btn btn-primary btn-sm" onclick="Views.openVoucherProfileModal()">+ Tambah Profil Voucher Baru</button>
+          </div>
         </div>
         <div class="table-wrap">
           <table class="data-table">
@@ -538,6 +541,7 @@ async function vouchers(el, overrideFilter = null) {
                       <div style="margin-top:4px;font-size:11px;">${Number(pf.show_in_portal ?? 1) === 1 ? '<span style="color:var(--emerald);">✓ Tampil di /hotspot/beli</span>' : '<span class="text-muted">Tidak tampil di portal beli</span>'}</div>
                     </td>
                     <td class="text-right" style="white-space:nowrap;">
+                      <button class="btn btn-emerald btn-sm" onclick="Views.syncVoucherProfileNetwork(${pf.id})" title="Push profil ke FreeRADIUS & Hotspot User Profile MikroTik">⚡ Sync</button>
                       <button class="btn btn-primary btn-sm" onclick="Views.openVoucherModal(${pf.id})">⚡ Generate</button>
                       <button class="btn btn-ghost btn-sm" onclick="Views.openVoucherProfileModalById(${pf.id})">✎ Edit</button>
                       <button class="btn btn-danger btn-sm" onclick="Views.deletePackage(${pf.id}, '${escJs(pf.name)}')">🗑</button>
@@ -2472,6 +2476,24 @@ async function openVoucherModal(preselectPkgId = null, modeOrTariff = null) {
 }
 
 
+async function syncVoucherProfileNetwork(pkgId = 0) {
+  const isAll = Number(pkgId || 0) <= 0;
+  toast(isAll ? 'Menyinkronkan seluruh profil hotspot ke EXRadius & Router MikroTik...' : 'Menyinkronkan profil hotspot ke EXRadius & Router MikroTik...', 'info');
+  try {
+    const res = await api('voucher_profile_sync', {
+      method: 'POST',
+      body: isAll ? { sync_all: 1 } : { id: Number(pkgId) },
+    });
+    const d = res.data || {};
+    toast(res.message, 'success');
+    if (!isAll && d.mikrotik) {
+      showProfileSyncResultModal(d, 'Sync Real Profil Hotspot');
+    }
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
 export const exportsMap = {
   vouchers,
   free_vouchers,
@@ -2489,6 +2511,7 @@ export const exportsMap = {
   openVoucherModal,
   openVoucherProfileModal,
   openVoucherProfileModalById,
+  syncVoucherProfileNetwork,
   payKasbonBatch,
   switchVoucherTab,
   applyVoucherFilters,

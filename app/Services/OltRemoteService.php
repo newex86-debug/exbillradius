@@ -1093,7 +1093,7 @@ class OltRemoteService
             $ponNo = ($idx % $ponCount) + 1;
             $onuIdx = intdiv($idx, $ponCount) + 1;
             $isOn = (int) ($c['is_online'] ?? 0) === 1 && ($c['status'] ?? '') === 'active';
-            $rx = $c['rx_power_dbm'] !== null ? round((float) $c['rx_power_dbm'], 2) : -19.2;
+            $rx = ($c['rx_power_dbm'] !== null && $c['rx_power_dbm'] !== '') ? round((float) $c['rx_power_dbm'], 2) : null;
             $ports[$ponNo]['total_onu']++;
             if ($isOn) $ports[$ponNo]['online']++;
             else $ports[$ponNo]['los']++;
@@ -1112,7 +1112,7 @@ class OltRemoteService
                 'odp_port' => (int) ($c['odp_port'] ?? 0),
                 'rx_power_dbm' => $rx,
                 'status' => $isOn ? 'online' : 'los',
-                'is_weak' => $rx <= -27.0,
+                'is_weak' => $rx !== null && $rx <= -27.0,
             ];
         }
 

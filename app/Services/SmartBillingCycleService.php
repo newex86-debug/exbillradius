@@ -830,7 +830,9 @@ class SmartBillingCycleService
                 $this->billing->syncCustomerRadiusState((int) $dr['id'], 'active', 'Auto-Resume Cuti', true);
                 $this->db->update('customers', [
                     'status' => 'active',
-                    'is_online' => 1,
+                    'is_online' => 0,
+                    'current_rx_mbps' => 0,
+                    'current_tx_mbps' => 0,
                     'suspended_at' => null,
                     'resume_date' => null,
                     'suspend_reason' => '',

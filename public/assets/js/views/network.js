@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=12.61';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, copyCode } from './shared.js?v=12.62';
 
 // =========================================================================
 // 7. PETA JARINGAN FTTH (OLT / ODC / ODP)
@@ -622,7 +622,7 @@ function openOdpPortAssignModal(odpId, portNo, preselectCustId = null) {
         </div>
         <div class="form-group">
           <label class="form-label">Redaman Optik Rx (dBm)</label>
-          <input id="odpAssignRx" class="input mono" type="number" step="0.1" name="rx_power_dbm" value="${preCust?.rx_power_dbm ?? -19.5}">
+          <input id="odpAssignRx" class="input mono" type="number" step="0.1" name="rx_power_dbm" placeholder="-19.5" value="${preCust?.rx_power_dbm ?? ''}">
         </div>
       </div>
 

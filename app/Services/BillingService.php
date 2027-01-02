@@ -354,13 +354,11 @@ class BillingService
                     $this->db->update('customers', ['promise_to_pay_until' => $targetShield], 'id = :id', [':id' => $inv['customer_id']]);
                 }
                 if ($inv['customer_status'] === 'isolated') {
-                    $rx = round(max(6, ((float) ($inv['speed_down_mbps'] ?? 50)) * 0.55), 2);
-                    $tx = round(max(2, ((float) ($inv['speed_up_mbps'] ?? 20)) * 0.40), 2);
                     $this->db->update('customers', [
                         'status' => 'active',
-                        'is_online' => 1,
-                        'current_rx_mbps' => $rx,
-                        'current_tx_mbps' => $tx,
+                        'is_online' => 0,
+                        'current_rx_mbps' => 0,
+                        'current_tx_mbps' => 0,
                         'isolated_at' => null,
                     ], 'id = :id', [':id' => $inv['customer_id']]);
                     $autoReactivated = true;
@@ -371,8 +369,6 @@ class BillingService
                         'nas_ip'                 => (string) ($inv['nas_ip'] ?? ''),
                         'bonus_hotspot_enabled'  => !empty($inv['bonus_hotspot_enabled']),
                         'bonus_hotspot_username' => (string) ($inv['bonus_hotspot_username'] ?? ''),
-                        'rx'                     => $rx,
-                        'tx'                     => $tx,
                     ];
                 }
             } elseif ($sa === 'off') {
@@ -429,11 +425,6 @@ class BillingService
         }
         $cid = (int) $ctx['customer_id'];
         $radInfo = $this->syncCustomerRadiusState($cid, 'active', 'Lunas / Auto Un-Isolir', true);
-        $this->db->update('customers', [
-            'is_online'       => 1,
-            'current_rx_mbps' => $ctx['rx'],
-            'current_tx_mbps' => $ctx['tx'],
-        ], 'id = :id', [':id' => $cid]);
         $applied['mikrotik_sync'] = $radInfo['note'] ?? 'Status layanan & EXRadius diaktifkan kembali';
         return $applied;
     }
@@ -1269,13 +1260,11 @@ class BillingService
 
         $radInfo = $this->syncCustomerRadiusState($customerId, 'active', 'Aktivasi / Un-Isolir Layanan', true);
 
-        $rx = round(max(8, ((float) ($customer['speed_down_mbps'] ?? 50)) * 0.52), 2);
-        $tx = round(max(3, ((float) ($customer['speed_up_mbps'] ?? 20)) * 0.38), 2);
         $this->db->update('customers', [
             'status' => 'active',
-            'is_online' => 1,
-            'current_rx_mbps' => $rx,
-            'current_tx_mbps' => $tx,
+            'is_online' => 0,
+            'current_rx_mbps' => 0,
+            'current_tx_mbps' => 0,
             'isolated_at' => null,
         ], 'id = :id', [':id' => $customerId]);
 

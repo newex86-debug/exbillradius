@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, canViewMoney, state, copyCode } from './shared.js?v=12.61';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, navigate, canViewMoney, state, copyCode, showProfileSyncResultModal } from './shared.js?v=12.62';
 
 // =========================================================================
 // 4. PAKET INTERNET & LAYANAN (MODERN ISP PACKAGE CONFIGURATION ENGINE)
@@ -203,6 +203,7 @@ function renderPackagesView(el) {
       </div>
       <div class="toolbar-group">
         <input id="pkgSearchInput" class="input" style="width:210px;padding:7px 11px;font-size:12.5px;" placeholder="🔍 Cari nama / kode / profil..." value="${esc(_pkgSearch)}">
+        <button class="btn btn-emerald btn-sm" onclick="Views.syncPackageNetwork(0)" title="Sinkronkan seluruh profil ke FreeRADIUS SQL & Router MikroTik via API">⚡ Sync Semua ke MikroTik</button>
         <button class="btn btn-ghost btn-sm" onclick="Views.openVoucherProfileModal()">📄 + Profil Voucher</button>
         <button class="btn btn-primary btn-sm" onclick="Views.openPackageModal()">+ Buat Paket Baru</button>
       </div>
@@ -298,6 +299,7 @@ function renderPackagesView(el) {
                   </div>
                 </td>
                 <td class="text-right" style="white-space:nowrap;width:1%;">
+                  <button class="btn btn-emerald btn-xs" onclick="Views.syncPackageNetwork(${p.id})" title="Push profil ke FreeRADIUS & Router MikroTik">⚡ Sync</button>
                   <button class="btn btn-ghost btn-xs" onclick="Views.openPackageModalById(${p.id})">✎ Edit</button>
                   <button class="btn btn-ghost btn-xs" onclick="Views.duplicatePackageById(${p.id})" title="Duplikat Paket">📋</button>
                   <button class="btn btn-danger btn-xs" onclick="Views.deletePackage(${p.id})">Hapus</button>
@@ -783,10 +785,10 @@ function openPackageModal(existing = null, isDuplicate = false) {
         <div class="pkg-cfg-preview-col">
           <div class="pkg-preview-eyebrow">E. PREVIEW VISUAL</div>
           <div id="pkgLivePreviewCard" class="pkg-preview-card" style="border-top-color:${esc(initAccent)};"></div>
-          <div class="pkg-info-box" style="margin-top:2px;">
-            <span style="font-size:14px;">🛡️</span>
-            <span id="pkgRadiusSummaryText" style="font-size:11px;">Sinkronisasi otomatis ke EXRadius <b>radgroupcheck</b> &amp; <b>radgroupreply</b> saat disimpan.</span>
-          </div>
+          <label class="pkg-info-box" style="margin-top:2px;cursor:pointer;display:flex;align-items:flex-start;gap:8px;">
+            <input type="checkbox" id="pkgSyncRoutersChk" checked style="margin-top:2px;accent-color:var(--emerald);">
+            <span id="pkgRadiusSummaryText" style="font-size:11px;">Sinkronisasi real ke <b>FreeRADIUS SQL</b> (<code>radgroupcheck</code>/<code>radgroupreply</code>) &amp; push profil ke <b>Router MikroTik API</b> saat disimpan.</span>
+          </label>
         </div>
       </div>
 
@@ -1396,6 +1398,7 @@ function openPackageModal(existing = null, isDuplicate = false) {
     body.show_in_portal = elShowPortal.checked ? 1 : 0;
     body.use_custom_profile = chkCustomProf.checked ? 1 : 0;
     body.use_address_list = chkAddrList.checked ? 1 : 0;
+    body.sync_routers = document.getElementById('pkgSyncRoutersChk')?.checked ? 1 : 0;
     if (!chkCustomProf.checked) body.mikrotik_profile = '';
     if (!chkAddrList.checked) body.address_list = '';
     if (Number(body.speed_up_mbps || 0) <= 0) body.speed_up_mbps = Math.max(1, speedDown || 1);
@@ -1419,6 +1422,25 @@ function openPackageModal(existing = null, isDuplicate = false) {
   });
 }
 
+async function syncPackageNetwork(pkgId = 0) {
+  const isAll = Number(pkgId || 0) <= 0;
+  toast(isAll ? 'Menyinkronkan seluruh profil paket & hotspot ke EXRadius & MikroTik...' : 'Menyinkronkan profil ke EXRadius & MikroTik...', 'info');
+  try {
+    const res = await api('package_sync_network', {
+      method: 'POST',
+      body: isAll ? { sync_all: 1 } : { id: Number(pkgId) },
+    });
+    const d = res.data || {};
+    toast(res.message, 'success');
+    if (!isAll && d.mikrotik) {
+      showProfileSyncResultModal(d, 'Hasil Sync Real Profil Paket');
+    }
+    if (state.route === 'packages') navigate('packages');
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
 async function deletePackage(id, labelOverride = null) {
   const found = (state.cache.packages || []).find(x => Number(x.id) === Number(id));
   const label = labelOverride ? `"${labelOverride}"` : (found ? `"${found.name}" (${found.code})` : `ID #${id}`);
@@ -1437,5 +1459,6 @@ export const exportsMap = {
   duplicatePackageById,
   setPackageFilter,
   applyPackageTemplate,
+  syncPackageNetwork,
   deletePackage,
 };

@@ -508,7 +508,10 @@ window.App = (() => {
   }
 
   function opticalBadge(dbm) {
-    const v = Number(dbm || -20);
+    if (dbm === null || dbm === undefined || dbm === '' || Number(dbm) === 0 || Number.isNaN(Number(dbm))) {
+      return '<span class="badge badge-muted mono">Belum diukur</span>';
+    }
+    const v = Number(dbm);
     if (v <= -26) return `<span class="badge badge-danger mono">${v.toFixed(1)} dBm</span>`;
     if (v <= -24) return `<span class="badge badge-warning mono">${v.toFixed(1)} dBm</span>`;
     return `<span class="badge badge-success mono">${v.toFixed(1)} dBm</span>`;

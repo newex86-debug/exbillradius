@@ -10,6 +10,7 @@ return static function (Router $router): void {
     $router->authRoute('vouchers', fn (Container $c, array $actor, ?int $popScope) => $c->get('opsCtrl')->listVouchers($popScope));
     $router->authRoute('vouchers_generate', fn (Container $c, array $actor) => $c->get('opsCtrl')->generateVouchers($actor));
     $router->authRoute('voucher_profile_save', fn (Container $c, array $actor) => $c->get('custCtrl')->savePackage($actor));
+    $router->authRoute('voucher_profile_sync', fn (Container $c, array $actor, ?int $popScope) => $c->get('custCtrl')->syncPackageNetwork($actor, $popScope));
     $router->authRoute('voucher_kasbon_pay', fn (Container $c, array $actor) => $c->get('opsCtrl')->payKasbonBatch($actor));
     $router->authRoute('voucher_mark_sold', fn (Container $c, array $actor) => $c->get('opsCtrl')->markVoucherSold($actor));
     $router->authRoute('voucher_batch_delete', fn (Container $c, array $actor) => $c->get('opsCtrl')->deleteVoucherBatch($actor));

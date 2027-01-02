@@ -225,7 +225,7 @@ class CustomerMonitorService
                 $liveState = 'suspended';
             } elseif ($rawSt === 'isolated') {
                 $liveState = 'isolated';
-            } elseif ($hasLiveAcct || (int) ($c['is_online'] ?? 0) === 1) {
+            } elseif ($hasLiveAcct || ($stype === 'static' && (int) ($c['is_online'] ?? 0) === 1)) {
                 $liveState = 'online';
             } else {
                 $liveState = 'offline';

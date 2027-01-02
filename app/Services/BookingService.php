@@ -904,21 +904,19 @@ class BookingService
             $rawMacIn = array_key_exists('mac_address', $in) ? (string) $in['mac_address'] : (string) ($b['mac_address'] ?? '');
             $macClean = $macEnabled ? self::normalizeMac($rawMacIn) : '';
 
-            // Validate optical RX power (Member/Hotspot via cable/ODP also measures RX if provided/FO)
+            // Validate optical RX power only when supplied or previously measured (no fabricated fallback)
             $hasRxInput = isset($in['rx_power_dbm']) && $in['rx_power_dbm'] !== '';
-            $rxPower = $hasRxInput
-                ? (float) $in['rx_power_dbm']
-                : (float) ($b['rx_power_dbm'] ?? -19.2);
-            $usesOpticalOdp = !$isHotspot || !empty($in['odp_id']) || !empty($b['odp_id']) || $hasRxInput;
-            if ($usesOpticalOdp) {
+            $existingRx = (isset($b['rx_power_dbm']) && $b['rx_power_dbm'] !== '' && $b['rx_power_dbm'] !== null && (float) $b['rx_power_dbm'] !== 0.0)
+                ? (float) $b['rx_power_dbm']
+                : null;
+            $rxPower = $hasRxInput ? (float) $in['rx_power_dbm'] : $existingRx;
+            if ($rxPower !== null) {
                 if ($rxPower > -5.0 || $rxPower < -42.0) {
                     throw new \InvalidArgumentException("Nilai redaman optik ({$rxPower} dBm) tidak wajar. Rentang normal GPON/EPON adalah -8 dBm s/d -35 dBm.");
                 }
                 if ($rxPower <= -25.0) {
                     $warnings[] = "Peringatan redaman optik lemah ({$rxPower} dBm). Disarankan cek ulang konektor/splicing sebelum aktivasi.";
                 }
-            } else {
-                $rxPower = 0.0;
             }
 
             // Preserve existing credentials/static_ip if already stored (provisioning is handled at Activation stage)
@@ -1582,7 +1580,9 @@ class BookingService
             ? ($b['ont_serial'] ?: ($this->resolveOntSnPrefix($ontName) . strtoupper(substr(md5($b['full_name'] . microtime(true)), 0, 7))))
             : '';
         $macAddr = $macEnabled ? (string) ($b['mac_address'] ?? '') : '';
-        $rxPower = (float) ($b['rx_power_dbm'] ?? -19.2);
+        $rxPower = (isset($b['rx_power_dbm']) && $b['rx_power_dbm'] !== '' && $b['rx_power_dbm'] !== null && (float) $b['rx_power_dbm'] < -1.0)
+            ? (float) $b['rx_power_dbm']
+            : null;
 
         // Compute first invoice before transaction (Biaya PSB billed to customer; Fee Booking & Fee Instalasi go to Employee Payroll!)
         $feeOverrides = [];
@@ -1690,7 +1690,7 @@ class BookingService
         $firstDueDate = (string) ($calc['computed_first_due_date'] ?? date('Y-m-d', strtotime('+7 days')));
 
         $initialCustStatus = $mode === 'wait_payment' ? 'isolated' : 'active';
-        $isOnline = $initialCustStatus === 'active' ? 1 : 0;
+        $isOnline = 0; // Real session state comes from FreeRADIUS radacct / live RouterOS API only
 
         $customerId = null;
         $custCode = null;
@@ -1721,8 +1721,8 @@ class BookingService
                 $custCode = 'VB-' . date('Y') . '-' . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
             }
 
-            $rxMbps = $isOnline ? round(max(4.0, ((float) ($b['speed_down_mbps'] ?? 30)) * 0.45), 2) : 0.0;
-            $txMbps = $isOnline ? round(max(1.5, ((float) ($b['speed_up_mbps'] ?? 15)) * 0.35), 2) : 0.0;
+            $rxMbps = 0.0;
+            $txMbps = 0.0;
 
             $customerId = $this->db->insert('customers', [
                 'customer_code' => $custCode,

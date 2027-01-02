@@ -90,7 +90,7 @@ class CustomerController
             $params[':fcat'] = $freeCategory;
         }
         if ($onlineOnly === '1') {
-            $where[] = "c.is_online = 1 AND c.status = 'active'";
+            $where[] = "c.status = 'active' AND (EXISTS (SELECT 1 FROM radacct ra WHERE LOWER(ra.username) = LOWER(c.pppoe_username) AND ra.acctstoptime IS NULL) OR (COALESCE(c.bonus_hotspot_enabled, 0) = 1 AND c.bonus_hotspot_username != '' AND EXISTS (SELECT 1 FROM radacct rb WHERE LOWER(rb.username) = LOWER(c.bonus_hotspot_username) AND rb.acctstoptime IS NULL)))";
         }
         $curYm = date('Y-m');
         $monthStart = date('Y-m-01');
@@ -113,6 +113,10 @@ class CustomerController
                        r.name AS router_name,
                        o.code AS odp_code, o.name AS odp_name,
                        pop.code AS pop_code, pop.name AS pop_name,
+                       (CASE WHEN c.status = 'active' AND (
+                           EXISTS (SELECT 1 FROM radacct ra WHERE LOWER(ra.username) = LOWER(c.pppoe_username) AND ra.acctstoptime IS NULL)
+                           OR (COALESCE(c.bonus_hotspot_enabled, 0) = 1 AND c.bonus_hotspot_username != '' AND EXISTS (SELECT 1 FROM radacct rb WHERE LOWER(rb.username) = LOWER(c.bonus_hotspot_username) AND rb.acctstoptime IS NULL))
+                       ) THEN 1 ELSE 0 END) AS real_is_online,
                        (SELECT COALESCE(SUM(total_amount - paid_amount), 0) FROM invoices i WHERE i.customer_id = c.id AND i.status IN ('unpaid','overdue','partial')) AS unpaid_balance,
                        (SELECT COALESCE(SUM(total_amount - paid_amount), 0) FROM invoices i WHERE i.customer_id = c.id AND i.status = 'overdue' AND (i.billing_period < :cur_ym_row OR (COALESCE(i.billing_period, '') = '' AND i.due_date < :cur_ms_row))) AS overdue_prev_balance,
                        (SELECT COALESCE(SUM(total_amount - paid_amount), 0) FROM invoices i WHERE i.customer_id = c.id AND i.status = 'overdue' AND NOT (i.billing_period < :cur_ym_row OR (COALESCE(i.billing_period, '') = '' AND i.due_date < :cur_ms_row))) AS overdue_curr_balance
@@ -127,6 +131,12 @@ class CustomerController
         $rows = $this->db->query($sql, $params);
         $canMoney = $this->auth->canViewMoney();
         foreach ($rows as &$cr) {
+            $realOnline = (int) ($cr['real_is_online'] ?? 0) === 1;
+            $cr['is_online'] = $realOnline ? 1 : 0;
+            if (!$realOnline) {
+                $cr['current_rx_mbps'] = 0.0;
+                $cr['current_tx_mbps'] = 0.0;
+            }
             $cr['has_unpaid'] = (float) ($cr['unpaid_balance'] ?? 0) > 0;
             $cr['has_overdue_prev'] = (float) ($cr['overdue_prev_balance'] ?? 0) > 0;
             $cr['has_overdue_curr'] = (float) ($cr['overdue_curr_balance'] ?? 0) > 0;
@@ -153,7 +163,7 @@ class CustomerController
                     SUM(CASE WHEN c.service_type = 'dedicated' THEN 1 ELSE 0 END) AS dedicated_cnt,
                     SUM(CASE WHEN COALESCE(c.is_free, 0) = 1 AND c.status != 'terminated' THEN 1 ELSE 0 END) AS free_cnt,
                     SUM(CASE WHEN c.status = 'active' THEN 1 ELSE 0 END) AS active_cnt,
-                    SUM(CASE WHEN c.is_online = 1 AND c.status = 'active' THEN 1 ELSE 0 END) AS online_cnt,
+                    SUM(CASE WHEN c.status = 'active' AND (EXISTS (SELECT 1 FROM radacct ra WHERE LOWER(ra.username) = LOWER(c.pppoe_username) AND ra.acctstoptime IS NULL) OR (COALESCE(c.bonus_hotspot_enabled, 0) = 1 AND c.bonus_hotspot_username != '' AND EXISTS (SELECT 1 FROM radacct rb WHERE LOWER(rb.username) = LOWER(c.bonus_hotspot_username) AND rb.acctstoptime IS NULL))) THEN 1 ELSE 0 END) AS online_cnt,
                     SUM(CASE WHEN c.status = 'isolated' THEN 1 ELSE 0 END) AS isolated_cnt,
                     SUM(CASE WHEN c.status = 'suspended' THEN 1 ELSE 0 END) AS suspended_cnt,
                     SUM(CASE WHEN c.status = 'terminated' THEN 1 ELSE 0 END) AS terminated_cnt,
@@ -170,7 +180,7 @@ class CustomerController
 
         $freeSummary = $this->db->queryOne(
             "SELECT COUNT(*) AS total_free,
-                    SUM(CASE WHEN c.is_online = 1 AND c.status = 'active' THEN 1 ELSE 0 END) AS online_free,
+                    SUM(CASE WHEN c.status = 'active' AND (EXISTS (SELECT 1 FROM radacct ra WHERE LOWER(ra.username) = LOWER(c.pppoe_username) AND ra.acctstoptime IS NULL) OR (COALESCE(c.bonus_hotspot_enabled, 0) = 1 AND c.bonus_hotspot_username != '' AND EXISTS (SELECT 1 FROM radacct rb WHERE LOWER(rb.username) = LOWER(c.bonus_hotspot_username) AND rb.acctstoptime IS NULL))) THEN 1 ELSE 0 END) AS online_free,
                     SUM(CASE WHEN c.free_until IS NULL OR c.free_until = '' THEN 1 ELSE 0 END) AS permanent_free,
                     SUM(CASE WHEN c.free_until IS NOT NULL AND c.free_until != '' THEN 1 ELSE 0 END) AS temporary_free,
                     COALESCE(SUM(CASE WHEN c.status != 'terminated' THEN p.price ELSE 0 END), 0) AS monthly_subsidy_value
@@ -639,7 +649,7 @@ class CustomerController
             'ont_serial_enabled' => $ontSnEnabled,
             'mac_address' => $macClean,
             'mac_address_enabled' => $macEnabled,
-            'rx_power_dbm' => isset($in['rx_power_dbm']) && $in['rx_power_dbm'] !== '' ? (float) $in['rx_power_dbm'] : ($odpId ? -19.2 : 0.0),
+            'rx_power_dbm' => isset($in['rx_power_dbm']) && $in['rx_power_dbm'] !== '' ? (float) $in['rx_power_dbm'] : ($id ? ($existing['rx_power_dbm'] ?? null) : null),
             'billing_day' => max(1, min(31, (int) ($in['billing_day'] ?? ($existing['billing_day'] ?? 10)))),
             'invoice_issue_day' => $issueDayVal,
             'billing_cycle_type' => $cycleTypeVal,
@@ -682,6 +692,11 @@ class CustomerController
                 if ($odpId) {
                     $this->db->execute('UPDATE odp_nodes SET used_ports = used_ports + 1 WHERE id = :oid AND used_ports < total_ports', [':oid' => $odpId]);
                 }
+            }
+            try {
+                $this->billing->syncCustomerRadiusState($id, (string) ($data['status'] ?? 'active'), 'Update data pelanggan', true);
+            } catch (\Throwable $e) {
+                // Keep saved customer even if CoA router unreachable
             }
             $this->auth->audit((int) $actor['id'], $actor['full_name'], 'CUSTOMER_UPDATE', "Update pelanggan {$fullName} [Mode: {$modeLabel}] ({$reqUsername})", 'customer', $id);
             Response::ok(['id' => $id, 'service_type' => $serviceType, 'username' => $reqUsername], "Data pelanggan [{$modeLabel}] berhasil diperbarui.");
@@ -849,7 +864,9 @@ class CustomerController
         // Reactivate from suspended (Selesai Cuti) or terminated (Daftar Ulang)
         $this->db->update('customers', [
             'status' => 'active',
-            'is_online' => 1,
+            'is_online' => 0,
+            'current_rx_mbps' => 0,
+            'current_tx_mbps' => 0,
             'isolated_at' => null,
             'suspended_at' => null,
             'resume_date' => null,
@@ -1263,17 +1280,84 @@ class CustomerController
         ];
 
         $rateLimit = BandwidthHelper::buildRateLimitString($data);
+        $oldGroupName = $existing ? \App\Services\ProfileSyncService::resolveGroupName($existing) : null;
+        $pushRouters = !array_key_exists('sync_routers', $in) || !empty($in['sync_routers']);
+        $profSync = new \App\Services\ProfileSyncService($this->db);
 
         if ($id) {
             $this->db->update('packages', $data, 'id = :id', [':id' => $id]);
-            $this->auth->audit((int) $actor['id'], $actor['full_name'], 'PACKAGE_UPDATE', "Update paket {$name} ({$code}) • Rate: {$rateLimit}", 'package', $id);
-            Response::ok(['id' => $id, 'mikrotik_rate_limit' => $rateLimit], "Paket '{$name}' berhasil diperbarui ({$rateLimit}).");
+            $savedPkg = $this->db->queryOne('SELECT * FROM packages WHERE id = :id', [':id' => $id]) ?: ($data + ['id' => $id]);
+            $syncReport = $profSync->syncPackageReal($savedPkg, null, null, $oldGroupName, $pushRouters);
+            $rSynced = (int) ($syncReport['mikrotik']['synced_count'] ?? 0);
+            $rTotal = (int) ($syncReport['mikrotik']['routers_total'] ?? 0);
+            $rNote = $pushRouters && $rTotal > 0 ? " & {$rSynced}/{$rTotal} Router MikroTik" : '';
+            $this->auth->audit((int) $actor['id'], $actor['full_name'], 'PACKAGE_UPDATE', "Update paket {$name} ({$code}) • Rate: {$rateLimit} • Sync EXRadius{$rNote}", 'package', $id);
+            Response::ok([
+                'id' => $id,
+                'mikrotik_rate_limit' => $rateLimit,
+                'groupname' => $syncReport['radius']['groupname'] ?? $profile,
+                'radius' => $syncReport['radius'],
+                'mikrotik' => $syncReport['mikrotik'],
+            ], "Paket '{$name}' diperbarui & tersinkron ke EXRadius SQL{$rNote} ({$rateLimit}).");
         }
 
         $data['created_at'] = date('Y-m-d H:i:s');
         $newId = $this->db->insert('packages', $data);
-        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'PACKAGE_CREATE', "Paket baru {$name} ({$code}) • Rate: {$rateLimit}", 'package', $newId);
-        Response::ok(['id' => $newId, 'mikrotik_rate_limit' => $rateLimit], "Paket baru '{$name}' berhasil ditambahkan ({$rateLimit}).");
+        $savedPkg = $this->db->queryOne('SELECT * FROM packages WHERE id = :id', [':id' => $newId]) ?: ($data + ['id' => $newId]);
+        $syncReport = $profSync->syncPackageReal($savedPkg, null, null, null, $pushRouters);
+        $rSynced = (int) ($syncReport['mikrotik']['synced_count'] ?? 0);
+        $rTotal = (int) ($syncReport['mikrotik']['routers_total'] ?? 0);
+        $rNote = $pushRouters && $rTotal > 0 ? " & {$rSynced}/{$rTotal} Router MikroTik" : '';
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'PACKAGE_CREATE', "Paket baru {$name} ({$code}) • Rate: {$rateLimit} • Sync EXRadius{$rNote}", 'package', $newId);
+        Response::ok([
+            'id' => $newId,
+            'mikrotik_rate_limit' => $rateLimit,
+            'groupname' => $syncReport['radius']['groupname'] ?? $profile,
+            'radius' => $syncReport['radius'],
+            'mikrotik' => $syncReport['mikrotik'],
+        ], "Paket baru '{$name}' ditambahkan & tersinkron ke EXRadius SQL{$rNote} ({$rateLimit}).");
+    }
+
+    public function syncPackageNetwork(array $actor, ?int $popScope = null): never
+    {
+        $in = Response::input();
+        $id = (int) ($in['id'] ?? ($in['package_id'] ?? ($_GET['id'] ?? 0)));
+        $routerId = !empty($in['router_id']) ? (int) $in['router_id'] : null;
+        $profSync = new \App\Services\ProfileSyncService($this->db);
+
+        if ($id > 0) {
+            $pkg = $this->db->queryOne('SELECT * FROM packages WHERE id = :id', [':id' => $id]);
+            if (!$pkg) {
+                Response::error('Paket / Profil tidak ditemukan.', 404);
+            }
+            $res = $profSync->syncPackageReal($pkg, $popScope, $routerId, null, true);
+            $rSynced = (int) ($res['mikrotik']['synced_count'] ?? 0);
+            $rFail = (int) ($res['mikrotik']['failed_count'] ?? 0);
+            $rTot = (int) ($res['mikrotik']['routers_total'] ?? 0);
+            $this->auth->audit(
+                (int) $actor['id'],
+                $actor['full_name'],
+                'PACKAGE_REAL_SYNC',
+                "Sync real profil {$pkg['name']} ({$res['radius']['groupname']}) → EXRadius SQL & {$rSynced}/{$rTot} MikroTik (Gagal: {$rFail})",
+                'package',
+                $id
+            );
+            $msg = "Profil '{$pkg['name']}' disinkronkan ke EXRadius SQL"
+                . ($rTot > 0 ? " & {$rSynced}/{$rTot} router MikroTik" . ($rFail > 0 ? " ({$rFail} gagal/unreachable)" : '') : ' (belum ada router aktif)')
+                . '.';
+            Response::ok($res, $msg);
+        }
+
+        $res = $profSync->syncAllPackages($popScope, true);
+        $this->auth->audit(
+            (int) $actor['id'],
+            $actor['full_name'],
+            'PACKAGE_REAL_SYNC_ALL',
+            "Sync massal {$res['packages_count']} profil paket ke EXRadius SQL & {$res['router_profiles_synced']} profil router MikroTik",
+            'package',
+            0
+        );
+        Response::ok($res, "{$res['packages_count']} profil paket & hotspot berhasil disinkronkan ke EXRadius SQL & {$res['router_profiles_synced']} profil router MikroTik.");
     }
 
     public function deletePackage(int $id, array $actor): never
@@ -1290,9 +1374,10 @@ class CustomerController
         if ($usedInv > 0) {
             Response::error("Paket '{$pkg['name']}' memiliki {$usedInv} riwayat invoice. Ubah statusnya menjadi Nonaktif agar histori keuangan tetap utuh.", 400);
         }
+        (new \App\Services\ProfileSyncService($this->db))->removePackageFromRadius($pkg);
         $this->db->execute('DELETE FROM packages WHERE id = :id', [':id' => $id]);
-        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'PACKAGE_DELETE', "Menghapus paket {$pkg['name']} ({$pkg['code']})", 'package', $id);
-        Response::ok(null, "Paket '{$pkg['name']}' berhasil dihapus.");
+        $this->auth->audit((int) $actor['id'], $actor['full_name'], 'PACKAGE_DELETE', "Menghapus paket {$pkg['name']} ({$pkg['code']}) & grup EXRadius", 'package', $id);
+        Response::ok(null, "Paket '{$pkg['name']}' & grup EXRadius berhasil dihapus.");
     }
 
     // ================= CUSTOMER ONLINE / OFFLINE MONITOR (PPPoE & HOTSPOT) =================

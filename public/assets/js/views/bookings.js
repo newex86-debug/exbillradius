@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, canViewMoney, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=12.61';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, canViewMoney, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=12.62';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
@@ -1586,10 +1586,10 @@ async function openBookingCompleteModal(id) {
             ${(() => {
               const hasRx = Number(b.rx_power_dbm || 0) < 0;
               const needOptical = !isHotspot || Boolean(b.odp_id);
-              const rxVal = hasRx ? b.rx_power_dbm : (needOptical ? -19.2 : '');
+              const rxVal = hasRx ? b.rx_power_dbm : '';
               return `
-                <label class="form-label">Redaman Optik RX (dBm) ${needOptical ? '*' : '<span class="text-muted">(Opsional)</span>'} <span id="cmpOptBadge">${rxVal !== '' ? opticalBadge(rxVal) : '<span class="badge badge-muted">Non-Optik</span>'}</span></label>
-                <input class="input mono" type="number" step="any" min="-40" max="-6" id="cmpRxPower" name="rx_power_dbm" value="${rxVal}" placeholder="${needOptical ? '-19.2' : 'Kosongkan jika LAN/AP'}" ${needOptical ? 'required' : ''}>
+                <label class="form-label">Redaman Optik RX (dBm) <span class="text-muted">(Hasil Ukur OPM / Opsional)</span> <span id="cmpOptBadge">${rxVal !== '' ? opticalBadge(rxVal) : '<span class="badge badge-muted">Belum Diukur</span>'}</span></label>
+                <input class="input mono" type="number" step="any" min="-40" max="-6" id="cmpRxPower" name="rx_power_dbm" value="${rxVal}" placeholder="${needOptical ? 'Ukur OPM dBm (mis: -19.2)' : 'Kosongkan jika LAN/AP'}">
               `;
             })()}
           </div>
@@ -1846,11 +1846,8 @@ async function openBookingCompleteModal(id) {
     const sel = document.getElementById('cmpOdpSel');
     if (!wrap || !sel) return;
     if (rxInput && isHotspot) {
-      const hasOdp = Boolean(sel.value);
-      rxInput.required = hasOdp;
-      if (hasOdp && rxInput.value === '') rxInput.value = '-19.2';
       const bEl = document.getElementById('cmpOptBadge');
-      if (bEl) bEl.innerHTML = rxInput.value !== '' ? opticalBadge(rxInput.value) : '<span class="badge badge-muted">Non-Optik</span>';
+      if (bEl) bEl.innerHTML = rxInput.value !== '' ? opticalBadge(rxInput.value) : '<span class="badge badge-muted">Belum Diukur</span>';
     }
     const prePort = Number(sel.value) === Number(b.odp_id || 0) ? Number(b.odp_port || 0) : 0;
     wrap.innerHTML = await renderOdpPortPickerHtml(sel.value, b.id, prePort, sel);
