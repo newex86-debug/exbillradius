@@ -626,13 +626,31 @@ final class MikroTikScriptService
         foreach (['EXRADIUS', 'EXRADIUS-Short', 'EXRADIUS-Long'] as $pName) {
             $units[] = ":if ([:len [/ppp profile find name=\"{$pName}\"]] = 0) do={ /ppp profile add name=\"{$pName}\" insert-queue-before=first local-address=10.200.192.1 remote-address=\"EXRADIUSPOOL\" only-one=default } else={ /ppp profile set [/ppp profile find name=\"{$pName}\"] insert-queue-before=first local-address=10.200.192.1 remote-address=\"EXRADIUSPOOL\" only-one=default };";
         }
+        $hasCustomPool = false;
+        foreach ($pppPkgRows as [$pkgTmp]) {
+            $puTmp = trim((string) ($pkgTmp['ip_pool'] ?? '')) ?: 'EXRADIUSPOOL';
+            if ($puTmp !== 'EXRADIUSPOOL' && $puTmp !== $isolirPoolName) {
+                $hasCustomPool = true;
+                break;
+            }
+        }
+        if ($hasCustomPool) {
+            $units[] = ':local exPoolPkg "EXRADIUSPOOL";';
+        }
         foreach ($pppPkgRows as [$pkg, $grp, $rate, $shared, $addrList]) {
             $poolUse = trim((string) ($pkg['ip_pool'] ?? '')) ?: 'EXRADIUSPOOL';
             $onlyOne = $shared <= 1 ? 'yes' : 'no';
             $cmt = mb_substr('EXRadius: ' . (string) ($pkg['name'] ?? $grp), 0, 80);
-            $attr = 'insert-queue-before=first remote-address=' . $this->literal($poolUse) . ' only-one=' . $onlyOne . ' comment=' . $this->literal($cmt);
-            if ($poolUse === 'EXRADIUSPOOL') {
-                $attr .= ' local-address=10.200.192.1';
+            $litGrp = $this->literal($grp);
+            if ($poolUse === 'EXRADIUSPOOL' || $poolUse === $isolirPoolName) {
+                $attr = 'insert-queue-before=first remote-address=' . $this->literal($poolUse) . ' only-one=' . $onlyOne . ' comment=' . $this->literal($cmt);
+                if ($poolUse === 'EXRADIUSPOOL') {
+                    $attr .= ' local-address=10.200.192.1';
+                }
+            } else {
+                $litPoolUse = $this->literal($poolUse);
+                $units[] = ":if ([:len [/ip pool find name={$litPoolUse}]] > 0) do={ :set exPoolPkg {$litPoolUse} } else={ :set exPoolPkg \"EXRADIUSPOOL\" };";
+                $attr = 'insert-queue-before=first local-address=10.200.192.1 remote-address=$exPoolPkg only-one=' . $onlyOne . ' comment=' . $this->literal($cmt);
             }
             if ($rate !== '') {
                 $attr .= ' rate-limit=' . $this->literal($rate);
@@ -640,7 +658,6 @@ final class MikroTikScriptService
             if ($addrList !== '') {
                 $attr .= ' address-list=' . $this->literal($addrList);
             }
-            $litGrp = $this->literal($grp);
             $units[] = ":if ([:len [/ppp profile find name={$litGrp}]] = 0) do={ /ppp profile add name={$litGrp} {$attr} } else={ /ppp profile set [find name={$litGrp}] {$attr} };";
         }
         $units[] = ':if ([:len [/ppp profile find name="ISOLIR-EXPIRED"]] = 0) do={ /ppp profile add name="ISOLIR-EXPIRED" insert-queue-before=first local-address=10.201.0.1 remote-address=' . $this->literal($isolirPoolName) . ' address-list="EXRADIUSISOLIR" rate-limit=' . $this->literal($isolirRate) . ' only-one=default comment="Auto-Isolir EXRadius" } else={ /ppp profile set [/ppp profile find name="ISOLIR-EXPIRED"] insert-queue-before=first local-address=10.201.0.1 remote-address=' . $this->literal($isolirPoolName) . ' address-list="EXRADIUSISOLIR" rate-limit=' . $this->literal($isolirRate) . ' only-one=default comment="Auto-Isolir EXRadius" };';

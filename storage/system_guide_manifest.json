@@ -1,19 +1,38 @@
 {
-    "app_version": "12.68",
+    "app_version": "12.69",
     "schema_version": "2027_01_02_009_real_profiles_no_sim",
-    "generated_at": "2027-01-02 19:46:35",
-    "fingerprint": "1cd59a76f7f6",
-    "latest_mtime": "2027-01-02 19:46:32",
+    "generated_at": "2027-01-02 19:49:02",
+    "fingerprint": "c62dc9be4f1c",
+    "latest_mtime": "2027-01-02 19:48:59",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.68",
-        "biller_ppob": "v12.68",
-        "cashbook_audit": "v12.68",
-        "system_core": "v12.68"
+        "customer_billing": "v12.69",
+        "biller_ppob": "v12.69",
+        "cashbook_audit": "v12.69"
     },
     "commits": [
+        {
+            "hash": "b7439c2",
+            "version": "",
+            "date": "2027-01-02 19:46",
+            "title": "v12.68: enhance isolir Filter/NAT bypass & sync active PPPoE/Hotspot package profiles into scripts",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Services/MikroTikScriptService.php",
+                "app/Services/RadiusService.php",
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js"
+            ]
+        },
         {
             "hash": "6c4d04b",
             "version": "",
@@ -284,26 +303,6 @@
                 "assets/js/app.js",
                 "assets/js/views.js",
                 "assets/js/views/biller_master.js"
-            ]
-        },
-        {
-            "hash": "157dae3",
-            "version": "",
-            "date": "2027-01-02 09:25",
-            "title": "v12.54: refine entire landing website for cleaner editorial hierarchy and spacing",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
             ]
         }
     ]
