@@ -1,4 +1,4 @@
-import { api, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=12.70';
+import { api, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=12.71';
 
 // =========================================================================
 // EXRADIUS & MIKROTIK MANAGEMENT SUITE (NAS, SCRIPT, ROUTERS, ONLINE, LOGS)
@@ -81,6 +81,7 @@ let _logsCache = [];
 function stopRadiusTimers() {
   if (_onlineTimer) { clearInterval(_onlineTimer); _onlineTimer = null; }
   if (_logsTimer) { clearInterval(_logsTimer); _logsTimer = null; }
+  if (_vpnCredPollTimer) { clearTimeout(_vpnCredPollTimer); _vpnCredPollTimer = null; }
 }
 
 function fmtBytes(bytes) {
@@ -426,6 +427,7 @@ async function radius(el, opts = {}) {
     const tb = document.getElementById('nasListTbody');
     if (tb) tb.innerHTML = renderNasRows();
   });
+  scheduleVpnCredentialSyncIfPending(curScriptText);
 }
 
 async function onScriptControlChange(nasChanged = false) {
@@ -482,6 +484,25 @@ async function applyRosPreset(rosKey) {
   await refreshGeneratedScript();
 }
 
+let _vpnCredPollTimer = null;
+
+function scheduleVpnCredentialSyncIfPending(scriptText) {
+  if (_vpnCredPollTimer) {
+    clearTimeout(_vpnCredPollTimer);
+    _vpnCredPollTimer = null;
+  }
+  const s = String(scriptText || '');
+  if (!s.includes('<TUNGGU-SYNC-VPN-10DTK-LALU-REFRESH>') && !s.includes('Menunggu sinkronisasi kunci router server')) {
+    return;
+  }
+  _vpnCredPollTimer = setTimeout(() => {
+    _vpnCredPollTimer = null;
+    if (document.getElementById('exrScriptOutputBox')) {
+      refreshGeneratedScript();
+    }
+  }, 6000);
+}
+
 async function refreshGeneratedScript() {
   try {
     const res = await api('radius_script_preview', { method: 'POST', body: { ..._scriptCfg, persist: 1 } });
@@ -506,6 +527,7 @@ async function refreshGeneratedScript() {
     if (dl) {
       dl.href = `api.php?action=radius_script_download&nas_id=${encodeURIComponent(_scriptCfg.nas_id)}&ros_version=${encodeURIComponent(_scriptCfg.ros_version)}&wan_mode=${encodeURIComponent(_scriptCfg.wan_mode)}&wan_gw_1=${encodeURIComponent(_scriptCfg.wan_gw_1)}&wan_gw_2=${encodeURIComponent(_scriptCfg.wan_gw_2)}&wan_gw_3=${encodeURIComponent(_scriptCfg.wan_gw_3)}&vps_ip=${encodeURIComponent(_scriptCfg.vps_ip)}&snmp_enabled=${encodeURIComponent(_scriptCfg.snmp_enabled)}&snmp_interface=${encodeURIComponent(_scriptCfg.snmp_interface)}&snippet_mode=${encodeURIComponent(_scriptCfg.snippet_mode)}`;
     }
+    scheduleVpnCredentialSyncIfPending(res.data?.script || '');
   } catch (err) { toast(err.message, 'error'); }
 }
 
@@ -614,7 +636,7 @@ function openNasModal(ex = null) {
             <option value="sstp" ${initVpnProto === 'sstp' ? 'selected' : ''}>SSTP (SoftEther Pool 10.218.42.x — Stabil NAT/CGNAT)</option>
             <option value="openvpn" ${initVpnProto === 'openvpn' ? 'selected' : ''}>OpenVPN (SoftEther Pool 10.218.42.x)</option>
             <option value="wireguard" ${initVpnProto === 'wireguard' ? 'selected' : ''}>WireGuard (Pool 10.218.40.x — RouterOS v7+)</option>
-            <option value="l2tp" ${initVpnProto === 'l2tp' ? 'selected' : ''}>L2TP/IPSec</option>
+            <option value="l2tp" ${initVpnProto === 'l2tp' ? 'selected' : ''}>L2TP/IPSec (SoftEther Pool 10.218.42.x)</option>
           </select>
         </div>
         <div class="form-group" style="margin-bottom:0;">
@@ -656,15 +678,25 @@ function openNasModal(ex = null) {
   const chk = document.getElementById('nasUseVpnChk');
   const ipInp = document.getElementById('nasIpInp');
   const protoWrap = document.getElementById('nasVpnProtoWrap');
-  chk?.addEventListener('change', () => {
-    const vpnOn = chk.checked;
+  const protoSel = document.getElementById('nasVpnTypeSel');
+  const syncVpnIpField = () => {
+    const vpnOn = Boolean(chk?.checked);
+    const pVal = protoSel?.value || 'sstp';
+    const curVal = String(ipInp?.value || '').trim();
     if (protoWrap) protoWrap.style.display = vpnOn ? 'block' : 'none';
     if (ipInp) {
-      ipInp.readOnly = vpnOn && !isEdit;
-      ipInp.placeholder = vpnOn ? 'Dialokasikan otomatis dari pool VPN Server' : 'Contoh: 103.145.22.10';
-      if (vpnOn && !isEdit) ipInp.value = '';
+      ipInp.readOnly = vpnOn;
+      ipInp.placeholder = vpnOn
+        ? (pVal === 'wireguard' ? 'Otomatis Pool WireGuard (10.218.40.x)' : 'Otomatis Pool SoftEther (10.218.42.x)')
+        : 'Contoh: 103.145.22.10';
+      if (vpnOn && curVal !== '') {
+        const wrongNet = (pVal === 'wireguard' && !curVal.startsWith('10.218.40.')) || (pVal !== 'wireguard' && !curVal.startsWith('10.218.42.'));
+        if (wrongNet) ipInp.value = '';
+      }
     }
-  });
+  };
+  chk?.addEventListener('change', syncVpnIpField);
+  protoSel?.addEventListener('change', syncVpnIpField);
   document.getElementById('nasGenSecretBtn')?.addEventListener('click', () => {
     const sInp = document.getElementById('nasSecretInp');
     if (sInp) sInp.value = randSecret(32);
@@ -962,16 +994,16 @@ function openRouterModal(ex = null) {
           <div class="form-grid" style="gap:10px;margin-bottom:10px;">
             <div class="form-group" style="margin-bottom:0;">
               <label class="form-label">Protokol VPN Tunnel</label>
-              <select class="input" name="vpn_type">
+              <select class="input" id="rtrVpnTypeSel" name="vpn_type">
                 <option value="sstp" ${(ex?.vpn_type || 'sstp') === 'sstp' ? 'selected' : ''}>SSTP (SoftEther Auto 10.218.42.x)</option>
                 <option value="openvpn" ${ex?.vpn_type === 'openvpn' ? 'selected' : ''}>OpenVPN (SoftEther Auto 10.218.42.x)</option>
                 <option value="wireguard" ${ex?.vpn_type === 'wireguard' ? 'selected' : ''}>WireGuard (Auto 10.218.40.x ROS v7)</option>
-                <option value="l2tp" ${ex?.vpn_type === 'l2tp' ? 'selected' : ''}>L2TP/IPSec</option>
+                <option value="l2tp" ${ex?.vpn_type === 'l2tp' ? 'selected' : ''}>L2TP/IPSec (SoftEther Auto 10.218.42.x)</option>
               </select>
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <label class="form-label">IP Tunnel VPN</label>
-              <input class="input mono" name="vpn_ip" value="${esc(ex?.vpn_ip || '')}" placeholder="Kosong = Alokasi Otomatis Pool VPN Server">
+              <input class="input mono" id="rtrVpnIpInp" name="vpn_ip" value="${esc(ex?.vpn_ip || '')}" placeholder="Kosong = Alokasi Otomatis Pool VPN Server">
             </div>
           </div>
         </div>
@@ -1064,6 +1096,14 @@ function openRouterModal(ex = null) {
     const vWrap = document.getElementById('rtrVpnWrap');
     if (pWrap) pWrap.style.display = isVpn ? 'none' : 'block';
     if (vWrap) vWrap.style.display = isVpn ? 'block' : 'none';
+  });
+  document.getElementById('rtrVpnTypeSel')?.addEventListener('change', (e) => {
+    const ipEl = document.getElementById('rtrVpnIpInp');
+    if (!ipEl) return;
+    const p = e.target.value;
+    const cur = String(ipEl.value || '').trim();
+    const mismatch = cur !== '' && ((p === 'wireguard' && !cur.startsWith('10.218.40.')) || (p !== 'wireguard' && !cur.startsWith('10.218.42.')));
+    if (mismatch) ipEl.value = '';
   });
 
   document.getElementById('exrRouterForm')?.addEventListener('submit', async (e) => {

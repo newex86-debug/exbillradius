@@ -778,26 +778,40 @@ final class MikroTikScriptService
                 $units[] = ':do { [[:parse ("/interface sstp-client set [find where name=\\"" . $exTunnel . "\\"] verify-server-address-from-certificate=no")]] } on-error={};';
             }
         } elseif ($protocol === 'l2tp') {
-            $units[] = ':if ([:len [/interface l2tp-client find where name=$exTunnel]] = 0) do={ /interface l2tp-client add name=$exTunnel profile=EXRADIUSVPN connect-to=$exRemoteHost user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . ' allow=mschap2 add-default-route=no disabled=no comment=' . $this->literal("EXRadius L2TP {$source}") . ' } else={ /interface l2tp-client set [find where name=$exTunnel] connect-to=$exRemoteHost user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . ' allow=mschap2 add-default-route=no profile=EXRADIUSVPN disabled=no };';
+            $l2tpPsk = trim((string) ($config['l2tp_ipsec_psk'] ?? ''));
+            $ipsecArgs = $l2tpPsk !== ''
+                ? (' use-ipsec=yes ipsec-secret=' . $this->literal($l2tpPsk))
+                : ' use-ipsec=no';
+            $units[] = ':if ([:len [/interface l2tp-client find where name=$exTunnel]] = 0) do={ /interface l2tp-client add name=$exTunnel profile=EXRADIUSVPN connect-to=$exRemoteHost user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . $ipsecArgs . ' allow=mschap2 add-default-route=no disabled=no comment=' . $this->literal("EXRadius L2TP {$source}") . ' } else={ /interface l2tp-client set [find where name=$exTunnel] connect-to=$exRemoteHost user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . $ipsecArgs . ' allow=mschap2 add-default-route=no profile=EXRADIUSVPN disabled=no };';
         } else {
+            $wgPrivKey = trim((string) ($router['wireguard_router_private_key'] ?? ''));
             $ePub = $this->escapeInner($wgPubKey);
+            $ePriv = $this->escapeInner($wgPrivKey);
             $eAddr = $this->escapeInner($source . '/24');
             if ($major === 7) {
-                $units[] = ':if ([:len [/interface wireguard find where name=$exTunnel]] = 0) do={ /interface wireguard add name=$exTunnel listen-port=' . $wgPort . ' disabled=no comment=$exTag } else={ /interface wireguard set [find where name=$exTunnel] listen-port=' . $wgPort . ' disabled=no };';
+                $privArg = $wgPrivKey !== '' ? (' private-key=' . $this->literal($wgPrivKey)) : '';
+                $units[] = ':if ([:len [/interface wireguard find where name=$exTunnel]] = 0) do={ /interface wireguard add name=$exTunnel' . $privArg . ' listen-port=' . $wgPort . ' disabled=no comment=$exTag } else={ /interface wireguard set [find where name=$exTunnel]' . $privArg . ' listen-port=' . $wgPort . ' disabled=no };';
                 if ($wgPubKey !== '' && $source !== '') {
                     $units[] = ':if ([:len [/ip address find where address=' . $this->literal($source . '/24') . ']] = 0) do={ /ip address add address=' . $this->literal($source . '/24') . ' interface=$exTunnel disabled=no comment=$exTag };';
                     $units[] = ':if ([:len [/interface wireguard peers find where interface=$exTunnel]] = 0) do={ /interface wireguard peers add interface=$exTunnel public-key=' . $this->literal($wgPubKey) . ' endpoint-address=$exRemoteHost endpoint-port=' . $wgPort . ' allowed-address=10.218.40.0/24 persistent-keepalive=25s disabled=no comment=$exTag } else={ /interface wireguard peers set [find where interface=$exTunnel] public-key=' . $this->literal($wgPubKey) . ' endpoint-address=$exRemoteHost endpoint-port=' . $wgPort . ' allowed-address=10.218.40.0/24 persistent-keepalive=25s disabled=no };';
                 } elseif ($wgPubKey === '') {
                     $units[] = ':put "CATATAN WireGuard: Public key server belum diatur di Pengaturan Server EXRadius.";';
                 }
+                if ($wgPrivKey === '') {
+                    $units[] = ':put "CATATAN WireGuard: Menunggu sinkronisasi kunci router server (10 detik), lalu muat ulang script.";';
+                }
             } else {
+                $privParseArg = $wgPrivKey !== '' ? (' private-key=\\"' . $ePriv . '\\"') : '';
                 $units[] = ':if ($exIsV7) do={';
-                $units[] = '  [[:parse (":if ([:len [/interface wireguard find where name=\\"" . $exTunnel . "\\"]] = 0) do={ /interface wireguard add name=\\"" . $exTunnel . "\\" listen-port=' . $wgPort . ' disabled=no comment=\\"" . $exTag . "\\" } else={ /interface wireguard set [find where name=\\"" . $exTunnel . "\\"] listen-port=' . $wgPort . ' disabled=no }")]];';
+                $units[] = '  [[:parse (":if ([:len [/interface wireguard find where name=\\"" . $exTunnel . "\\"]] = 0) do={ /interface wireguard add name=\\"" . $exTunnel . "\\"' . $privParseArg . ' listen-port=' . $wgPort . ' disabled=no comment=\\"" . $exTag . "\\" } else={ /interface wireguard set [find where name=\\"" . $exTunnel . "\\"]' . $privParseArg . ' listen-port=' . $wgPort . ' disabled=no }")]];';
                 if ($wgPubKey !== '' && $source !== '') {
                     $units[] = '  [[:parse (":if ([:len [/ip address find where address=\\"' . $eAddr . '\\"]] = 0) do={ /ip address add address=\\"' . $eAddr . '\\" interface=\\"" . $exTunnel . "\\" disabled=no comment=\\"" . $exTag . "\\" }")]];';
                     $units[] = '  [[:parse (":if ([:len [/interface wireguard peers find where interface=\\"" . $exTunnel . "\\"]] = 0) do={ /interface wireguard peers add interface=\\"" . $exTunnel . "\\" public-key=\\"' . $ePub . '\\" endpoint-address=\\"" . $exRemoteHost . "\\" endpoint-port=' . $wgPort . ' allowed-address=10.218.40.0/24 persistent-keepalive=25s disabled=no comment=\\"" . $exTag . "\\" } else={ /interface wireguard peers set [find where interface=\\"" . $exTunnel . "\\"] public-key=\\"' . $ePub . '\\" endpoint-address=\\"" . $exRemoteHost . "\\" endpoint-port=' . $wgPort . ' allowed-address=10.218.40.0/24 persistent-keepalive=25s disabled=no }")]];';
                 } elseif ($wgPubKey === '') {
                     $units[] = '  :put "CATATAN WireGuard: Public key server belum diatur di Pengaturan Server EXRadius.";';
+                }
+                if ($wgPrivKey === '') {
+                    $units[] = '  :put "CATATAN WireGuard: Menunggu sinkronisasi kunci router server (10 detik), lalu muat ulang script.";';
                 }
                 $units[] = '} else={ :put "WireGuard butuh RouterOS v7+" };';
             }

@@ -1,18 +1,37 @@
 {
-    "app_version": "12.70",
+    "app_version": "12.71",
     "schema_version": "2027_01_02_009_real_profiles_no_sim",
-    "generated_at": "2027-01-02 20:06:01",
-    "fingerprint": "286006a07d6b",
-    "latest_mtime": "2027-01-02 20:05:59",
+    "generated_at": "2027-01-02 20:34:18",
+    "fingerprint": "31e0bbabe899",
+    "latest_mtime": "2027-01-02 20:34:16",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.70",
-        "biller_ppob": "v12.70",
-        "cashbook_audit": "v12.70"
+        "customer_billing": "v12.71",
+        "biller_ppob": "v12.71"
     },
     "commits": [
+        {
+            "hash": "4385426",
+            "version": "",
+            "date": "2027-01-02 20:06",
+            "title": "v12.70: hide Server VPS button from tenants and restrict radius_config_save to landlord",
+            "modules": [
+                "customer_billing",
+                "biller_ppob"
+            ],
+            "changed_files": [
+                "app/Controllers/RadiusController.php",
+                "app/Services/RadiusService.php",
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js",
+                "assets/js/views/customer_monitor.js"
+            ]
+        },
         {
             "hash": "a119085",
             "version": "",
@@ -282,26 +301,6 @@
                 "assets/js/views/biller_master.js",
                 "assets/js/views/bookings.js",
                 "assets/js/views/customer_billing.js"
-            ]
-        },
-        {
-            "hash": "bf3bc9e",
-            "version": "",
-            "date": "2027-01-02 09:43",
-            "title": "v12.56: upgrade Pendapatan & Proyeksi 3 Bulan chart with smooth splines, forecast zone, and hover tooltip",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/css/nexabill.css",
-                "assets/js/charts.js",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js"
             ]
         }
     ]

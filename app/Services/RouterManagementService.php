@@ -120,8 +120,12 @@ class RouterManagementService
         if ($connType === 'vpn') {
             $curVpnIp = ($existing && !empty($existing['vpn_ip'])) ? (string) $existing['vpn_ip'] : '';
             $isLegacy = str_starts_with($curVpnIp, '10.9.0.') || str_starts_with($curVpnIp, '10.88.0.');
+            $isWrongSubnet = $curVpnIp !== '' && (
+                ($vpnType === 'wireguard' && !str_starts_with($curVpnIp, '10.218.40.'))
+                || ($vpnType !== 'wireguard' && !str_starts_with($curVpnIp, '10.218.42.'))
+            );
             $vpnIp = $vpnAuto
-                ? (($curVpnIp !== '' && !$isLegacy) ? $curVpnIp : $this->radius->allocateNextVpnIp(null, $id, $vpnType))
+                ? (($curVpnIp !== '' && !$isLegacy && !$isWrongSubnet) ? $curVpnIp : $this->radius->allocateNextVpnIp(null, $id, $vpnType))
                 : trim((string) ($in['vpn_ip'] ?? ($in['host'] ?? '')));
             if (!filter_var($vpnIp, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
                 throw new \InvalidArgumentException('IP VPN Router tidak valid.');
@@ -161,9 +165,9 @@ class RouterManagementService
         $wanMode = isset(MikroTikScriptService::MULTI_WAN_MODES[$rawWan]) ? $rawWan : 'single';
         $now = date('Y-m-d H:i:s');
 
-        $vpnAccount = ($existing && !empty($existing['vpn_account']))
-            ? (string) $existing['vpn_account']
-            : (($connType === 'vpn' && in_array($vpnType, ['sstp', 'openvpn'], true)) ? ('exr-' . bin2hex(random_bytes(8))) : null);
+        $vpnAccount = ($connType === 'vpn' && in_array($vpnType, ['sstp', 'openvpn', 'l2tp'], true))
+            ? (($existing && !empty($existing['vpn_account'])) ? (string) $existing['vpn_account'] : ('exr-' . bin2hex(random_bytes(8))))
+            : null;
 
         $data = [
             'name' => $name,

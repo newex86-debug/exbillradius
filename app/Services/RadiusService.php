@@ -180,6 +180,7 @@ class RadiusService
             'openvpn_port' => (int) $this->getSetting('radius_openvpn_vpn_port', '1194'),
             'wireguard_port' => (int) $this->getSetting('radius_vpn_port', '51820'),
             'wireguard_public_key' => $this->getSetting('radius_wireguard_public_key', ''),
+            'l2tp_ipsec_psk' => $this->getSetting('radius_l2tp_ipsec_psk', ''),
             'connection_mode' => $connMode,
             'auth_port' => (int) $this->getSetting('radius_auth_port', '1812'),
             'acct_port' => (int) $this->getSetting('radius_acct_port', '1813'),
@@ -366,11 +367,19 @@ class RadiusService
     public function buildScriptForNas(array $nasOrRouter, array $opts = []): array
     {
         $cfg = $this->getServerConfig();
+        if (($cfg['l2tp_ipsec_psk'] ?? '') === '') {
+            $snap = $this->readVpnSnapshot();
+            if (!empty($snap['l2tp_psk'])) {
+                $cfg['l2tp_ipsec_psk'] = (string) $snap['l2tp_psk'];
+            }
+        }
         $secret = trim((string) ($nasOrRouter['secret'] ?? '')) ?: $cfg['default_secret'];
         $routerId = (int) ($nasOrRouter['router_id'] ?? ($nasOrRouter['linked_router_id'] ?? ($nasOrRouter['id'] ?? 0)));
         $cred = $this->readManagedVpnCredential($routerId);
         $vpnAccount = trim((string) ($cred['account'] ?? ($nasOrRouter['vpn_account'] ?? '')));
         $vpnPass = trim((string) ($cred['password'] ?? ''));
+        $wgPrivKey = trim((string) ($cred['private_key'] ?? ''));
+        $wgPubKey = trim((string) ($cred['public_key'] ?? ''));
 
         $cfg['isolir_rate'] = $this->getSetting('radius_isolir_rate', '128k/128k');
         $cfg['isolir_pool'] = $this->getSetting('radius_isolir_pool', 'POOL-ISOLIR');
@@ -395,6 +404,8 @@ class RadiusService
             'password' => $nasOrRouter['api_password'] ?? ($nasOrRouter['password'] ?? ''),
             'vpn_account' => $vpnAccount,
             'vpn_password' => $vpnPass,
+            'wireguard_router_private_key' => $wgPrivKey,
+            'wireguard_router_public_key' => $wgPubKey,
         ]);
         return $scriptSvc->generate($merged, $cfg, $secret, $opts);
     }
@@ -418,7 +429,11 @@ class RadiusService
                 ? (string) $existingNas['vpn_ip']
                 : '';
             $isLegacyRange = str_starts_with($curVpnIp, '10.9.0.') || str_starts_with($curVpnIp, '10.88.0.');
-            $nasname = ($curVpnIp !== '' && !$isLegacyRange)
+            $isWrongSubnet = $curVpnIp !== '' && (
+                ($vpnType === 'wireguard' && !str_starts_with($curVpnIp, '10.218.40.'))
+                || ($vpnType !== 'wireguard' && !str_starts_with($curVpnIp, '10.218.42.'))
+            );
+            $nasname = ($curVpnIp !== '' && !$isLegacyRange && !$isWrongSubnet)
                 ? $curVpnIp
                 : $this->allocateNextVpnIp($id, $existingNas['router_id'] ?? null, $vpnType);
             $vpnIp = $nasname;
@@ -463,19 +478,20 @@ class RadiusService
         $now = date('Y-m-d H:i:s');
 
         $routerId = !empty($in['router_id']) ? (int) $in['router_id'] : ($existingNas['router_id'] ?? null);
-        $vpnAccount = ($existingRouter && !empty($existingRouter['vpn_account']))
-            ? (string) $existingRouter['vpn_account']
-            : (($connType === 'vpn' && in_array($vpnType, ['sstp', 'openvpn'], true)) ? self::generateManagedVpnAccount() : null);
+        $isManagedSoftEther = ($connType === 'vpn') && in_array($vpnType, ['sstp', 'openvpn', 'l2tp'], true);
+        $vpnAccount = $isManagedSoftEther
+            ? (($existingRouter && !empty($existingRouter['vpn_account'])) ? (string) $existingRouter['vpn_account'] : self::generateManagedVpnAccount())
+            : null;
 
         $routerQuotaChecked = false;
         if (!$routerId) {
             $matchedRtr = $this->db->queryOne('SELECT id, vpn_account FROM routers WHERE LOWER(host) = LOWER(:h) OR LOWER(name) = LOWER(:n) LIMIT 1', [':h' => $nasname, ':n' => $shortname]);
             if ($matchedRtr) {
                 $routerId = (int) $matchedRtr['id'];
-                if ($connType === 'vpn' && in_array($vpnType, ['sstp', 'openvpn'], true) && empty($matchedRtr['vpn_account'])) {
-                    $vpnAccount = self::generateManagedVpnAccount();
+                if ($isManagedSoftEther) {
+                    $vpnAccount = !empty($matchedRtr['vpn_account']) ? (string) $matchedRtr['vpn_account'] : self::generateManagedVpnAccount();
                 } else {
-                    $vpnAccount = $matchedRtr['vpn_account'] ?? $vpnAccount;
+                    $vpnAccount = null;
                 }
                 $this->db->update('routers', [
                     'host' => $nasname,
