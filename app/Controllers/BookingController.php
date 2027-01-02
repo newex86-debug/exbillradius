@@ -231,13 +231,13 @@ class BookingController
         $date = trim((string) ($_GET['activation_date'] ?? ($in['activation_date'] ?? date('Y-m-d'))));
 
         $feeOverrides = [];
-        foreach (['psb_fee_enabled', 'installation_fee_enabled', 'booking_fee_enabled', 'tech_install_fee_enabled', 'prorata_enabled', 'psb_defer_to_cycle'] as $flag) {
+        foreach (['psb_fee_enabled', 'installation_fee_enabled', 'booking_fee_enabled', 'tech_install_fee_enabled', 'prorata_enabled', 'psb_defer_to_cycle', 'ppn_enabled'] as $flag) {
             if (isset($_GET[$flag]) || array_key_exists($flag, $in)) {
                 $raw = $_GET[$flag] ?? $in[$flag];
                 $feeOverrides[$flag] = !empty($raw) && $raw !== '0' && $raw !== 'false';
             }
         }
-        foreach (['psb_fee', 'installation_fee', 'booking_fee', 'booking_fee_employee_id', 'booking_fee_payout_mode', 'booking_fee_payout_method', 'tech_install_fee', 'tech_install_fee_employee_id', 'tech_install_fee_payout_mode', 'tech_install_fee_payout_method', 'fee_payout_mode', 'fee_payout_method', 'invoice_model_scope', 'billing_cycle_type', 'payment_mode', 'default_payment_method', 'due_mode', 'billing_day', 'invoice_issue_day', 'due_days_after', 'isolir_time'] as $numKey) {
+        foreach (['psb_fee', 'installation_fee', 'booking_fee', 'booking_fee_employee_id', 'booking_fee_payout_mode', 'booking_fee_payout_method', 'tech_install_fee', 'tech_install_fee_employee_id', 'tech_install_fee_payout_mode', 'tech_install_fee_payout_method', 'fee_payout_mode', 'fee_payout_method', 'invoice_model_scope', 'billing_cycle_type', 'payment_mode', 'default_payment_method', 'due_mode', 'billing_day', 'invoice_issue_day', 'due_days_after', 'isolir_time', 'ppn_mode', 'ppn_rate'] as $numKey) {
             if (isset($_GET[$numKey]) || array_key_exists($numKey, $in)) {
                 $feeOverrides[$numKey] = $_GET[$numKey] ?? $in[$numKey];
             }

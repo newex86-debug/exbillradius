@@ -1061,6 +1061,20 @@ class BookingService
 
         $rules = $this->cycleSvc->getRules();
         $ppnRate = (float) ($rules['ppn_rate'] ?? 11);
+        $rawPpnOverride = $feeOverrides['ppn_rate'] ?? null;
+        if ($rawPpnOverride !== '' && $rawPpnOverride !== null && ((float) $rawPpnOverride < 0 || (float) $rawPpnOverride > 30)) {
+            throw new \InvalidArgumentException('Tarif PPN harus antara 0% sampai 30%.');
+        }
+        $overridePpnMode = null;
+        if (isset($feeOverrides['ppn_mode']) && in_array((string) $feeOverrides['ppn_mode'], ['add_ppn', 'no_ppn', 'inherit'], true)) {
+            $overridePpnMode = (string) $feeOverrides['ppn_mode'];
+        } elseif (array_key_exists('ppn_enabled', $feeOverrides) && $feeOverrides['ppn_enabled'] !== null) {
+            $overridePpnMode = $feeOverrides['ppn_enabled'] ? 'add_ppn' : 'no_ppn';
+        }
+        $overridePpnRate = ($rawPpnOverride !== '' && $rawPpnOverride !== null) ? round((float) $rawPpnOverride, 2) : null;
+        $ppnCfg = SmartBillingCycleService::resolveCustomerPpn($b, $ppnRate, $overridePpnMode, $overridePpnRate);
+        $effPpnRate = $ppnCfg['enabled'] ? (float) $ppnCfg['rate'] : 0.0;
+        $ppnInputRate = $overridePpnRate ?? (isset($b['ppn_rate']) && $b['ppn_rate'] !== null && (float) $b['ppn_rate'] > 0 ? (float) $b['ppn_rate'] : $ppnRate);
         $actDate = ($activationDate && preg_match('/^\d{4}-\d{2}-\d{2}$/', $activationDate)) ? $activationDate : date('Y-m-d');
 
         $defBookSetting = (float) ($this->db->queryOne("SELECT setting_value FROM settings WHERE setting_key = 'default_booking_fee'")['setting_value'] ?? 100000);
@@ -1145,6 +1159,11 @@ class BookingService
                 'employee_fee_instant_total' => $empInstantTotal,
                 'employee_fee_payroll_total' => $empPayrollTotal,
                 'employee_fee_total' => $empBookFee + $empTechFee,
+                'ppn_enabled' => false,
+                'ppn_mode' => 'no_ppn',
+                'ppn_rate' => 0,
+                'ppn_input_rate' => $ppnInputRate,
+                'default_system_ppn_rate' => $ppnRate,
                 'tax_amount' => 0,
                 'unique_code' => 0,
                 'total_before_unique' => 0,
@@ -1246,7 +1265,7 @@ class BookingService
         $prorata = $this->cycleSvc->calculateProrata(
             $basePkgPrice,
             $actDate,
-            !empty($b['ppn_included']) ? 0.0 : $ppnRate,
+            $effPpnRate,
             $prorataMode,
             (int) ($rules['cycle_prorata_cutoff_day'] ?? 25)
         );
@@ -1254,7 +1273,7 @@ class BookingService
         $pkgSub = (float) ($prorata['prorata_subtotal'] ?? 0);
         // Only Package + Biaya PSB (Pasang Baru) are billed to the customer. Employee fees go to payroll!
         $taxableBase = $pkgSub + $psbFeeOnInvoice;
-        $tax = !empty($b['ppn_included']) ? 0.0 : round($taxableBase * ($ppnRate / 100));
+        $tax = $effPpnRate > 0 ? round($taxableBase * ($effPpnRate / 100)) : 0.0;
         $totalNoUnique = $taxableBase + $tax;
 
         // Build exact coverage dates and next routine monthly invoice timeline so staff never confuse PSB vs routine internet billing
@@ -1314,7 +1333,7 @@ class BookingService
         $nextRoutineDueDate = (string) ($nextDueInfo['due_date'] ?? $nextRoutineIssueDate);
         $nextPkgBase = $basePkgPrice * (int) ($nextDueInfo['multiplier'] ?? 1);
         $nextPsbExtra = $psbDeferNextCycle ? $psbFee : 0.0;
-        $nextTax = !empty($b['ppn_included']) ? 0.0 : round(($nextPkgBase + $nextPsbExtra) * ($ppnRate / 100));
+        $nextTax = $effPpnRate > 0 ? round(($nextPkgBase + $nextPsbExtra) * ($effPpnRate / 100)) : 0.0;
         $nextRoutineAmountEst = round($nextPkgBase + $nextPsbExtra + $nextTax);
         $sameDueWarning = ($effectiveCycleType !== 'anniversary' && !$mergesNextMonth && $computedFirstDueDate === $nextRoutineDueDate);
 
@@ -1378,7 +1397,11 @@ class BookingService
             'employee_fee_instant_total' => $empInstantTotal,
             'employee_fee_payroll_total' => $empPayrollTotal,
             'employee_fee_total' => $empBookFee + $empTechFee,
-            'ppn_rate' => !empty($b['ppn_included']) ? 0 : $ppnRate,
+            'ppn_enabled' => $ppnCfg['enabled'],
+            'ppn_mode' => $ppnCfg['mode'],
+            'ppn_rate' => $effPpnRate,
+            'ppn_input_rate' => $ppnInputRate,
+            'default_system_ppn_rate' => $ppnRate,
             'tax_amount' => $tax,
             'total_before_unique' => $totalNoUnique,
             'total_amount' => $totalNoUnique,
@@ -1563,12 +1586,12 @@ class BookingService
 
         // Compute first invoice before transaction (Biaya PSB billed to customer; Fee Booking & Fee Instalasi go to Employee Payroll!)
         $feeOverrides = [];
-        foreach (['psb_fee_enabled', 'installation_fee_enabled', 'booking_fee_enabled', 'tech_install_fee_enabled', 'prorata_enabled', 'psb_defer_to_cycle'] as $flagKey) {
+        foreach (['psb_fee_enabled', 'installation_fee_enabled', 'booking_fee_enabled', 'tech_install_fee_enabled', 'prorata_enabled', 'psb_defer_to_cycle', 'ppn_enabled'] as $flagKey) {
             if (array_key_exists($flagKey, $in)) {
                 $feeOverrides[$flagKey] = !empty($in[$flagKey]) && $in[$flagKey] !== '0' && $in[$flagKey] !== 'false';
             }
         }
-        foreach (['psb_fee', 'installation_fee', 'booking_fee', 'booking_fee_employee_id', 'booking_fee_payout_mode', 'booking_fee_payout_method', 'tech_install_fee', 'tech_install_fee_employee_id', 'tech_install_fee_payout_mode', 'tech_install_fee_payout_method', 'fee_payout_mode', 'fee_payout_method', 'invoice_model_scope', 'billing_cycle_type', 'payment_mode', 'default_payment_method', 'due_mode', 'billing_day', 'due_days_after', 'isolir_time'] as $optKey) {
+        foreach (['psb_fee', 'installation_fee', 'booking_fee', 'booking_fee_employee_id', 'booking_fee_payout_mode', 'booking_fee_payout_method', 'tech_install_fee', 'tech_install_fee_employee_id', 'tech_install_fee_payout_mode', 'tech_install_fee_payout_method', 'fee_payout_mode', 'fee_payout_method', 'invoice_model_scope', 'billing_cycle_type', 'payment_mode', 'default_payment_method', 'due_mode', 'billing_day', 'due_days_after', 'isolir_time', 'ppn_mode', 'ppn_rate'] as $optKey) {
             if (array_key_exists($optKey, $in)) {
                 $feeOverrides[$optKey] = $in[$optKey];
             }
@@ -1740,6 +1763,8 @@ class BookingService
                 'booking_fee' => 0.0,
                 'installation_paid' => ($mode === 'paid_now' || $finalPsbFee <= 0 || ($mode === 'no_invoice' && !$deferPsbToNextCycle)) ? 1 : 0,
                 'monthly_discount' => (float) ($b['monthly_discount'] ?? 0),
+                'ppn_mode' => $isFree ? 'no_ppn' : (string) ($calc['ppn_mode'] ?? 'no_ppn'),
+                'ppn_rate' => $isFree ? 0.0 : (float) ($calc['ppn_rate'] ?? 0.0),
                 'is_free' => $isFree ? 1 : 0,
                 'free_category' => $b['free_category'] ?? '',
                 'free_reason' => $b['free_reason'] ?? '',
@@ -1999,6 +2024,8 @@ class BookingService
                 'installation_fee_enabled' => $finalPsbFeeEnabled ? 1 : 0,
                 'installation_fee' => $finalPsbFee,
                 'installation_fee_mode' => $finalInstallMode,
+                'ppn_mode' => $isFree ? 'no_ppn' : (string) ($calc['ppn_mode'] ?? 'no_ppn'),
+                'ppn_rate' => $isFree ? 0.0 : (float) ($calc['ppn_rate'] ?? 0.0),
                 'customer_id' => $customerId,
                 'bonus_hotspot_enabled' => $bonusEnabled ? 1 : 0,
                 'bonus_hotspot_username' => $bonusUser,
@@ -2114,7 +2141,11 @@ class BookingService
             'first_invoice_id' => $firstInvoiceId,
             'first_invoice_no' => $firstInvoiceNo,
             'first_invoice_total' => $firstInvoiceTotal,
+            'first_invoice_tax' => (float) ($calc['tax_amount'] ?? 0),
             'first_invoice_due_date' => $firstDueDate,
+            'ppn_enabled' => !$isFree && !empty($calc['ppn_enabled']),
+            'ppn_mode' => $isFree ? 'no_ppn' : (string) ($calc['ppn_mode'] ?? 'no_ppn'),
+            'ppn_rate' => $isFree ? 0.0 : (float) ($calc['ppn_rate'] ?? 0.0),
             'invoice_model' => [
                 'scope' => $modelScope ?: ($storedCycleType === 'inherit' && $storedPayMode === 'inherit' && $storedDueMode === 'inherit' ? 'inherit' : 'custom'),
                 'cycle_type' => $calc['effective_cycle_type'],

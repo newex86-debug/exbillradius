@@ -151,6 +151,35 @@ class SmartBillingCycleService
         ];
     }
 
+    /**
+     * Resolve customer/booking PPN policy uniformly across Aktivasi, monthly invoices, and tax reporting.
+     * Modes: 'add_ppn' (charge PPN %), 'no_ppn' (0%), or 'inherit' (follow package.ppn_included + global default).
+     *
+     * @return array{enabled: bool, mode: string, rate: float}
+     */
+    public static function resolveCustomerPpn(array $row, float $defaultRate = 11.0, ?string $overrideMode = null, ?float $overrideRate = null): array
+    {
+        $sysRate = round(max(0.0, min(30.0, $defaultRate)), 2);
+        $rawMode = ($overrideMode !== null && in_array($overrideMode, ['add_ppn', 'no_ppn', 'inherit'], true))
+            ? $overrideMode
+            : strtolower(trim((string) ($row['ppn_mode'] ?? 'inherit')));
+
+        if ($rawMode === 'no_ppn') {
+            return ['enabled' => false, 'mode' => 'no_ppn', 'rate' => 0.0];
+        }
+        if ($rawMode === 'add_ppn') {
+            $chosen = ($overrideRate !== null)
+                ? $overrideRate
+                : (isset($row['ppn_rate']) && $row['ppn_rate'] !== '' && $row['ppn_rate'] !== null ? (float) $row['ppn_rate'] : $sysRate);
+            $rate = round(max(0.0, min(30.0, $chosen)), 2);
+            return ['enabled' => $rate > 0, 'mode' => 'add_ppn', 'rate' => $rate];
+        }
+        if (!empty($row['ppn_included'])) {
+            return ['enabled' => false, 'mode' => 'no_ppn', 'rate' => 0.0];
+        }
+        return ['enabled' => $sysRate > 0, 'mode' => $sysRate > 0 ? 'add_ppn' : 'no_ppn', 'rate' => $sysRate];
+    }
+
     public function calculateProrata(float $monthlyPrice, string $startDate, float $ppnRate = 11.0, string $mode = 'daily_exact', int $cutoffDay = 25): array
     {
         $ts = strtotime($startDate) ?: time();
@@ -589,7 +618,8 @@ class SmartBillingCycleService
 
             $discount = (float) ($c['monthly_discount'] ?? 0);
             $subtotal = max(0, $basePrice - $discount);
-            $tax = !empty($c['ppn_included']) ? 0 : round(($subtotal + $psbFee) * ($rules['ppn_rate'] / 100));
+            $ppnCfg = self::resolveCustomerPpn($c, (float) ($rules['ppn_rate'] ?? 11));
+            $tax = $ppnCfg['enabled'] ? round(($subtotal + $psbFee) * ($ppnCfg['rate'] / 100)) : 0.0;
             $defPayMethod = (!empty($c['default_payment_method']) && $c['default_payment_method'] !== 'inherit')
                 ? $c['default_payment_method']
                 : $rules['cycle_default_payment_method'];

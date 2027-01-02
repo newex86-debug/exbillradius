@@ -1,18 +1,39 @@
 {
-    "app_version": "12.57",
-    "schema_version": "2027_01_01_006_staff_user_employee_sync",
-    "generated_at": "2027-01-02 10:30:27",
-    "fingerprint": "54cbf8009a30",
-    "latest_mtime": "2027-01-02 10:30:25",
+    "app_version": "12.58",
+    "schema_version": "2027_01_02_007_customer_activation_ppn",
+    "generated_at": "2027-01-02 12:06:28",
+    "fingerprint": "cda323810c62",
+    "latest_mtime": "2027-01-02 12:06:25",
     "service_count": 24,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.57",
-        "biller_ppob": "v12.57",
-        "cashbook_audit": "v12.57"
+        "customer_billing": "v12.58",
+        "biller_ppob": "v12.58",
+        "cashbook_audit": "v12.58"
     },
     "commits": [
+        {
+            "hash": "bfda083",
+            "version": "",
+            "date": "2027-01-02 10:50",
+            "title": "v12.57 Remote OLT multi-brand audit fixes: protocol auto-sync, Combo tech, real probe status, multi-OLT isolation & POP RBAC",
+            "modules": [
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Controllers/NetworkController.php",
+                "app/Routes/network.php",
+                "app/Services/OltRemoteService.php",
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js"
+            ]
+        },
         {
             "hash": "bf3bc9e",
             "version": "",
@@ -279,26 +300,6 @@
             "version": "",
             "date": "2027-01-02 01:47",
             "title": "v12.43: reduce navbar EXRadius logo height to 26px",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "73868d3",
-            "version": "",
-            "date": "2027-01-02 01:44",
-            "title": "v12.42: convert public registration form into click-to-open modal with executive CTA",
             "modules": [
                 "customer_billing",
                 "biller_ppob"

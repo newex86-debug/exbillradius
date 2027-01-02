@@ -379,7 +379,7 @@ class TaxComplianceService
             $rows = $this->db->query(
                 "SELECT i.id, i.invoice_no, i.issue_date, i.billing_period, i.subtotal, i.tax_amount,
                         i.discount_amount, i.late_fee, i.unique_code, i.total_amount, i.paid_amount, i.status,
-                        c.full_name, c.customer_code, c.service_type, p.name AS package_name, p.ppn_included,
+                        c.full_name, c.customer_code, c.service_type, c.ppn_mode AS cust_ppn_mode, p.name AS package_name, p.ppn_included,
                         pop.code AS pop_code
                  FROM invoices i
                  JOIN customers c ON c.id = i.customer_id
@@ -391,7 +391,7 @@ class TaxComplianceService
             foreach ($rows as $r) {
                 $base = max(0.0, (float) ($r['subtotal'] ?? 0) + (float) ($r['late_fee'] ?? 0));
                 $taxCol = round((float) ($r['tax_amount'] ?? 0), 2);
-                $ppnInc = !empty($r['ppn_included']);
+                $ppnInc = (($r['cust_ppn_mode'] ?? 'inherit') === 'no_ppn') ? false : !empty($r['ppn_included']);
                 [$dpp, $ppn, $modeLabel] = $this->splitTaxComponents($base, $taxCol, $ppnInc, $effRate);
 
                 $custDpp += $dpp;
@@ -437,7 +437,7 @@ class TaxComplianceService
             $rows = $this->db->query(
                 "SELECT pay.id, pay.receipt_no, pay.amount AS paid_amt, COALESCE(pay.validated_at, pay.paid_at) AS eff_dt,
                         i.invoice_no, i.subtotal, i.tax_amount, i.late_fee, i.unique_code, i.total_amount, i.status,
-                        c.full_name, c.customer_code, p.name AS package_name, p.ppn_included,
+                        c.full_name, c.customer_code, c.ppn_mode AS cust_ppn_mode, p.name AS package_name, p.ppn_included,
                         pop.code AS pop_code
                  FROM payments pay
                  JOIN invoices i ON i.id = pay.invoice_id
@@ -454,7 +454,7 @@ class TaxComplianceService
                 }
                 $base = max(0.0, (float) ($r['subtotal'] ?? 0) + (float) ($r['late_fee'] ?? 0));
                 $taxCol = round((float) ($r['tax_amount'] ?? 0), 2);
-                $ppnInc = !empty($r['ppn_included']);
+                $ppnInc = (($r['cust_ppn_mode'] ?? 'inherit') === 'no_ppn') ? false : !empty($r['ppn_included']);
                 [$invDpp, $invPpn, $modeLabel] = $this->splitTaxComponents($base, $taxCol, $ppnInc, $effRate);
 
                 $invTotal = max(1.0, (float) ($r['total_amount'] ?? ($invDpp + $invPpn)));

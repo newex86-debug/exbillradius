@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=12.39';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state, updateBookingBadge, mountOdpRadarWidget, parseGeoCoordPair, BILLING_PAY_METHOD_LABELS, PRORATA_MODE_LABELS, formatPayMethodLabel, formatProrataModeLabel } from './shared.js?v=12.58';
 
 // =========================================================================
 // 18. BOOKING, INSTALASI & AKTIVASI (SMART PSB INTAKE)
@@ -1975,6 +1975,10 @@ async function openBookingActivateModal(id) {
   const initDueDay = Number(b.billing_day || gr.cycle_due_day || 12);
   const initDueDaysAfter = Number(b.due_days_after || gr.cycle_due_days_after || 7);
   const initIsolirTime = b.isolir_time || gr.cycle_isolir_time || '23:59';
+  const initSysPpnRate = Math.max(0, Math.min(30, Number(bp.default_system_ppn_rate ?? gr.ppn_rate ?? 11) || 11));
+  const initPpnOn = !isFree && Boolean(bp.ppn_enabled);
+  const initPpnMode = initPpnOn ? 'add_ppn' : 'no_ppn';
+  const initPpnRate = Math.max(0, Math.min(30, Number(bp.ppn_input_rate ?? bp.ppn_rate ?? initSysPpnRate) || initSysPpnRate));
 
   let initUser = b.pppoe_username || '';
   let initPass = b.pppoe_password || '';
@@ -2273,6 +2277,47 @@ async function openBookingActivateModal(id) {
           </div>
         </div>
 
+        <!-- 3B. PPN TAGIHAN PELANGGAN (FLEKSIBEL DI AKTIVASI) -->
+        <div class="form-group full" id="actPpnCard" style="margin-bottom:4px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <div style="font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:0.06em;">3B. Pajak Pertambahan Nilai (PPN) Pelanggan</div>
+            <span id="actPpnBadge" class="badge ${initPpnOn ? 'badge-info' : 'badge-muted'}" style="font-size:10px;">
+              ${isFree ? 'Gratis / Non-PPN' : (initPpnOn ? `+PPN ${initPpnRate}%` : 'Tanpa PPN (0%)')}
+            </span>
+          </div>
+          <div style="padding:11px 13px;border-radius:11px;background:var(--bg-elevated);border:1px solid ${initPpnOn ? 'rgba(0,212,255,0.4)' : 'var(--border-strong)'};${isFree ? 'opacity:0.55;' : ''}">
+            <input type="hidden" id="actPpnModeHid" name="ppn_mode" value="${initPpnMode}">
+            <div class="inv-radio-grid-2" id="actPpnCards" style="gap:8px;">
+              <button type="button" class="inv-radio-card ${!initPpnOn ? 'active' : ''}" data-val="no_ppn" style="padding:9px 11px;" ${isFree ? 'disabled' : ''}>
+                <div>
+                  <b style="font-size:12.5px;">🚫 Tanpa PPN (0%)</b>
+                  <div class="text-muted" style="font-size:10.5px;">Tagihan bersih tanpa tambahan PPN / sudah termasuk</div>
+                </div>
+                <span class="inv-radio-dot">✓</span>
+              </button>
+              <button type="button" class="inv-radio-card ${initPpnOn ? 'active' : ''}" data-val="add_ppn" style="padding:9px 11px;" ${isFree ? 'disabled' : ''}>
+                <div>
+                  <b style="font-size:12.5px;">🧾 Kenakan PPN (+)</b>
+                  <div class="text-muted" style="font-size:10.5px;">Tambahkan PPN di atas tagihan aktivasi &amp; bulanan</div>
+                </div>
+                <span class="inv-radio-dot">✓</span>
+              </button>
+            </div>
+            <div id="actPpnRateWrap" style="display:${initPpnOn ? 'flex' : 'none'};align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px dashed var(--border);">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span style="font-size:12px;font-weight:700;">Tarif PPN:</span>
+                <div class="inv-addon-group" style="display:inline-flex;">
+                  <input id="actPpnRateInput" name="ppn_rate" type="number" min="0" max="30" step="0.1" value="${initPpnRate}" style="width:68px;" ${isFree ? 'disabled' : ''}>
+                  <span class="inv-addon-unit">%</span>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm act-ppn-preset" data-rate="11" style="padding:3px 9px;font-size:11px;${Number(initPpnRate) === 11 ? 'border-color:var(--accent);color:var(--accent);' : ''}">11%</button>
+                <button type="button" class="btn btn-ghost btn-sm act-ppn-preset" data-rate="12" style="padding:3px 9px;font-size:11px;${Number(initPpnRate) === 12 ? 'border-color:var(--accent);color:var(--accent);' : ''}">12%</button>
+              </div>
+              <span class="text-muted" style="font-size:11px;">Berlaku di Tagihan #1 &amp; siklus bulanan pelanggan ini.</span>
+            </div>
+          </div>
+        </div>
+
         <!-- 4. FEE KARYAWAN (DICAIRKAN SAAT AKTIF, BUKAN DITAGIHKAN KE PELANGGAN) -->
         <div class="form-group full" style="margin-bottom:4px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
@@ -2366,7 +2411,7 @@ async function openBookingActivateModal(id) {
             </div>
             <div style="display:flex;justify-content:space-between;font-size:12.5px;gap:8px;"><span id="bpPkgLabel">Internet (${esc(bp.period_coverage_label || 'Periode Berjalan')})</span><b class="mono" id="bpPkgSub">${fmtRp(bp.package_subtotal || 0)}</b></div>
             <div style="display:flex;justify-content:space-between;font-size:12.5px;gap:8px;"><span>Biaya PSB (Pasang Baru — 1x bayar)</span><b class="mono" id="bpPsb">${fmtRp(bp.psb_fee ?? bp.installation_fee ?? 0)}</b></div>
-            <div style="display:flex;justify-content:space-between;font-size:12.5px;gap:8px;"><span>PPN (${bp.ppn_rate || 0}%)</span><b class="mono" id="bpTax">${fmtRp(bp.tax_amount || 0)}</b></div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;gap:8px;"><span id="bpTaxLabel">PPN (${bp.ppn_enabled ? (bp.ppn_rate || 0) + '%' : '0% — Tanpa PPN'})</span><b class="mono" id="bpTax">${fmtRp(bp.tax_amount || 0)}</b></div>
             <div id="bpUniqueRow" style="display:${bp.has_unique_code ? 'flex' : 'none'};justify-content:space-between;font-size:12px;" class="text-muted"><span>Kode Unik Transfer Manual</span><b class="mono">+ 3 Digit Acak</b></div>
             <div style="display:flex;justify-content:space-between;font-size:14.5px;font-weight:800;margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);"><span>Estimasi Total Tagihan #1 (Aktivasi)</span><span class="mono" style="color:var(--gold);" id="bpTot">${fmtRp(bp.total_amount || 0)}</span></div>
             <div id="bpPaymentTimelineBox" style="margin-top:10px;padding:9px 11px;border-radius:10px;background:rgba(14,165,233,0.06);border:1px solid rgba(14,165,233,0.22);font-size:11.5px;line-height:1.5;">
@@ -2556,6 +2601,10 @@ async function openBookingActivateModal(id) {
   const psbDeferWrap = document.getElementById('actPsbDeferWrap');
   const psbDeferChk = document.getElementById('actPsbDeferChk');
   const psbTimingHint = document.getElementById('actPsbTimingHint');
+  const ppnModeHid = document.getElementById('actPpnModeHid');
+  const ppnRateWrap = document.getElementById('actPpnRateWrap');
+  const ppnRateInp = document.getElementById('actPpnRateInput');
+  const ppnBadge = document.getElementById('actPpnBadge');
   const paidMethodSel = document.getElementById('actPaidMethodSel');
   const paidCashAccSel = document.getElementById('actPaidCashAccSel');
   const policyRuleBadge = document.getElementById('actPolicyRuleBadge');
@@ -2715,6 +2764,25 @@ async function openBookingActivateModal(id) {
 
     const curActMode = isFree ? 'no_invoice' : (actModeSel ? actModeSel.value : 'post_bill');
     const noInv = isFree || curActMode === 'no_invoice';
+    const curPpnOn = !isFree && ppnModeHid && ppnModeHid.value === 'add_ppn';
+    const curPpnRate = curPpnOn ? Math.max(0, Math.min(30, Number(ppnRateInp ? ppnRateInp.value : initPpnRate) || 0)) : 0;
+    if (ppnRateWrap) ppnRateWrap.style.display = curPpnOn ? 'flex' : 'none';
+    if (ppnBadge) {
+      ppnBadge.textContent = isFree
+        ? 'Gratis / Non-PPN'
+        : (curPpnOn ? (curPpnRate > 0 ? `+PPN ${curPpnRate}%` : 'PPN 0%') : 'Tanpa PPN (0%)');
+      ppnBadge.className = `badge ${(curPpnOn && curPpnRate > 0) ? 'badge-info' : 'badge-muted'}`;
+    }
+    document.querySelectorAll('.act-ppn-preset').forEach(btn => {
+      const r = Number(btn.getAttribute('data-rate') || 0);
+      const isMatch = curPpnOn && Number(ppnRateInp?.value || 0) === r;
+      btn.style.borderColor = isMatch ? 'var(--accent)' : '';
+      btn.style.color = isMatch ? 'var(--accent)' : '';
+    });
+    const bpTaxLblEl = document.getElementById('bpTaxLabel');
+    if (bpTaxLblEl) {
+      bpTaxLblEl.textContent = (curPpnOn && curPpnRate > 0 && !noInv) ? `PPN (${curPpnRate}%)` : 'PPN (0% — Tanpa PPN)';
+    }
     const psbDeferOn = !isFree && curActMode === 'no_invoice' && !!(psbDeferChk && psbDeferChk.checked);
     if (psbDeferWrap && chkPsb) {
       psbDeferWrap.style.display = (!isFree && curActMode === 'no_invoice' && chkPsb.checked) ? 'flex' : 'none';
@@ -2740,14 +2808,15 @@ async function openBookingActivateModal(id) {
         bdgPsb.textContent = '🕒 Bayar Setelah Aktivasi (Invoice Awal)';
         bdgPsb.className = 'badge badge-info';
       }
+      const ppnTagTxt = (curPpnOn && curPpnRate > 0) ? `(+PPN ${curPpnRate}%)` : '(Tanpa PPN)';
       if (psbTimingHint) {
         psbTimingHint.textContent = curActMode === 'paid_now'
-          ? 'Ditagihkan dan langsung dilunasi saat aktivasi (+ PPN jika berlaku).'
+          ? `Ditagihkan dan langsung dilunasi saat aktivasi ${ppnTagTxt}.`
           : (curActMode === 'no_invoice'
-            ? (psbDeferOn ? 'Pelanggan langsung aktif; Biaya PSB masuk otomatis ke invoice siklus rutin berikutnya.' : 'Tidak ada invoice awal hari ini.')
+            ? (psbDeferOn ? `Pelanggan langsung aktif; Biaya PSB masuk otomatis ke invoice siklus rutin berikutnya ${ppnTagTxt}.` : 'Tidak ada invoice awal hari ini.')
             : (curActMode === 'wait_payment'
-              ? 'Masuk Invoice Awal — koneksi terisolir hingga pelanggan melunasi.'
-              : `Pelanggan langsung aktif; Biaya PSB masuk Invoice Awal & dibayar setelah aktivasi s/d JT ${_lastDueDate}.`));
+              ? `Masuk Invoice Awal ${ppnTagTxt} — koneksi terisolir hingga pelanggan melunasi.`
+              : `Pelanggan langsung aktif; Biaya PSB masuk Invoice Awal & dibayar setelah aktivasi s/d JT ${_lastDueDate} ${ppnTagTxt}.`));
       }
     }
     if (actModeSel) {
@@ -2814,28 +2883,19 @@ async function openBookingActivateModal(id) {
     if (payMethTxtEl) payMethTxtEl.textContent = formatPayMethodLabel(_lastEffectivePayMethod);
     if (schedTxtEl) schedTxtEl.textContent = `Siklus Rutin: Tgl ${gr.cycle_issue_day || 1} Tiap Bln`;
     const pkgLblEl = document.getElementById('bpPkgLabel');
-    if (noInv) {
-      document.getElementById('bpProrataTitle').textContent = psbDeferOn
-        ? 'Kalkulasi Tagihan Awal (Biaya PSB Ditagih di Siklus Rutin Berikutnya)'
-        : 'Kalkulasi Tagihan Awal Pelanggan (Tanpa Invoice Awal)';
-      document.getElementById('bpModelSummary').textContent = psbDeferOn ? 'PSB Masuk Siklus Berikutnya' : 'Gratis / Tanpa Invoice';
-      if (pkgLblEl) pkgLblEl.textContent = 'Internet (Tanpa Invoice Awal Hari Ini)';
-      document.getElementById('bpPkgSub').textContent = fmtRp(0);
-      document.getElementById('bpPsb').textContent = psbDeferOn ? `${fmtRp(amtPsb ? amtPsb.value : 0)} (Di Siklus ${(_lastPreviewData.next_routine_period || 'Berikutnya')})` : fmtRp(0);
-      document.getElementById('bpTax').textContent = fmtRp(0);
-      if (uniqueRowEl) uniqueRowEl.style.display = 'none';
-      document.getElementById('bpTot').textContent = fmtRp(0);
-      const simNoInv = { ..._lastPreviewData, psb_fee: psbDeferOn ? Number(amtPsb ? amtPsb.value : 0) : 0 };
-      renderTimelineExplanation(simNoInv, curActMode, psbDeferOn);
-      return;
-    }
     const isCustom = scopeHid && scopeHid.value === 'custom';
+    const curPpnMode = !isFree && ppnModeHid ? ppnModeHid.value : 'no_ppn';
+    const curPpnRate = curPpnMode === 'add_ppn' ? Math.max(0, Math.min(30, Number(ppnRateInp ? ppnRateInp.value : initPpnRate) || 0)) : 0;
     try {
       const params = {
         id: b.id,
         invoice_model_scope: isCustom ? 'custom' : 'inherit',
         psb_fee_enabled: chkPsb && chkPsb.checked ? '1' : '0',
         psb_fee: amtPsb ? Math.max(0, Number(amtPsb.value || 0)) : 0,
+        psb_defer_to_cycle: psbDeferOn ? '1' : '0',
+        ppn_mode: curPpnMode,
+        ppn_enabled: curPpnMode === 'add_ppn' ? '1' : '0',
+        ppn_rate: curPpnRate,
         booking_fee_enabled: chkBook && chkBook.checked ? '1' : '0',
         booking_fee: amtBook ? Math.max(0, Number(amtBook.value || 0)) : 0,
         booking_fee_employee_id: empBookSel ? empBookSel.value : '',
@@ -2863,11 +2923,26 @@ async function openBookingActivateModal(id) {
       _lastPreviewData = d;
       _lastDueDate = d.computed_first_due_date || '-';
       _lastEffectivePayMethod = d.effective_payment_method || _lastEffectivePayMethod;
+      if (payMethTxtEl) payMethTxtEl.textContent = d.effective_payment_method_label || formatPayMethodLabel(_lastEffectivePayMethod);
+      if (schedTxtEl) schedTxtEl.textContent = d.effective_cycle_type === 'anniversary' ? 'Siklus: Ikut Tgl Aktivasi' : `Siklus Rutin: Tgl ${d.effective_issue_day || gr.cycle_issue_day || 1} Tiap Bln`;
+      if (noInv) {
+        document.getElementById('bpProrataTitle').textContent = psbDeferOn
+          ? 'Kalkulasi Tagihan Awal (Biaya PSB Ditagih di Siklus Rutin Berikutnya)'
+          : 'Kalkulasi Tagihan Awal Pelanggan (Tanpa Invoice Awal)';
+        document.getElementById('bpModelSummary').textContent = psbDeferOn ? 'PSB Masuk Siklus Berikutnya' : 'Gratis / Tanpa Invoice';
+        if (pkgLblEl) pkgLblEl.textContent = 'Internet (Tanpa Invoice Awal Hari Ini)';
+        document.getElementById('bpPkgSub').textContent = fmtRp(0);
+        document.getElementById('bpPsb').textContent = psbDeferOn ? `${fmtRp(amtPsb ? amtPsb.value : 0)} (Di Siklus ${(d.next_routine_period || 'Berikutnya')})` : fmtRp(0);
+        document.getElementById('bpTax').textContent = fmtRp(0);
+        if (uniqueRowEl) uniqueRowEl.style.display = 'none';
+        document.getElementById('bpTot').textContent = fmtRp(0);
+        renderTimelineExplanation(d, curActMode, psbDeferOn);
+        syncModelAndFeeVisuals();
+        return;
+      }
       const mLbl = `${d.effective_cycle_type === 'anniversary' ? 'Anniversary' : 'Kalender'} • ${d.effective_payment_mode === 'postpaid' ? 'Pasca Bayar' : 'Prabayar'} • JT: ${_lastDueDate} (${d.effective_isolir_time || '23:59'} WIB)`;
       document.getElementById('bpProrataTitle').textContent = `Kalkulasi Tagihan Awal Pelanggan (${d.prorata_note || '-'})`;
       document.getElementById('bpModelSummary').textContent = mLbl;
-      if (payMethTxtEl) payMethTxtEl.textContent = d.effective_payment_method_label || formatPayMethodLabel(_lastEffectivePayMethod);
-      if (schedTxtEl) schedTxtEl.textContent = d.effective_cycle_type === 'anniversary' ? 'Siklus: Ikut Tgl Aktivasi' : `Siklus Rutin: Tgl ${d.effective_issue_day || gr.cycle_issue_day || 1} Tiap Bln`;
       if (pkgLblEl) pkgLblEl.textContent = `Internet (${d.period_coverage_label || 'Periode Berjalan'})`;
       document.getElementById('bpPkgSub').textContent = fmtRp(d.package_subtotal || 0);
       document.getElementById('bpPsb').textContent = fmtRp(d.psb_fee ?? d.installation_fee ?? 0);
@@ -2907,6 +2982,25 @@ async function openBookingActivateModal(id) {
   bindActCards('actPayModeCards', payModeHid);
   bindActCards('actProrataCards', prorataModeHid);
   bindActCards('actDueModeCards', dueModeHid);
+  bindActCards('actPpnCards', ppnModeHid);
+  document.querySelectorAll('.act-ppn-preset').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (isFree) return;
+      if (ppnModeHid) ppnModeHid.value = 'add_ppn';
+      const box = document.getElementById('actPpnCards');
+      if (box) {
+        box.querySelectorAll('.inv-radio-card').forEach(x => x.classList.toggle('active', x.getAttribute('data-val') === 'add_ppn'));
+      }
+      if (ppnRateInp) ppnRateInp.value = btn.getAttribute('data-rate') || '11';
+      refreshBillingPreview();
+    });
+  });
+  if (ppnRateInp) {
+    ppnRateInp.addEventListener('input', () => {
+      syncModelAndFeeVisuals();
+      schedulePreviewRefresh();
+    });
+  }
   bindActCards('actFeePayoutCards', feePayoutHid, (val) => {
     if (payBookSel) payBookSel.value = val;
     if (payTechSel) payTechSel.value = val;
@@ -3014,6 +3108,15 @@ async function openBookingActivateModal(id) {
     body.psb_fee_enabled = chkPsb && chkPsb.checked ? 1 : 0;
     body.psb_fee = amtPsb ? Math.max(0, Number(amtPsb.value || 0)) : 0;
     body.psb_defer_to_cycle = (psbDeferChk && psbDeferChk.checked && body.activation_mode === 'no_invoice') ? 1 : 0;
+    const chosenPpnMode = (!isFree && ppnModeHid && ppnModeHid.value === 'add_ppn') ? 'add_ppn' : 'no_ppn';
+    const chosenPpnRate = chosenPpnMode === 'add_ppn' ? Number(ppnRateInp ? ppnRateInp.value : initPpnRate) : 0;
+    if (chosenPpnMode === 'add_ppn' && (Number.isNaN(chosenPpnRate) || chosenPpnRate < 0 || chosenPpnRate > 30)) {
+      toast('Tarif PPN harus antara 0% sampai 30%.', 'error');
+      return;
+    }
+    body.ppn_mode = chosenPpnMode;
+    body.ppn_enabled = chosenPpnMode === 'add_ppn' ? 1 : 0;
+    body.ppn_rate = chosenPpnRate;
     body.booking_fee_enabled = chkBook && chkBook.checked ? 1 : 0;
     body.booking_fee = amtBook ? Math.max(0, Number(amtBook.value || 0)) : 0;
     body.booking_fee_employee_id = empBookSel && empBookSel.value ? Number(empBookSel.value) : null;
@@ -3055,6 +3158,7 @@ async function openBookingActivateModal(id) {
           ${im.cycle_type ? `<div style="margin-top:4px;">Model Invoice: <b>${esc(im.cycle_type === 'anniversary' ? 'Sesuai Tanggal Aktivasi' : 'Tanggal Serentak (Kalender)')} • ${esc(im.payment_mode === 'postpaid' ? 'Pasca Bayar' : 'Prabayar')}</b>${im.default_payment_method_label ? ` • 💳 <b>${esc(im.default_payment_method_label)}</b>` : ''}</div>` : ''}
           ${Number(d.psb_fee || d.installation_fee || 0) > 0 ? `<div style="margin-top:4px;">Biaya PSB Pelanggan: <b class="mono">${fmtRp(d.psb_fee || d.installation_fee || 0)}</b> ${d.psb_defer_to_cycle ? '<span class="badge badge-gold">Ditagih Siklus Berikutnya</span>' : ''}</div>` : '<div style="margin-top:4px;">Biaya PSB Pelanggan: <b style="color:var(--emerald);">Gratis / Promo (Rp 0)</b></div>'}
           ${d.first_invoice_no ? `<div style="margin-top:6px;">Invoice Awal: <b class="mono">${esc(d.first_invoice_no)}</b> (${fmtRp(d.first_invoice_total)} • JT ${esc(d.first_invoice_due_date || '-')})</div>` : ''}
+          <div style="margin-top:4px;">Pajak PPN: ${Number(d.ppn_enabled) === 1 && Number(d.ppn_rate || 0) > 0 ? `<span class="badge badge-info">PPN ${esc(d.ppn_rate)}%</span> (${fmtRp(d.first_invoice_tax || 0)})` : '<span class="badge badge-muted">Tanpa PPN (0%)</span>'}</div>
           ${empIncs.length ? `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:3px;">
             ${empIncs.map(x => x.payout_mode === 'instant'
               ? `<div style="color:var(--gold);">💸 <b>Cair Saat Aktif</b> (${esc(x.payout_method || 'Kas')} • ${esc(x.expense_no || '')}): <b>${esc(x.category)}</b> — ${esc(x.employee_name)} (${fmtRp(x.amount)})</div>`

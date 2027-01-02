@@ -96,7 +96,8 @@ class BillingService
 
             $discount = (float) ($c['monthly_discount'] ?? 0);
             $subtotal = max(0, $basePrice - $discount);
-            $tax = !empty($c['ppn_included']) ? 0 : round(($subtotal + $psbFee) * ($ppnRate / 100));
+            $ppnCfg = SmartBillingCycleService::resolveCustomerPpn($c, $ppnRate);
+            $tax = $ppnCfg['enabled'] ? round(($subtotal + $psbFee) * ($ppnCfg['rate'] / 100)) : 0;
             $defPayMethod = (!empty($c['default_payment_method']) && $c['default_payment_method'] !== 'inherit')
                 ? (string) $c['default_payment_method']
                 : (string) ($rules['cycle_default_payment_method'] ?? 'gateway_qris');

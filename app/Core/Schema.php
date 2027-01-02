@@ -3,7 +3,7 @@ namespace App\Core;
 
 class Schema
 {
-    public const SCHEMA_VERSION = '2027_01_01_006_staff_user_employee_sync';
+    public const SCHEMA_VERSION = '2027_01_02_007_customer_activation_ppn';
     /** @var array<string, bool> */
     private static array $initializedDbs = [];
 
@@ -1216,6 +1216,8 @@ class Schema
         self::ensureColumnExists($db, 'customers', 'free_reason', $isMysql ? "VARCHAR(255) DEFAULT ''" : "TEXT DEFAULT ''");
         self::ensureColumnExists($db, 'customers', 'free_until', $isMysql ? 'VARCHAR(20) NULL' : 'TEXT NULL');
         self::ensureColumnExists($db, 'customers', 'last_seen_at', $isMysql ? 'DATETIME NULL' : 'TEXT NULL');
+        self::ensureColumnExists($db, 'customers', 'ppn_mode', $isMysql ? "VARCHAR(20) NOT NULL DEFAULT 'inherit'" : "TEXT NOT NULL DEFAULT 'inherit'");
+        self::ensureColumnExists($db, 'customers', 'ppn_rate', $isMysql ? 'DECIMAL(5,2) NULL' : 'REAL NULL');
         self::ensureColumnExists($db, 'customer_deposit_logs', 'payment_method', $isMysql ? "VARCHAR(60) DEFAULT 'Transfer Bank'" : "TEXT DEFAULT 'Transfer Bank'");
         self::ensureColumnExists($db, 'invoices', 'installation_fee', $isMysql ? 'DECIMAL(15,2) DEFAULT 0' : 'REAL DEFAULT 0');
         self::ensureColumnExists($db, 'invoices', 'booking_fee', $isMysql ? 'DECIMAL(15,2) DEFAULT 0' : 'REAL DEFAULT 0');
@@ -1303,6 +1305,8 @@ class Schema
         self::ensureColumnExists($db, 'installation_bookings', 'fee_payout_at', $isMysql ? 'DATETIME NULL' : 'TEXT NULL');
         self::ensureColumnExists($db, 'installation_bookings', 'payment_mode', $isMysql ? "VARCHAR(20) DEFAULT 'inherit'" : "TEXT DEFAULT 'inherit'");
         self::ensureColumnExists($db, 'installation_bookings', 'due_mode', $isMysql ? "VARCHAR(25) DEFAULT 'inherit'" : "TEXT DEFAULT 'inherit'");
+        self::ensureColumnExists($db, 'installation_bookings', 'ppn_mode', $isMysql ? "VARCHAR(20) NOT NULL DEFAULT 'inherit'" : "TEXT NOT NULL DEFAULT 'inherit'");
+        self::ensureColumnExists($db, 'installation_bookings', 'ppn_rate', $isMysql ? 'DECIMAL(5,2) NULL' : 'REAL NULL');
         self::ensureColumnExists($db, 'installation_bookings', 'due_days_after', 'INTEGER NULL');
         self::ensureColumnExists($db, 'installation_bookings', 'billing_day', 'INTEGER NULL');
         self::ensureColumnExists($db, 'installation_bookings', 'invoice_issue_day', 'INTEGER NULL');
