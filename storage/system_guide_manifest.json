@@ -1,17 +1,39 @@
 {
-    "app_version": "12.63",
+    "app_version": "12.64",
     "schema_version": "2027_01_02_009_real_profiles_no_sim",
-    "generated_at": "2027-01-02 18:49:52",
-    "fingerprint": "a01ebe1b43b0",
-    "latest_mtime": "2027-01-02 18:49:50",
+    "generated_at": "2027-01-02 18:55:44",
+    "fingerprint": "ec8dd5a0ba94",
+    "latest_mtime": "2027-01-02 18:55:43",
     "service_count": 26,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.63",
-        "biller_ppob": "v12.63"
+        "customer_billing": "v12.64",
+        "biller_ppob": "v12.64",
+        "cashbook_audit": "v12.64"
     },
     "commits": [
+        {
+            "hash": "9487f36",
+            "version": "",
+            "date": "2027-01-02 18:49",
+            "title": "v12.63: Audit & fix MikroTik script generator (VPN connect-to leak, import_cmd mismatch, empty firewall place-before crash, v7.15+ MA, snippet UI)",
+            "modules": [
+                "customer_billing",
+                "biller_ppob",
+                "cashbook_audit"
+            ],
+            "changed_files": [
+                "app/Controllers/RadiusController.php",
+                "app/Services/MikroTikScriptService.php",
+                "app/Services/RadiusService.php",
+                "app/Views/saas_website.php",
+                "assets/js/views.js",
+                "assets/js/views/biller_master.js",
+                "assets/js/views/bookings.js",
+                "assets/js/views/customer_billing.js"
+            ]
+        },
         {
             "hash": "22bacdc",
             "version": "",
@@ -289,26 +311,6 @@
                 "assets/js/views/bookings.js",
                 "assets/js/views/customer_billing.js",
                 "assets/js/views/customer_monitor.js"
-            ]
-        },
-        {
-            "hash": "37dc2cc",
-            "version": "",
-            "date": "2027-01-02 02:16",
-            "title": "v12.48: update hero H1 to Platform Cloud Billing ISP EXRadius Terintegrasi",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
             ]
         }
     ]

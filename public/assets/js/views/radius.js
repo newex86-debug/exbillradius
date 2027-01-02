@@ -1,4 +1,4 @@
-import { api, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=12.63';
+import { api, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=12.64';
 
 // =========================================================================
 // EXRADIUS & MIKROTIK MANAGEMENT SUITE (NAS, SCRIPT, ROUTERS, ONLINE, LOGS)
@@ -333,7 +333,7 @@ async function radius(el, opts = {}) {
               ['multi_wan', 'Multi-WAN Route Saja'],
               ['force', 'Force Script'],
             ].map(([sm, lbl]) => `
-              <button type="button" data-snippet-btn="${sm}" class="btn ${_scriptCfg.snippet_mode === sm ? 'btn-primary' : 'btn-ghost'} btn-sm" style="padding:4px 9px;font-size:11px;${_scriptCfg.snippet_mode === sm ? '' : 'color:#cbd5e1;border-color:rgba(148,163,184,0.28);'}" onclick="Views.setScriptSnippet('${sm}')">${lbl}</button>
+              <button type="button" data-snippet-btn="${sm}" class="btn ${_scriptCfg.snippet_mode === sm ? 'btn-primary' : ''} btn-sm" style="padding:4px 9px;font-size:11px;${_scriptCfg.snippet_mode === sm ? '' : 'background:rgba(255,255,255,0.1);color:#f1f5f9;border:1px solid rgba(148,163,184,0.35);'}" onclick="Views.setScriptSnippet('${sm}')">${lbl}</button>
             `).join('')}
             <button type="button" class="btn btn-emerald btn-sm" style="padding:4px 11px;font-size:11.5px;" onclick="Views.copyActiveRadiusScript()">📋 Salin Script Terminal</button>
           </div>
@@ -422,8 +422,8 @@ async function setScriptSnippet(mode) {
   _scriptCfg.snippet_mode = mode || 'full';
   document.querySelectorAll('[data-snippet-btn]').forEach(btn => {
     const isAct = btn.getAttribute('data-snippet-btn') === _scriptCfg.snippet_mode;
-    btn.className = `btn ${isAct ? 'btn-primary' : 'btn-ghost'} btn-sm`;
-    btn.style.cssText = `padding:4px 9px;font-size:11px;${isAct ? '' : 'color:#cbd5e1;border-color:rgba(148,163,184,0.28);'}`;
+    btn.className = `btn ${isAct ? 'btn-primary' : ''} btn-sm`;
+    btn.style.cssText = `padding:4px 9px;font-size:11px;${isAct ? '' : 'background:rgba(255,255,255,0.1);color:#f1f5f9;border:1px solid rgba(148,163,184,0.35);'}`;
   });
   await refreshGeneratedScript();
 }
