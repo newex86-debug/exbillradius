@@ -694,9 +694,9 @@ class CustomerController
             $candCode = 'VB-' . date('Y') . '-' . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
         }
         $data['customer_code'] = $candCode;
-        $data['is_online'] = $data['status'] === 'active' ? 1 : 0;
-        $data['current_rx_mbps'] = $data['status'] === 'active' ? round(rand(150, 480) / 10, 2) : 0;
-        $data['current_tx_mbps'] = $data['status'] === 'active' ? round(rand(40, 160) / 10, 2) : 0;
+        $data['is_online'] = 0;
+        $data['current_rx_mbps'] = 0;
+        $data['current_tx_mbps'] = 0;
         $data['join_date'] = date('Y-m-d');
         $data['installation_paid'] = $psbFee <= 0 ? 1 : 0;
         $data['created_at'] = date('Y-m-d H:i:s');
@@ -704,6 +704,12 @@ class CustomerController
         $newId = $this->db->insert('customers', $data);
         if ($odpId) {
             $this->db->execute('UPDATE odp_nodes SET used_ports = used_ports + 1 WHERE id = :oid AND used_ports < total_ports', [':oid' => $odpId]);
+        }
+        // Sync new customer credentials directly to FreeRADIUS SQL
+        try {
+            $this->billing->syncCustomerRadiusState($newId, (string) ($data['status'] ?? 'active'), 'Pelanggan baru', false);
+        } catch (\Throwable $e) {
+            // Do not fail customer creation if RADIUS sync warns
         }
 
         // Optional: auto-generate First Invoice (Paket + Biaya Pasang Baru) honoring customer cycle & prorata rules

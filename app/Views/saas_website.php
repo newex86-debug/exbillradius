@@ -303,7 +303,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'
         </div>
         <div class="hero-visual">
           <div class="hero-visual-stage">
-            <img src="assets/img/exradius-hero-team.png?v=12.54" alt="EXRadius — Platform Cloud Billing ISP EXRadius Terintegrasi" loading="eager">
+            <img src="assets/img/exradius-hero-team.png?v=12.60" alt="EXRadius — Platform Cloud Billing ISP EXRadius Terintegrasi" loading="eager">
           </div>
         </div>
       </div>

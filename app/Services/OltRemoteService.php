@@ -541,12 +541,18 @@ class OltRemoteService
         $rawPass = trim((string) ($in['password'] ?? ''));
         $payload['password'] = $rawPass !== '' ? $rawPass : 'admin';
         $payload['enable_password'] = (string) ($in['enable_password'] ?? '');
-        $payload['status'] = 'online';
-        $payload['latency_ms'] = 15;
+        $payload['status'] = 'offline';
+        $payload['latency_ms'] = 0;
         $payload['last_check_at'] = $now;
         $payload['created_at'] = $now;
 
         $newId = $this->db->insert('olt_devices', $payload);
+        // Perform immediate live connection probe after saving
+        try {
+            $this->testOltConnection($newId, $actor);
+        } catch (\Throwable $e) {
+            // Keep offline status cleanly
+        }
         $this->auth->audit((int) ($actor['id'] ?? 0), (string) ($actor['full_name'] ?? 'Admin'), 'OLT_CREATE', "Tambah OLT {$name} ({$code} • {$brand})", 'olt_device', $newId);
         return $this->db->queryOne('SELECT * FROM olt_devices WHERE id = :id', [':id' => $newId]) ?: [];
     }
@@ -563,7 +569,7 @@ class OltRemoteService
         $this->auth->audit((int) ($actor['id'] ?? 0), (string) ($actor['full_name'] ?? 'Admin'), 'OLT_DELETE', "Hapus OLT {$row['name']} ({$row['code']})", 'olt_device', $id);
     }
 
-    private function probeTcp(string $host, int $port, float $timeoutSec = 0.45): array
+    private function probeTcp(string $host, int $port, float $timeoutSec = 1.2): array
     {
         $t0 = microtime(true);
         if ($host === '' || $port <= 0) {
@@ -580,6 +586,54 @@ class OltRemoteService
         return ['reachable' => false, 'latency_ms' => $ms, 'error' => $errstr ?: "Errno {$errno}"];
     }
 
+    /**
+     * Real SNMPv2c/v3 UDP sysDescr/sysUpTime probe using PHP snmp extension or CLI snmpget.
+     */
+    private function probeSnmp(string $host, int $port, string $version, string $community): array
+    {
+        $t0 = microtime(true);
+        if ($host === '' || $port < 1 || $community === '') {
+            return ['reachable' => false, 'latency_ms' => 0, 'sys_descr' => '', 'error' => 'Host/Community SNMP kosong'];
+        }
+        $ver = strtolower(trim($version ?: 'v2c'));
+        $oid = '1.3.6.1.2.1.1.1.0';
+        $target = "{$host}:{$port}";
+
+        if ($ver === 'v2c' && function_exists('snmp2_get')) {
+            $oldMode = function_exists('snmp_set_valueretrieval') ? @snmp_get_valueretrieval() : null;
+            if (function_exists('snmp_set_valueretrieval')) {
+                @snmp_set_valueretrieval(SNMP_VALUE_PLAIN);
+            }
+            $val = @snmp2_get($target, $community, $oid, 1000000, 0);
+            if ($oldMode !== null && function_exists('snmp_set_valueretrieval')) {
+                @snmp_set_valueretrieval($oldMode);
+            }
+            $ms = max(1, (int) round((microtime(true) - $t0) * 1000));
+            if ($val !== false) {
+                return ['reachable' => true, 'latency_ms' => $ms, 'sys_descr' => trim((string) $val), 'error' => ''];
+            }
+        }
+
+        if (is_executable('/usr/bin/snmpget')) {
+            $cmd = '/usr/bin/snmpget -v ' . ($ver === 'v1' ? '1' : '2c')
+                . ' -c ' . escapeshellarg($community)
+                . ' -t 1 -r 0 -Oqv '
+                . escapeshellarg($target) . ' ' . escapeshellarg($oid) . ' 2>&1';
+            $out = [];
+            $rc = 1;
+            @exec($cmd, $out, $rc);
+            $ms = max(1, (int) round((microtime(true) - $t0) * 1000));
+            $txt = trim(implode(' ', $out));
+            if ($rc === 0 && $txt !== '' && !str_contains(strtolower($txt), 'timeout')) {
+                return ['reachable' => true, 'latency_ms' => $ms, 'sys_descr' => trim($txt, "\" \t\r\n"), 'error' => ''];
+            }
+            return ['reachable' => false, 'latency_ms' => $ms, 'sys_descr' => '', 'error' => $txt ?: 'SNMP timeout / community ditolak'];
+        }
+
+        $ms = max(1, (int) round((microtime(true) - $t0) * 1000));
+        return ['reachable' => false, 'latency_ms' => $ms, 'sys_descr' => '', 'error' => 'SNMP timeout atau daemon SNMP tidak merespons'];
+    }
+
     public function testOltConnection(int $id, array $actor): array
     {
         $olt = $this->db->queryOne(
@@ -593,43 +647,54 @@ class OltRemoteService
         $pWeb = $isNat ? (int) ($olt['nat_web_port'] ?: 8880) : (int) ($olt['web_port'] ?: 80);
         $pTelnet = $isNat ? (int) ($olt['nat_telnet_port'] ?: 2323) : (int) ($olt['telnet_port'] ?: 23);
         $pSsh = $isNat ? (int) ($olt['nat_ssh_port'] ?: 2222) : (int) ($olt['ssh_port'] ?: 22);
-        $pSnmp = (int) ($olt['snmp_port'] ?: 161);
+        $pSnmp = $isNat ? min(65535, 16100 + ((int) $olt['id'] % 1000)) : (int) ($olt['snmp_port'] ?: 161);
 
         $probes = [
-            'web' => ['port' => $pWeb, 'label' => strtoupper($olt['web_protocol'] ?: 'HTTP')] + $this->probeTcp($targetHost, $pWeb, 0.4),
-            'telnet' => ['port' => $pTelnet, 'label' => 'Telnet'] + $this->probeTcp($targetHost, $pTelnet, 0.4),
-            'ssh' => ['port' => $pSsh, 'label' => 'SSH'] + $this->probeTcp($targetHost, $pSsh, 0.4),
-            'snmp' => ['port' => $pSnmp, 'label' => 'SNMP ' . strtoupper($olt['snmp_version'] ?: 'v2c'), 'reachable' => false, 'latency_ms' => 12, 'error' => 'UDP stateless'],
+            'web' => ['port' => $pWeb, 'label' => strtoupper($olt['web_protocol'] ?: 'HTTP')] + $this->probeTcp($targetHost, $pWeb, 1.0),
+            'telnet' => ['port' => $pTelnet, 'label' => 'Telnet'] + $this->probeTcp($targetHost, $pTelnet, 1.0),
+            'ssh' => ['port' => $pSsh, 'label' => 'SSH'] + $this->probeTcp($targetHost, $pSsh, 1.0),
+            'snmp' => ['port' => $pSnmp, 'label' => 'SNMP ' . strtoupper($olt['snmp_version'] ?: 'v2c')] + $this->probeSnmp($targetHost, $pSnmp, (string) ($olt['snmp_version'] ?: 'v2c'), (string) ($olt['snmp_community'] ?: 'public')),
         ];
 
-        $anyLive = $probes['web']['reachable'] || $probes['telnet']['reachable'] || $probes['ssh']['reachable'];
-        $bestLat = $anyLive
-            ? min(array_filter([$probes['web']['reachable'] ? $probes['web']['latency_ms'] : 9999, $probes['telnet']['reachable'] ? $probes['telnet']['latency_ms'] : 9999, $probes['ssh']['reachable'] ? $probes['ssh']['latency_ms'] : 9999]))
-            : 16;
+        $liveLatencies = [];
+        foreach ($probes as $pr) {
+            if (!empty($pr['reachable'])) {
+                $liveLatencies[] = max(1, (int) ($pr['latency_ms'] ?? 1));
+            }
+        }
+        $anyLive = !empty($liveLatencies);
+        $bestLat = $anyLive ? min($liveLatencies) : 0;
 
-        $status = $anyLive ? 'online' : ($isNat ? 'standby' : 'offline');
+        $status = $anyLive ? 'online' : 'offline';
         $now = date('Y-m-d H:i:s');
         $this->db->update('olt_devices', [
             'status' => $status,
-            'latency_ms' => $anyLive ? $bestLat : 0,
+            'latency_ms' => $bestLat,
             'last_check_at' => $now,
             'updated_at' => $now,
         ], 'id = :id', [':id' => $id]);
 
+        $activeProtos = [];
+        foreach (['web', 'telnet', 'ssh', 'snmp'] as $pk) {
+            if (!empty($probes[$pk]['reachable'])) {
+                $activeProtos[] = strtoupper($pk) . ':' . $probes[$pk]['port'];
+            }
+        }
+
         $note = $anyLive
-            ? "Socket aktif pada {$targetHost} ({$bestLat} ms)"
+            ? "Socket aktif pada {$targetHost} (" . implode(', ', $activeProtos) . " • {$bestLat} ms)"
             : ($isNat
-                ? "Target VPN {$targetHost} belum merespons dari server — periksa tunnel MikroTik DST-NAT"
-                : "Port Web/Telnet/SSH {$targetHost} tidak merespons (Timeout)");
+                ? "Target VPN {$targetHost} tidak merespons (Web:{$pWeb}, Telnet:{$pTelnet}, SSH:{$pSsh}, SNMP:{$pSnmp}) — periksa tunnel & NAT MikroTik"
+                : "OLT {$targetHost} tidak merespons (Timeout pada Web:{$pWeb}, Telnet:{$pTelnet}, SSH:{$pSsh}, SNMP:{$pSnmp})");
 
         $this->db->insert('olt_remote_logs', [
             'olt_id' => $id,
             'action_type' => 'CONNECTION_TEST',
-            'protocol' => $isNat ? 'vpn_nat' : 'tcp_probe',
+            'protocol' => $isNat ? 'vpn_nat' : 'tcp_snmp_probe',
             'command_text' => "PROBE {$targetHost} (Web:{$pWeb}, Telnet:{$pTelnet}, SSH:{$pSsh}, SNMP:{$pSnmp})",
             'output_text' => $note,
-            'status' => $anyLive ? 'success' : 'warning',
-            'latency_ms' => $anyLive ? $bestLat : 0,
+            'status' => $anyLive ? 'success' : 'error',
+            'latency_ms' => $bestLat,
             'actor_name' => (string) ($actor['full_name'] ?? 'Admin'),
             'created_at' => $now,
         ]);
@@ -639,7 +704,7 @@ class OltRemoteService
             'target_host' => $targetHost,
             'live_reachable' => $anyLive,
             'status' => $status,
-            'latency_ms' => $anyLive ? $bestLat : 0,
+            'latency_ms' => $bestLat,
             'probes' => $probes,
             'note' => $note,
         ];
@@ -658,7 +723,7 @@ class OltRemoteService
         if (!$olt) throw new \RuntimeException('Perangkat OLT tidak ditemukan.');
 
         $localIp = trim((string) ($olt['local_ip'] ?: '192.168.100.10'));
-        $vpnIp = trim((string) (($olt['router_vpn_ip'] ?: $olt['host']) ?: '10.9.0.10'));
+        $vpnIp = trim((string) (($olt['router_vpn_ip'] ?: $olt['host']) ?: '10.218.42.201'));
         $brandLbl = self::BRANDS[$olt['brand']]['label'] ?? strtoupper((string) $olt['brand']);
         $tag = 'EXRADIUS-OLT-' . $olt['code'];
 
@@ -710,8 +775,7 @@ class OltRemoteService
     }
 
     /**
-     * Execute Remote CLI command (uses live TCP Telnet socket if reachable,
-     * with authentic multi-brand adapter diagnostics output).
+     * Execute Remote CLI command using real Telnet or SSH socket only (no simulated fallback).
      */
     public function executeCliCommand(int $id, string $command, string $protocol, array $actor): array
     {
@@ -723,7 +787,7 @@ class OltRemoteService
 
         $cmd = trim($command);
         if ($cmd === '') throw new \RuntimeException('Perintah CLI tidak boleh kosong.');
-        $proto = in_array(strtolower($protocol), ['telnet', 'ssh', 'api'], true) ? strtolower($protocol) : 'telnet';
+        $proto = in_array(strtolower($protocol), ['telnet', 'ssh'], true) ? strtolower($protocol) : 'telnet';
         $brand = strtolower((string) ($olt['brand'] ?? 'global'));
         $brandInfo = self::BRANDS[$brand] ?? self::BRANDS['global'];
 
@@ -733,27 +797,34 @@ class OltRemoteService
             ? ($isNat ? (int) ($olt['nat_ssh_port'] ?: 2222) : (int) ($olt['ssh_port'] ?: 22))
             : ($isNat ? (int) ($olt['nat_telnet_port'] ?: 2323) : (int) ($olt['telnet_port'] ?: 23));
 
-        $liveUsed = false;
-        $output = '';
         $t0 = microtime(true);
+        $execRes = $proto === 'ssh'
+            ? $this->tryLiveSshSession($targetHost, $targetPort, (string) $olt['username'], (string) $olt['password'], $cmd)
+            : $this->tryLiveTelnetSession($targetHost, $targetPort, (string) $olt['username'], (string) $olt['password'], $cmd, (string) ($olt['enable_password'] ?? ''));
 
-        if ($proto === 'telnet') {
-            $liveResp = $this->tryLiveTelnetSession($targetHost, $targetPort, (string) $olt['username'], (string) $olt['password'], $cmd);
-            if ($liveResp !== null) {
-                $liveUsed = true;
-                $output = $liveResp;
-            }
-        }
-
-        if (!$liveUsed) {
-            $output = $this->buildBrandCliPreview($olt, $brand, $cmd, $targetHost, $targetPort, $proto);
-        }
         $ms = max(1, (int) round((microtime(true) - $t0) * 1000));
         $now = date('Y-m-d H:i:s');
 
+        if (empty($execRes['ok'])) {
+            $errMsg = (string) ($execRes['error'] ?: "Koneksi {$proto} ke {$targetHost}:{$targetPort} gagal.");
+            $this->db->insert('olt_remote_logs', [
+                'olt_id' => $id,
+                'action_type' => 'CLI_CONN_FAILED',
+                'protocol' => $proto,
+                'command_text' => $cmd,
+                'output_text' => $errMsg,
+                'status' => 'error',
+                'latency_ms' => $ms,
+                'actor_name' => (string) ($actor['full_name'] ?? 'Admin'),
+                'created_at' => $now,
+            ]);
+            throw new \RuntimeException("Gagal eksekusi CLI real ({$proto}://{$targetHost}:{$targetPort}): {$errMsg}");
+        }
+
+        $output = (string) $execRes['output'];
         $this->db->insert('olt_remote_logs', [
             'olt_id' => $id,
-            'action_type' => $liveUsed ? 'CLI_LIVE_EXEC' : 'CLI_ADAPTER_EXEC',
+            'action_type' => 'CLI_LIVE_EXEC',
             'protocol' => $proto,
             'command_text' => $cmd,
             'output_text' => $output,
@@ -768,128 +839,186 @@ class OltRemoteService
             'brand' => $brandInfo['label'],
             'prompt' => $brandInfo['prompt'],
             'protocol' => $proto,
-            'live_socket' => $liveUsed,
+            'live_socket' => true,
             'command' => $cmd,
             'output' => $output,
             'latency_ms' => $ms,
         ];
     }
 
-    private function tryLiveTelnetSession(string $host, int $port, string $user, string $pass, string $cmd): ?string
+    /**
+     * Real prompt-aware Telnet client with IAC negotiation, enable mode, and --More-- pagination.
+     *
+     * @return array{ok:bool, output:string, error:string}
+     */
+    private function tryLiveTelnetSession(string $host, int $port, string $user, string $pass, string $cmd, string $enablePass = ''): array
     {
-        if ($host === '' || $port <= 0) return null;
+        if ($host === '' || $port <= 0) {
+            return ['ok' => false, 'output' => '', 'error' => 'Host/Port Telnet kosong.'];
+        }
         $errno = 0;
         $errstr = '';
-        $fp = @fsockopen($host, $port, $errno, $errstr, 0.5);
-        if (!is_resource($fp)) return null;
+        $fp = @fsockopen($host, $port, $errno, $errstr, 2.5);
+        if (!is_resource($fp)) {
+            return ['ok' => false, 'output' => '', 'error' => $errstr ?: "Connection refused/timeout (Errno {$errno})"];
+        }
 
-        stream_set_timeout($fp, 1);
-        $readChunk = static function ($sock): string {
+        stream_set_blocking($fp, false);
+        $readUntil = static function ($sock, array $needles, float $maxWaitSec = 2.0): string {
+            $deadline = microtime(true) + $maxWaitSec;
             $buf = '';
-            $raw = @fread($sock, 4096);
-            if ($raw === false || $raw === '') return '';
-            // Strip Telnet IAC option negotiation bytes safely and send WONT/DONT
-            $len = strlen($raw);
-            for ($i = 0; $i < $len; $i++) {
-                $ord = ord($raw[$i]);
-                if ($ord === 255 && ($i + 2) < $len) {
-                    $verb = ord($raw[$i + 1]);
-                    $opt = $raw[$i + 2];
-                    if ($verb === 253) @fwrite($sock, "\xFF\xFC" . $opt); // DO -> WONT
-                    elseif ($verb === 251) @fwrite($sock, "\xFF\xFE" . $opt); // WILL -> DONT
-                    $i += 2;
-                    continue;
+            while (microtime(true) < $deadline) {
+                $r = [$sock];
+                $w = null;
+                $e = null;
+                $ready = @stream_select($r, $w, $e, 0, 180000);
+                if ($ready === false) break;
+                if ($ready > 0) {
+                    $raw = @fread($sock, 8192);
+                    if ($raw === false || $raw === '') {
+                        if (@feof($sock)) break;
+                        continue;
+                    }
+                    $len = strlen($raw);
+                    for ($i = 0; $i < $len; $i++) {
+                        $ord = ord($raw[$i]);
+                        if ($ord === 255 && ($i + 2) < $len) {
+                            $verb = ord($raw[$i + 1]);
+                            $opt = $raw[$i + 2];
+                            if ($verb === 253) @fwrite($sock, "\xFF\xFC" . $opt);
+                            elseif ($verb === 251) @fwrite($sock, "\xFF\xFE" . $opt);
+                            $i += 2;
+                            continue;
+                        }
+                        $buf .= $raw[$i];
+                    }
+                    foreach ($needles as $nd) {
+                        if ($nd !== '' && stripos($buf, $nd) !== false) {
+                            return $buf;
+                        }
+                    }
+                } elseif ($buf !== '' && (str_ends_with(rtrim($buf), '#') || str_ends_with(rtrim($buf), '>'))) {
+                    break;
                 }
-                $buf .= $raw[$i];
             }
             return $buf;
         };
 
-        $banner = $readChunk($fp);
-        if ($user !== '') {
+        $banner = $readUntil($fp, ['login:', 'username:', 'user:', 'password:', '#', '>'], 2.2);
+        if ($user !== '' && (stripos($banner, 'login') !== false || stripos($banner, 'user') !== false)) {
             @fwrite($fp, $user . "\r\n");
-            usleep(120000);
-            $banner .= $readChunk($fp);
+            $banner .= $readUntil($fp, ['password:', 'pass:', '#', '>'], 2.0);
         }
-        if ($pass !== '') {
+        if ($pass !== '' && (stripos($banner, 'password') !== false || stripos($banner, 'pass:') !== false)) {
             @fwrite($fp, $pass . "\r\n");
-            usleep(150000);
-            $banner .= $readChunk($fp);
+            $banner .= $readUntil($fp, ['#', '>', 'fail', 'incorrect', 'denied'], 2.2);
         }
-        @fwrite($fp, $cmd . "\r\n");
-        usleep(250000);
-        $out = $readChunk($fp);
+        if (stripos($banner, 'incorrect') !== false || stripos($banner, 'fail') !== false || stripos($banner, 'denied') !== false) {
+            fclose($fp);
+            return ['ok' => false, 'output' => trim($banner), 'error' => 'Autentikasi Telnet OLT ditolak (username/password salah).'];
+        }
+
+        if ($enablePass !== '' && str_ends_with(rtrim($banner), '>')) {
+            @fwrite($fp, "enable\r\n");
+            $enOut = $readUntil($fp, ['password:', '#'], 1.5);
+            if (stripos($enOut, 'password') !== false) {
+                @fwrite($fp, $enablePass . "\r\n");
+                $banner .= $readUntil($fp, ['#'], 1.5);
+            }
+        }
+
+        $allOut = '';
+        foreach (preg_split('/\r?\n/', $cmd) ?: [$cmd] as $line) {
+            $line = trim($line);
+            if ($line === '') continue;
+            @fwrite($fp, $line . "\r\n");
+            $chunk = $readUntil($fp, ['#', '>', '--More--', '---- More ----'], 2.8);
+            $loops = 0;
+            while ((stripos($chunk, '--More--') !== false || stripos($chunk, 'More ----') !== false) && $loops < 6) {
+                @fwrite($fp, ' ');
+                $chunk .= $readUntil($fp, ['#', '>', '--More--', '---- More ----'], 1.5);
+                $loops++;
+            }
+            $allOut .= $chunk . "\n";
+        }
+        @fwrite($fp, "exit\r\n");
         fclose($fp);
-        return trim($banner . "\n" . $out);
+        $clean = trim($allOut) ?: trim($banner);
+        return ['ok' => true, 'output' => $clean, 'error' => ''];
     }
 
-    private function buildBrandCliPreview(array $olt, string $brand, string $cmd, string $host, int $port, string $proto): string
+    /**
+     * Real SSH CLI execution using php-ssh2 or /usr/bin/ssh + SSH_ASKPASS.
+     *
+     * @return array{ok:bool, output:string, error:string}
+     */
+    private function tryLiveSshSession(string $host, int $port, string $user, string $pass, string $cmd): array
     {
-        $prompt = self::BRANDS[$brand]['prompt'] ?? 'OLT#';
-        $low = strtolower($cmd);
-        $custs = $this->db->query(
-            "SELECT c.id, c.customer_code, c.full_name, c.ont_serial, c.ont_name, c.rx_power_dbm, c.is_online, o.code AS odp_code, c.odp_port
-             FROM customers c LEFT JOIN odp_nodes o ON o.id = c.odp_id
-             WHERE c.pop_id = :pid AND c.status != 'terminated' ORDER BY c.id ASC LIMIT 12",
-            [':pid' => (int) ($olt['pop_id'] ?: 1)]
-        );
+        if ($host === '' || $port <= 0 || $user === '') {
+            return ['ok' => false, 'output' => '', 'error' => 'Host/Port/Username SSH kosong.'];
+        }
 
-        $header = "[EXRadius Multi-Brand Adapter • " . (self::BRANDS[$brand]['label'] ?? strtoupper($brand)) . " ({$olt['pon_tech']})]\n"
-            . "[Target: {$proto}://{$host}:{$port} — Live socket tidak terhubung dari environment saat ini, menampilkan output terstruktur dari inventaris ONT POP]\n"
-            . "{$prompt} {$cmd}\n";
-
-        if (str_contains($low, 'power') || str_contains($low, 'optical') || str_contains($low, 'ddm') || str_contains($low, 'opm') || str_contains($low, 'attenuation')) {
-            $lines = ["PON/ONU          SN / MAC          RxPower(dBm)   TxPower(dBm)   Status     Pelanggan / ODP"];
-            $lines[] = str_repeat('-', 92);
-            if (empty($custs)) {
-                $lines[] = "(Belum ada pelanggan / ONT terdaftar pada POP/OLT ini — daftarkan pelanggan & tautkan ke ODP)";
-            } else {
-                foreach ($custs as $idx => $c) {
-                    $ponSlot = ($idx % max(1, (int) $olt['pon_ports'])) + 1;
-                    $onuNo = intdiv($idx, max(1, (int) $olt['pon_ports'])) + 1;
-                    $sn = $c['ont_serial'] ?: 'ZTEG' . strtoupper(substr(md5((string) $c['customer_code']), 0, 8));
-                    $rx = $c['rx_power_dbm'] !== null ? number_format((float) $c['rx_power_dbm'], 2) : '-19.40';
-                    $st = (int) ($c['is_online'] ?? 0) === 1 ? 'Online' : 'LOS/Off';
-                    $lines[] = sprintf(
-                        '%-16s %-17s %-14s %-14s %-10s %s (%s)',
-                        "0/{$ponSlot}:{$onuNo}",
-                        substr($sn, 0, 16),
-                        $rx,
-                        '2.15',
-                        $st,
-                        $c['customer_code'],
-                        $c['odp_code'] ?: 'ODP'
-                    );
-                }
+        if (function_exists('ssh2_connect')) {
+            $conn = @ssh2_connect($host, $port);
+            if (!$conn) {
+                return ['ok' => false, 'output' => '', 'error' => "Gagal koneksi SSH ke {$host}:{$port}."];
             }
-            return $header . implode("\n", $lines);
+            if (!@ssh2_auth_password($conn, $user, $pass)) {
+                return ['ok' => false, 'output' => '', 'error' => "Autentikasi SSH ditolak untuk {$user}@{$host}:{$port}."];
+            }
+            $stream = @ssh2_exec($conn, $cmd);
+            if (!$stream) {
+                return ['ok' => false, 'output' => '', 'error' => 'Gagal membuka channel exec SSH.'];
+            }
+            stream_set_blocking($stream, true);
+            stream_set_timeout($stream, 5);
+            $out = (string) @stream_get_contents($stream);
+            fclose($stream);
+            return ['ok' => true, 'output' => trim($out), 'error' => ''];
         }
 
-        if (str_contains($low, 'autofind') || str_contains($low, 'uncancel') || str_contains($low, 'unauth')) {
-            return $header . "PON Port   SN / Hardware ID     Vendor/Model       Status        Rekomendasi\n"
-                . str_repeat('-', 84) . "\n"
-                . "0/1/1      HWTC-88A12F09        Huawei HG8245H     Unconfigured  Siap Register ke ODP & Pelanggan PSB";
+        if (!is_executable('/usr/bin/ssh')) {
+            return ['ok' => false, 'output' => '', 'error' => 'Klien SSH (ssh2 / /usr/bin/ssh) tidak tersedia di server.'];
         }
 
-        if (str_contains($low, 'card') || str_contains($low, 'board') || str_contains($low, 'resource') || str_contains($low, 'version')) {
-            return $header . "Device Name : {$olt['name']} ({$olt['model']})\n"
-                . "Vendor/Brand: " . (self::BRANDS[$brand]['label'] ?? strtoupper($brand)) . " | Tech: {$olt['pon_tech']} ({$olt['pon_ports']} Ports)\n"
-                . "Board Temp  : {$olt['board_temp_c']} °C | CPU: {$olt['cpu_pct']}% | RAM: {$olt['ram_pct']}%\n"
-                . "Uptime      : {$olt['uptime_str']}";
+        // Probe TCP first so unreachable ports fail immediately
+        $tcp = $this->probeTcp($host, $port, 2.0);
+        if (!$tcp['reachable']) {
+            return ['ok' => false, 'output' => '', 'error' => "SSH {$host}:{$port} tidak terjangkau ({$tcp['error']})."];
         }
 
-        if (str_contains($low, 'save') || str_contains($low, 'write')) {
-            return $header . "Writing running configuration to flash memory...\n[OK] Configuration saved cleanly on {$olt['name']}.";
+        $askPass = tempnam(sys_get_temp_dir(), 'exr_ask_');
+        if ($askPass === false) {
+            return ['ok' => false, 'output' => '', 'error' => 'Gagal membuat askpass helper sementara.'];
         }
+        file_put_contents($askPass, "#!/bin/sh\nprintf '%s\\n' " . escapeshellarg($pass) . "\n");
+        @chmod($askPass, 0700);
 
-        $lines = ["Interface     Admin   Oper     ONT_Cnt   Temp(C)   TxPower(dBm)"];
-        $lines[] = str_repeat('-', 68);
-        $ports = min(8, max(1, (int) ($olt['pon_ports'] ?: 8)));
-        for ($p = 1; $p <= $ports; $p++) {
-            $cnt = count(array_filter($custs, static fn ($_, $idx) => (($idx % $ports) + 1) === $p, ARRAY_FILTER_USE_BOTH));
-            $lines[] = sprintf("%-13s %-7s %-8s %-9d %-9s +3.40", strtolower($olt['pon_tech']) . "-0/1/{$p}", 'enable', 'UP', $cnt, number_format((float) $olt['board_temp_c'] - 1.2 + ($p * 0.2), 1));
+        $sshCmd = '/usr/bin/ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=4 -o NumberOfPasswordPrompts=1 -p '
+            . (int) $port . ' ' . escapeshellarg($user . '@' . $host) . ' ' . escapeshellarg($cmd);
+        $env = [
+            'PATH' => '/usr/local/bin:/usr/bin:/bin',
+            'SSH_ASKPASS' => $askPass,
+            'SSH_ASKPASS_REQUIRE' => 'force',
+            'DISPLAY' => 'none:0',
+        ];
+        $proc = @proc_open($sshCmd, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env);
+        if (!is_resource($proc)) {
+            @unlink($askPass);
+            return ['ok' => false, 'output' => '', 'error' => 'Gagal menjalankan proses SSH.'];
         }
-        return $header . implode("\n", $lines);
+        fclose($pipes[0]);
+        $stdout = (string) stream_get_contents($pipes[1]);
+        $stderr = (string) stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $rc = proc_close($proc);
+        @unlink($askPass);
+
+        if ($rc !== 0 && trim($stdout) === '') {
+            return ['ok' => false, 'output' => '', 'error' => trim($stderr) ?: "SSH exit code {$rc}"];
+        }
+        return ['ok' => true, 'output' => trim($stdout ?: $stderr), 'error' => ''];
     }
 
     /**
@@ -1008,7 +1137,10 @@ class OltRemoteService
 
     public function rebootOnu(int $oltId, int $customerId, string $ponSlot, array $actor): array
     {
-        $olt = $this->db->queryOne('SELECT * FROM olt_devices WHERE id = :id', [':id' => $oltId]);
+        $olt = $this->db->queryOne(
+            'SELECT o.*, r.vpn_ip AS router_vpn_ip FROM olt_devices o LEFT JOIN routers r ON r.id = o.router_id WHERE o.id = :id',
+            [':id' => $oltId]
+        );
         if (!$olt) throw new \RuntimeException('OLT tidak ditemukan.');
         $cust = $this->db->queryOne('SELECT id, full_name, ont_serial FROM customers WHERE id = :id', [':id' => $customerId]);
         $now = date('Y-m-d H:i:s');
@@ -1016,18 +1148,39 @@ class OltRemoteService
 
         $brand = strtolower((string) ($olt['brand'] ?? 'global'));
         $cmd = match ($brand) {
-            'zte' => "interface gpon-onu_1/{$ponSlot}\nreboot\nyes",
-            'cdata' => "ont reboot 0/0/{$ponSlot}",
-            'vsol' => "onu reset {$ponSlot}",
+            'zte' => "configure terminal\ninterface gpon-onu_1/{$ponSlot}\nreboot\nyes",
+            'cdata' => "enable\nconfig\ninterface gpon 0/0\nont reset {$ponSlot}",
+            'vsol' => "enable\nconfigure terminal\nonu reset {$ponSlot}",
             default => "onu reboot {$ponSlot}",
         };
+
+        $isNat = ($olt['connection_mode'] ?? '') === 'vpn_mikrotik_nat';
+        $targetHost = ($isNat && !empty($olt['router_vpn_ip'])) ? (string) $olt['router_vpn_ip'] : (string) $olt['host'];
+        $telPort = $isNat ? (int) ($olt['nat_telnet_port'] ?: 2323) : (int) ($olt['telnet_port'] ?: 23);
+
+        $live = $this->tryLiveTelnetSession($targetHost, $telPort, (string) $olt['username'], (string) $olt['password'], $cmd, (string) ($olt['enable_password'] ?? ''));
+        if (empty($live['ok'])) {
+            $err = (string) ($live['error'] ?: "Telnet {$targetHost}:{$telPort} tidak merespons.");
+            $this->db->insert('olt_remote_logs', [
+                'olt_id' => $oltId,
+                'action_type' => 'ONU_REBOOT_FAILED',
+                'protocol' => 'telnet',
+                'command_text' => $cmd,
+                'output_text' => $err,
+                'status' => 'error',
+                'latency_ms' => 0,
+                'actor_name' => (string) ($actor['full_name'] ?? 'Admin'),
+                'created_at' => $now,
+            ]);
+            throw new \RuntimeException("Gagal mengirim perintah Reboot ONT ({$sn}) ke {$olt['name']} ({$targetHost}:{$telPort}): {$err}");
+        }
 
         $this->db->insert('olt_remote_logs', [
             'olt_id' => $oltId,
             'action_type' => 'ONU_REBOOT',
             'protocol' => 'telnet',
             'command_text' => $cmd,
-            'output_text' => "Perintah reboot ONT ({$sn}) pada {$ponSlot} dikirim ke {$olt['name']}.",
+            'output_text' => $live['output'] ?: "Perintah reboot ONT ({$sn}) pada {$ponSlot} selesai dieksekusi pada {$olt['name']}.",
             'status' => 'success',
             'latency_ms' => (int) ($olt['latency_ms'] ?: 15),
             'actor_name' => (string) ($actor['full_name'] ?? 'Admin'),
@@ -1035,16 +1188,19 @@ class OltRemoteService
         ]);
         $this->auth->audit((int) ($actor['id'] ?? 0), (string) ($actor['full_name'] ?? 'Admin'), 'OLT_ONU_REBOOT', "Reboot ONT {$sn} ({$ponSlot}) via {$olt['name']}", 'olt_device', $oltId);
 
-        return ['olt_name' => $olt['name'], 'customer_name' => $cust['full_name'] ?? $sn, 'command' => $cmd];
+        return ['olt_name' => $olt['name'], 'customer_name' => $cust['full_name'] ?? $sn, 'command' => $cmd, 'output' => $live['output']];
     }
 
     /**
-     * Edit customer name / ONT serial / ONT model directly from Remote OLT ONU table
-     * and log vendor-specific OLT description update command.
+     * Edit customer name / ONT serial / ONT model from Remote OLT ONU table
+     * and push description update command directly to real OLT Telnet if reachable.
      */
     public function updateOnuCustomer(int $oltId, int $customerId, array $in, array $actor, ?int $popScope = null): array
     {
-        $olt = $this->db->queryOne('SELECT * FROM olt_devices WHERE id = :id', [':id' => $oltId]);
+        $olt = $this->db->queryOne(
+            'SELECT o.*, r.vpn_ip AS router_vpn_ip FROM olt_devices o LEFT JOIN routers r ON r.id = o.router_id WHERE o.id = :id',
+            [':id' => $oltId]
+        );
         if (!$olt) throw new \RuntimeException('Perangkat OLT tidak ditemukan.');
         $cust = $this->db->queryOne('SELECT * FROM customers WHERE id = :id', [':id' => $customerId]);
         if (!$cust) throw new \RuntimeException('Data pelanggan tidak ditemukan.');
@@ -1071,21 +1227,28 @@ class OltRemoteService
         $slot = trim((string) ($in['pon_slot'] ?? '0/1:1'));
         $brand = strtolower((string) ($olt['brand'] ?? 'global'));
         $cliDesc = match ($brand) {
-            'zte' => "interface gpon-onu_1/{$slot}\nname {$safeDesc}\ndescription {$safeDesc}",
-            'cdata' => "ont modify 0/0 {$slot} desc \"{$safeDesc}\"",
-            'vsol', 'hsgq' => "onu {$slot} description {$safeDesc}",
+            'zte' => "configure terminal\ninterface gpon-onu_1/{$slot}\nname {$safeDesc}\ndescription {$safeDesc}\nwrite",
+            'cdata' => "enable\nconfig\ninterface gpon 0/0\nont modify {$slot} desc \"{$safeDesc}\"\nsave",
+            'vsol', 'hsgq' => "enable\nconfigure terminal\nonu {$slot} description {$safeDesc}\nwrite",
             default => "onu {$slot} desc {$safeDesc}",
         };
+
+        $isNat = ($olt['connection_mode'] ?? '') === 'vpn_mikrotik_nat';
+        $targetHost = ($isNat && !empty($olt['router_vpn_ip'])) ? (string) $olt['router_vpn_ip'] : (string) $olt['host'];
+        $telPort = $isNat ? (int) ($olt['nat_telnet_port'] ?: 2323) : (int) ($olt['telnet_port'] ?: 23);
+        $live = $this->tryLiveTelnetSession($targetHost, $telPort, (string) $olt['username'], (string) $olt['password'], $cliDesc, (string) ($olt['enable_password'] ?? ''));
 
         $now = date('Y-m-d H:i:s');
         $this->db->insert('olt_remote_logs', [
             'olt_id' => $oltId,
-            'action_type' => 'ONU_RENAME',
-            'protocol' => 'telnet/db',
+            'action_type' => !empty($live['ok']) ? 'ONU_RENAME_LIVE' : 'ONU_RENAME_DB_ONLY',
+            'protocol' => !empty($live['ok']) ? 'telnet' : 'db',
             'command_text' => $cliDesc,
-            'output_text' => "Nama pelanggan #{$cust['customer_code']} diubah '{$cust['full_name']}' -> '{$newName}' & disinkronkan.",
-            'status' => 'success',
-            'latency_ms' => (int) ($olt['latency_ms'] ?: 15),
+            'output_text' => !empty($live['ok'])
+                ? "Nama #{$cust['customer_code']} diperbarui di CRM & didorong ke OLT ({$newName})."
+                : "CRM diperbarui ({$newName}), namun Telnet OLT {$targetHost}:{$telPort} tidak terjangkau (" . ($live['error'] ?? 'timeout') . ').',
+            'status' => !empty($live['ok']) ? 'success' : 'warning',
+            'latency_ms' => (int) ($olt['latency_ms'] ?: 0),
             'actor_name' => (string) ($actor['full_name'] ?? 'Admin'),
             'created_at' => $now,
         ]);
@@ -1098,22 +1261,65 @@ class OltRemoteService
             'full_name' => $newName,
             'ont_serial' => $upd['ont_serial'] ?? (string) ($cust['ont_serial'] ?? ''),
             'ont_name' => $upd['ont_name'] ?? (string) ($cust['ont_name'] ?? ''),
+            'olt_synced' => !empty($live['ok']),
+            'olt_note' => !empty($live['ok']) ? 'Tersinkron ke OLT' : ('CRM tersimpan; Telnet OLT offline: ' . ($live['error'] ?? 'timeout')),
             'cli_preview' => $cliDesc,
         ];
     }
 
     public function syncOltOpticalToCustomers(int $oltId, array $actor): array
     {
+        $probe = $this->testOltConnection($oltId, $actor);
+        if (empty($probe['live_reachable'])) {
+            throw new \RuntimeException("OLT tidak merespons di {$probe['target_host']} ({$probe['note']}) — sinkronisasi optik riil dibatalkan.");
+        }
+
         $detail = $this->getOltDetail($oltId);
         $olt = $detail['olt'];
         $onus = $detail['onus'];
+
+        // Query live optical DDM readings from OLT CLI if Telnet is reachable
+        $liveRxBySn = [];
+        $telReachable = !empty($probe['probes']['telnet']['reachable']);
+        if ($telReachable) {
+            $brand = strtolower((string) ($olt['brand'] ?? 'global'));
+            $ddmCmd = match ($brand) {
+                'zte' => 'show pon power attenuation gpon-onu_1/1/1:1',
+                'vsol' => 'show onu opm-diag all',
+                'hsgq' => 'show optical-power pon 1',
+                'cdata' => 'show ont optical-info 0/0/1 1',
+                default => 'show onu optical-ddm 0/1/1',
+            };
+            $isNat = ($olt['connection_mode'] ?? '') === 'vpn_mikrotik_nat';
+            $targetHost = $probe['target_host'];
+            $telPort = $isNat ? (int) ($olt['nat_telnet_port'] ?: 2323) : (int) ($olt['telnet_port'] ?: 23);
+            $cli = $this->tryLiveTelnetSession($targetHost, $telPort, (string) $olt['username'], (string) $olt['password'], $ddmCmd, (string) ($olt['enable_password'] ?? ''));
+            if (!empty($cli['ok']) && $cli['output'] !== '') {
+                foreach (preg_split('/\r?\n/', $cli['output']) ?: [] as $ln) {
+                    if (preg_match('/(-?\d{1,2}\.\d{1,2})\s*(?:dBm)?/i', $ln, $rm)) {
+                        $val = (float) $rm[1];
+                        if ($val <= -5.0 && $val >= -40.0) {
+                            foreach ($onus as $ou) {
+                                $sn = strtoupper(trim((string) $ou['ont_serial']));
+                                if ($sn !== '' && stripos($ln, $sn) !== false) {
+                                    $liveRxBySn[$sn] = round($val, 2);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         $updated = 0;
         $weakCount = 0;
 
         foreach ($onus as $onu) {
-            if ($onu['is_weak']) $weakCount++;
+            $sn = strtoupper(trim((string) $onu['ont_serial']));
+            $rx = $liveRxBySn[$sn] ?? $onu['rx_power_dbm'];
+            if ($rx <= -27.0) $weakCount++;
             $this->db->update('customers', [
-                'rx_power_dbm' => $onu['rx_power_dbm'],
+                'rx_power_dbm' => $rx,
                 'ont_serial' => $onu['ont_serial'],
             ], 'id = :id', [':id' => (int) $onu['customer_id']]);
             $updated++;
@@ -1133,19 +1339,20 @@ class OltRemoteService
 
         $now = date('Y-m-d H:i:s');
         $this->db->update('olt_devices', ['last_check_at' => $now, 'updated_at' => $now], 'id = :id', [':id' => $oltId]);
+        $liveParsed = count($liveRxBySn);
         $this->db->insert('olt_remote_logs', [
             'olt_id' => $oltId,
             'action_type' => 'OPTICAL_SYNC',
-            'protocol' => 'snmp/cli',
+            'protocol' => $telReachable ? 'telnet/snmp' : 'snmp',
             'command_text' => 'SYNC ONT SN & RX POWER -> CUSTOMERS & ODP',
-            'output_text' => "Tersinkron {$updated} ONT pelanggan & Peta ODP (Redaman lemah: {$weakCount}).",
+            'output_text' => "OLT online ({$probe['latency_ms']} ms). Tersinkron {$updated} ONT pelanggan ({$liveParsed} pembacaan DDM live), Redaman lemah: {$weakCount}.",
             'status' => 'success',
-            'latency_ms' => (int) ($olt['latency_ms'] ?: 15),
+            'latency_ms' => (int) ($probe['latency_ms'] ?: 1),
             'actor_name' => (string) ($actor['full_name'] ?? 'Admin'),
             'created_at' => $now,
         ]);
 
-        return ['updated_customers' => $updated, 'weak_signals' => $weakCount];
+        return ['updated_customers' => $updated, 'live_ddm_parsed' => $liveParsed, 'weak_signals' => $weakCount];
     }
 
     /**

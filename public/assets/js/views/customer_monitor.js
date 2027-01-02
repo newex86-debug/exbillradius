@@ -1,7 +1,7 @@
 /**
  * VizBill — Pelanggan Online & Offline Monitor (PPPoE, Hotspot/Member & Bonus Hotspot)
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderMicroCards, getInitials, EXEC_ICONS } from './shared.js?v=12.39';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, renderMicroCards, getInitials, EXEC_ICONS } from './shared.js?v=12.60';
 
 let _cmTab = 'online';
 let _cmMode = 'all';
@@ -445,7 +445,7 @@ export async function customer_monitor(el, forcedTab = null, forcedMode = null) 
                     <td class="text-right" style="white-space:nowrap;">
                       <div style="display:inline-flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
                         ${ls === 'online' ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--rose);border-color:rgba(244,63,94,0.35);" onclick="Views.kickCustomerNow(${c.id}, '${escJs(c.full_name)}', '${c.has_bonus_hotspot ? 'both' : 'main'}')" title="Putus Sesi / CoA PoD Disconnect">⚡ Kick</button>` : ''}
-                        ${ls === 'offline' ? `<button type="button" class="btn btn-emerald btn-sm" onclick="Views.connectCustomerNow(${c.id}, 'main')" title="Hubungkan / Sync Sesi Pelanggan">▶ Online</button>` : ''}
+                        ${ls === 'offline' ? `<button type="button" class="btn btn-emerald btn-sm" onclick="Views.connectCustomerNow(${c.id}, 'main')" title="Sinkronkan EXRadius & Cek Sesi Riil MikroTik">↻ Sync Sesi</button>` : ''}
                         ${(ls === 'isolated' || ls === 'suspended' || ls === 'terminated') ? `<button type="button" class="btn btn-emerald btn-sm" onclick="Views.activateCustomerMonitorNow(${c.id}, '${escJs(c.full_name)}')">✅ Aktifkan</button>` : ''}
                         ${c.has_stale_session && ls !== 'online' ? `<button type="button" class="btn btn-danger btn-sm" onclick="Views.kickCustomerNow(${c.id}, '${escJs(c.full_name)}', 'both')" title="Putus Paksa Sesi Menggantung">🧹 Kick Paksa</button>` : ''}
                         ${(ls === 'online' || ls === 'offline') ? `<button type="button" class="btn btn-ghost btn-sm" onclick="Views.openCustomerServiceModal(${c.id})" title="Ubah Mode / Paket / Speed CoA / Bonus Hotspot">🎚️ Edit</button>` : ''}
@@ -603,9 +603,10 @@ async function kickCustomerNow(id, label, target = 'main') {
 async function connectCustomerNow(id, target = 'main') {
   try {
     const res = await api('customer_monitor_connect', { method: 'POST', body: { id, target } });
-    toast(res.message, 'success');
+    const isOn = Boolean(res.data?.main?.online);
+    toast(res.message, isOn ? 'success' : 'info');
     const vc = document.getElementById('viewContainer');
-    if (vc) customer_monitor(vc, 'online');
+    if (vc) customer_monitor(vc, isOn ? 'online' : _cmTab);
   } catch (err) { toast(err.message, 'error'); }
 }
 

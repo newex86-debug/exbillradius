@@ -244,20 +244,9 @@ class CustomerMonitorService
             $rxBytes = ($acct ? (int) $acct['total_in_bytes'] : 0) + ($bAcct ? (int) $bAcct['total_in_bytes'] : 0);
             $txBytes = ($acct ? (int) $acct['total_out_bytes'] : 0) + ($bAcct ? (int) $bAcct['total_out_bytes'] : 0);
 
-            // Live throughput jitter only for online simulator customers
-            $curRx = (float) ($c['current_rx_mbps'] ?? 0);
-            $curTx = (float) ($c['current_tx_mbps'] ?? 0);
-            if ($liveState === 'online') {
-                if ($curRx <= 0 && ($c['router_mode'] ?? 'simulator') === 'simulator') {
-                    $curRx = round(max(2.5, ((float) ($c['speed_down_mbps'] ?? 25)) * 0.42), 2);
-                }
-                if ($curTx <= 0 && ($c['router_mode'] ?? 'simulator') === 'simulator') {
-                    $curTx = round(max(1.0, ((float) ($c['speed_up_mbps'] ?? 10)) * 0.34), 2);
-                }
-            } else {
-                $curRx = 0.0;
-                $curTx = 0.0;
-            }
+            // Real throughput metrics from radacct / router telemetry (no simulated jitter)
+            $curRx = $liveState === 'online' ? (float) ($c['current_rx_mbps'] ?? 0) : 0.0;
+            $curTx = $liveState === 'online' ? (float) ($c['current_tx_mbps'] ?? 0) : 0.0;
 
             // Global & mode counts (respecting POP scope)
             $summary['total_count']++;
@@ -544,7 +533,8 @@ class CustomerMonitorService
         $c = $this->db->queryOne(
             'SELECT c.*, p.name AS package_name, p.speed_down_mbps, p.speed_up_mbps, p.mikrotik_profile, p.rate_limit_str AS pkg_rate_limit,
                     bp.mikrotik_profile AS bonus_profile_name,
-                    r.name AS router_name, r.host AS router_host, r.isolir_profile, r.mode AS router_mode
+                    r.name AS router_name, r.host AS router_host, r.api_port AS router_api_port,
+                    r.username AS router_api_user, r.password AS router_api_pass, r.isolir_profile, r.mode AS router_mode
              FROM customers c
              LEFT JOIN packages p ON p.id = c.package_id
              LEFT JOIN packages bp ON bp.id = c.bonus_hotspot_package_id
@@ -563,6 +553,14 @@ class CustomerMonitorService
         if (trim($username) === '') {
             return 0;
         }
+        if ($sendCoa) {
+            try {
+                $radSvc = new RadiusService($this->db);
+                $radSvc->disconnectSession(0, $username, ['id' => 1, 'full_name' => 'Monitor Sesi']);
+            } catch (\Throwable $e) {
+                // Continue closing radacct rows cleanly even if CoA/Router unreachable
+            }
+        }
         $openRows = $this->db->query(
             'SELECT radacctid, acctstarttime FROM radacct WHERE LOWER(username) = LOWER(:u) AND acctstoptime IS NULL',
             [':u' => $username]
@@ -580,7 +578,11 @@ class CustomerMonitorService
         return count($openRows);
     }
 
-    private function ensureOpenRadiusSession(array $c, string $username, bool $isHotspot, string $now): array
+    /**
+     * Query real MikroTik RouterOS API for active PPPoE/Hotspot sessions of a username and sync radacct/customer.
+     * Never fabricates dummy IP/MAC/sessions.
+     */
+    private function probeLiveSessionFromRouter(array $c, string $username, bool $isHotspot, string $now): array
     {
         $open = $this->db->queryOne(
             'SELECT radacctid, framedipaddress, callingstationid FROM radacct WHERE LOWER(username) = LOWER(:u) AND acctstoptime IS NULL LIMIT 1',
@@ -588,26 +590,47 @@ class CustomerMonitorService
         );
         if ($open) {
             return [
-                'ip'  => (string) ($open['framedipaddress'] ?? ''),
+                'online' => true,
+                'ip' => (string) ($open['framedipaddress'] ?? ''),
                 'mac' => (string) ($open['callingstationid'] ?? ''),
-                'created' => false,
+                'source' => 'radacct',
             ];
         }
 
-        $nasIp = (string) ($c['router_host'] ?: '103.145.22.1');
-        $mac = !$isHotspot && !empty($c['mac_address'])
-            ? strtoupper((string) $c['mac_address'])
-            : ($isHotspot && !empty($c['mac_address'])
-                ? strtoupper((string) $c['mac_address'])
-                : sprintf('B4:A5:EF:%02X:%02X:%02X', random_int(16, 240), random_int(16, 240), random_int(16, 240)));
-        $ip = !$isHotspot && !empty($c['static_ip'])
-            ? (string) $c['static_ip']
-            : ($isHotspot ? ('10.5.50.' . random_int(12, 245)) : ('100.64.' . random_int(1, 30) . '.' . random_int(10, 250)));
+        $host = trim((string) ($c['router_host'] ?? ''));
+        $port = (int) ($c['router_api_port'] ?? 8728) ?: 8728;
+        $user = trim((string) ($c['router_api_user'] ?? ''));
+        $pass = (string) ($c['router_api_pass'] ?? '');
+        if ($host === '' || $user === '' || $pass === '') {
+            return ['online' => false, 'ip' => '', 'mac' => '', 'source' => 'router_unconfigured'];
+        }
 
-        $sessPrefix = $isHotspot ? 'HS-' : 'PPP-';
-        \App\Core\TenantContext::checkQuota($this->db, 'online', 1);
+        $api = new RouterOsApiClient();
+        if (!$api->connect($host, $port, $user, $pass, 2.2)) {
+            return ['online' => false, 'ip' => '', 'mac' => '', 'source' => 'router_unreachable', 'error' => $api->getLastError()];
+        }
+
+        $found = null;
+        if ($isHotspot) {
+            $hs = $api->talk('/ip/hotspot/active/print', ['?user=' . $username]);
+            $found = $hs['rows'][0] ?? null;
+        } else {
+            $ppp = $api->talk('/ppp/active/print', ['?name=' . $username]);
+            $found = $ppp['rows'][0] ?? null;
+        }
+        $api->disconnect();
+
+        if (!$found) {
+            return ['online' => false, 'ip' => '', 'mac' => '', 'source' => 'router_polled'];
+        }
+
+        $ip = (string) ($found['address'] ?? '');
+        $mac = (string) ($found['caller-id'] ?? ($found['mac-address'] ?? ''));
+        $nasIp = $host;
+        $sessId = ($isHotspot ? 'HS-' : 'PPP-') . ($found['.id'] ?? strtoupper(bin2hex(random_bytes(4))));
+
         $this->db->insert('radacct', [
-            'acctsessionid'    => $sessPrefix . strtoupper(bin2hex(random_bytes(4))),
+            'acctsessionid'    => $sessId,
             'acctuniqueid'     => bin2hex(random_bytes(8)),
             'username'         => $username,
             'realm'            => $isHotspot ? 'hotspot' : 'pppoe',
@@ -617,15 +640,15 @@ class CustomerMonitorService
             'acctstarttime'    => $now,
             'acctupdatetime'   => $now,
             'acctstoptime'     => null,
-            'acctsessiontime'  => 60,
-            'acctinputoctets'  => random_int(800000, 4500000),
-            'acctoutputoctets' => random_int(6000000, 42000000),
+            'acctsessiontime'  => 1,
+            'acctinputoctets'  => 0,
+            'acctoutputoctets' => 0,
             'callingstationid' => $mac,
             'framedprotocol'   => $isHotspot ? 'Hotspot' : 'PPP',
             'framedipaddress'  => $ip,
         ]);
 
-        return ['ip' => $ip, 'mac' => $mac, 'created' => true];
+        return ['online' => true, 'ip' => $ip, 'mac' => $mac, 'source' => 'routeros_api'];
     }
 
     public function connectCustomer(int $customerId, array $actor, string $target = 'main'): array
@@ -638,45 +661,30 @@ class CustomerMonitorService
         $now = date('Y-m-d H:i:s');
         $isHotspotMain = ($c['service_type'] ?? 'pppoe') === 'hotspot';
 
-        $pdo = $this->db->pdo();
-        $pdo->beginTransaction();
-        try {
-            $mainSess = ['ip' => (string) ($c['static_ip'] ?? ''), 'mac' => (string) ($c['mac_address'] ?? '')];
-            if ($target === 'main' || $target === 'both') {
-                $rx = round(max(4.2, ((float) ($c['speed_down_mbps'] ?? 50)) * (random_int(32, 76) / 100)), 2);
-                $tx = round(max(1.4, ((float) ($c['speed_up_mbps'] ?? 20)) * (random_int(24, 62) / 100)), 2);
-                $this->db->update('customers', [
-                    'is_online'       => 1,
-                    'current_rx_mbps' => $rx,
-                    'current_tx_mbps' => $tx,
-                    'last_seen_at'    => $now,
-                ], 'id = :id', [':id' => $customerId]);
+        // Sync customer credentials to FreeRADIUS SQL (radcheck/radreply/radusergroup)
+        $this->billing->syncCustomerRadiusState($customerId, 'active', 'Sync & Cek Sesi Monitor', false);
 
-                if (!empty($c['pppoe_username'])) {
-                    $mainSess = $this->ensureOpenRadiusSession($c, (string) $c['pppoe_username'], $isHotspotMain, $now);
-                }
-            }
+        $mainSess = ['online' => false, 'ip' => '', 'mac' => '', 'source' => 'none'];
+        if (($target === 'main' || $target === 'both') && !empty($c['pppoe_username'])) {
+            $mainSess = $this->probeLiveSessionFromRouter($c, (string) $c['pppoe_username'], $isHotspotMain, $now);
+            $this->db->update('customers', [
+                'is_online'    => $mainSess['online'] ? 1 : 0,
+                'last_seen_at' => $mainSess['online'] ? $now : ($c['last_seen_at'] ?? null),
+            ], 'id = :id', [':id' => $customerId]);
+        }
 
-            $bonusSess = null;
-            if (($target === 'bonus' || $target === 'both') && !empty($c['bonus_hotspot_enabled']) && !empty($c['bonus_hotspot_username'])) {
-                $bonusSess = $this->ensureOpenRadiusSession($c, (string) $c['bonus_hotspot_username'], true, $now);
-            } elseif ($target === 'bonus') {
-                throw new \RuntimeException('Pelanggan ini belum mengaktifkan Bonus 1 User Hotspot.');
-            }
-
-            $pdo->commit();
-        } catch (\Throwable $e) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-            throw $e;
+        $bonusSess = null;
+        if (($target === 'bonus' || $target === 'both') && !empty($c['bonus_hotspot_enabled']) && !empty($c['bonus_hotspot_username'])) {
+            $bonusSess = $this->probeLiveSessionFromRouter($c, (string) $c['bonus_hotspot_username'], true, $now);
+        } elseif ($target === 'bonus') {
+            throw new \RuntimeException('Pelanggan ini belum mengaktifkan Bonus 1 User Hotspot.');
         }
 
         $this->auth->audit(
             (int) ($actor['id'] ?? 0),
             $actor['full_name'] ?? 'Admin',
-            'CUSTOMER_SESSION_CONNECT',
-            "Menghubungkan sesi [{$target}] pelanggan {$c['full_name']} ({$c['pppoe_username']}) — IP: " . ($mainSess['ip'] ?: ($bonusSess['ip'] ?? '-')),
+            'CUSTOMER_RADIUS_SYNC',
+            "Sinkronisasi EXRadius & cek sesi riil [{$target}] pelanggan {$c['full_name']} ({$c['pppoe_username']}) — Online: " . ($mainSess['online'] ? 'YA (' . $mainSess['ip'] . ')' : 'TIDAK'),
             'customer',
             $customerId
         );
@@ -776,20 +784,15 @@ class CustomerMonitorService
         if ($prev === 'isolated') {
             $res = $this->billing->activateCustomer($customerId, $actor);
         } else {
-            $rx = round(max(6.0, ((float) ($c['speed_down_mbps'] ?? 50)) * 0.48), 2);
-            $tx = round(max(2.0, ((float) ($c['speed_up_mbps'] ?? 20)) * 0.36), 2);
             $this->db->update('customers', [
                 'status'          => 'active',
-                'is_online'       => 1,
-                'current_rx_mbps' => $rx,
-                'current_tx_mbps' => $tx,
                 'isolated_at'     => null,
                 'suspended_at'    => null,
                 'resume_date'     => null,
                 'terminated_at'   => null,
                 'suspend_reason'  => '',
-                'last_seen_at'    => $now,
             ], 'id = :id', [':id' => $customerId]);
+            $this->billing->syncCustomerRadiusState($customerId, 'active', 'Aktivasi layanan kembali', true);
             $this->auth->audit(
                 (int) ($actor['id'] ?? 0),
                 $actor['full_name'] ?? 'Admin',
@@ -801,19 +804,15 @@ class CustomerMonitorService
             $res = ['id' => $customerId, 'status' => 'active'];
         }
 
-        // Open a clean live session for active customer if none exists and ensure online flags persist after PoD re-auth
+        // Check real live router/RADIUS session state without faking online traffic
         $fresh = $this->loadCustomerOrFail($customerId);
-        $rx = round(max(6.0, ((float) ($fresh['speed_down_mbps'] ?? 50)) * 0.48), 2);
-        $tx = round(max(2.0, ((float) ($fresh['speed_up_mbps'] ?? 20)) * 0.36), 2);
         if (!empty($fresh['pppoe_username'])) {
-            $this->ensureOpenRadiusSession($fresh, (string) $fresh['pppoe_username'], ($fresh['service_type'] ?? 'pppoe') === 'hotspot', $now);
+            $probe = $this->probeLiveSessionFromRouter($fresh, (string) $fresh['pppoe_username'], ($fresh['service_type'] ?? 'pppoe') === 'hotspot', $now);
+            $this->db->update('customers', [
+                'is_online'    => !empty($probe['online']) ? 1 : 0,
+                'last_seen_at' => !empty($probe['online']) ? $now : ($fresh['last_seen_at'] ?? null),
+            ], 'id = :id', [':id' => $customerId]);
         }
-        $this->db->update('customers', [
-            'is_online'       => 1,
-            'current_rx_mbps' => ((float) ($fresh['current_rx_mbps'] ?? 0)) > 0 ? (float) $fresh['current_rx_mbps'] : $rx,
-            'current_tx_mbps' => ((float) ($fresh['current_tx_mbps'] ?? 0)) > 0 ? (float) $fresh['current_tx_mbps'] : $tx,
-            'last_seen_at'    => $now,
-        ], 'id = :id', [':id' => $customerId]);
 
         return $res;
     }
@@ -1051,6 +1050,7 @@ class CustomerMonitorService
                     'activate'    => $this->activateCustomer($cid, $actor),
                     'suspend'     => $this->suspendCustomer($cid, $reason ?: 'Suspend Massal Admin', '', $actor),
                     'reset_mac'   => $this->resetMacBinding($cid, $actor),
+                    'sync_radius' => $this->billing->syncCustomerRadiusState($cid, 'active', 'Batch Sync EXRadius', false),
                 };
                 $okCount++;
             } catch (\Throwable $e) {

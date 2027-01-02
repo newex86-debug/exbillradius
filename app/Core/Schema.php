@@ -3,7 +3,7 @@ namespace App\Core;
 
 class Schema
 {
-    public const SCHEMA_VERSION = '2027_01_02_007_customer_activation_ppn';
+    public const SCHEMA_VERSION = '2027_01_02_008_real_connections_only';
     /** @var array<string, bool> */
     private static array $initializedDbs = [];
 
@@ -64,7 +64,7 @@ class Schema
                 username {$str(80)} NOT NULL,
                 password {$str(120)} NOT NULL,
                 location {$str(150)},
-                mode {$str(30)} DEFAULT 'simulator',
+                mode {$str(30)} DEFAULT 'live',
                 isolir_profile {$str(80)} DEFAULT 'ISOLIR-EXPIRED',
                 status {$str(30)} DEFAULT 'online',
                 cpu_load {$int} DEFAULT 18,
@@ -367,7 +367,7 @@ class Schema
                 description {$str(200)} DEFAULT 'RADIUS Client',
                 coa_port {$int} DEFAULT 3799,
                 router_id {$int},
-                mode {$str(20)} DEFAULT 'simulator',
+                mode {$str(20)} DEFAULT 'live',
                 status {$str(20)} DEFAULT 'online',
                 created_at {$dt}
             ){$engine}",
@@ -1411,6 +1411,7 @@ class Schema
         self::ensureOltSeeded($db);
         self::ensureTopologyGeoSeeded($db);
         self::ensureStaffUserEmployeeLinks($db);
+        self::ensureRealConnectionsMigrated($db);
         self::ensureMigrationsTracked($db);
 
         // Migrate default demo brand name -> VizBill if still on initial template value
@@ -1600,6 +1601,102 @@ class Schema
         }
     }
 
+    private static function ensureRealConnectionsMigrated(Database $db): void
+    {
+        $flag = $db->queryOne("SELECT setting_key FROM settings WHERE setting_key = 'vizbill_real_connections_v1'");
+        if ($flag) {
+            return;
+        }
+        $now = date('Y-m-d H:i:s');
+        try {
+            $db->execute("UPDATE routers SET mode = 'live' WHERE mode IS NULL OR mode = '' OR mode = 'simulator'");
+            $db->execute("UPDATE nas SET mode = 'live' WHERE mode IS NULL OR mode = '' OR mode = 'simulator'");
+
+            // Ensure VPN routers on legacy 10.9.0.x or missing vpn_account are upgraded to real SoftEther/WireGuard pool
+            $vpnRouters = $db->query("SELECT * FROM routers WHERE connection_type = 'vpn' ORDER BY id ASC");
+            $usedIps = [];
+            foreach ($db->query('SELECT host, vpn_ip FROM routers') as $ur) {
+                if (!empty($ur['host'])) $usedIps[(string) $ur['host']] = true;
+                if (!empty($ur['vpn_ip'])) $usedIps[(string) $ur['vpn_ip']] = true;
+            }
+            foreach ($db->query('SELECT nasname, vpn_ip FROM nas') as $un) {
+                if (!empty($un['nasname'])) $usedIps[(string) $un['nasname']] = true;
+                if (!empty($un['vpn_ip'])) $usedIps[(string) $un['vpn_ip']] = true;
+            }
+
+            foreach ($vpnRouters as $vr) {
+                $rid = (int) $vr['id'];
+                $vType = strtolower(trim((string) ($vr['vpn_type'] ?? 'sstp'))) ?: 'sstp';
+                $curIp = trim((string) ($vr['vpn_ip'] ?: ($vr['host'] ?? '')));
+                $upd = [];
+
+                if (in_array($vType, ['sstp', 'openvpn'], true) && empty($vr['vpn_account'])) {
+                    $upd['vpn_account'] = 'exr-' . bin2hex(random_bytes(8));
+                    $upd['vpn_ip_auto'] = 1;
+                }
+                if (str_starts_with($curIp, '10.9.0.') || str_starts_with($curIp, '10.88.0.') || $curIp === '') {
+                    $newIp = $curIp;
+                    if ($vType === 'wireguard') {
+                        for ($i = 11; $i <= 253; $i++) {
+                            $cand = "10.218.40.{$i}";
+                            if (!isset($usedIps[$cand])) {
+                                $newIp = $cand;
+                                $usedIps[$cand] = true;
+                                break;
+                            }
+                        }
+                    } else {
+                        for ($o = 201; $o <= 237; $o += 4) {
+                            $cand = "10.218.42.{$o}";
+                            if (!isset($usedIps[$cand])) {
+                                $newIp = $cand;
+                                $usedIps[$cand] = true;
+                                break;
+                            }
+                        }
+                    }
+                    if ($newIp !== '' && $newIp !== $curIp) {
+                        $upd['host'] = $newIp;
+                        $upd['vpn_ip'] = $newIp;
+                        $upd['vpn_ip_auto'] = 1;
+                    }
+                }
+                if (!empty($upd)) {
+                    $db->update('routers', $upd, 'id = :id', [':id' => $rid]);
+                    $nasUpd = ['mode' => 'live'];
+                    if (!empty($upd['vpn_ip'])) {
+                        $nasUpd['nasname'] = $upd['vpn_ip'];
+                        $nasUpd['vpn_ip'] = $upd['vpn_ip'];
+                    }
+                    $db->update('nas', $nasUpd, 'router_id = :rid', [':rid' => $rid]);
+                }
+            }
+
+            // Ensure NAS secrets meet >= 24 chars if using short legacy default
+            foreach ($db->query('SELECT id, secret FROM nas') as $n) {
+                if (strlen((string) ($n['secret'] ?? '')) < 24) {
+                    $db->update('nas', ['secret' => bin2hex(random_bytes(16))], 'id = :id', [':id' => (int) $n['id']]);
+                }
+            }
+
+            // Upgrade legacy 10.88.0.1 VPN setting to real 10.218.40.1 WireGuard interface IP
+            $db->execute("UPDATE settings SET setting_value = '10.218.40.1', updated_at = :u WHERE setting_key = 'radius_vpn_ip' AND setting_value = '10.88.0.1'", [':u' => $now]);
+            $db->execute("UPDATE settings SET setting_value = '10.218.40.0/24', updated_at = :u WHERE setting_key = 'radius_vpn_subnet' AND setting_value = '10.88.0.0/24'", [':u' => $now]);
+        } catch (\Throwable $e) {
+            // Safe skip if partial schema
+        }
+
+        $exFlag = $db->queryOne("SELECT setting_key FROM settings WHERE setting_key = 'vizbill_real_connections_v1'");
+        if (!$exFlag) {
+            $db->insert('settings', [
+                'setting_key'   => 'vizbill_real_connections_v1',
+                'setting_value' => '1',
+                'setting_group' => 'system',
+                'updated_at'    => $now,
+            ]);
+        }
+    }
+
     private static function ensureCleanThemeMigrated(Database $db): void
     {
         $flag = $db->queryOne("SELECT setting_key FROM settings WHERE setting_key = 'vizbill_single_clean_theme_v1'");
@@ -1718,9 +1815,9 @@ class Schema
 
             // 3. MikroTik Routers
             $routers = [
-                ['CCR2216-CORE-JKT01', '103.145.22.1', 8728, 'api_nexabill', 'Nxb#Core2026!', 'POP Cyber 2 Jakarta Selatan', 'simulator', 'ISOLIR-EXPIRED', 'online', 24, 38, '92d 07h 41m', 1842.60, 612.40, 14],
-                ['CCR2004-DIST-BDG01', '103.145.23.1', 8728, 'api_nexabill', 'Nxb#Dist2026!', 'POP Dago Bandung Utara', 'simulator', 'ISOLIR-EXPIRED', 'online', 31, 51, '45d 18h 12m', 924.15, 318.90, 9],
-                ['RB5009-HOTSPOT-BSD', '103.145.24.1', 8728, 'api_nexabill', 'Nxb#Hot2026!', 'POP BSD City Tangerang', 'simulator', 'ISOLIR-EXPIRED', 'online', 19, 29, '61d 03h 55m', 412.80, 148.30, 5],
+                ['CCR2216-CORE-JKT01', '103.145.22.1', 8728, 'api_nexabill', 'Nxb#Core2026!', 'POP Cyber 2 Jakarta Selatan', 'live', 'ISOLIR-EXPIRED', 'offline', 0, 0, '0d', 0, 0, 0],
+                ['CCR2004-DIST-BDG01', '103.145.23.1', 8728, 'api_nexabill', 'Nxb#Dist2026!', 'POP Dago Bandung Utara', 'live', 'ISOLIR-EXPIRED', 'offline', 0, 0, '0d', 0, 0, 0],
+                ['RB5009-HOTSPOT-BSD', '103.145.24.1', 8728, 'api_nexabill', 'Nxb#Hot2026!', 'POP BSD City Tangerang', 'live', 'ISOLIR-EXPIRED', 'offline', 0, 0, '0d', 0, 0, 0],
             ];
             $routerIds = [];
             foreach ($routers as $r) {
@@ -2053,14 +2150,14 @@ class Schema
             ['radius_server_ip', $defaultPubIp, 'radius'],
             ['radius_connection_mode', 'both', 'radius'],
             ['radius_public_ip', $defaultPubIp, 'radius'],
-            ['radius_vpn_ip', '10.88.0.1', 'radius'],
-            ['radius_vpn_type', 'wireguard', 'radius'],
-            ['radius_vpn_subnet', '10.88.0.0/24', 'radius'],
+            ['radius_vpn_ip', '10.218.40.1', 'radius'],
+            ['radius_vpn_type', 'sstp', 'radius'],
+            ['radius_vpn_subnet', '10.218.40.0/24', 'radius'],
             ['radius_vpn_port', '51820', 'radius'],
             ['radius_auth_port', '1812', 'radius'],
             ['radius_acct_port', '1813', 'radius'],
             ['radius_coa_port', '3799', 'radius'],
-            ['radius_default_secret', 'NexaRadiusSecret2026!', 'radius'],
+            ['radius_default_secret', 'EXRadiusSecret2026!EXRadius', 'radius'],
             ['radius_isolir_pool', 'POOL-ISOLIR', 'radius'],
             ['radius_isolir_rate', '128k/128k', 'radius'],
             ['radius_interim_interval', '300', 'radius'],
@@ -2091,14 +2188,14 @@ class Schema
                     'shortname' => $r['name'],
                     'type' => 'mikrotik',
                     'ports' => 1812,
-                    'secret' => 'NexaRadiusSecret2026!',
+                    'secret' => 'EXRadiusSecret2026!EXRadius',
                     'server' => 'default',
                     'community' => 'public',
                     'description' => $r['location'] ?: 'MikroTik Core NAS',
                     'coa_port' => 3799,
                     'router_id' => $r['id'],
-                    'mode' => $r['mode'] ?? 'simulator',
-                    'status' => $r['status'] ?? 'online',
+                    'mode' => 'live',
+                    'status' => $r['status'] ?? 'offline',
                     'created_at' => $now,
                 ]);
             }
@@ -3620,7 +3717,7 @@ class Schema
         $rtr = $db->queryOne('SELECT id, pop_id, vpn_ip, host FROM routers ORDER BY id ASC LIMIT 1');
         $rtrId = $rtr ? (int) $rtr['id'] : null;
         $popId = $rtr && !empty($rtr['pop_id']) ? (int) $rtr['pop_id'] : 1;
-        $rtrHost = $rtr ? (string) ($rtr['vpn_ip'] ?: $rtr['host']) : '10.9.0.10';
+        $rtrHost = $rtr ? (string) ($rtr['vpn_ip'] ?: $rtr['host']) : '10.218.42.201';
 
         $seeds = [
             [

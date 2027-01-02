@@ -417,7 +417,8 @@ class VoucherMonitorService
     private function loadVoucherOrFail(int $id): array
     {
         $v = $this->db->queryOne(
-            'SELECT v.*, r.host AS router_host FROM vouchers v LEFT JOIN routers r ON r.id = v.router_id WHERE v.id = :id',
+            'SELECT v.*, r.host AS router_host, r.api_port AS router_api_port, r.username AS router_api_user, r.password AS router_api_pass
+             FROM vouchers v LEFT JOIN routers r ON r.id = v.router_id WHERE v.id = :id',
             [':id' => $id]
         );
         if (!$v) {
@@ -507,6 +508,10 @@ class VoucherMonitorService
         return ['id' => $voucherId, 'code' => $v['code'], 'closed_sessions' => $res['closed_sessions']];
     }
 
+    /**
+     * Sync voucher to FreeRADIUS SQL & poll live Hotspot session on real MikroTik RouterOS API.
+     * Never fabricates dummy MAC/IP/radacct sessions.
+     */
     public function simulateConnectVoucher(int $voucherId, array $actor): array
     {
         $v = $this->loadVoucherOrFail($voucherId);
@@ -514,69 +519,75 @@ class VoucherMonitorService
             throw new \RuntimeException("Voucher {$v['code']} sedang diblokir. Buka blokir terlebih dahulu.");
         }
         $now = date('Y-m-d H:i:s');
-        $isUnl = !empty($v['is_unlimited']) || strtolower((string) ($v['session_duration'] ?? '')) === 'unlimited';
-        $sec = !empty($v['validity_seconds']) ? (int) $v['validity_seconds'] : (max(1, (int) ($v['validity_hours'] ?? 24)) * 3600);
-        $exp = !empty($v['expires_at']) && strtotime((string) $v['expires_at']) > time()
-            ? (string) $v['expires_at']
-            : ($isUnl ? null : date('Y-m-d H:i:s', time() + $sec));
+        $this->syncVoucherRadiusState((string) $v['code'], 'unused', $v);
 
-        $mac = !empty($v['used_by_mac']) ? (string) $v['used_by_mac'] : sprintf('A4:50:46:%02X:%02X:%02X', random_int(16, 240), random_int(16, 240), random_int(16, 240));
-        $ip = '10.5.50.' . random_int(12, 245);
-        $nasIp = (string) ($v['router_host'] ?: '103.145.22.1');
-        $sessId = 'HS-' . strtoupper(bin2hex(random_bytes(4)));
+        $liveOnline = false;
+        $ip = '';
+        $mac = (string) ($v['used_by_mac'] ?? '');
+        $routerNote = 'Kredensial EXRadius disinkronkan';
 
-        $pdo = $this->db->pdo();
-        $pdo->beginTransaction();
-        try {
-            $this->db->update('vouchers', [
-                'status'       => 'active',
-                'used_by_mac'  => $mac,
-                'used_at'      => $v['used_at'] ?: $now,
-                'expires_at'   => $exp,
-                'last_seen_at' => $now,
-            ], 'id = :id', [':id' => $voucherId]);
+        $host = trim((string) ($v['router_host'] ?? ''));
+        $port = (int) ($v['router_api_port'] ?? 8728) ?: 8728;
+        $apiUser = trim((string) ($v['router_api_user'] ?? ''));
+        $apiPass = (string) ($v['router_api_pass'] ?? '');
 
-            $openExists = $this->db->queryOne('SELECT radacctid FROM radacct WHERE username = :u AND acctstoptime IS NULL LIMIT 1', [':u' => $v['code']]);
-            if (!$openExists) {
-                \App\Core\TenantContext::checkQuota($this->db, 'online', 1);
-                $this->db->insert('radacct', [
-                    'acctsessionid'    => $sessId,
-                    'acctuniqueid'     => bin2hex(random_bytes(8)),
-                    'username'         => (string) $v['code'],
-                    'realm'            => 'hotspot',
-                    'nasipaddress'     => $nasIp,
-                    'nasportid'        => 'hotspot1',
-                    'nasporttype'      => 'Wireless-802.11',
-                    'acctstarttime'    => $now,
-                    'acctupdatetime'   => $now,
-                    'acctstoptime'     => null,
-                    'acctsessiontime'  => 60,
-                    'acctauthentic'    => 'RADIUS',
-                    'acctinputoctets'  => random_int(500000, 3500000),
-                    'acctoutputoctets' => random_int(4000000, 28000000),
-                    'callingstationid' => $mac,
-                    'framedprotocol'   => 'Hotspot',
-                    'framedipaddress'  => $ip,
-                ]);
+        if ($host !== '' && $apiUser !== '' && $apiPass !== '') {
+            $api = new RouterOsApiClient();
+            if ($api->connect($host, $port, $apiUser, $apiPass, 2.2)) {
+                $hs = $api->talk('/ip/hotspot/active/print', ['?user=' . (string) $v['code']]);
+                $api->disconnect();
+                $row = $hs['rows'][0] ?? null;
+                if ($row) {
+                    $liveOnline = true;
+                    $ip = (string) ($row['address'] ?? '');
+                    $mac = (string) ($row['mac-address'] ?? ($row['caller-id'] ?? $mac));
+                    $routerNote = "Sesi aktif ditemukan di MikroTik ({$ip})";
+                    $openExists = $this->db->queryOne('SELECT radacctid FROM radacct WHERE LOWER(username) = LOWER(:u) AND acctstoptime IS NULL LIMIT 1', [':u' => $v['code']]);
+                    if (!$openExists) {
+                        $this->db->insert('radacct', [
+                            'acctsessionid'    => 'HS-' . ($row['.id'] ?? strtoupper(bin2hex(random_bytes(4)))),
+                            'acctuniqueid'     => bin2hex(random_bytes(8)),
+                            'username'         => (string) $v['code'],
+                            'realm'            => 'hotspot',
+                            'nasipaddress'     => $host,
+                            'nasportid'        => 'hotspot1',
+                            'nasporttype'      => 'Wireless-802.11',
+                            'acctstarttime'    => $now,
+                            'acctupdatetime'   => $now,
+                            'acctstoptime'     => null,
+                            'acctsessiontime'  => 1,
+                            'acctauthentic'    => 'RADIUS',
+                            'acctinputoctets'  => 0,
+                            'acctoutputoctets' => 0,
+                            'callingstationid' => $mac,
+                            'framedprotocol'   => 'Hotspot',
+                            'framedipaddress'  => $ip,
+                        ]);
+                    }
+                    $this->db->update('vouchers', [
+                        'status'       => 'active',
+                        'used_by_mac'  => $mac,
+                        'used_at'      => $v['used_at'] ?: $now,
+                        'last_seen_at' => $now,
+                    ], 'id = :id', [':id' => $voucherId]);
+                } else {
+                    $routerNote = 'Kredensial EXRadius siap; user belum login di Hotspot MikroTik';
+                }
+            } else {
+                $routerNote = 'EXRadius siap; RouterOS API tidak terjangkau (' . $api->getLastError() . ')';
             }
-            $pdo->commit();
-        } catch (\Throwable $e) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-            throw $e;
         }
 
         $this->auth->audit(
             (int) ($actor['id'] ?? 0),
             $actor['full_name'] ?? 'Admin',
-            'VOUCHER_ONLINE_CONNECT',
-            "Mengaktifkan & menghubungkan sesi hotspot voucher {$v['code']} ({$ip} / {$mac})",
+            'VOUCHER_RADIUS_SYNC',
+            "Sync voucher {$v['code']} ke EXRadius ({$routerNote})",
             'voucher',
             $voucherId
         );
 
-        return ['id' => $voucherId, 'code' => $v['code'], 'ip' => $ip, 'mac' => $mac];
+        return ['id' => $voucherId, 'code' => $v['code'], 'online' => $liveOnline, 'ip' => $ip, 'mac' => $mac, 'note' => $routerNote];
     }
 
     public function blockVoucher(int $voucherId, string $reason, array $actor): array

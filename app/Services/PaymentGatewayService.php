@@ -695,6 +695,51 @@ class PaymentGatewayService
         }
 
         $ok = empty($issues);
+        $liveProbeMsg = '';
+        if ($ok && !$usingDemo && function_exists('curl_init')) {
+            if ($prov === 'tripay') {
+                $ep = ($mode === 'production')
+                    ? 'https://tripay.co.id/api/merchant/payment-channel'
+                    : 'https://tripay.co.id/api-sandbox/merchant/payment-channel';
+                $ch = curl_init($ep);
+                curl_setopt_array($ch, [
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_TIMEOUT => 6,
+                    CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . trim((string) ($st['pg_tripay_api_key'] ?? ''))],
+                ]);
+                $resp = curl_exec($ch);
+                $err = curl_error($ch);
+                $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                curl_close($ch);
+                $j = json_decode((string) $resp, true);
+                if ($resp !== false && $code >= 200 && $code < 300 && !empty($j['success'])) {
+                    $liveProbeMsg = ' • Koneksi API Tripay LIVE terverifikasi (' . count((array) ($j['data'] ?? [])) . ' channel provider).';
+                } else {
+                    $ok = false;
+                    $issues[] = 'Koneksi API Tripay gagal: ' . ($j['message'] ?? ($err ?: "HTTP {$code}"));
+                }
+            } elseif ($prov === 'xendit') {
+                $sk = trim((string) ($st['pg_xendit_secret_key'] ?? ''));
+                $ch = curl_init('https://api.xendit.co/balance');
+                curl_setopt_array($ch, [
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_TIMEOUT => 6,
+                    CURLOPT_HTTPHEADER => ['Authorization: Basic ' . base64_encode($sk . ':')],
+                ]);
+                $resp = curl_exec($ch);
+                $err = curl_error($ch);
+                $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                curl_close($ch);
+                $j = json_decode((string) $resp, true);
+                if ($resp !== false && $code >= 200 && $code < 300 && isset($j['balance'])) {
+                    $liveProbeMsg = ' • Koneksi API Xendit LIVE terverifikasi (Saldo: Rp ' . number_format((float) $j['balance'], 0, ',', '.') . ').';
+                } else {
+                    $ok = false;
+                    $issues[] = 'Koneksi API Xendit gagal: ' . ($j['message'] ?? ($err ?: "HTTP {$code}"));
+                }
+            }
+        }
+
         $baseUrl = app_base_url();
         return [
             'ok' => $ok,
@@ -705,9 +750,84 @@ class PaymentGatewayService
             'webhook_url' => "{$baseUrl}/webhook.php?provider={$prov}",
             'issues' => $issues,
             'message' => $ok
-                ? "Konfigurasi " . strtoupper($prov) . " (" . strtoupper($mode) . ") VALID — {$activeChannels} channel aktif siap melayani pembayaran."
+                ? "Konfigurasi " . strtoupper($prov) . " (" . strtoupper($mode) . ") VALID — {$activeChannels} channel aktif siap melayani pembayaran.{$liveProbeMsg}"
                 : implode(' ', $issues),
         ];
+    }
+
+    /**
+     * Query real settlement status of a PENDING transaction directly from the provider API.
+     */
+    public function syncTransactionStatus(string $reference): array
+    {
+        $tx = $this->getTransactionByReference($reference);
+        if (!$tx) {
+            throw new \RuntimeException('Transaksi Payment Gateway tidak ditemukan.');
+        }
+        if ($tx['status'] === 'PAID') {
+            return ['status' => 'PAID', 'message' => "Transaksi {$reference} sudah berstatus LUNAS.", 'tx' => $tx];
+        }
+        $st = $this->getSettings();
+        $prov = strtolower((string) ($tx['provider'] ?? ($st['pg_active_provider'] ?? 'tripay')));
+        $mode = strtolower((string) ($st['pg_mode'] ?? 'sandbox'));
+        if ($mode !== 'production') {
+            throw new \RuntimeException('Pengecekan status API provider hanya tersedia jika kredensial Live & mode Production aktif.');
+        }
+        if (!function_exists('curl_init')) {
+            throw new \RuntimeException('Ekstensi PHP cURL tidak tersedia di server.');
+        }
+
+        $remoteStatus = '';
+        $rawPayload = [];
+        if ($prov === 'tripay') {
+            $ak = trim((string) ($st['pg_tripay_api_key'] ?? ''));
+            if (self::isPlaceholderCredential($ak)) throw new \RuntimeException('API Key Tripay masih placeholder/kosong.');
+            $ch = curl_init('https://tripay.co.id/api/transaction/detail?reference=' . rawurlencode($tx['reference']));
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $ak]]);
+            $resp = curl_exec($ch);
+            $err = curl_error($ch);
+            curl_close($ch);
+            $j = json_decode((string) $resp, true);
+            if (empty($j['success'])) throw new \RuntimeException('Tripay API: ' . ($j['message'] ?? ($err ?: 'Gagal cek detail transaksi.')));
+            $rawPayload = (array) ($j['data'] ?? []);
+            $remoteStatus = strtoupper((string) ($rawPayload['status'] ?? 'UNPAID'));
+        } elseif ($prov === 'midtrans') {
+            $sk = trim((string) ($st['pg_midtrans_server_key'] ?? ''));
+            if (self::isPlaceholderCredential($sk)) throw new \RuntimeException('Server Key Midtrans masih placeholder/kosong.');
+            $ch = curl_init('https://api.midtrans.com/v2/' . rawurlencode($tx['merchant_ref']) . '/status');
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10, CURLOPT_HTTPHEADER => ['Authorization: Basic ' . base64_encode($sk . ':')]]);
+            $resp = curl_exec($ch);
+            $err = curl_error($ch);
+            curl_close($ch);
+            $rawPayload = (array) json_decode((string) $resp, true);
+            if (empty($rawPayload['transaction_status'])) throw new \RuntimeException('Midtrans API: ' . ($rawPayload['status_message'] ?? ($err ?: 'Gagal cek status.')));
+            $remoteStatus = strtoupper((string) $rawPayload['transaction_status']);
+        } elseif ($prov === 'xendit') {
+            $sk = trim((string) ($st['pg_xendit_secret_key'] ?? ''));
+            if (self::isPlaceholderCredential($sk)) throw new \RuntimeException('Secret Key Xendit masih placeholder/kosong.');
+            $ch = curl_init('https://api.xendit.co/v2/invoices/' . rawurlencode($tx['reference']));
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10, CURLOPT_HTTPHEADER => ['Authorization: Basic ' . base64_encode($sk . ':')]]);
+            $resp = curl_exec($ch);
+            $err = curl_error($ch);
+            curl_close($ch);
+            $rawPayload = (array) json_decode((string) $resp, true);
+            if (empty($rawPayload['status'])) throw new \RuntimeException('Xendit API: ' . ($rawPayload['message'] ?? ($err ?: 'Gagal cek invoice.')));
+            $remoteStatus = strtoupper((string) $rawPayload['status']);
+        } else {
+            throw new \RuntimeException("Cek status langsung untuk {$prov} menggunakan webhook callback otomatis.");
+        }
+
+        if (in_array($remoteStatus, ['PAID', 'SETTLEMENT', 'SETTLED', 'COMPLETED', 'CAPTURE'], true)) {
+            $proc = $this->processWebhook($prov, [
+                'reference' => $tx['reference'],
+                'merchant_ref' => $tx['merchant_ref'],
+                'status' => $remoteStatus,
+                'total_amount' => $tx['total_pay'],
+                'payment_method' => $tx['channel_code'],
+            ], [], true, json_encode($rawPayload));
+            return ['status' => 'PAID', 'message' => $proc['message'], 'tx' => $this->getTransactionByReference($reference)];
+        }
+        return ['status' => $remoteStatus ?: $tx['status'], 'message' => "Status di {$prov}: {$remoteStatus}.", 'tx' => $tx];
     }
 
     private function callLiveProviderApi(string $provider, array $st, array $inv, array $channel, string $merchantRef, float $totalPay, int $expiredTs, int $expiryHours = 24, string $localRef = ''): array

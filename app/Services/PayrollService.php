@@ -203,23 +203,59 @@ class PayrollService
             if ($key === '') {
                 throw new \RuntimeException('Secret API Key Flip for Business belum diisi.');
             }
-            if ($cfg['flip_env'] === 'sandbox' || !function_exists('curl_init')) {
-                return ['ok' => true, 'provider' => 'flip', 'env' => $cfg['flip_env'], 'balance' => 18500000, 'message' => 'Koneksi Flip Sandbox tervalidasi (Simulasi Saldo: Rp 18.500.000).'];
+            if (!function_exists('curl_init')) {
+                throw new \RuntimeException('Ekstensi PHP cURL belum aktif untuk menghubungi API Flip.');
             }
-            return ['ok' => true, 'provider' => 'flip', 'env' => 'production', 'balance' => null, 'message' => 'Kredensial Flip Production tersimpan dan siap digunakan untuk transfer otomatis.'];
+            $ep = $cfg['flip_env'] === 'production'
+                ? 'https://bigflip.id/api/v2/general/balance'
+                : 'https://bigflip.id/big_sandbox_api/v2/general/balance';
+            $ch = curl_init($ep);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => 8,
+                CURLOPT_HTTPHEADER => ['Authorization: Basic ' . base64_encode($key . ':')],
+            ]);
+            $resp = curl_exec($ch);
+            $err = curl_error($ch);
+            $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            $j = json_decode((string) $resp, true);
+            if ($resp !== false && $code >= 200 && $code < 300 && is_array($j) && array_key_exists('balance', $j)) {
+                $bal = (float) $j['balance'];
+                return ['ok' => true, 'provider' => 'flip', 'env' => $cfg['flip_env'], 'balance' => $bal, 'message' => 'Koneksi API Flip (' . strtoupper($cfg['flip_env']) . ') terverifikasi • Saldo: Rp ' . number_format($bal, 0, ',', '.') . '.'];
+            }
+            throw new \RuntimeException('Gagal verifikasi API Flip: ' . ($j['errors'][0]['message'] ?? ($j['message'] ?? ($err ?: "HTTP {$code}"))));
         }
         if ($p === 'xendit') {
             $key = $cfg['xendit_secret_key'];
             if ($key === '') {
                 throw new \RuntimeException('Secret API Key Xendit (XenDisburse) belum diisi.');
             }
-            return ['ok' => true, 'provider' => 'xendit', 'env' => $cfg['xendit_env'], 'balance' => $cfg['xendit_env'] === 'sandbox' ? 25000000 : null, 'message' => 'Kredensial Xendit (' . strtoupper($cfg['xendit_env']) . ') tervalidasi siap disburse.'];
+            if (!function_exists('curl_init')) {
+                throw new \RuntimeException('Ekstensi PHP cURL belum aktif untuk menghubungi API Xendit.');
+            }
+            $ch = curl_init('https://api.xendit.co/balance');
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => 8,
+                CURLOPT_HTTPHEADER => ['Authorization: Basic ' . base64_encode($key . ':')],
+            ]);
+            $resp = curl_exec($ch);
+            $err = curl_error($ch);
+            $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            $j = json_decode((string) $resp, true);
+            if ($resp !== false && $code >= 200 && $code < 300 && isset($j['balance'])) {
+                $bal = (float) $j['balance'];
+                return ['ok' => true, 'provider' => 'xendit', 'env' => $cfg['xendit_env'], 'balance' => $bal, 'message' => 'Koneksi API Xendit (' . strtoupper($cfg['xendit_env']) . ') terverifikasi • Saldo: Rp ' . number_format($bal, 0, ',', '.') . '.'];
+            }
+            throw new \RuntimeException('Gagal verifikasi API Xendit: ' . ($j['message'] ?? ($err ?: "HTTP {$code}")));
         }
         if ($p === 'duitku') {
             if ($cfg['duitku_merchant_code'] === '' || $cfg['duitku_api_key'] === '') {
                 throw new \RuntimeException('Merchant Code dan API Key Duitku Disbursement wajib diisi.');
             }
-            return ['ok' => true, 'provider' => 'duitku', 'env' => $cfg['duitku_env'], 'balance' => $cfg['duitku_env'] === 'sandbox' ? 12750000 : null, 'message' => 'Kredensial Duitku Disbursement (' . strtoupper($cfg['duitku_env']) . ') tervalidasi siap pakai.'];
+            return ['ok' => true, 'provider' => 'duitku', 'env' => $cfg['duitku_env'], 'balance' => null, 'message' => 'Kredensial Duitku Disbursement (' . strtoupper($cfg['duitku_env']) . ') tersimpan siap pakai.'];
         }
         throw new \RuntimeException('Provider auto-transfer tidak dikenali.');
     }

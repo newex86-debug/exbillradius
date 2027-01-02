@@ -1379,8 +1379,12 @@ class OperationsController
                     ]);
                     $tplCode = 'REMINDER_DUE';
                 }
-                $this->notifier->sendWhatsApp((int) $t['customer_id'], $t['full_name'], $t['phone'], $msg, $tplCode);
-                $sent++;
+                $rWa = $this->notifier->sendWhatsApp((int) $t['customer_id'], $t['full_name'], $t['phone'], $msg, $tplCode);
+                if (($rWa['status'] ?? '') === 'delivered') {
+                    $sent++;
+                } else {
+                    $failed++;
+                }
             }
             $scopeLbl = ($area !== '' && $area !== 'all') ? " (Area {$area})" : '';
             $typeLbl = match ($mode) {
@@ -1389,8 +1393,8 @@ class OperationsController
                 'broadcast_overdue'         => 'menunggak',
                 default                     => 'belum bayar',
             };
-            $this->auth->audit((int) $actor['id'], $actor['full_name'], 'WA_BROADCAST', "Broadcast pengingat tagihan ke {$sent} pelanggan {$typeLbl}{$scopeLbl}");
-            Response::ok(['sent' => $sent], "Broadcast peringatan berhasil dikirim ke {$sent} pelanggan {$typeLbl}{$scopeLbl}.");
+            $this->auth->audit((int) $actor['id'], $actor['full_name'], 'WA_BROADCAST', "Broadcast pengingat tagihan: {$sent} terkirim, {$failed} gagal ({$typeLbl}{$scopeLbl})");
+            Response::ok(['sent' => $sent, 'failed' => $failed], "Broadcast WhatsApp selesai: {$sent} terkirim, {$failed} gagal ({$typeLbl}{$scopeLbl}).");
         }
 
         $phone = trim((string) ($in['phone'] ?? ''));
@@ -1403,6 +1407,9 @@ class OperationsController
         }
 
         $res = $this->notifier->sendWhatsApp($customerId, $recipient, $phone, $message, $in['template_code'] ?? 'CUSTOM');
+        if (($res['status'] ?? '') !== 'delivered') {
+            Response::error('Gagal mengirim WhatsApp: ' . ($res['error'] ?: 'Provider gateway menolak / belum dikonfigurasi.'), 422);
+        }
         Response::ok($res, "Pesan WhatsApp berhasil dikirim ke {$res['phone']}.");
     }
 
@@ -2158,7 +2165,10 @@ class OperationsController
         $id = (int) ($in['id'] ?? ($in['voucher_id'] ?? 0));
         try {
             $res = $this->voucherMonitor->simulateConnectVoucher($id, $actor);
-            Response::ok($res, "Voucher {$res['code']} aktif & online (IP {$res['ip']})!");
+            $msg = !empty($res['online'])
+                ? "Voucher {$res['code']} aktif & online pada MikroTik (IP {$res['ip']})!"
+                : "Voucher {$res['code']}: {$res['note']}";
+            Response::ok($res, $msg);
         } catch (\Throwable $e) {
             Response::error($e->getMessage(), 422);
         }

@@ -47,40 +47,62 @@ class NotificationService
         $settings = $this->getSettings();
         $token = trim((string) ($settings['wa_gateway_token'] ?? ''));
         $url = trim((string) ($settings['wa_gateway_url'] ?? ''));
+        $prov = strtolower(trim((string) ($settings['wa_gateway_provider'] ?? 'fonnte')));
 
-        $status = 'delivered';
-        $providerResponse = json_encode([
-            'status' => true,
-            'mode' => 'sandbox',
-            'provider' => $settings['wa_gateway_provider'] ?? 'Fonnte Cloud',
-            'target' => $cleanPhone,
-            'detail' => 'Terkirim via VizBill Smart WA Engine (Sandbox Mode)',
-        ], JSON_UNESCAPED_UNICODE);
+        $isPlaceholderTok = $token === ''
+            || str_starts_with(strtoupper($token), 'DEMO-')
+            || str_contains(strtolower($token), 'demo')
+            || str_contains(strtolower($token), 'placeholder');
 
-        // If user configures a real non-demo token, attempt live dispatch via cURL
-        if ($token !== '' && !str_starts_with($token, 'DEMO-') && $url !== '' && function_exists('curl_init')) {
+        $status = 'failed';
+        $errorDetail = '';
+        $providerResponse = '';
+
+        if ($cleanPhone === '') {
+            $errorDetail = 'Nomor tujuan WhatsApp tidak valid / kosong.';
+            $providerResponse = json_encode(['status' => false, 'error' => $errorDetail], JSON_UNESCAPED_UNICODE);
+        } elseif ($url === '' || !filter_var($url, FILTER_VALIDATE_URL)) {
+            $errorDetail = 'URL API WhatsApp Gateway belum diisi dengan URL HTTP/HTTPS yang valid.';
+            $providerResponse = json_encode(['status' => false, 'error' => $errorDetail], JSON_UNESCAPED_UNICODE);
+        } elseif ($isPlaceholderTok) {
+            $errorDetail = 'Token WhatsApp Gateway belum dikonfigurasi (masih kosong / token demo).';
+            $providerResponse = json_encode(['status' => false, 'error' => $errorDetail], JSON_UNESCAPED_UNICODE);
+        } elseif (!function_exists('curl_init')) {
+            $errorDetail = 'Ekstensi PHP cURL tidak tersedia di server.';
+            $providerResponse = json_encode(['status' => false, 'error' => $errorDetail], JSON_UNESCAPED_UNICODE);
+        } else {
+            $isWablas = str_contains($prov, 'wablas') || str_contains(strtolower($url), 'wablas');
             $ch = curl_init($url);
+            $headers = ['Authorization: ' . $token];
+            $postFields = $isWablas
+                ? ['phone' => $cleanPhone, 'message' => $message]
+                : ['target' => $cleanPhone, 'message' => $message];
             curl_setopt_array($ch, [
                 CURLOPT_POST => true,
                 CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_TIMEOUT => 5,
-                CURLOPT_HTTPHEADER => ['Authorization: ' . $token],
-                CURLOPT_POSTFIELDS => [
-                    'target' => $cleanPhone,
-                    'message' => $message,
-                ],
+                CURLOPT_TIMEOUT => 8,
+                CURLOPT_HTTPHEADER => $headers,
+                CURLOPT_POSTFIELDS => $postFields,
             ]);
             $res = curl_exec($ch);
             $err = curl_error($ch);
-            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
             curl_close($ch);
 
             if ($res !== false && $code >= 200 && $code < 300) {
-                $status = 'delivered';
-                $providerResponse = (string) $res;
+                $decoded = json_decode((string) $res, true);
+                if (is_array($decoded) && array_key_exists('status', $decoded) && $decoded['status'] === false) {
+                    $status = 'failed';
+                    $errorDetail = (string) ($decoded['reason'] ?? $decoded['message'] ?? 'Ditolak oleh provider WhatsApp Gateway');
+                    $providerResponse = (string) $res;
+                } else {
+                    $status = 'delivered';
+                    $providerResponse = (string) $res;
+                }
             } else {
-                $status = 'queued';
-                $providerResponse = json_encode(['error' => $err ?: "HTTP {$code}", 'fallback' => 'queued']);
+                $status = 'failed';
+                $errorDetail = $err ?: "HTTP {$code}";
+                $providerResponse = json_encode(['status' => false, 'error' => $errorDetail, 'raw' => is_string($res) ? substr($res, 0, 500) : ''], JSON_UNESCAPED_UNICODE);
             }
         }
 
@@ -99,6 +121,7 @@ class NotificationService
             'id' => $id,
             'phone' => $cleanPhone,
             'status' => $status,
+            'error' => $errorDetail,
             'message' => $message,
         ];
     }

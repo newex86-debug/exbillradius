@@ -53,6 +53,10 @@ class PaymentGatewayController
 
     public function simulateWebhookPaid(array $actor, ?int $popScope = null): never
     {
+        $st = $this->pg->getSettings();
+        if (strtolower(trim((string) ($st['pg_mode'] ?? 'sandbox'))) !== 'sandbox') {
+            Response::error('Simulasi pelunasan dilarang dalam mode Production. Gunakan Cek Status Real / Webhook provider.', 403);
+        }
         $in = Response::input();
         $ref = trim((string) ($in['reference'] ?? ''));
         if ($ref === '') {
@@ -86,6 +90,21 @@ class PaymentGatewayController
         }
         $this->auth->audit((int) $actor['id'], $actor['full_name'], 'PG_WEBHOOK_SIM', "Simulasi Webhook PAID {$ref}");
         Response::ok($res['data'], $res['message']);
+    }
+
+    public function checkStatus(array $actor, ?int $popScope = null): never
+    {
+        $in = Response::input();
+        $ref = trim((string) ($in['reference'] ?? ($_GET['reference'] ?? '')));
+        if ($ref === '') {
+            Response::error('Reference transaksi wajib diisi.');
+        }
+        try {
+            $res = $this->pg->syncTransactionStatus($ref);
+            Response::ok($res, $res['message']);
+        } catch (\Throwable $e) {
+            Response::error($e->getMessage(), 422);
+        }
     }
 
     public function saveChannel(array $actor): never

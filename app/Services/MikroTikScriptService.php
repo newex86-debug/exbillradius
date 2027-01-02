@@ -259,15 +259,15 @@ final class MikroTikScriptService
         $major = (int) $meta['major'];
         $connType = ($router['connection_type'] ?? 'public_ip') === 'vpn' ? 'vpn' : 'public_ip';
         $vpn = $connType === 'vpn';
-        $protocol = ($router['vpn_type'] ?? '') ?: 'openvpn';
+        $protocol = ($router['vpn_type'] ?? '') ?: 'sstp';
 
         $server = trim((string) ($opts['vps_ip'] ?? ''));
         if ($server === '') {
             $server = $vpn
-                ? (string) ($config['vpn_ips'][$protocol] ?? $config['vpn_ip'] ?? $config['public_ip'] ?? '10.9.0.1')
+                ? (string) ($config['vpn_ips'][$protocol] ?? $config['vpn_ip'] ?? $config['public_ip'] ?? '10.218.42.1')
                 : (string) ($config['public_ip'] ?? $config['active_server_ip'] ?? '157.66.140.29');
         }
-        $remoteEndpointHost = (string) ($config['public_ip'] ?? $config['active_server_ip'] ?? '157.66.140.29');
+        $remoteEndpointHost = (string) ($config['vpn_host'] ?? $config['public_ip'] ?? $config['active_server_ip'] ?? '157.66.140.29');
         $source = $vpn
             ? (string) ($router['vpn_ip'] ?? $router['nasname'] ?? $router['host'] ?? '')
             : (string) ($router['public_ip'] ?? $router['nasname'] ?? $router['host'] ?? '');
@@ -355,20 +355,36 @@ final class MikroTikScriptService
 
         if ($vpn) {
             $units[] = '### 4. TUNNEL VPN KE SERVER EXRADIUS (' . strtoupper($protocol) . ') ###';
-            $vpnUser = preg_replace('/[^a-zA-Z0-9_.-]/', '', $slug) . '_nas';
-            $vpnPass = substr(hash('sha256', 'vpn|' . $secret . '|' . $name), 0, 12);
+            $vpnUser = trim((string) ($router['vpn_account'] ?? ''));
+            $vpnPass = trim((string) ($router['vpn_password'] ?? ''));
+            if ($vpnUser === '') {
+                $vpnUser = 'exr-pending-' . ($id ?: $slug);
+            }
+            if ($vpnPass === '') {
+                $vpnPass = '<TUNGGU-SYNC-VPN-10DTK-LALU-REFRESH>';
+            }
+            $sstpPort = (int) ($config['sstp_port'] ?? 4443);
+            $ovpnPort = (int) ($config['openvpn_port'] ?? 1194);
+            $wgPort = (int) ($config['wireguard_port'] ?? 51820);
+            $wgPubKey = trim((string) ($config['wireguard_public_key'] ?? ''));
             $tunnelName = 'exradius-' . $protocol;
             $units[] = ':local exTunnel ' . $this->literal($tunnelName);
             if ($protocol === 'openvpn') {
-                $units[] = ':local exVpnCmdV7 ("/interface ovpn-client add name=\\"" . $exTunnel . "\\" connect-to=\\"" . $exRemoteHost . "\\" port=1194 user=\\"' . $vpnUser . '\\" password=\\"' . $vpnPass . '\\" auth=sha256 cipher=aes256-cbc add-default-route=no disabled=no comment=\\"$exTag\\"")';
-                $units[] = ':if ([:len [/interface ovpn-client find where name=$exTunnel]] = 0) do={ :if ($exIsV7) do={ :execute $exVpnCmdV7 } else={ /interface ovpn-client add name=$exTunnel connect-to=$exRemoteHost port=1194 user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . ' auth=sha1 cipher=aes128 add-default-route=no disabled=no comment=$exTag } }';
+                $units[] = ':local exVpnCmdV7 ("/interface ovpn-client add name=\\"" . $exTunnel . "\\" connect-to=\\"" . $exRemoteHost . "\\" port=' . $ovpnPort . ' user=\\"' . $vpnUser . '\\" password=\\"' . $vpnPass . '\\" auth=sha256 cipher=aes256-cbc add-default-route=no disabled=no comment=\\"$exTag\\"")';
+                $units[] = ':if ([:len [/interface ovpn-client find where name=$exTunnel]] = 0) do={ :if ($exIsV7) do={ :execute $exVpnCmdV7 } else={ /interface ovpn-client add name=$exTunnel connect-to=$exRemoteHost port=' . $ovpnPort . ' user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . ' auth=sha1 cipher=aes128 add-default-route=no disabled=no comment=$exTag } } else={ /interface ovpn-client set [find where name=$exTunnel] connect-to=$exRemoteHost port=' . $ovpnPort . ' user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . ' disabled=no }';
             } elseif ($protocol === 'sstp') {
-                $units[] = ':if ([:len [/interface sstp-client find where name=$exTunnel]] = 0) do={ /interface sstp-client add name=$exTunnel connect-to=$exRemoteHost user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . ' authentication=mschap2 add-default-route=no disabled=no comment=$exTag }';
+                $sstpTarget = $sstpPort !== 443 ? ($remoteEndpointHost . ':' . $sstpPort) : $remoteEndpointHost;
+                $units[] = ':local exSstpConnect ' . $this->literal($sstpTarget);
+                $units[] = ':if ([:len [/interface sstp-client find where name=$exTunnel]] = 0) do={ /interface sstp-client add name=$exTunnel connect-to=$exSstpConnect user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . ' authentication=mschap2 add-default-route=no disabled=no comment=$exTag } else={ /interface sstp-client set [find where name=$exTunnel] connect-to=$exSstpConnect user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . ' disabled=no }';
             } elseif ($protocol === 'l2tp') {
                 $units[] = ':if ([:len [/interface l2tp-client find where name=$exTunnel]] = 0) do={ /interface l2tp-client add name=$exTunnel connect-to=$exRemoteHost user=' . $this->literal($vpnUser) . ' password=' . $this->literal($vpnPass) . ' allow=mschap2 add-default-route=no disabled=no comment=$exTag }';
             } else {
                 // WireGuard v7
-                $units[] = ':if ($exIsV7) do={ :if ([:len [/interface wireguard find where name=$exTunnel]] = 0) do={ /interface wireguard add name=$exTunnel listen-port=51820 comment=$exTag } } else={ :put "WireGuard butuh RouterOS v7+" }';
+                $units[] = ':if ($exIsV7) do={ :if ([:len [/interface wireguard find where name=$exTunnel]] = 0) do={ /interface wireguard add name=$exTunnel listen-port=' . $wgPort . ' comment=$exTag } } else={ :put "WireGuard butuh RouterOS v7+" }';
+                if ($wgPubKey !== '' && $source !== '') {
+                    $units[] = ':if ($exIsV7) do={ :if ([:len [/ip address find where address=' . $this->literal($source . '/24') . ']] = 0) do={ /ip address add address=' . $this->literal($source . '/24') . ' interface=$exTunnel comment=$exTag } }';
+                    $units[] = ':if ($exIsV7) do={ :if ([:len [/interface wireguard peers find where interface=$exTunnel]] = 0) do={ /interface wireguard peers add interface=$exTunnel public-key=' . $this->literal($wgPubKey) . ' endpoint-address=$exRemoteHost endpoint-port=' . $wgPort . ' allowed-address=10.218.40.0/24 persistent-keepalive=25s comment=$exTag } }';
+                }
             }
             $units[] = ':local exRouteTag ("EXRADIUS-TUNNEL-" . ' . $this->literal((string) ($id ?: 1)) . ')';
             $units[] = ':if ([:len [/ip route find where comment=$exRouteTag]] = 0) do={ /ip route add dst-address=($exServer . "/32") gateway=$exTunnel comment=$exRouteTag } else={ /ip route set [find where comment=$exRouteTag] dst-address=($exServer . "/32") gateway=$exTunnel }';
@@ -413,7 +429,8 @@ final class MikroTikScriptService
         return "# EXRADIUS NAT HELPER REMOTE ONT — {$name} ({$label})\n"
             . "{\n"
             . "    :if ([:len [/ip firewall address-list find where list=\"EXRADIUS-ONT-ADMINS\"]] = 0) do={\n"
-            . "        /ip firewall address-list add list=\"EXRADIUS-ONT-ADMINS\" address=10.9.0.0/24 comment=\"EXRadius VPN Admin\"\n"
+            . "        /ip firewall address-list add list=\"EXRADIUS-ONT-ADMINS\" address=10.218.42.0/24 comment=\"EXRadius SoftEther VPN Admin\"\n"
+            . "        /ip firewall address-list add list=\"EXRADIUS-ONT-ADMINS\" address=10.218.40.0/24 comment=\"EXRadius WireGuard VPN Admin\"\n"
             . "    }\n"
             . "    :local exOnt [/ip firewall nat find where comment=\"EXRadius ONT\"]\n"
             . "    :if ([:len \$exOnt] = 0) do={\n"

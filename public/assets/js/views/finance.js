@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=12.55';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=12.60';
 
 // =========================================================================
 // 10. KEUANGAN, KAS & LAPORAN P&L
@@ -226,7 +226,9 @@ async function gateway(el, tab = null) {
                 <td class="text-right" style="white-space:nowrap;">
                   ${t.status === 'PENDING' ? `<a class="btn btn-ghost btn-sm" href="${esc(t.checkout_url)}" target="_blank">🔗 Checkout</a>` : ''}
                   ${t.status === 'PENDING'
-                    ? `<button class="btn btn-emerald btn-sm" onclick="Views.simulatePgPaid('${escJs(t.reference)}')">⚡ Simulasi PAID</button>`
+                    ? (String(cfg.pg_mode || 'sandbox').toLowerCase() === 'production'
+                        ? `<button class="btn btn-primary btn-sm" onclick="Views.checkPgStatusNow('${escJs(t.reference)}')">↻ Cek Status Real</button>`
+                        : `<button class="btn btn-emerald btn-sm" onclick="Views.simulatePgPaid('${escJs(t.reference)}')">⚡ Simulasi PAID</button>`)
                     : (t.status === 'PAID'
                         ? (t.tx_purpose === 'reseller_topup' || !Number(t.invoice_id || 0)
                             ? '<span class="badge badge-success" style="font-size:10.5px;">✓ Saldo Masuk</span>'
@@ -558,6 +560,14 @@ async function simulatePgPaid(reference) {
   } catch (err) { toast(err.message, 'error'); }
 }
 
+async function checkPgStatusNow(reference) {
+  try {
+    const res = await api('pg_check_status', { method: 'POST', body: { reference } });
+    toast(res.message, res.data?.status === 'PAID' ? 'success' : 'info');
+    navigate('gateway');
+  } catch (err) { toast(err.message, 'error'); }
+}
+
 async function savePgChannel(id) {
   try {
     const res = await api('pg_channel_save', {
@@ -787,6 +797,7 @@ export const exportsMap = {
   openCreatePgTxModal,
   openCreatePgTxModalCached,
   simulatePgPaid,
+  checkPgStatusNow,
   savePgChannel,
   openPopModal,
   openPopModalById,

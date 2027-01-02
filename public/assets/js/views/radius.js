@@ -1,4 +1,4 @@
-import { api, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=12.39';
+import { api, esc, escJs, statusBadge, toast, openModal, closeModal, navigate, state, copyCode } from './shared.js?v=12.60';
 
 // =========================================================================
 // EXRADIUS & MIKROTIK MANAGEMENT SUITE (NAS, SCRIPT, ROUTERS, ONLINE, LOGS)
@@ -180,7 +180,7 @@ async function radius(el, opts = {}) {
             <strong style="font-size:13.5px;">${cfg.pending_reload ? 'Konfigurasi NAS Belum Diterapkan ke EXRadius' : 'Konfigurasi NAS Aktif &amp; Tersinkronisasi di EXRadius'}</strong>
             <span class="badge ${cfg.pending_reload ? 'badge-warning' : 'badge-success'}" style="font-size:10px;">${cfg.pending_reload ? 'Pending Reload' : 'Aktif'}</span>
           </div>
-          <div class="text-secondary" style="font-size:12px;margin-top:2px;">Satu router memakai satu IP sumber RADIUS unik. IP OpenVPN (10.9.0.x) dialokasikan otomatis tanpa wildcard.${cfg.last_applied_at ? ` • Terapkan terakhir: <b class="mono">${esc(cfg.last_applied_at)}</b>` : ''}</div>
+          <div class="text-secondary" style="font-size:12px;margin-top:2px;">Satu router memakai satu IP sumber RADIUS unik. IP VPN SoftEther (10.218.42.x) / WireGuard (10.218.40.x) dialokasikan otomatis tanpa wildcard.${cfg.last_applied_at ? ` • Terapkan terakhir: <b class="mono">${esc(cfg.last_applied_at)}</b>` : ''}</div>
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -505,23 +505,33 @@ function openNasModalById(id) {
 function openNasModal(ex = null) {
   const isEdit = Boolean(ex && ex.id);
   const useVpn = ex ? ((ex.connection_type || 'public_ip') === 'vpn') : true;
-  const initSecret = ex?.secret || randSecret(28);
+  const initVpnProto = ex?.vpn_type || 'sstp';
+  const initSecret = (ex?.secret && String(ex.secret).length >= 24) ? ex.secret : randSecret(32);
   openModal(isEdit ? `Edit Klien NAS — ${esc(ex.shortname || ex.nasname)}` : 'Tambah Klien NAS Baru', `
-    <div style="font-size:12px;color:var(--text-secondary);margin:-4px 0 12px;">Konfigurasi alamat EXRadius, shared secret, dan port CoA.</div>
+    <div style="font-size:12px;color:var(--text-secondary);margin:-4px 0 12px;">Konfigurasi alamat EXRadius, shared secret (min 24 karakter), dan port CoA.</div>
     <div style="padding:10px 13px;border-radius:11px;background:rgba(79,70,229,0.08);border:1px solid rgba(79,70,229,0.24);font-size:12px;color:#312e81;margin-bottom:14px;">
-      <b>ℹ Alokasi Alamat IP NAS:</b><br>
-      Pilih opsi VPN untuk mendapatkan IP tunnel unik otomatis. Jika direct connection, gunakan IP spesifik. Wildcard <code class="mono">0.0.0.0/0</code> dilarang.
+      <b>ℹ Alokasi Alamat IP NAS Real:</b><br>
+      Pilih opsi VPN untuk mendapatkan IP tunnel unik otomatis dari server EXRadius (SoftEther <code class="mono">10.218.42.x</code> / WireGuard <code class="mono">10.218.40.x</code>). Wildcard <code class="mono">0.0.0.0/0</code> dilarang.
     </div>
     <form id="exrNasForm">
       <input type="hidden" name="id" value="${ex?.id || ''}">
       <div class="exr-modal-block">
         <label style="display:flex;align-items:center;gap:9px;font-weight:700;font-size:13px;cursor:pointer;margin-bottom:10px;">
           <input type="checkbox" id="nasUseVpnChk" name="use_vpn_auto" value="1" ${useVpn ? 'checked' : ''} style="width:17px;height:17px;accent-color:#4f46e5;">
-          <span>Gunakan OpenVPN Tunnel Billing (Alokasi IP Otomatis)</span>
+          <span>Gunakan VPN Tunnel Server EXRadius (Alokasi IP Otomatis)</span>
         </label>
+        <div id="nasVpnProtoWrap" class="form-group" style="display:${useVpn ? 'block' : 'none'};margin-bottom:10px;">
+          <label class="form-label">PROTOKOL VPN TUNNEL</label>
+          <select class="input" id="nasVpnTypeSel" name="vpn_type">
+            <option value="sstp" ${initVpnProto === 'sstp' ? 'selected' : ''}>SSTP (SoftEther Pool 10.218.42.x — Stabil NAT/CGNAT)</option>
+            <option value="openvpn" ${initVpnProto === 'openvpn' ? 'selected' : ''}>OpenVPN (SoftEther Pool 10.218.42.x)</option>
+            <option value="wireguard" ${initVpnProto === 'wireguard' ? 'selected' : ''}>WireGuard (Pool 10.218.40.x — RouterOS v7+)</option>
+            <option value="l2tp" ${initVpnProto === 'l2tp' ? 'selected' : ''}>L2TP/IPSec</option>
+          </select>
+        </div>
         <div class="form-group" style="margin-bottom:0;">
           <label class="form-label">IP SUMBER NAS (NASNAME)</label>
-          <input class="input mono" id="nasIpInp" name="nasname" value="${esc(useVpn && !isEdit ? '' : (ex?.nasname || ''))}" placeholder="${useVpn ? 'Dialokasikan otomatis dari pool OpenVPN (10.9.0.x)' : 'Contoh: 103.145.22.10'}" ${useVpn && !isEdit ? 'readonly' : ''}>
+          <input class="input mono" id="nasIpInp" name="nasname" value="${esc(useVpn && !isEdit ? '' : (ex?.nasname || ''))}" placeholder="${useVpn ? 'Dialokasikan otomatis dari pool VPN Server' : 'Contoh: 103.145.22.10'}" ${useVpn && !isEdit ? 'readonly' : ''}>
         </div>
       </div>
 
@@ -537,9 +547,9 @@ function openNasModal(ex = null) {
         </select>
       </div>
       <div class="form-group">
-        <label class="form-label">RADIUS SECRET KEY *</label>
+        <label class="form-label">RADIUS SECRET KEY * <span class="text-muted">(Min 24 Karakter)</span></label>
         <div style="display:flex;gap:8px;">
-          <input class="input mono" id="nasSecretInp" name="secret" value="${esc(initSecret)}" required style="flex:1;">
+          <input class="input mono" id="nasSecretInp" name="secret" value="${esc(initSecret)}" minlength="24" required style="flex:1;">
           <button type="button" class="btn btn-ghost btn-sm" id="nasGenSecretBtn">Acak</button>
         </div>
       </div>
@@ -557,17 +567,19 @@ function openNasModal(ex = null) {
 
   const chk = document.getElementById('nasUseVpnChk');
   const ipInp = document.getElementById('nasIpInp');
+  const protoWrap = document.getElementById('nasVpnProtoWrap');
   chk?.addEventListener('change', () => {
     const vpnOn = chk.checked;
+    if (protoWrap) protoWrap.style.display = vpnOn ? 'block' : 'none';
     if (ipInp) {
       ipInp.readOnly = vpnOn && !isEdit;
-      ipInp.placeholder = vpnOn ? 'Dialokasikan otomatis dari pool OpenVPN (10.9.0.x)' : 'Contoh: 103.145.22.10';
+      ipInp.placeholder = vpnOn ? 'Dialokasikan otomatis dari pool VPN Server' : 'Contoh: 103.145.22.10';
       if (vpnOn && !isEdit) ipInp.value = '';
     }
   });
   document.getElementById('nasGenSecretBtn')?.addEventListener('click', () => {
     const sInp = document.getElementById('nasSecretInp');
-    if (sInp) sInp.value = randSecret(28);
+    if (sInp) sInp.value = randSecret(32);
   });
   document.getElementById('exrNasForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -575,7 +587,7 @@ function openNasModal(ex = null) {
     const body = Object.fromEntries(fd.entries());
     body.use_vpn_auto = chk?.checked ? 1 : 0;
     body.connection_type = chk?.checked ? 'vpn' : 'public_ip';
-    if (chk?.checked) body.vpn_type = 'openvpn';
+    if (chk?.checked) body.vpn_type = document.getElementById('nasVpnTypeSel')?.value || 'sstp';
     try {
       const res = await api('radius_nas_save', { method: 'POST', body });
       closeModal();
@@ -589,13 +601,13 @@ function openNasModal(ex = null) {
 async function openRadiusServerModal() {
   const res = await api('radius_overview');
   const cfg = res.data?.config || {};
-  openModal('⚙ Pengaturan Server EXRadius & OpenVPN Pool', `
+  openModal('⚙ Pengaturan Server EXRadius & VPN Pool', `
     <form id="exrServerCfgForm">
       <div class="form-grid">
         <div class="form-group">
           <label class="form-label">Mode Koneksi EXRadius</label>
           <select class="input" name="connection_mode">
-            <option value="hybrid" ${cfg.connection_mode === 'hybrid' ? 'selected' : ''}>Hybrid (IP Publik + OpenVPN/VPN)</option>
+            <option value="hybrid" ${cfg.connection_mode === 'hybrid' ? 'selected' : ''}>Hybrid (IP Publik + VPN Tunnel)</option>
             <option value="vpn" ${cfg.connection_mode === 'vpn' ? 'selected' : ''}>VPN Tunnel Only (Terisolasi)</option>
             <option value="public_ip" ${cfg.connection_mode === 'public_ip' ? 'selected' : ''}>Direct IP Publik Only</option>
           </select>
@@ -603,9 +615,9 @@ async function openRadiusServerModal() {
         <div class="form-group">
           <label class="form-label">Protokol VPN Default</label>
           <select class="input" name="vpn_type">
-            <option value="openvpn" ${(cfg.vpn_type || 'openvpn') === 'openvpn' ? 'selected' : ''}>OpenVPN (10.9.0.x Auto Pool)</option>
-            <option value="wireguard" ${cfg.vpn_type === 'wireguard' ? 'selected' : ''}>WireGuard (ROS v7)</option>
-            <option value="sstp" ${cfg.vpn_type === 'sstp' ? 'selected' : ''}>SSTP</option>
+            <option value="sstp" ${(cfg.vpn_type || 'sstp') === 'sstp' ? 'selected' : ''}>SSTP (10.218.42.x SoftEther Pool)</option>
+            <option value="openvpn" ${cfg.vpn_type === 'openvpn' ? 'selected' : ''}>OpenVPN (10.218.42.x SoftEther Pool)</option>
+            <option value="wireguard" ${cfg.vpn_type === 'wireguard' ? 'selected' : ''}>WireGuard (10.218.40.x ROS v7)</option>
             <option value="l2tp" ${cfg.vpn_type === 'l2tp' ? 'selected' : ''}>L2TP/IPSec</option>
           </select>
         </div>
@@ -615,7 +627,7 @@ async function openRadiusServerModal() {
         </div>
         <div class="form-group">
           <label class="form-label">IP Gateway VPN Server</label>
-          <input class="input mono" name="vpn_ip" value="${esc(cfg.vpn_ip || '10.9.0.1')}" required>
+          <input class="input mono" name="vpn_ip" value="${esc(cfg.vpn_ip || '10.218.42.1')}" required>
         </div>
         <div class="form-group">
           <label class="form-label">Auth Port</label>
@@ -855,15 +867,15 @@ function openRouterModal(ex = null) {
             <div class="form-group" style="margin-bottom:0;">
               <label class="form-label">Protokol VPN Tunnel</label>
               <select class="input" name="vpn_type">
-                <option value="openvpn" ${(ex?.vpn_type || 'openvpn') === 'openvpn' ? 'selected' : ''}>OpenVPN (Auto 10.9.0.x)</option>
-                <option value="wireguard" ${ex?.vpn_type === 'wireguard' ? 'selected' : ''}>WireGuard (ROS v7)</option>
-                <option value="sstp" ${ex?.vpn_type === 'sstp' ? 'selected' : ''}>SSTP</option>
+                <option value="sstp" ${(ex?.vpn_type || 'sstp') === 'sstp' ? 'selected' : ''}>SSTP (SoftEther Auto 10.218.42.x)</option>
+                <option value="openvpn" ${ex?.vpn_type === 'openvpn' ? 'selected' : ''}>OpenVPN (SoftEther Auto 10.218.42.x)</option>
+                <option value="wireguard" ${ex?.vpn_type === 'wireguard' ? 'selected' : ''}>WireGuard (Auto 10.218.40.x ROS v7)</option>
                 <option value="l2tp" ${ex?.vpn_type === 'l2tp' ? 'selected' : ''}>L2TP/IPSec</option>
               </select>
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <label class="form-label">IP Tunnel VPN</label>
-              <input class="input mono" name="vpn_ip" value="${esc(ex?.vpn_ip || '')}" placeholder="Kosong = Alokasi Otomatis 10.9.0.x">
+              <input class="input mono" name="vpn_ip" value="${esc(ex?.vpn_ip || '')}" placeholder="Kosong = Alokasi Otomatis Pool VPN Server">
             </div>
           </div>
         </div>
@@ -896,6 +908,13 @@ function openRouterModal(ex = null) {
           <div class="form-group" style="margin-bottom:0;">
             <label class="form-label">API USERNAME</label>
             <input class="input mono" name="username" value="${esc(ex?.username || 'exradius_api')}">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">API PASSWORD ${isEdit ? '(Kosong = Tetap)' : ''}</label>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input id="rtrApiPassInp" class="input mono" type="password" name="password" placeholder="${isEdit ? '•••••••• (tersimpan)' : 'Password API RouterOS'}" autocomplete="new-password">
+              <button type="button" class="btn btn-ghost btn-sm" style="padding:7px 9px;flex-shrink:0;" onclick="const p=document.getElementById('rtrApiPassInp');if(p)p.type=p.type==='password'?'text':'password';">👁</button>
+            </div>
           </div>
           <div class="form-group" style="margin-bottom:0;">
             <label class="form-label">VERSI ROUTEROS</label>

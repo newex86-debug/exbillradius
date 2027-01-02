@@ -47,7 +47,46 @@ class RadiusService
         $this->setSetting('exradius_pending_reload', $pending ? '1' : '0', 'radius');
     }
 
-    public function allocateNextVpnIp(?int $excludeNasId = null, ?int $excludeRouterId = null): string
+    private function readVpnSnapshot(): array
+    {
+        $snapPath = '/run/exradius-vpn/addresses.json';
+        if (is_file($snapPath) && is_readable($snapPath)) {
+            $raw = @file_get_contents($snapPath);
+            $decoded = $raw !== false ? json_decode($raw, true) : null;
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+        }
+        return [];
+    }
+
+    private function readManagedVpnCredential(int $routerId): array
+    {
+        if ($routerId <= 0) {
+            return [];
+        }
+        $credPath = "/run/exradius-vpn/credentials/{$routerId}.json";
+        if (is_file($credPath) && is_readable($credPath)) {
+            $raw = @file_get_contents($credPath);
+            $decoded = $raw !== false ? json_decode($raw, true) : null;
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+        }
+        return [];
+    }
+
+    private static function generateManagedVpnAccount(): string
+    {
+        return 'exr-' . bin2hex(random_bytes(8));
+    }
+
+    private static function generateRadiusSecret(): string
+    {
+        return bin2hex(random_bytes(16));
+    }
+
+    public function allocateNextVpnIp(?int $excludeNasId = null, ?int $excludeRouterId = null, string $vpnType = 'sstp'): string
     {
         $used = [];
         foreach ($this->db->query('SELECT id, nasname, vpn_ip FROM nas') as $n) {
@@ -60,13 +99,47 @@ class RadiusService
             if (!empty($r['host'])) $used[(string) $r['host']] = true;
             if (!empty($r['vpn_ip'])) $used[(string) $r['vpn_ip']] = true;
         }
-        for ($i = 10; $i <= 250; $i++) {
-            $cand = "10.9.0.{$i}";
-            if (!isset($used[$cand])) {
-                return $cand;
+
+        $snap = $this->readVpnSnapshot();
+        $proto = strtolower(trim($vpnType ?: 'sstp'));
+
+        if ($proto === 'wireguard') {
+            $wgPool = $snap['pools']['wireguard'] ?? [];
+            foreach ((array) ($wgPool['occupied'] ?? []) as $cidr) {
+                $ipPart = explode('/', (string) $cidr, 2)[0];
+                if ($ipPart !== '') $used[$ipPart] = true;
+            }
+            $firstLong = ip2long((string) ($wgPool['first'] ?? '10.218.40.11'));
+            $lastLong = ip2long((string) ($wgPool['last'] ?? '10.218.40.253'));
+            if ($firstLong !== false && $lastLong !== false && $firstLong <= $lastLong) {
+                for ($cur = $firstLong; $cur <= $lastLong; $cur++) {
+                    $cand = long2ip($cur);
+                    if ($cand !== false && !isset($used[$cand])) {
+                        return $cand;
+                    }
+                }
+            }
+            throw new \RuntimeException('Pool IP WireGuard (10.218.40.11–253) penuh.');
+        }
+
+        // SoftEther SSTP / OpenVPN uses /30 step=4 reservations (10.218.42.201, 205, 209, ... 237)
+        $sePool = $snap['pools']['softether'] ?? [];
+        foreach ((array) ($sePool['occupied'] ?? []) as $occIp) {
+            $occIp = trim((string) $occIp);
+            if ($occIp !== '') $used[$occIp] = true;
+        }
+        $firstLong = ip2long((string) ($sePool['first'] ?? '10.218.42.201'));
+        $lastLong = ip2long((string) ($sePool['last'] ?? '10.218.42.237'));
+        $step = max(1, (int) ($sePool['step'] ?? 4));
+        if ($firstLong !== false && $lastLong !== false && $firstLong <= $lastLong) {
+            for ($cur = $firstLong; $cur <= $lastLong; $cur += $step) {
+                $cand = long2ip($cur);
+                if ($cand !== false && !isset($used[$cand])) {
+                    return $cand;
+                }
             }
         }
-        return '10.9.1.' . random_int(10, 240);
+        throw new \RuntimeException('Pool IP VPN SoftEther (10.218.42.201–237) sudah penuh.');
     }
 
     public function getServerConfig(): array
@@ -80,27 +153,38 @@ class RadiusService
             $detectedPublic = '157.66.140.29';
         }
 
-        $publicIp = $this->getSetting('radius_server_public_ip', $detectedPublic);
-        $vpnIp = $this->getSetting('radius_server_vpn_ip', '10.9.0.1');
-        $vpnType = $this->getSetting('radius_server_vpn_type', 'openvpn');
+        $publicIp = $this->getSetting('radius_public_ip', $this->getSetting('radius_server_public_ip', $detectedPublic));
+        $vpnType = $this->getSetting('radius_vpn_type', $this->getSetting('radius_server_vpn_type', 'sstp'));
+        $wgIp = $this->getSetting('radius_vpn_ip', '10.218.40.1');
+        $sstpIp = $this->getSetting('radius_sstp_vpn_ip', $this->getSetting('radius_server_vpn_ip', '10.218.42.1'));
+        $ovpnIp = $this->getSetting('radius_openvpn_vpn_ip', $sstpIp);
+        $vpnHost = $this->getSetting('radius_vpn_host', $hostOnly ?: $publicIp);
         $connMode = $this->getSetting('radius_connection_mode', 'hybrid');
+
+        $vpnIps = [
+            'wireguard' => $wgIp,
+            'sstp' => $sstpIp,
+            'openvpn' => $ovpnIp,
+            'l2tp' => $sstpIp,
+        ];
+        $activeVpnIp = $vpnIps[$vpnType] ?? $sstpIp;
 
         return [
             'public_ip' => $publicIp,
-            'active_server_ip' => $connMode === 'vpn' ? $vpnIp : $publicIp,
-            'vpn_ip' => $vpnIp,
+            'vpn_host' => $vpnHost,
+            'active_server_ip' => $connMode === 'vpn' ? $activeVpnIp : $publicIp,
+            'vpn_ip' => $activeVpnIp,
             'vpn_type' => $vpnType,
-            'vpn_ips' => [
-                'openvpn' => $vpnIp,
-                'wireguard' => $this->getSetting('radius_wg_ip', '10.88.0.1'),
-                'sstp' => $vpnIp,
-                'l2tp' => $vpnIp,
-            ],
+            'vpn_ips' => $vpnIps,
+            'sstp_port' => (int) $this->getSetting('radius_sstp_vpn_port', '4443'),
+            'openvpn_port' => (int) $this->getSetting('radius_openvpn_vpn_port', '1194'),
+            'wireguard_port' => (int) $this->getSetting('radius_vpn_port', '51820'),
+            'wireguard_public_key' => $this->getSetting('radius_wireguard_public_key', ''),
             'connection_mode' => $connMode,
             'auth_port' => (int) $this->getSetting('radius_auth_port', '1812'),
             'acct_port' => (int) $this->getSetting('radius_acct_port', '1813'),
             'coa_port' => (int) $this->getSetting('radius_coa_port', '3799'),
-            'default_secret' => $this->getSetting('radius_default_secret', 'EXRadiusSecret2026!'),
+            'default_secret' => $this->getSetting('radius_default_secret', 'EXRadiusSecret2026!EXRadius'),
             'pop_lock_mode' => $this->getSetting('radius_pop_lock_mode', 'roaming'),
             'pending_reload' => $this->getSetting('exradius_pending_reload', '1') === '1',
             'last_applied_at' => $this->getSetting('exradius_last_applied_at', ''),
@@ -114,26 +198,42 @@ class RadiusService
             : 'hybrid';
         $publicIp = trim((string) ($in['public_ip'] ?? ''));
         $vpnIp = trim((string) ($in['vpn_ip'] ?? ''));
-        $vpnType = in_array((string) ($in['vpn_type'] ?? 'openvpn'), ['openvpn', 'wireguard', 'sstp', 'l2tp'], true)
+        $vpnType = in_array((string) ($in['vpn_type'] ?? 'sstp'), ['openvpn', 'wireguard', 'sstp', 'l2tp'], true)
             ? (string) $in['vpn_type']
-            : 'openvpn';
+            : 'sstp';
 
         if ($publicIp !== '' && !filter_var($publicIp, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
             throw new \InvalidArgumentException('IP Public Server EXRadius harus IPv4 valid.');
         }
         if ($vpnIp !== '' && !filter_var($vpnIp, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-            throw new \InvalidArgumentException('IP VPN Server EXRadius harus IPv4 valid (contoh: 10.9.0.1).');
+            throw new \InvalidArgumentException('IP VPN Server EXRadius harus IPv4 valid (contoh: 10.218.42.1 atau 10.218.40.1).');
         }
 
-        if ($publicIp !== '') $this->setSetting('radius_server_public_ip', $publicIp);
-        if ($vpnIp !== '') $this->setSetting('radius_server_vpn_ip', $vpnIp);
+        if ($publicIp !== '') {
+            $this->setSetting('radius_public_ip', $publicIp);
+            $this->setSetting('radius_server_public_ip', $publicIp);
+        }
+        if ($vpnIp !== '') {
+            if ($vpnType === 'wireguard') {
+                $this->setSetting('radius_vpn_ip', $vpnIp);
+            } else {
+                $this->setSetting('radius_sstp_vpn_ip', $vpnIp);
+                $this->setSetting('radius_openvpn_vpn_ip', $vpnIp);
+            }
+            $this->setSetting('radius_server_vpn_ip', $vpnIp);
+        }
+        $this->setSetting('radius_vpn_type', $vpnType);
         $this->setSetting('radius_server_vpn_type', $vpnType);
         $this->setSetting('radius_connection_mode', $connMode);
         $this->setSetting('radius_auth_port', (string) max(1, min(65535, (int) ($in['auth_port'] ?? 1812))));
         $this->setSetting('radius_acct_port', (string) max(1, min(65535, (int) ($in['acct_port'] ?? 1813))));
         $this->setSetting('radius_coa_port', (string) max(1, min(65535, (int) ($in['coa_port'] ?? 3799))));
         if (!empty($in['default_secret'])) {
-            $this->setSetting('radius_default_secret', trim((string) $in['default_secret']));
+            $sec = trim((string) $in['default_secret']);
+            if (strlen($sec) < 24) {
+                throw new \InvalidArgumentException('RADIUS Secret minimal 24 karakter agar diterima FreeRADIUS dynamic client.');
+            }
+            $this->setSetting('radius_default_secret', $sec);
         }
         $this->markPendingReload(true);
         return $this->getServerConfig();
@@ -160,7 +260,8 @@ class RadiusService
             : $this->db->queryOne('SELECT id, secret FROM nas WHERE nasname = :host LIMIT 1', [':host' => $effectiveNasIp]);
 
         $cfg = $this->getServerConfig();
-        $genSecret = $secret ?: ($existing['secret'] ?? '') ?: bin2hex(random_bytes(10));
+        $existingSecret = trim((string) ($existing['secret'] ?? ''));
+        $genSecret = $secret ?: (strlen($existingSecret) >= 24 ? $existingSecret : self::generateRadiusSecret());
         $data = [
             'nasname' => $effectiveNasIp,
             'shortname' => (string) ($router['name'] ?? $effectiveNasIp),
@@ -181,8 +282,8 @@ class RadiusService
             'wan_gw_1' => (string) ($router['wan_gw_1'] ?? ''),
             'wan_gw_2' => (string) ($router['wan_gw_2'] ?? ''),
             'wan_gw_3' => (string) ($router['wan_gw_3'] ?? ''),
-            'mode' => (string) ($router['mode'] ?? 'simulator'),
-            'status' => (string) ($router['status'] ?? 'online'),
+            'mode' => 'live',
+            'status' => (string) ($router['status'] ?? 'offline'),
         ];
 
         $this->markPendingReload(true);
@@ -248,8 +349,8 @@ class RadiusService
             'sample_script' => !empty($nasRows) ? $this->buildScriptForNas($nasRows[0], []) : $scriptSvc->generate([
                 'name' => 'MIKROTIK-PUSAT',
                 'connection_type' => 'vpn',
-                'vpn_type' => 'openvpn',
-                'vpn_ip' => '10.9.0.10',
+                'vpn_type' => $cfg['vpn_type'] ?: 'sstp',
+                'vpn_ip' => '10.218.42.201',
                 'ros_version' => 'auto',
             ], $cfg, $cfg['default_secret'], []),
         ];
@@ -259,12 +360,20 @@ class RadiusService
     {
         $cfg = $this->getServerConfig();
         $secret = trim((string) ($nasOrRouter['secret'] ?? '')) ?: $cfg['default_secret'];
+        $routerId = (int) ($nasOrRouter['router_id'] ?? ($nasOrRouter['linked_router_id'] ?? ($nasOrRouter['id'] ?? 0)));
+        $cred = $this->readManagedVpnCredential($routerId);
+        $vpnAccount = trim((string) ($cred['account'] ?? ($nasOrRouter['vpn_account'] ?? '')));
+        $vpnPass = trim((string) ($cred['password'] ?? ''));
+
         $scriptSvc = new MikroTikScriptService();
         $merged = array_merge($nasOrRouter, [
+            'id' => $routerId ?: (int) ($nasOrRouter['id'] ?? 0),
             'name' => $nasOrRouter['shortname'] ?? ($nasOrRouter['router_name'] ?? ($nasOrRouter['name'] ?? 'MIKROTIK')),
             'host' => $nasOrRouter['nasname'] ?? ($nasOrRouter['router_host'] ?? ($nasOrRouter['host'] ?? '')),
             'username' => $nasOrRouter['api_username'] ?? ($nasOrRouter['username'] ?? 'exradius_api'),
             'password' => $nasOrRouter['api_password'] ?? ($nasOrRouter['password'] ?? ''),
+            'vpn_account' => $vpnAccount,
+            'vpn_password' => $vpnPass,
         ]);
         return $scriptSvc->generate($merged, $cfg, $secret, $opts);
     }
@@ -274,19 +383,29 @@ class RadiusService
         $id = isset($in['id']) && (int) $in['id'] > 0 ? (int) $in['id'] : null;
         $useVpnAuto = !empty($in['use_vpn_auto']) || (($in['connection_type'] ?? '') === 'vpn' && trim((string) ($in['vpn_ip'] ?? '')) === '' && trim((string) ($in['nasname'] ?? '')) === '');
         $connType = $useVpnAuto || ($in['connection_type'] ?? '') === 'vpn' ? 'vpn' : 'public_ip';
-        $vpnType = $connType === 'vpn' ? (in_array((string) ($in['vpn_type'] ?? ''), ['openvpn', 'wireguard', 'sstp', 'l2tp'], true) ? (string) $in['vpn_type'] : 'openvpn') : '';
+        $cfgServer = $this->getServerConfig();
+        $defaultVpnProto = in_array($cfgServer['vpn_type'], ['sstp', 'openvpn', 'wireguard', 'l2tp'], true) ? $cfgServer['vpn_type'] : 'sstp';
+        $vpnType = $connType === 'vpn' ? (in_array((string) ($in['vpn_type'] ?? ''), ['openvpn', 'wireguard', 'sstp', 'l2tp'], true) ? (string) $in['vpn_type'] : $defaultVpnProto) : '';
 
         $existingNas = $id ? $this->db->queryOne('SELECT * FROM nas WHERE id = :id', [':id' => $id]) : null;
+        $existingRouter = ($existingNas && !empty($existingNas['router_id']))
+            ? $this->db->queryOne('SELECT * FROM routers WHERE id = :id', [':id' => (int) $existingNas['router_id']])
+            : null;
+
         if ($useVpnAuto) {
-            $nasname = ($existingNas && !empty($existingNas['vpn_ip']) && ($existingNas['connection_type'] ?? '') === 'vpn')
+            $curVpnIp = ($existingNas && !empty($existingNas['vpn_ip']) && ($existingNas['connection_type'] ?? '') === 'vpn')
                 ? (string) $existingNas['vpn_ip']
-                : $this->allocateNextVpnIp($id, $existingNas['router_id'] ?? null);
+                : '';
+            $isLegacyRange = str_starts_with($curVpnIp, '10.9.0.') || str_starts_with($curVpnIp, '10.88.0.');
+            $nasname = ($curVpnIp !== '' && !$isLegacyRange)
+                ? $curVpnIp
+                : $this->allocateNextVpnIp($id, $existingNas['router_id'] ?? null, $vpnType);
             $vpnIp = $nasname;
             $publicIp = '';
         } else {
             $rawNas = trim((string) ($in['nasname'] ?? ($in['public_ip'] ?? ($in['vpn_ip'] ?? ''))));
             if ($rawNas === '0.0.0.0' || $rawNas === '0.0.0.0/0') {
-                throw new \InvalidArgumentException('Wildcard 0.0.0.0/0 dilarang! Gunakan IPv4 spesifik atau aktifkan OpenVPN Tunnel.');
+                throw new \InvalidArgumentException('Wildcard 0.0.0.0/0 dilarang! Gunakan IPv4 spesifik atau aktifkan VPN Tunnel.');
             }
             if (!filter_var($rawNas, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
                 throw new \InvalidArgumentException('IP Sumber NAS harus berupa alamat IPv4 yang valid.');
@@ -310,7 +429,9 @@ class RadiusService
 
         $secret = trim((string) ($in['secret'] ?? ''));
         if ($secret === '') {
-            $secret = bin2hex(random_bytes(10));
+            $secret = self::generateRadiusSecret();
+        } elseif (strlen($secret) < 24) {
+            throw new \InvalidArgumentException('RADIUS Secret Key minimal 24 karakter agar diterima FreeRADIUS dynamic client.');
         }
         $nasVendor = in_array((string) ($in['type'] ?? 'mikrotik'), ['mikrotik', 'other'], true) ? (string) ($in['type'] ?? 'mikrotik') : 'mikrotik';
         $coaPort = max(1, min(65535, (int) ($in['coa_port'] ?? 3799)));
@@ -321,11 +442,30 @@ class RadiusService
         $now = date('Y-m-d H:i:s');
 
         $routerId = !empty($in['router_id']) ? (int) $in['router_id'] : ($existingNas['router_id'] ?? null);
+        $vpnAccount = ($existingRouter && !empty($existingRouter['vpn_account']))
+            ? (string) $existingRouter['vpn_account']
+            : (($connType === 'vpn' && in_array($vpnType, ['sstp', 'openvpn'], true)) ? self::generateManagedVpnAccount() : null);
+
         $routerQuotaChecked = false;
         if (!$routerId) {
-            $matchedRtr = $this->db->queryOne('SELECT id FROM routers WHERE LOWER(host) = LOWER(:h) OR LOWER(name) = LOWER(:n) LIMIT 1', [':h' => $nasname, ':n' => $shortname]);
+            $matchedRtr = $this->db->queryOne('SELECT id, vpn_account FROM routers WHERE LOWER(host) = LOWER(:h) OR LOWER(name) = LOWER(:n) LIMIT 1', [':h' => $nasname, ':n' => $shortname]);
             if ($matchedRtr) {
                 $routerId = (int) $matchedRtr['id'];
+                if ($connType === 'vpn' && in_array($vpnType, ['sstp', 'openvpn'], true) && empty($matchedRtr['vpn_account'])) {
+                    $vpnAccount = self::generateManagedVpnAccount();
+                } else {
+                    $vpnAccount = $matchedRtr['vpn_account'] ?? $vpnAccount;
+                }
+                $this->db->update('routers', [
+                    'host' => $nasname,
+                    'connection_type' => $connType,
+                    'vpn_type' => $vpnType,
+                    'vpn_ip' => $vpnIp ?: null,
+                    'vpn_ip_auto' => $useVpnAuto ? 1 : 0,
+                    'vpn_account' => $vpnAccount,
+                    'public_ip' => $publicIp ?: null,
+                    'mode' => 'live',
+                ], 'id = :id', [':id' => $routerId]);
             } else {
                 \App\Core\TenantContext::checkQuota($this->db, 'routers', 1);
                 $routerQuotaChecked = true;
@@ -335,26 +475,38 @@ class RadiusService
                     'api_port' => 8728,
                     'winbox_port' => 8291,
                     'username' => 'exradius_api',
-                    'password' => substr(hash('sha256', $secret . '|' . $shortname), 0, 12),
+                    'password' => substr(hash('sha256', $secret . '|' . $shortname), 0, 14),
                     'location' => 'POP #' . $popId,
                     'pop_id' => $popId,
                     'connection_type' => $connType,
                     'vpn_type' => $vpnType,
                     'vpn_ip' => $vpnIp ?: null,
                     'vpn_ip_auto' => $useVpnAuto ? 1 : 0,
+                    'vpn_account' => $vpnAccount,
                     'public_ip' => $publicIp ?: null,
                     'ros_version' => $rosVer,
                     'wan_mode' => $wanMode,
                     'wan_gw_1' => trim((string) ($in['wan_gw_1'] ?? '')),
                     'wan_gw_2' => trim((string) ($in['wan_gw_2'] ?? '')),
                     'wan_gw_3' => trim((string) ($in['wan_gw_3'] ?? '')),
-                    'mode' => 'simulator',
-                    'status' => 'online',
-                    'last_status_note' => 'API terautentikasi; accounting mutakhir.',
+                    'mode' => 'live',
+                    'status' => 'offline',
+                    'last_status_note' => 'Menunggu koneksi router / script diterapkan.',
                     'last_sync' => $now,
                     'created_at' => $now,
                 ]);
             }
+        } elseif ($existingRouter) {
+            $this->db->update('routers', [
+                'host' => $nasname,
+                'connection_type' => $connType,
+                'vpn_type' => $vpnType,
+                'vpn_ip' => $vpnIp ?: null,
+                'vpn_ip_auto' => $useVpnAuto ? 1 : 0,
+                'vpn_account' => $vpnAccount,
+                'public_ip' => $publicIp ?: null,
+                'mode' => 'live',
+            ], 'id = :id', [':id' => $routerId]);
         }
 
         $data = [
@@ -377,8 +529,8 @@ class RadiusService
             'wan_gw_1' => trim((string) ($in['wan_gw_1'] ?? '')),
             'wan_gw_2' => trim((string) ($in['wan_gw_2'] ?? '')),
             'wan_gw_3' => trim((string) ($in['wan_gw_3'] ?? '')),
-            'mode' => 'simulator',
-            'status' => 'online',
+            'mode' => 'live',
+            'status' => $existingNas['status'] ?? 'offline',
         ];
 
         if ($id && $existingNas) {
@@ -392,19 +544,27 @@ class RadiusService
         }
 
         $this->markPendingReload(true);
-        $saved = $this->db->queryOne('SELECT * FROM nas WHERE id = :id', [':id' => $id]);
+        $saved = $this->db->queryOne(
+            'SELECT n.*, r.name AS router_name, r.host AS router_host, r.api_port, r.username AS api_username, r.password AS api_password, r.vpn_account
+             FROM nas n LEFT JOIN routers r ON r.id = n.router_id WHERE n.id = :id',
+            [':id' => $id]
+        );
         $script = $this->buildScriptForNas($saved ?: $data, ['force' => true]);
         return ['id' => $id, 'nas' => $saved, 'script' => $script];
     }
 
     public function regenerateSecret(int $nasId, array $actor): array
     {
-        $nas = $this->db->queryOne('SELECT * FROM nas WHERE id = :id', [':id' => $nasId]);
+        $nas = $this->db->queryOne(
+            'SELECT n.*, r.name AS router_name, r.host AS router_host, r.api_port, r.username AS api_username, r.password AS api_password, r.vpn_account
+             FROM nas n LEFT JOIN routers r ON r.id = n.router_id WHERE n.id = :id',
+            [':id' => $nasId]
+        );
         if (!$nas) {
             throw new \RuntimeException('Klien NAS tidak ditemukan.');
         }
-        $newSecret = bin2hex(random_bytes(10));
-        $this->db->update('nas', ['secret' => $newSecret], 'id = :id', [':id' => $nasId]);
+        $newSecret = self::generateRadiusSecret();
+        $this->db->update('nas', ['secret' => $newSecret, 'mode' => 'live'], 'id = :id', [':id' => $nasId]);
         $this->markPendingReload(true);
         $nas['secret'] = $newSecret;
         return ['id' => $nasId, 'secret' => $newSecret, 'script' => $this->buildScriptForNas($nas, ['force' => true])];
@@ -417,6 +577,7 @@ class RadiusService
             $popScope ? [':pid' => $popScope] : []
         );
         $invalid = [];
+        $shortSecrets = [];
         $validCnt = 0;
         foreach ($nasList as $n) {
             $ip = trim((string) ($n['nasname'] ?? ''));
@@ -424,10 +585,40 @@ class RadiusService
                 $invalid[] = "#{$n['id']} ({$n['shortname']})";
                 continue;
             }
+            if (($n['mode'] ?? '') !== 'live') {
+                $this->db->update('nas', ['mode' => 'live'], 'id = :id', [':id' => (int) $n['id']]);
+            }
+            if (strlen((string) ($n['secret'] ?? '')) < 24) {
+                $shortSecrets[] = "#{$n['id']} ({$n['shortname']})";
+            }
             $validCnt++;
         }
         if (!empty($invalid)) {
             throw new \RuntimeException('Ditemukan IP NAS tidak valid/wildcard: ' . implode(', ', $invalid));
+        }
+        if (!empty($shortSecrets)) {
+            throw new \RuntimeException('Secret RADIUS kurang dari 24 karakter (klik Regenerate): ' . implode(', ', $shortSecrets));
+        }
+
+        // Probe real FreeRADIUS daemon auth socket if local UDP/1812 is bound
+        $daemonNote = 'EXRadius SQL aktif';
+        if (function_exists('socket_create')) {
+            $s = @socket_create(AF_INET, SOCK_DGRAM, SOL_UDP);
+            if ($s) {
+                @socket_set_option($s, SOL_SOCKET, SO_RCVTIMEO, ['sec' => 0, 'usec' => 350000]);
+                // Status-Server (code 12) check to local FreeRADIUS loopback
+                $ra = random_bytes(16);
+                $pkt = chr(12) . chr(1) . pack('n', 20) . $ra;
+                @socket_sendto($s, $pkt, strlen($pkt), 0, '127.0.0.1', 1812);
+                $buf = '';
+                $f = '';
+                $fp = 0;
+                $rx = @socket_recvfrom($s, $buf, 256, 0, $f, $fp);
+                @socket_close($s);
+                if (is_int($rx) && $rx >= 20) {
+                    $daemonNote = 'Daemon FreeRADIUS UDP 1812 merespons langsung';
+                }
+            }
         }
 
         $now = date('Y-m-d H:i:s');
@@ -436,14 +627,15 @@ class RadiusService
         return [
             'applied_nas' => $validCnt,
             'applied_at' => $now,
-            'message' => "Konfigurasi {$validCnt} klien NAS valid dan diterapkan ke daemon EXRadius.",
+            'message' => "Konfigurasi {$validCnt} klien NAS valid (live mode, {$daemonNote}).",
         ];
     }
 
     public function testNasConnection(int $nasId): array
     {
         $nas = $this->db->queryOne(
-            'SELECT n.*, r.api_port, r.host AS router_host FROM nas n LEFT JOIN routers r ON r.id = n.router_id WHERE n.id = :id',
+            'SELECT n.*, r.api_port, r.winbox_port, r.host AS router_host, r.username AS api_username, r.password AS api_password
+             FROM nas n LEFT JOIN routers r ON r.id = n.router_id WHERE n.id = :id',
             [':id' => $nasId]
         );
         if (!$nas) {
@@ -451,37 +643,65 @@ class RadiusService
         }
         $ip = (string) ($nas['nasname'] ?: $nas['router_host']);
         $port = (int) ($nas['api_port'] ?: 8728);
-        $isLive = (($nas['mode'] ?? 'simulator') === 'live');
-        $ok = true;
-        $lat = 4.8;
-        $note = 'API terautentikasi; accounting mutakhir.';
-        if ($isLive) {
+        $apiUser = trim((string) ($nas['api_username'] ?? ''));
+        $apiPass = (string) ($nas['api_password'] ?? '');
+
+        $ok = false;
+        $lat = 0.0;
+        $note = '';
+        $telemetry = null;
+
+        if ($apiUser !== '' && $apiPass !== '') {
+            $api = new RouterOsApiClient();
+            if ($api->connect($ip, $port, $apiUser, $apiPass, 2.5)) {
+                $ok = true;
+                $telemetry = $api->fetchTelemetry();
+                $lat = (float) ($telemetry['latency_ms'] ?: $api->getLatencyMs());
+                $api->disconnect();
+                $ver = $telemetry['version'] !== '' ? " • ROS {$telemetry['version']}" : '';
+                $note = "RouterOS API terautentikasi ({$lat} ms{$ver}, {$telemetry['active_sessions']} sesi aktif).";
+            } else {
+                $lat = $api->getLatencyMs();
+                $note = $api->getLastError() ?: "Gagal koneksi ke RouterOS API {$ip}:{$port}.";
+            }
+        } else {
             $t0 = microtime(true);
-            $fp = @fsockopen($ip, $port, $errno, $errstr, 1.8);
+            $fp = @fsockopen($ip, $port, $errno, $errstr, 2.0);
             $lat = round((microtime(true) - $t0) * 1000, 1);
-            if ($fp) {
+            if (is_resource($fp)) {
                 fclose($fp);
                 $ok = true;
-                $note = "API & tunnel responsif ({$lat} ms).";
+                $note = "Port API {$ip}:{$port} terbuka ({$lat} ms); kredensial API belum lengkap.";
             } else {
-                $ok = false;
-                $note = "Timeout / gagal koneksi ke {$ip}:{$port} ({$errstr}).";
+                $note = "Timeout / gagal koneksi ke {$ip}:{$port} (" . ($errstr ?: "Errno {$errno}") . ').';
             }
         }
+
         $status = $ok ? 'online' : 'offline';
-        $this->db->update('nas', ['status' => $status], 'id = :id', [':id' => $nasId]);
+        $this->db->update('nas', ['status' => $status, 'mode' => 'live'], 'id = :id', [':id' => $nasId]);
         if (!empty($nas['router_id'])) {
-            $this->db->update('routers', [
+            $updRouter = [
                 'status' => $status,
+                'mode' => 'live',
                 'last_status_note' => $note,
                 'last_latency_ms' => $lat,
                 'last_sync' => date('Y-m-d H:i:s'),
-            ], 'id = :rid', [':rid' => (int) $nas['router_id']]);
+            ];
+            if (is_array($telemetry)) {
+                $updRouter['cpu_load'] = $telemetry['cpu_load'];
+                $updRouter['ram_usage'] = $telemetry['ram_usage'];
+                if ($telemetry['uptime'] !== '') {
+                    $updRouter['uptime'] = $telemetry['uptime'];
+                }
+                $updRouter['active_sessions'] = $telemetry['active_sessions'];
+            }
+            $this->db->update('routers', $updRouter, 'id = :rid', [':rid' => (int) $nas['router_id']]);
         }
         return [
             'id' => $nasId,
             'status' => $status,
             'latency_ms' => $lat,
+            'telemetry' => $telemetry,
             'message' => "NAS {$nas['shortname']} ({$ip}): " . ($ok ? "Online — {$note}" : "Offline — {$note}"),
         ];
     }
@@ -752,15 +972,47 @@ class RadiusService
             throw new \InvalidArgumentException('Session / username tidak ditemukan.');
         }
 
-        // Send authentic RFC 5176 UDP CoA/PoD packet if router is in live mode
-        $coaNote = 'Simulated / DB session closed cleanly';
+        // Send authentic RFC 5176 UDP CoA/PoD packet + RouterOS API active session kick
+        $coaNotes = [];
+        $nas = null;
         if ($row && !empty($row['nasipaddress'])) {
-            $nas = $this->db->queryOne('SELECT nasname, secret, coa_port, mode FROM nas WHERE nasname = :ip LIMIT 1', [':ip' => $row['nasipaddress']]);
-            if ($nas && ($nas['mode'] ?? 'simulator') === 'live') {
-                $sent = $this->dispatchCoaPodPacket((string) $nas['nasname'], (int) ($nas['coa_port'] ?: 3799), (string) $nas['secret'], $targetUser, (string) ($row['acctsessionid'] ?? ''));
-                $coaNote = $sent ? 'CoA Disconnect-Request UDP 3799 ACK diterima' : 'CoA UDP 3799 terkirim (sesi lokal ditutup)';
+            $nas = $this->db->queryOne(
+                'SELECT n.nasname, n.secret, n.coa_port, r.host AS router_host, r.api_port, r.username AS api_username, r.password AS api_password
+                 FROM nas n LEFT JOIN routers r ON r.id = n.router_id
+                 WHERE n.nasname = :ip LIMIT 1',
+                [':ip' => $row['nasipaddress']]
+            );
+        }
+        if (!$nas) {
+            $nas = $this->db->queryOne(
+                "SELECT n.nasname, n.secret, n.coa_port, r.host AS router_host, r.api_port, r.username AS api_username, r.password AS api_password
+                 FROM customers c
+                 LEFT JOIN routers r ON r.id = c.router_id
+                 LEFT JOIN nas n ON n.router_id = r.id
+                 WHERE LOWER(c.pppoe_username) = LOWER(:u) OR LOWER(c.bonus_hotspot_username) = LOWER(:u2)
+                 LIMIT 1",
+                [':u' => $targetUser, ':u2' => $targetUser]
+            );
+        }
+
+        if ($nas && !empty($nas['nasname']) && filter_var((string) $nas['nasname'], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            $coaPort = (int) ($nas['coa_port'] ?: 3799);
+            $sent = $this->dispatchCoaPodPacket((string) $nas['nasname'], $coaPort, (string) ($nas['secret'] ?? ''), $targetUser, (string) ($row['acctsessionid'] ?? ''));
+            $coaNotes[] = $sent ? "CoA Disconnect-ACK UDP {$coaPort} diterima" : "CoA UDP {$coaPort} dikirim (menunggu ACK router)";
+        }
+
+        $apiHost = (string) ($nas['router_host'] ?? ($nas['nasname'] ?? ''));
+        if ($apiHost !== '' && !empty($nas['api_username']) && !empty($nas['api_password'])) {
+            $api = new RouterOsApiClient();
+            if ($api->connect($apiHost, (int) ($nas['api_port'] ?: 8728), (string) $nas['api_username'], (string) $nas['api_password'], 2.2)) {
+                $kRes = $api->removeActiveSession($targetUser);
+                $api->disconnect();
+                if ($kRes['removed'] > 0) {
+                    $coaNotes[] = "RouterOS API memutus {$kRes['removed']} sesi (" . implode('+', $kRes['channels']) . ')';
+                }
             }
         }
+        $coaNote = !empty($coaNotes) ? implode(' • ', $coaNotes) : 'Sesi radacct ditutup (NAS belum terjangkau / offline)';
 
         $openRows = $this->db->query('SELECT radacctid, acctstarttime FROM radacct WHERE LOWER(username) = LOWER(:u) AND acctstoptime IS NULL', [':u' => $targetUser]);
         foreach ($openRows as $or) {
@@ -773,25 +1025,33 @@ class RadiusService
         }
 
         // Sync customer/voucher online state
-        $this->db->execute("UPDATE customers SET is_online = 0 WHERE LOWER(pppoe_username) = LOWER(:u)", [':u' => $targetUser]);
+        $this->db->execute("UPDATE customers SET is_online = 0, current_rx_mbps = 0, current_tx_mbps = 0 WHERE LOWER(pppoe_username) = LOWER(:u)", [':u' => $targetUser]);
         return [
             'username' => $targetUser,
             'closed_sessions' => count($openRows),
             'note' => $coaNote,
-            'message' => "Sesi '{$targetUser}' diputus via EXRadius CoA/PoD ({$coaNote}).",
+            'message' => "Sesi '{$targetUser}' diputus ({$coaNote}).",
         ];
     }
 
     private function dispatchCoaPodPacket(string $ip, int $port, string $secret, string $username, string $sessionId): bool
     {
+        if ($secret === '' || $port < 1 || $port > 65535) {
+            return false;
+        }
         if (!function_exists('socket_create')) {
             return false;
         }
         $attrs = '';
-        $attrs .= chr(1) . chr(2 + strlen($username)) . $username;
-        if ($sessionId !== '') {
-            $attrs .= chr(44) . chr(2 + strlen($sessionId)) . $sessionId;
+        $attrs .= chr(1) . chr(2 + strlen($username)) . $username; // User-Name
+        $nasLong = ip2long($ip);
+        if ($nasLong !== false) {
+            $attrs .= chr(4) . chr(6) . pack('N', $nasLong); // NAS-IP-Address
         }
+        if ($sessionId !== '') {
+            $attrs .= chr(44) . chr(2 + strlen($sessionId)) . $sessionId; // Acct-Session-Id
+        }
+        $attrs .= chr(55) . chr(6) . pack('N', time()); // Event-Timestamp
         $idByte = random_int(1, 254);
         $len = 20 + strlen($attrs);
         $zeroAuth = str_repeat("\x00", 16);

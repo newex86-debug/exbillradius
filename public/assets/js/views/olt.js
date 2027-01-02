@@ -1,4 +1,4 @@
-import { api, esc, escJs, opticalBadge, toast, openModal, closeModal, copyCode } from './shared.js?v=12.57';
+import { api, esc, escJs, opticalBadge, toast, openModal, closeModal, copyCode } from './shared.js?v=12.60';
 
 // =========================================================================
 // REMOTE OLT MULTI-BRAND MANAGER (EPON & GPON • HIOSO, HISFOCUS, VSOL, HSGQ, ZTE, CDATA, GLOBAL)
@@ -327,7 +327,7 @@ function openOltModal(id = 0, presetTech = '') {
           </div>
           <div class="form-group">
             <label class="form-label">IP Remote / Tunnel / Publik *</label>
-            <input id="oltHostInp" class="input mono" name="host" required value="${esc(o.host || '')}" placeholder="10.9.0.10 atau 103.x.x.x">
+            <input id="oltHostInp" class="input mono" name="host" required value="${esc(o.host || '')}" placeholder="10.218.42.201 atau 103.x.x.x">
           </div>
           <div class="form-group">
             <label class="form-label">IP LAN OLT (Belakang MikroTik)</label>
@@ -511,7 +511,7 @@ function onOltRouterPick() {
 async function testOltNow(id) {
   try {
     const res = await api(`olt_test&id=${id}`, { method: 'POST' });
-    toast(res.message, res.data?.live_reachable ? 'success' : 'info');
+    toast(res.message, res.data?.live_reachable ? 'success' : 'error');
     const vc = document.getElementById('viewContainer');
     if (vc) await olt_remote(vc);
   } catch (err) { toast(err.message, 'error'); }
@@ -986,7 +986,7 @@ async function runOltCli(command) {
   try {
     const res = await api('olt_exec_cli', { method: 'POST', body: { olt_id: _oltState.activeOltId, command: cmd, protocol: proto } });
     const out = res.data?.output || '';
-    _oltState.cliHistory.push(out);
+    _oltState.cliHistory.push(`> ${cmd}\n${out}`);
     const inp = document.getElementById('oltCliInp');
     if (inp) inp.value = '';
     const area = document.getElementById('oltCliOutput');
@@ -994,7 +994,15 @@ async function runOltCli(command) {
       area.value = _oltState.cliHistory.join('\n\n');
       area.scrollTop = area.scrollHeight;
     }
-  } catch (err) { toast(err.message, 'error'); }
+  } catch (err) {
+    _oltState.cliHistory.push(`> ${cmd}\n[ERROR KONEKSI REAL] ${err.message}`);
+    const area = document.getElementById('oltCliOutput');
+    if (area) {
+      area.value = _oltState.cliHistory.join('\n\n');
+      area.scrollTop = area.scrollHeight;
+    }
+    toast(err.message, 'error');
+  }
 }
 
 async function rebootOltOnu(oltId, customerId, ponSlot) {

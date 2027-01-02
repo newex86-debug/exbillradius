@@ -1,18 +1,37 @@
 {
-    "app_version": "12.59",
-    "schema_version": "2027_01_02_007_customer_activation_ppn",
-    "generated_at": "2027-01-02 16:56:05",
-    "fingerprint": "46f9d8dbddee",
-    "latest_mtime": "2027-01-02 16:56:03",
-    "service_count": 24,
+    "app_version": "12.60",
+    "schema_version": "2027_01_02_008_real_connections_only",
+    "generated_at": "2027-01-02 17:50:11",
+    "fingerprint": "63781936d14b",
+    "latest_mtime": "2027-01-02 17:50:09",
+    "service_count": 25,
     "route_files": 7,
     "view_count": 31,
     "recent_modules": {
-        "customer_billing": "v12.59",
-        "cashbook_audit": "v12.59",
-        "biller_ppob": "v12.59"
+        "customer_billing": "v12.60",
+        "cashbook_audit": "v12.60",
+        "biller_ppob": "v12.60"
     },
     "commits": [
+        {
+            "hash": "302737a",
+            "version": "",
+            "date": "2027-01-02 16:56",
+            "title": "v12.59 Fix SaaS saas_registrations landlord migration + Koordinator role & RBAC money visibility guard",
+            "modules": [
+                "customer_billing"
+            ],
+            "changed_files": [
+                "app/Controllers/BillingController.php",
+                "app/Controllers/BookingController.php",
+                "app/Controllers/CustomerController.php",
+                "app/Controllers/DashboardController.php",
+                "app/Controllers/OperationsController.php",
+                "app/Core/Auth.php",
+                "app/Core/TenantContext.php",
+                "app/Routes/crm.php"
+            ]
+        },
         {
             "hash": "1f1bce2",
             "version": "",
@@ -280,26 +299,6 @@
             "version": "",
             "date": "2027-01-02 01:58",
             "title": "v12.45: remove Masuk Workspace ISP button and wsFinderModal from landing navbar",
-            "modules": [
-                "customer_billing",
-                "biller_ppob"
-            ],
-            "changed_files": [
-                "app/Views/saas_website.php",
-                "assets/js/views.js",
-                "assets/js/views/biller_master.js",
-                "assets/js/views/bookings.js",
-                "assets/js/views/customer_billing.js",
-                "assets/js/views/customer_monitor.js",
-                "assets/js/views/customers.js",
-                "assets/js/views/dashboard.js"
-            ]
-        },
-        {
-            "hash": "87c76a7",
-            "version": "",
-            "date": "2027-01-02 01:50",
-            "title": "v12.44: upgrade registration modal to executive split-pane Carbon & Orange design",
             "modules": [
                 "customer_billing",
                 "biller_ppob"

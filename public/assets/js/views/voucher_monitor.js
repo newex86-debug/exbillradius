@@ -1,7 +1,7 @@
 /**
  * VizBill — Voucher Online & Offline Monitor + RADIUS/MikroTik Action Center
  */
-import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=12.39';
+import { api, fmtRp, esc, escJs, toast, openModal, closeModal, isFinFilterOpen, renderFinFilterToggle, renderFinKpis } from './shared.js?v=12.60';
 
 let _vmTab = 'online';
 let _vmChannel = 'all'; // 'all' | 'konsinyasi' | 'reseller' | 'office'
@@ -534,7 +534,7 @@ export async function voucher_monitor(el, forcedTab = null, isExpiredRoute = fal
                       <div style="display:inline-flex;gap:4px;flex-wrap:nowrap;justify-content:flex-end;align-items:center;">
                         ${ls === 'online'
                           ? `<button type="button" class="btn btn-danger btn-sm inv-btn-xs" onclick="Views.kickVoucherNow(${v.id}, '${escJs(v.code)}')">⚡ Kick</button>`
-                          : `<button type="button" class="btn btn-emerald btn-sm inv-btn-xs" onclick="Views.connectVoucherNow(${v.id}, '${escJs(v.code)}')">▶ Online</button>`}
+                          : `<button type="button" class="btn btn-emerald btn-sm inv-btn-xs" onclick="Views.connectVoucherNow(${v.id}, '${escJs(v.code)}')" title="Sync EXRadius & Cek Sesi Hotspot MikroTik">↻ Sync</button>`}
                         <button type="button" class="btn btn-ghost btn-sm inv-btn-xs" onclick="Views.openVoucherMonitorDetail(${v.id})">👁 Detail</button>
                         ${ls !== 'disabled'
                           ? `<button type="button" class="btn btn-ghost btn-sm inv-btn-xs" style="color:#b45309;border-color:rgba(217,119,6,0.35);" onclick="Views.openBlockVoucherModal(${v.id}, '${escJs(v.code)}')">Disable</button>`
@@ -684,9 +684,10 @@ async function kickVoucherNow(id, code) {
 async function connectVoucherNow(id, code) {
   try {
     const res = await api('voucher_connect', { method: 'POST', body: { id } });
-    toast(res.message, 'success');
+    const isOn = Boolean(res.data?.online);
+    toast(res.message, isOn ? 'success' : 'info');
     const vc = (document.getElementById('hubSubContent') || document.getElementById('viewContainer'));
-    if (vc) voucher_monitor(vc, 'online');
+    if (vc) voucher_monitor(vc, isOn ? 'online' : _vmTab);
   } catch (err) { toast(err.message, 'error'); }
 }
 

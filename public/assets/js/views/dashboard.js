@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, canViewMoney, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=12.59';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, canViewMoney, state, updateBookingBadge, EXEC_ICONS, getInitials } from './shared.js?v=12.60';
 
 let _dashTxTab = 'all';
 

@@ -1,4 +1,4 @@
-import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=12.59';
+import { api, fmtRp, esc, escJs, statusBadge, opticalBadge, toast, openModal, closeModal, openDrawer, closeDrawer, navigate, state } from './shared.js?v=12.60';
 
 // =========================================================================
 // 12. PENGATURAN LOGO APLIKASI & INVOICE, SISTEM, ROLE & AUDIT LOG
@@ -1031,6 +1031,50 @@ async function settings(el) {
           </div>
         </form>
       </div>
+
+      <div class="card" style="margin-top:16px;">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">📱 Konfigurasi WhatsApp Gateway Real (Fonnte / Wablas / Custom API)</h3>
+            <div class="card-subtitle">Kirim tagihan, bukti lunas &amp; notifikasi isolir langsung melalui API provider WhatsApp asli (tanpa mode demo).</div>
+          </div>
+          ${String(st.wa_gateway_token || '').trim() && !String(st.wa_gateway_token || '').toUpperCase().startsWith('DEMO-')
+            ? '<span class="badge badge-success">● Token Live Terpasang</span>'
+            : '<span class="badge badge-warning">⚠ Belum / Token Demo</span>'}
+        </div>
+        <form id="waSettingsForm">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Provider WhatsApp</label>
+              <select class="input" name="wa_gateway_provider" ${canEdit ? '' : 'disabled'}>
+                <option value="Fonnte Cloud" ${(st.wa_gateway_provider || '').toLowerCase().includes('fonnte') ? 'selected' : ''}>Fonnte Cloud (api.fonnte.com)</option>
+                <option value="Wablas Cloud" ${(st.wa_gateway_provider || '').toLowerCase().includes('wablas') ? 'selected' : ''}>Wablas Cloud API</option>
+                <option value="Custom Webhook" ${(st.wa_gateway_provider || '').toLowerCase().includes('custom') ? 'selected' : ''}>Custom WA Gateway HTTP POST</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Endpoint URL API WhatsApp *</label>
+              <input class="input mono" name="wa_gateway_url" value="${esc(st.wa_gateway_url || 'https://api.fonnte.com/send')}" placeholder="https://api.fonnte.com/send" ${canEdit ? '' : 'readonly'}>
+            </div>
+            <div class="form-group full">
+              <label class="form-label">API Token / Device Key Provider *</label>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <input id="waTokenInp" type="password" class="input mono" name="wa_gateway_token" value="${esc(st.wa_gateway_token || '')}" placeholder="Tempel API Token asli dari dashboard provider" ${canEdit ? '' : 'readonly'} style="flex:1;">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="const w=document.getElementById('waTokenInp');if(w)w.type=w.type==='password'?'text':'password';">👁</button>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:8px;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              ${canEdit ? '<button class="btn btn-primary" type="submit">💾 Simpan Konfigurasi WA</button>' : ''}
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <input id="waTestPhoneInp" class="input mono" style="width:170px;padding:7px 10px;font-size:12px;" placeholder="0812xxxx (Nomor Tes)">
+              <button type="button" class="btn btn-emerald btn-sm" id="btnTestWaReal">📲 Tes Kirim WA Real</button>
+            </div>
+          </div>
+        </form>
+      </div>
     `;
   } else {
     const canManageStaff = _settingsMeta.can_edit_settings !== false;
@@ -1212,6 +1256,30 @@ async function settings(el) {
         const res = await api('settings_save', { method: 'POST', body: { settings: body } });
         if (body.isp_name) App.applyBranding({ isp_name: body.isp_name });
         toast(res.message, 'success');
+      } catch (err) { toast(err.message, 'error'); }
+    });
+  }
+
+  const waForm = document.getElementById('waSettingsForm');
+  if (waForm) {
+    waForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = Object.fromEntries(new FormData(e.target).entries());
+      try {
+        const res = await api('settings_save', { method: 'POST', body: { settings: body } });
+        toast(res.message, 'success');
+        navigate('settings');
+      } catch (err) { toast(err.message, 'error'); }
+    });
+    document.getElementById('btnTestWaReal')?.addEventListener('click', async () => {
+      const phone = (document.getElementById('waTestPhoneInp')?.value || '').trim();
+      if (!phone) { toast('Masukkan nomor WhatsApp tujuan tes terlebih dahulu.', 'error'); return; }
+      try {
+        const res = await api('whatsapp_send', {
+          method: 'POST',
+          body: { phone, recipient_name: 'Admin Test', message: `Tes koneksi WhatsApp Gateway real dari ${st.isp_name || 'EXRadius'} berhasil.` },
+        });
+        toast(res.message || 'Pesan WhatsApp terkirim.', 'success');
       } catch (err) { toast(err.message, 'error'); }
     });
   }
